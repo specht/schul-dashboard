@@ -285,6 +285,9 @@ Klassenraum.
   Oben lässt sich zwischen „Ganze Namen“ und „Nur Vornamen“ wählen (gilt
   auch für den Ausdruck, der Browser merkt sich die Wahl). Bei „Nur
   Vornamen“ steht bei Kindern mit demselben Vornamen der Nachname.
+  Daneben „Tafel oben“ / „Tafel unten“: Unten ist der Plan um 180° gedreht,
+  so wie die Lehrkraft vorne am Pult die Klasse vor sich sieht (für den
+  Ausdruck auf dem Pult; auch diese Wahl merkt sich der Browser).
 - **SuS** sehen den Sitzplan im Dashboard nicht, weder die Seite noch den
   Endpunkt `sph_get_public_plan`.
 - **Gruppenbildung**: alle Lehrkräfte der Klasse (`zg_can_use?`).

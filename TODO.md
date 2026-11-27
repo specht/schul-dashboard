@@ -317,6 +317,15 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
 
 ## 3. Wartung
 
+- [ ] Kurslisten (wer in welchem Kurs der 11/12 ist) aktuell halten: Sie
+      kommen noch aus dem Kurswahl-Export von Untis
+      (`/data/kurswahl/untis/*.TXT`, zuletzt vom 14.09.2026), nicht aus dem
+      Stundenplan-ZIP – die ZIP-Uploads enthalten nur Lehrer- und
+      Klassenpläne. Klären, was am einfachsten ist: die Schülerpläne (HTML)
+      mit ins ZIP und daraus die Kurslisten ableiten, oder den
+      Kurswahl-Export auf »Datenpflege Stundenplan« hochladen, beides mit
+      Vorschau der Änderungen je Kurs. Eine Excel-Datei (`.xls`) liest der
+      Parser bisher nicht.
 - [ ] Bot für das Zurücksetzen von E-Mail-Passwörtern (Phase 2 in
       `review/2026-11/mail-password-reset.md`): Zwei-Faktor-Anmeldung per
       App beim Mail-Anbieter einrichten, Ablauf „Passwort ändern“ im

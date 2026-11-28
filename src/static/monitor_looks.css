@@ -147,12 +147,11 @@ body.look-kreide .klasse > h3 {
     box-shadow: 0 0 0 .2vw #8a5a2b;
     text-shadow: 0 0 .18vw rgba(255,255,255,.45);
 }
-/* Laufschrift auf der Kreideablage */
+/* Laufschrift: durchsichtig wie im normalen Monitor – sonst verdeckt sie die unterste Kachelreihe (am Schulmonitor mit
+   27 Klassen ragt sie unter das Band); nur eine schmale Kreideablage als Leiste an der Oberkante */
 body.look-kreide .ticker,
 body.look-kreide .ticker.ticker-photo-bg {
-    background: linear-gradient(#a06a35, #7c4f25) !important;
-    border-top: .3vw solid #c08a52;
-    box-shadow: 0 -.25vw .5vw rgba(0,0,0,.18);
+    border-top: .35vw solid #8a5a2b;
 }
 body.look-kreide .ticker .ticker-message,
-body.look-kreide .ticker-photo-bg .ticker-message { color: #fff4d6; text-shadow: none; }
+body.look-kreide .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow: 0 0 .25vw #fff, 0 0 .1vw #fff; }

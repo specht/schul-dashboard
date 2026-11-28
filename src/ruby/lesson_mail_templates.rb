@@ -1,4 +1,6 @@
 require 'cgi'
+require 'date'
+require_relative 'cling'
 
 # Texts of the mails teachers send to parents from a lesson ("Mails aus dem
 # Unterricht", timetable → Mail). Admins can change them on
@@ -46,6 +48,7 @@ module LessonMailTemplates
         'Notiz' => 'Notiz der Lehrkraft in Klammern, z. B. » (Zirkel fehlt)« – mit Leerzeichen davor; ohne Notiz entfällt sie',
         'Lehrkraft' => 'Name der Lehrkraft, die die Mail schickt (bei Otium-Mails die Otium-Aufsicht); sie bekommt auch die Antworten',
         'Lehrkraft der Stunde' => 'Lehrkraft der Stunde, z. B. »Herr Clarke« – bei Otium-Mails die Lehrkraft, die das Kind ins Otium geschickt hat',
+        'Datum' => 'Tag der Stunde: »heute«, wenn die Mail am selben Tag rausgeht, sonst z. B. »am Montag, 24.11.«',
     }.freeze
 
     MAX_SUBJECT_LENGTH = 200
@@ -57,7 +60,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} hat heute im Fach {Fach} das Arbeitsmaterial nicht oder nicht vollständig dabei gehabt{Notiz}. Bitte üben Sie mit {Vorname}, die Schultasche sorgfältig zu packen.
+                {Ihr Sohn|Ihre Tochter} {Vorname} hat {Datum} im Fach {Fach} das Arbeitsmaterial nicht oder nicht vollständig dabei gehabt{Notiz}. Bitte üben Sie mit {Vorname}, die Schultasche sorgfältig zu packen.
 
                 Mit freundlichen Grüßen
                 {Lehrkraft}
@@ -68,7 +71,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} hat heute im Fach {Fach} die Hausaufgaben nicht oder nicht vollständig vorlegen können{Notiz}. Bitte sprechen auch Sie mit {Vorname} über die Notwendigkeit, die Hausaufgaben sorgfältig und vollständig anzufertigen und mitzubringen.
+                {Ihr Sohn|Ihre Tochter} {Vorname} hat {Datum} im Fach {Fach} die Hausaufgaben nicht oder nicht vollständig vorlegen können{Notiz}. Bitte sprechen auch Sie mit {Vorname} über die Notwendigkeit, die Hausaufgaben sorgfältig und vollständig anzufertigen und mitzubringen.
 
                 Mit freundlichen Grüßen
                 {Lehrkraft}
@@ -79,7 +82,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} hat heute eine geforderte Unterschrift nicht vorlegen können{Notiz}. Bitte geben Sie diese Ihrem Kind morgen mit.
+                {Ihr Sohn|Ihre Tochter} {Vorname} hat {Datum} eine geforderte Unterschrift nicht vorlegen können{Notiz}. Bitte geben Sie diese Ihrem Kind zur nächsten Unterrichtsstunde mit.
 
                 Mit freundlichen Grüßen
                 {Lehrkraft}
@@ -90,7 +93,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} fiel heute im Fach {Fach} durch Störverhalten und Unaufmerksamkeit auf{Notiz}. Dies hatte nicht nur negative Folgen für {seine|ihre} eigene Konzentration, sondern war auch zum Nachteil für die gesamte Klasse. Bitte sprechen Sie mit {Vorname} über die Notwendigkeit, dem Unterricht aufmerksam zu folgen und Störverhalten im Unterricht zu unterlassen.
+                {Ihr Sohn|Ihre Tochter} {Vorname} fiel {Datum} im Fach {Fach} durch Störverhalten und Unaufmerksamkeit auf{Notiz}. Dies hatte nicht nur negative Folgen für {seine|ihre} eigene Konzentration, sondern war auch zum Nachteil für die gesamte Klasse. Bitte sprechen Sie mit {Vorname} über die Notwendigkeit, dem Unterricht aufmerksam zu folgen und Störverhalten im Unterricht zu unterlassen.
 
                 Mit freundlichen Grüßen
                 {Lehrkraft}
@@ -101,7 +104,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} zeigte heute im Fach {Fach} ein derart ausgeprägtes Störverhalten{Notiz}, dass {Lehrkraft der Stunde} {ihn|sie} im Sinne {seiner|ihrer} Mitschüler:innen als pädagogische Maßnahme vorübergehend vom Unterricht ausschließen musste.
+                {Ihr Sohn|Ihre Tochter} {Vorname} zeigte {Datum} im Fach {Fach} ein derart ausgeprägtes Störverhalten{Notiz}, dass {Lehrkraft der Stunde} {ihn|sie} im Sinne {seiner|ihrer} Mitschüler:innen als pädagogische Maßnahme vorübergehend vom Unterricht ausschließen musste.
 
                 {Er|Sie} hat die Zeit im Otium verbracht und muss die versäumten Unterrichtsinhalte selbständig nacharbeiten. Bitte sprechen Sie eingehend mit {Vorname} über die Konsequenzen {seines|ihres} Verhaltens.
 
@@ -114,7 +117,7 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                {Ihr Sohn|Ihre Tochter} {Vorname} hat heute im Fach {Fach} einen Klassenbucheintrag aufgrund einer Verspätung erhalten{Notiz}.
+                {Ihr Sohn|Ihre Tochter} {Vorname} hat {Datum} im Fach {Fach} einen Klassenbucheintrag aufgrund einer Verspätung erhalten{Notiz}.
 
                 Bitte beachten Sie, dass diese E-Mail nur eine einzelfallbezogene Rückmeldung darstellt und sich daraus kein Anspruch auf die vollständige Meldung vergangener und zukünftiger Verspätungen ergibt.
 
@@ -127,13 +130,29 @@ module LessonMailTemplates
             :body => <<~END_OF_TEXT,
                 Liebe Eltern,
 
-                ich freue mich, Ihnen mitteilen zu können, dass {Ihr Sohn|Ihre Tochter} {Vorname} heute im Fach {Fach} durch besonders erwähnenswerte positive Leistungen aufgefallen ist{Notiz}. Bitte loben Sie {ihn|sie} für {sein|ihr} Engagement und {seine|ihre} Leistungsbereitschaft.
+                ich freue mich, Ihnen mitteilen zu können, dass {Ihr Sohn|Ihre Tochter} {Vorname} {Datum} im Fach {Fach} durch besonders erwähnenswerte positive Leistungen aufgefallen ist{Notiz}. Bitte loben Sie {ihn|sie} für {sein|ihr} Engagement und {seine|ihre} Leistungsbereitschaft.
 
                 Mit freundlichen Grüßen
                 {Lehrkraft}
             END_OF_TEXT
         },
     }.freeze
+
+    # The default texts said »heute« before {Datum} existed (mails can now
+    # be sent days after the lesson). At startup, a stored text that is still
+    # exactly the old default gets the new one (SetupDatabase in main.rb);
+    # texts admins changed stay as they are.
+    # reason => the earlier default bodies, oldest first
+    LEGACY_DEFAULT_BODIES = Hash[DEFAULTS.map do |reason, t|
+        body = t[:body].strip
+        if reason == 'signature'
+            # it also said »morgen« (also between the two: {Datum} with »morgen«)
+            later = body.sub('zur nächsten Unterrichtsstunde', 'morgen')
+            [reason, [later.gsub('{Datum}', 'heute'), later].freeze]
+        else
+            [reason, [body.gsub('{Datum}', 'heute')].freeze]
+        end
+    end].freeze
 
     TOKEN = /\{([^{}]*)\}/
 
@@ -174,6 +193,16 @@ module LessonMailTemplates
     # :lesson_teacher, :geschlecht. The note is the same for every student a
     # teacher sends the mail to, the comment is for this one student; {Notiz}
     # holds both: » (Sitzplan nicht eingehalten; hat sich umgesetzt)«.
+    WEEKDAYS = %w(Sonntag Montag Dienstag Mittwoch Donnerstag Freitag Samstag).freeze
+
+    # {Datum}: »heute« on the lesson's day, »am Montag, 24.11.« later (a
+    # teacher may send the mail days after the lesson)
+    def self.date_phrase(datum, today = Date.today)
+        date = (Date.parse(datum.to_s) rescue nil)
+        return 'heute' if date.nil? || date == today
+        "am #{WEEKDAYS[date.wday]}, #{date.strftime('%d.%m.')}"
+    end
+
     def self.values(vars)
         note = [vars[:note], vars[:comment]].map { |x| x.to_s.gsub(/\s+/, ' ').strip }.reject(&:empty?).join('; ')
         {
@@ -184,6 +213,7 @@ module LessonMailTemplates
             'Notiz' => note.empty? ? '' : " (#{note})",
             'Lehrkraft' => vars[:teacher],
             'Lehrkraft der Stunde' => vars[:lesson_teacher],
+            'Datum' => date_phrase(vars[:datum], vars[:today] || Date.today),
         }.transform_values { |v| v.to_s.gsub(/\s+/, ' ') }
     end
 
@@ -269,17 +299,31 @@ module LessonMailTemplates
     SENDERS = %w(teachers otium).freeze
     MAX_LABEL_LENGTH = 60
     MAX_NOTE_HINT_LENGTH = 60
-    DEFAULT_CUSTOM_COLOR = '#729fcf'
+    # colours come from the Cling palette (cling.rb), as everywhere
+    DEFAULT_CUSTOM_COLOR = '#31a8e0'
 
     BUILTIN_COLORS = {
-        'material' => '#fce94f',
-        'homework' => '#fcaf3e',
-        'signature' => '#f57900',
-        'disturbance' => '#ef2929',
-        'disturbance_otium' => '#cc0000',
+        'material' => '#fad31c',
+        'homework' => '#faaa21',
+        'signature' => '#f1753f',
+        'disturbance' => '#ea2830',
+        'disturbance_otium' => '#bc2326',
         'late' => '#7b67ae',
         'praise' => '#4aa03f',
     }.freeze
+
+    # the colours before the palette (Tango) and what they became; any other
+    # colour becomes the nearest of the palette
+    LEGACY_COLORS = {
+        '#fce94f' => '#fad31c', '#fcaf3e' => '#faaa21', '#f57900' => '#f1753f',
+        '#ef2929' => '#ea2830', '#cc0000' => '#bc2326', '#729fcf' => '#31a8e0',
+    }.freeze
+
+    def self.cling_color(color)
+        c = color.to_s.downcase
+        return c if Cling.include?(c)
+        LEGACY_COLORS[c] || Cling.nearest(c)
+    end
 
     # the rules the built-in reasons start with
     BUILTIN_RULES = Hash[REASONS.map do |reason|
@@ -299,13 +343,14 @@ module LessonMailTemplates
         !!(reason.to_s =~ /\A#{CUSTOM_PREFIX}[0-9a-z]{4,16}\z/)
     end
 
+    # a colour of the palette
     def self.valid_color?(color)
-        !!(color.to_s =~ /\A#[0-9a-fA-F]{6}\z/)
+        Cling.include?(color)
     end
 
     # black or white, whichever reads better on the colour
     def self.text_color(color)
-        return '#000000' unless valid_color?(color)
+        return '#000000' unless color.to_s =~ /\A#[0-9a-fA-F]{6}\z/
         r, g, b = color[1, 6].scan(/../).map { |x| x.to_i(16) }
         (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#000000' : '#ffffff'
     end
@@ -332,7 +377,8 @@ module LessonMailTemplates
                           :cc_klassenleitung => false, :note_hint => ''} : BUILTIN_RULES[reason]
         entry ||= {}
         label = entry[:label].to_s.strip.empty? ? start[:label] : entry[:label].to_s
-        color = valid_color?(entry[:color]) ? entry[:color] : start[:color]
+        # (one from before the palette: its replacement)
+        color = cling_color(entry[:color]) || start[:color]
         status = STATUSES.include?(entry[:status]) ? entry[:status] : start[:status]
         # a built-in reason is never a test
         status = 'active' if !custom && status == 'test'
@@ -386,13 +432,53 @@ module LessonMailTemplates
     # :status, :sender, :cc_klassenleitung, :note_hint)
     def self.rule_errors(data, stored, own_reason, custom)
         errors = label_errors(data[:label], stored, own_reason)
-        errors << 'Die Farbe ist ungültig.' unless valid_color?(data[:color])
+        errors << 'Bitte eine Farbe aus der Palette wählen.' unless valid_color?(data[:color])
         statuses = custom ? STATUSES : STATUSES - ['test']
         errors << 'Der Zustand ist ungültig.' unless statuses.include?(data[:status])
         errors << 'Ungültig, wer die Mail schickt.' unless SENDERS.include?(data[:sender])
         errors << 'Ungültige Angabe zur Klassenleitung.' unless [true, false].include?(data[:cc_klassenleitung])
         errors << "Der Hinweis zur Notiz ist zu lang (höchstens #{MAX_NOTE_HINT_LENGTH} Zeichen)." if data[:note_hint].to_s.strip.size > MAX_NOTE_HINT_LENGTH
         errors
+    end
+
+    # The Vertretungsplan entry for a student's class in a lesson (stunde) on
+    # a day: who taught it instead and which subject – the mail names that
+    # teacher as {Lehrkraft der Stunde} (an Otium mail: who sent the child
+    # out). vertretungen: {datum => [entry]} as the parser reads them.
+    # Returns {:lehrer, :fach}, nil when there is none.
+    # lesson: the course's regular {:lehrer (shorthands), :fach}; then the
+    # entry must be about it (its old teacher or subject) – in parallel
+    # courses (Religion and Ethik) only the one that is covered.
+    def self.substitution(vertretungen, datum, stunde, klasse, lesson = nil)
+        return nil if datum.nil? || stunde.nil? || klasse.nil?
+        entry = ((vertretungen || {})[datum.to_s] || []).find do |e|
+            next false unless e[:stunde].to_i == stunde.to_i &&
+                ((e[:klassen_neu] || []).to_a + (e[:klassen_alt] || []).to_a).include?(klasse)
+            next true if lesson.nil?
+            !((e[:lehrer_alt] || []).to_a & (lesson[:lehrer] || []).to_a).empty? ||
+                (!lesson[:fach].to_s.empty? && e[:fach_alt].to_s == lesson[:fach].to_s)
+        end
+        return nil if entry.nil?
+        fach = entry[:fach_neu].to_s.strip
+        fach = entry[:fach_alt].to_s.strip if fach.empty?
+        {:lehrer => (entry[:lehrer_neu] || []).to_a.first, :fach => fach.empty? ? nil : fach}
+    end
+
+    # The class's overview of sent mails marks what came in since the teacher
+    # last looked (each teacher, each class). Reloads within half an hour
+    # count as the same visit, so the marks stay while one looks.
+    # visit: {:baseline, :last} as stored, nil the first time; returns the new
+    # one – mails after its :baseline are new. The first visit marks nothing.
+    OVERVIEW_SAME_VISIT = 30 * 60
+
+    def self.overview_visit(visit, now)
+        now = now.to_i
+        return {:baseline => now, :last => now} if visit.nil? || visit[:last].nil?
+        if now - visit[:last].to_i > OVERVIEW_SAME_VISIT
+            {:baseline => visit[:last].to_i, :last => now}
+        else
+            {:baseline => (visit[:baseline] || visit[:last]).to_i, :last => now}
+        end
     end
 
     # Who gets a mail. Normal: the parents, copies to the student, the sender,

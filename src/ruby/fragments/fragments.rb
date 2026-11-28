@@ -2765,6 +2765,19 @@ class Main
         end
         emails = @@schueler_for_klasse[klasse]
         data[:total] ||= {}
+        # new since this teacher last looked at this class's overview
+        me = (@session_user || {})[:email]
+        stored = neo4j_query(<<~END_OF_QUERY, {:email => me, :klasse => klasse}).first
+            MATCH (v:MailOverviewVisit {email: $email, klasse: $klasse})
+            RETURN v.baseline AS baseline, v.last AS last;
+        END_OF_QUERY
+        visit = LessonMailTemplates.overview_visit(stored ? {:baseline => stored['baseline'], :last => stored['last']} : nil, Time.now)
+        first_visit = stored.nil?
+        neo4j_query(<<~END_OF_QUERY, {:email => me, :klasse => klasse, :baseline => visit[:baseline], :last => visit[:last]}) if me
+            MERGE (v:MailOverviewVisit {email: $email, klasse: $klasse})
+            SET v.baseline = $baseline, v.last = $last;
+        END_OF_QUERY
+        new_count = 0
         neo4j_query(<<~END_OF_QUERY, {:emails => emails, :ts0 => ts0, :ts1 => ts1}).each do |row|
             MATCH (t:User)<-[:SENT_BY]-(m:Mail)-[:SENT_TO]->(u:User)
             MATCH (m)-[:REGARDING]->(li:LessonInfo)-[:BELONGS_TO]->(l:Lesson)
@@ -2776,14 +2789,25 @@ class Main
             sus_email = row['u.email']
             lesson_key = row['l.key']
             # class teachers' mails hang at no lesson (CLASS_MAIL_KEY_PREFIX)
-            fach = Main.class_mail_klasse(lesson_key) ? 'KL' : ((@@lessons[:lesson_keys][lesson_key] || {})[:fach] || '?')
+            fach = if Main.class_mail_klasse(lesson_key)
+                'KL'
+            elsif Main.vertretung_mail_klasse(lesson_key)
+                # a Vertretung without a course: its subject as kept with the mail
+                row['m'][:fach] || 'Vtr'
+            else
+                (@@lessons[:lesson_keys][lesson_key] || {})[:fach] || '?'
+            end
             reason = row['m'][:reason]
             ts = row['m'][:ts]
+            # the day it was sent (or will be, while it waits)
+            ts_sent = row['m'][:ts_sent] || ts
             ym = Time.at(ts).strftime('%Y-%m')
-            data[ym][:sus][sus_email] ||= {}
-            data[ym][:sus][sus_email][reason] ||= {}
-            data[ym][:sus][sus_email][reason][fach] ||= 0
-            data[ym][:sus][sus_email][reason][fach] += 1
+            next unless data[ym]
+            data[ym][:sus][sus_email] ||= []
+            # one's own mails are known already
+            is_new = !first_visit && teacher_email != me && ts_sent.to_i > visit[:baseline]
+            new_count += 1 if is_new
+            data[ym][:sus][sus_email] << {:reason => reason, :fach => fach, :ts => ts_sent, :new => is_new}
             data[:total] ||= {}
             data[:total][sus_email] ||= 0
             data[:total][sus_email] += 1
@@ -2794,11 +2818,17 @@ class Main
             Time.now.to_i >= Date.parse(ym + '-01').to_time.to_i
         end
         StringIO.open do |io|
+            if new_count > 0
+                since = Time.at(visit[:baseline]).strftime('%d.%m. um %H:%M Uhr')
+                io.puts "<p class='mail-overview-new' data-testid='mail-overview-new'><span class='mail-overview-new-mark'></span> #{new_count == 1 ? '1 neue Mail' : "#{new_count} neue Mails"} seit deinem letzten Besuch am #{since} – rot umrandet.</p>"
+            end
             reason_order.each do |reason|
                 io.puts "<span class='badge' style='background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(reason_label[reason].to_s)}</span>"
             end
             io.puts "<div style='max-width: 100%; overflow-x: auto;'>"
-            io.puts "<table class='table table-condensed table-striped narrow' style='width: unset; min-width: 100%;'>"
+            # the mails wrap within their month: all of them in sight (was one
+            # line per cell, cut off)
+            io.puts "<table class='table table-condensed table-striped narrow wrapit mail-overview-table' style='width: 100%;'>"
             io.puts "<thead>"
             io.puts "<tr>"
             io.puts "<th>Name</th>"
@@ -2812,15 +2842,15 @@ class Main
                 (data[:total][b] || 0) <=> (data[:total][a] || 0)
             end.each do |email|
                 io.puts "<tr>"
-                io.puts "<td>#{@@user_info[email][:display_name]}</td>"
+                io.puts "<td class='nowrap'>#{@@user_info[email][:display_name]}</td>"
                 cols.each do |ym|
                     io.puts "<td>"
-                    (data[ym][:sus][email] || {}).each_pair do |reason, info|
-                        (info || {}).each_pair do |fach, count|
-                            (1..count).each do
-                                io.puts "<span class='badge' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{fach}</span>"
-                            end
-                        end
+                    # one badge per mail: subject and the day it was sent
+                    (data[ym][:sus][email] || []).sort_by { |x| x[:ts].to_i }.each do |mail|
+                        reason = mail[:reason]
+                        day = Time.at(mail[:ts].to_i).strftime('%d.%m.')
+                        new_mark = mail[:new] ? " mail-overview-is-new' data-new='1" : ''
+                        io.puts "<span class='badge#{new_mark}' title='#{CGI.escapeHTML(reason_label[reason].to_s)}, gesendet am #{day}#{mail[:new] ? ' (neu)' : ''}' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(mail[:fach].to_s)} #{day}</span>"
                     end
                     io.puts "</td>"
                 end

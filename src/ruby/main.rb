@@ -15,6 +15,7 @@ require 'kramdown'
 require 'mail'
 require './lesson_mail_templates.rb'
 require './design_tokens.rb'
+require './cling.rb'
 require './fach_code.rb'
 require './vertretung_lesson_key.rb'
 require './student_lessons.rb'
@@ -130,9 +131,11 @@ require './include/color-schemes.rb'
 require './include/comment.rb'
 require './include/cypher.rb'
 require './include/datenpflege.rb'
+require './include/datenpflege_stundenplan.rb'
 require './include/schuelerliste.rb'
 require './include/development.rb'
 require './include/directory.rb'
+require './include/schueler_seite.rb'
 require './include/email.rb'
 require './include/event.rb'
 require './include/ext_user.rb'
@@ -170,6 +173,7 @@ require './include/public_event.rb'
 require './include/roles.rb'
 require './include/salzh.rb'
 require './include/school_wifi.rb'
+require './include/session_user_tag.rb'
 require './include/sitzplan_daten.rb'
 require './include/sitzplaneditor.rb'
 require './include/sitzplanhelfer.rb'
@@ -478,6 +482,22 @@ class SetupDatabase
                                 t.cc_klassenleitung = COALESCE(t.cc_klassenleitung, $cc_klassenleitung),
                                 t.note_hint = COALESCE(t.note_hint, $note_hint)
                         END_OF_QUERY
+                        # once: the old default with »heute« becomes the one
+                        # with {Datum} – only where nobody changed it
+                        neo4j_query(<<~END_OF_QUERY, {:reason => reason, :old => LessonMailTemplates::LEGACY_DEFAULT_BODIES[reason], :body => default[:body].strip})
+                            MATCH (t:LessonMailTemplate {reason: $reason})
+                            WHERE t.body IN $old
+                            SET t.body = $body
+                        END_OF_QUERY
+                    end
+                    # once: colours from before the Cling palette become
+                    # their replacement (the built-in ones as chosen, others
+                    # the nearest)
+                    neo4j_query("MATCH (t:LessonMailTemplate) RETURN t.reason AS reason, t.color AS color;").each do |row|
+                        next if row['color'].nil? || Cling.include?(row['color'])
+                        replacement = LessonMailTemplates.cling_color(row['color'])
+                        next unless replacement
+                        neo4j_query("MATCH (t:LessonMailTemplate {reason: $reason}) SET t.color = $color;", :reason => row['reason'], :color => replacement)
                     end
                 end
                 transaction do
@@ -903,11 +923,18 @@ class Main < Sinatra::Base
             end
         end
 
+        # which students this service has (address and class): a change of
+        # the Datenpflege that leaves them as they are needs no restart
+        @@loaded_students = Set.new
+        # abroad for a while (Datenpflege): the account stays, but no class,
+        # course, list, report card or birthday until the return date
+        abroad = Parser.abroad_now
         parser.parse_schueler do |record|
             unless KLASSEN_ORDER.include?(record[:klasse])
                 next
                 # raise "Klasse #{record[:klasse]} is included in KLASSEN_ORDER"
             end
+            @@loaded_students << [record[:email], record[:klasse]] unless abroad.include?(record[:email])
             @@user_info[record[:email]] = {
                 :teacher => false,
                 :first_name => record[:first_name],
@@ -932,6 +959,10 @@ class Main < Sinatra::Base
                 :geburtstag => record[:geburtstag],
                 :roles => Set.new([:schueler]),
             }
+            if abroad.include?(record[:email])
+                @@user_info[record[:email]][:abroad] = abroad[record[:email]]
+                next
+            end
             @@schueler_for_klasse[record[:klasse]] ||= []
             @@schueler_for_klasse[record[:klasse]] << record[:email]
             birthday = record[:geburtstag]
@@ -1348,6 +1379,8 @@ class Main < Sinatra::Base
             (@@user_info[a][:last_name].downcase <=> @@user_info[b][:last_name].downcase)
         end.each do |email|
             user = @@user_info[email]
+            # abroad: in no course until back
+            next if user[:abroad]
             lessons = nil
             if user_has_role(email, :teacher)
                 lessons = @@lessons_for_shorthand[user[:shorthand]].dup
@@ -1541,6 +1574,26 @@ class Main < Sinatra::Base
         end
     end
 
+    # lessons per week of a lesson in the timetable valid today (0 if it
+    # has none now)
+    def self.lesson_hours_now(lesson_key)
+        today = Date.today.strftime('%Y-%m-%d')
+        timetables = @@lessons[:timetables] || {}
+        start_date = (@@lessons[:start_date_for_date] || {})[today] || timetables.keys.select { |d| d <= today }.max
+        return 0 if start_date.nil?
+        lesson = (timetables[start_date] || {})[lesson_key]
+        return 0 if lesson.nil?
+        (lesson[:stunden] || {}).values.map(&:size).sum
+    end
+
+    # a student's lessons in the timetable valid now (all of them while
+    # there is none, in the summer)
+    def self.current_lessons_of_student(email)
+        keys = (@@lessons_for_user[email] || []).select { |key| @@lessons[:lesson_keys][key] }
+        now = keys.select { |key| lesson_hours_now(key) > 0 }
+        now.empty? ? keys : now
+    end
+
     def self.update_mailing_lists()
         self.update_antikenfahrt_groups()
         self.update_forschertage_groups()
@@ -1626,6 +1679,28 @@ class Main < Sinatra::Base
             @@mailing_lists[email][:recipients] = all_teachers.to_a.sort
         end
 
+        # the teachers of an upper-school student (lehrer.<the address's
+        # name>@…): who teaches them now, and the tutor. For teachers (the
+        # student's page shows it, include/schueler_seite.rb), not in the
+        # overview of all lists (:teachers_of, directory.rb)
+        @@user_info.each_pair do |email, user|
+            next if user[:teacher] || user[:klasse].nil? || (user[:klassenstufe] || 0) < 11
+            teachers = Set.new()
+            Main.current_lessons_of_student(email).each do |lesson_key|
+                (@@lessons[:lesson_keys][lesson_key][:lehrer] || []).each do |shorthand|
+                    teachers << @@shorthands[shorthand] if @@shorthands[shorthand]
+                end
+            end
+            teachers << user[:tutor] if user[:tutor] && @@user_info[user[:tutor]]
+            next if teachers.empty?
+            list_email = "lehrer.#{email.split('@').first}@#{MAILING_LIST_DOMAIN}".downcase
+            next if @@mailing_lists.include?(list_email)
+            @@mailing_lists[list_email] = {
+                :label => "Lehrkräfte von #{user[:display_name]}",
+                :recipients => teachers.to_a.sort,
+                :teachers_of => email,
+            }
+        end
         @@mailing_lists["lehrer@#{MAILING_LIST_DOMAIN}"] = {
             :label => "Gesamtes Kollegium",
             :recipients => @@user_info.keys.select do |email|
@@ -1991,13 +2066,16 @@ class Main < Sinatra::Base
         # remembered before reading, so a change while starting isn't lost
         @@data_version = DataVersion.read
         @@data_schueler_path = Parser.schueler_path
+        # who is abroad today: back on their return date by itself
+        @@data_abroad = Parser.abroad_now.keys.sort
         @@data_loaded_at = Time.now
         self.collect_data() unless defined?(SKIP_COLLECT_DATA) && SKIP_COLLECT_DATA
         # long-running services start again when the data changes or another
         # dated student list becomes current (not scripts run with
         # ./config.rb exec)
         if ENV['DASHBOARD_SERVICE'] && ['puma', 'rackup'].include?(File.basename($0)) && DataVersion.restarts?
-            DataVersion.watch(@@data_version, state: -> { Parser.schueler_path }, known_state: @@data_schueler_path) { DataVersion.restart! }
+            DataVersion.watch(@@data_version, state: -> { [Parser.schueler_path, Parser.abroad_now.keys.sort] },
+                              known_state: [@@data_schueler_path, @@data_abroad]) { DataVersion.restart! }
         end
         @@ws_clients = {}
         @@color_scheme_info = {}
@@ -2325,6 +2403,7 @@ class Main < Sinatra::Base
                                         @session_user[:color_scheme] = results.first['u'][:color_scheme]
                                         @session_user[:new_design] = results.first['u'][:new_design]
                                         @session_user[:ui_preview] = results.first['u'][:ui_preview]
+                                        @session_user[:ui_preview_ts] = results.first['u'][:ui_preview_ts]
                                         @session_user[:ui_preview_granted] = results.first['u'][:ui_preview_granted]
                                         @session_user[:ui_preview_quick] = results.first['u'][:ui_preview_quick]
                                         @session_user[:ui_vividness] = results.first['u'][:ui_vividness]
@@ -2376,8 +2455,21 @@ class Main < Sinatra::Base
         if @session_user && dashboard_sso_needs_refresh?
             issue_dashboard_sso_cookie!
         end
+        # A page belongs to whoever it was loaded for, and its requests say so
+        # (X-Dashboard-User, code.js). After a login as someone else in
+        # another tab, the cookie's first session is theirs: the old tab must
+        # neither get their data in the background nor change anything in
+        # their name.
+        expected = request.env['HTTP_X_DASHBOARD_USER']
+        if expected && !expected.empty? && request.path.start_with?('/api/') && expected != Main.session_user_tag(@session_user)
+            # (the body as every API answer: after '/api/*' writes @respond_hash)
+            respond(:error => 'wrong_user', :logged_in => !@session_user.nil?)
+            content_type :json
+            halt 409
+        end
         debug "[#{(@session_user || {})[:nc_login] || (@session_user || {})[:email] || 'anon'}] #{request.request_method} #{request.path}"
     end
+
 
     get "/.well-known/sso_public_key.pem" do
         content_type "text/plain"
@@ -2604,7 +2696,7 @@ class Main < Sinatra::Base
             if user_logged_in?
                 unless external_user_logged_in?
                     # the new design: a badge with what is open (include/start_todo.rb)
-                    nav_items << ['/', "Stundenplan#{start_page_todo_nav_badge}", 'fa fa-calendar']
+                    nav_items << ['/', 'Stundenplan', 'fa fa-calendar']
                 end
                 if teacher_logged_in?
                     nav_items << :kurse
@@ -2619,7 +2711,7 @@ class Main < Sinatra::Base
                 # if schueler_logged_in? && @session_user[:klassenstufe] <= 6
                 #     nav_items << ['/mittagessen', 'Mittagessen', 'fa fa-cutlery']
                 # end
-                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data)
+                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data) || user_with_role_logged_in?(:can_manage_timetable)
                     nav_items << :admin
                 end
                 if (schueler_logged_in? && @session_user[:klasse] == PK5_CURRENT_KLASSE)
@@ -2702,7 +2794,10 @@ class Main < Sinatra::Base
                         io.puts "<a class='dropdown-item nav-icon' href='/admin'><div class='icon'><i class='fa fa-wrench'></i></div><span class='label'>Administration</span></a>"
                     end
                     if user_with_role_logged_in?(:can_manage_data)
-                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege'><div class='icon'><i class='fa fa-database'></i></div><span class='label'>Datenpflege</span></a>"
+                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege'><div class='icon'><i class='fa fa-database'></i></div><span class='label'>Datenpflege Schüler:innen</span></a>"
+                    end
+                    if user_with_role_logged_in?(:can_manage_timetable)
+                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege_stundenplan'><div class='icon'><i class='fa fa-calendar'></i></div><span class='label'>Datenpflege Stundenplan</span></a>"
                     end
                     if user_who_can_manage_tablets_logged_in?
                         io.puts "<a class='dropdown-item nav-icon' href='/bookings'><div class='icon'><i class='fa fa-bookmark'></i></div><span class='label'>Buchungen</span></a>"

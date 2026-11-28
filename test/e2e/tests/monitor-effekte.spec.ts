@@ -196,7 +196,7 @@ test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Lo
   expect(stand.look).toBe('klotzchen');
   expect(stand.look_termine.length).toBe(1);
   // the preview window shows the look, the real monitors stay as they are
-  await page.locator('.bu_fx_look_vorschau').click();
+  await page.locator('.bu_fx_look_vorschau[data-look="klotzchen"]').click();
   await expect(page.locator('.if_monitor_vorschau')).toHaveAttribute('src', '/monitor?effekt=klotzchen');
   // on the monitor itself the look is switched on for the day (no preview parameter needed)
   await page.setViewportSize({ width: 1280, height: 720 });

@@ -100,3 +100,59 @@ body.look-klotzchen .ticker-photo-bg .ticker-message {
 .fx-look-deko .lk-fackel { bottom: 6.3vw; width: .6vw; height: 2.6vw; background: #6b4423; border: .1vw solid #3b2713; }
 .fx-look-deko .lk-fackel::before { content: ""; position: absolute; left: -.22vw; top: -1.3vw; width: 1vw; height: 1.3vw; background: #ffb321;
     box-shadow: inset .22vw .22vw 0 #ffe45e, 0 0 1.4vw .5vw rgba(255,190,60,.55); }
+
+/* ------------------------------------------------------------------
+   Kreidetafel-Tag (Jonas, 28.11.): jede Kachel ist eine grüne, verschmierte Schultafel mit Holzrahmen; die Schrift sieht
+   nach Kreide aus (körnig, leicht stäubend). Immer wieder kommt ein Kind auf einer Hebebühne, wischt eine Tafel ab und
+   schreibt sie neu (monitor_effekte.js). Schrift und Feldgrößen bleiben die des Monitors – nur die Oberfläche ändert sich. */
+
+body.look-kreide .embed-responsive-item {
+    /* die Wand reicht bis zur Laufschrift (Kreideablage); kein zweiter brauner Streifen darüber (Jonas) */
+    background: linear-gradient(#e9e2d0 0, #ded5bf 100%) !important;
+}
+body.look-kreide .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-radius: .25vw;
+    border: .38vw solid #8a5a2b;
+    color: #f4f1e8;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M10 70 Q80 10 150 60 T290 40' stroke-width='26' stroke-opacity='.06'/%3E%3Cpath d='M30 95 Q120 40 210 85' stroke-width='18' stroke-opacity='.05'/%3E%3Cpath d='M180 15 Q230 50 295 20' stroke-width='14' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+        radial-gradient(ellipse at 22% 30%, rgba(255,255,255,.08), transparent 45%),
+        radial-gradient(ellipse at 75% 70%, rgba(255,255,255,.06), transparent 50%),
+        #2f4c3c;
+    box-shadow: inset 0 0 1.2vw rgba(0,0,0,.35), 0 .15vw .3vw rgba(0,0,0,.25);
+    transition: none;
+}
+body.look-kreide .klasse.kt-v2 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 30 Q90 90 170 40 T300 75' stroke-width='30' stroke-opacity='.055'/%3E%3Cpath d='M60 10 Q140 55 250 12' stroke-width='16' stroke-opacity='.06'/%3E%3Cpath d='M200 95 Q250 60 300 90' stroke-width='12' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 60% 25%, rgba(255,255,255,.08), transparent 45%), #2e4a3b; }
+body.look-kreide .klasse.kt-v3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 50 Q60 5 110 50 T200 50 T290 50' stroke-width='22' stroke-opacity='.06'/%3E%3Cpath d='M0 90 Q150 60 300 95' stroke-width='14' stroke-opacity='.05'/%3E%3Cpath d='M240 5 Q260 40 300 30' stroke-width='18' stroke-opacity='.06'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 35% 75%, rgba(255,255,255,.08), transparent 50%), #304d3d; }
+body.look-kreide .klasse.highlight { border-color: #c9922f; }
+/* Kreideschrift: die Buchstaben selbst sind körnig (dunkle Pünktchen in der Farbe), dazu etwas Kreidestaub drumherum */
+body.look-kreide .klasse .content b,
+body.look-kreide .klasse .content s,
+body.look-kreide .klasse .content span {
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 .12vw rgba(255,255,255,.25);
+    letter-spacing: .01em;
+}
+body.look-kreide .klasse .content b { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #fff3c4; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide .klasse .content span { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #cde9ff; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide .klasse .content s { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, rgba(244,241,232,.6); -webkit-background-clip: text; background-clip: text; text-decoration-color: rgba(244,241,232,.55); text-shadow: none; }
+body.look-kreide .klasse .content { color: #f4f1e8; }
+body.look-kreide .klasse .content tr { border-color: rgba(255,255,255,.2) !important; }
+/* Klassenschild: mit Kreide auf ein kleines Tafelrund gemalt */
+body.look-kreide .klasse > h3 {
+    background: #2f4c3c;
+    color: #f4f1e8;
+    border: .2vw solid rgba(244,241,232,.85);
+    box-shadow: 0 0 0 .2vw #8a5a2b;
+    text-shadow: 0 0 .18vw rgba(255,255,255,.45);
+}
+/* Laufschrift auf der Kreideablage */
+body.look-kreide .ticker,
+body.look-kreide .ticker.ticker-photo-bg {
+    background: linear-gradient(#a06a35, #7c4f25) !important;
+    border-top: .3vw solid #c08a52;
+    box-shadow: 0 -.25vw .5vw rgba(0,0,0,.18);
+}
+body.look-kreide .ticker .ticker-message,
+body.look-kreide .ticker-photo-bg .ticker-message { color: #fff4d6; text-shadow: none; }

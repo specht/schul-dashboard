@@ -482,7 +482,8 @@ class Main < Sinatra::Base
                    :storys => monitor_storys_an?,
                    :wetter => wetter,
                    :fest => fest,
-                   :look => MonitorEffekte.look_heute(Date.today, monitor_look_termine),
+                   # Tages-Design (Jonas, 24.11.): eine Wetterwarnung geht vor und schaltet das Design für ihre Dauer ab
+                   :look => (monitor_effekte_an? && wetter) ? nil : MonitorEffekte.look_heute(Date.today, monitor_look_termine),
                    :ruht => ruht,
                    :bereit => !daten.nil? || !MONITOR_DWD_WARNCELL,
                    :vorschau => @@monitor_effekte_vorschau,
@@ -491,7 +492,8 @@ class Main < Sinatra::Base
         # solange ein Wettereffekt oder ein besonderer Tag zu sehen ist (Wunsch Jonas)
         pausen = monitor_story_pausen()
         storys_aus = monitor_storys_aus()
-        antwort[:storys_ruhen] = !!(antwort[:an] && (wetter || fest))
+        # an Design-Tagen kommen nur das Design und keine Storys; Wetter und Feste lassen sie ebenfalls ruhen
+        antwort[:storys_ruhen] = !!((antwort[:an] && (wetter || fest)) || antwort[:look])
         if antwort[:storys] && !antwort[:storys_ruhen]
             heute = Date.today
             mitternacht = Time.local(heute.year, heute.month, heute.day)
@@ -505,7 +507,9 @@ class Main < Sinatra::Base
         if test
             antwort[:an] = true
             antwort[:wetter], antwort[:fest], antwort[:story] = MonitorEffekte.test_soll(test[:effekt])
-            antwort[:look] = MonitorEffekte::LOOKS.include?(test[:effekt]) ? test[:effekt] : nil     # ein Design lässt sich im Schulhaus ebenfalls einmal zeigen
+            # ein Design lässt sich im Schulhaus ebenfalls einmal zeigen; bei einem Effekt-Test bleibt das Design des Tages
+            antwort[:look] = nil if antwort[:wetter]          # ein Wetter-Test geht vor dem Design des Tages
+            antwort[:look] = test[:effekt] if MonitorEffekte::LOOKS.include?(test[:effekt])
             antwort[:ruht] = nil
             antwort[:test] = {:effekt => test[:effekt], :rest_ms => ((test[:bis] - Time.now) * 1000).to_i, :bis => (test[:bis].to_f * 1000).to_i}
         end

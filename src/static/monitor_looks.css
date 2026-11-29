@@ -207,7 +207,8 @@ body.look-bahnhof .klasse > .fx-bh-band > span {
     will-change: transform;          /* läuft auf der Grafikkarte, auch auf älteren Rechnern flüssig */
 }
 body.look-bahnhof.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-/* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.) */
+/* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.); hat die Kachel Zeilen, nie zeigen */
+body.look-bahnhof .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
 body.look-bahnhof .klasse > .fx-bh-ruhe {
     position: absolute; top: .3vw; left: 3.4vw; right: .6vw; bottom: .3vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;

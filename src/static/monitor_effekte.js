@@ -548,9 +548,22 @@
             sp.style.setProperty('--fx-bh-v', `-${(bhHash(text) % 80) / 10}s`);
         });
     }
+    // Kommt der Plan (oder eine Änderung) an, sofort anpassen – nicht erst beim nächsten 5-Sekunden-Blick
+    // (Jonas, 29.11.: sonst steht nach dem Laden ein paar Sekunden der Werbetext über den Zeilen)
+    let bhBeobachter = null, bhUhr = null;
+    function bhBeobachten() {
+        if (bhBeobachter || !window.MutationObserver) return;
+        bhBeobachter = new MutationObserver((liste) => {
+            if (!liste.some((m) => !(m.target.closest && m.target.closest('.fx-bh-band, .fx-bh-ruhe')))) return;
+            clearTimeout(bhUhr);
+            bhUhr = setTimeout(bhBaender, 30);
+        });
+        bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
+    }
     function bahnhofStarten() {
         document.body.classList.toggle('fx-reduziert', reduziert);
         bhBaender();
+        bhBeobachten();
         // eigene Leinwand nur für den Streifen unter den Kacheln (die Effekt-Ebenen enden an der Laufschrift);
         // klein und nur dort gezeichnet, das schont auch ältere Monitor-Rechner
         if (!reduziert && buehne) {
@@ -574,8 +587,9 @@
             re: {name: 'RE 6', teile: ['lok', 'dd', 'dd', 'dd', 'steuer'], wl: 104, lok: 74, h: 31, farbe: '#c8202f', streifen: '#e8e8e8', fenster: '#2a2f36'},
             s: {name: 'S 7', teile: ['kopf', 'wagen', 'kopf'], wl: 88, h: 26, farbe: '#b3262e', streifen: '#e2b33c', fenster: '#2a2f36'},
         };
-        const PLAN = [['s', 1], ['re', 1], ['schnell', 1], ['s', 1], ['schnell', 0], ['re', 1]];
-        const EIN = 6, HALT = 14, AUS = 6, PAUSE = 2, DURCH = 5;
+        // nur Züge, die halten (Jonas: keine Durchfahrten), dazwischen ein leeres Gleis – dann ruht der Streifen fast ganz
+        const PLAN = [['s', 1], ['re', 1], ['schnell', 1]];
+        const EIN = 6, HALT = 14, AUS = 6, PAUSE = 15, DURCH = 5;
         const KLEID = ['#e4572e', '#2e86ab', '#f2a541', '#5fad56', '#9c6ade', '#ef476f', '#118ab2', '#7a5c3e'];
         let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', ziffern = null, naechstesBild = 0;
         // Wagen eines Zuges mit Lage (ab Zuganfang)
@@ -696,6 +710,52 @@
                 });
             }
         }
+        // Bahnsteig-Einrichtung vorn (Jonas, 29.11.): die Züge fahren dahinter. Ein festes Muster, das sich über
+        // die Breite wiederholt; rechts bleibt Platz für die Uhr. Alles einfache Flächen (schont ältere Rechner).
+        const MOEBEL = ['automat', 'bank', 'eimer', 'laterne', 'vitrine', 'bank', 'getraenke', 'laterne', 'bank', 'eimer'];
+        function moebel() {
+            const fuss = BAHNSTEIG + 5;
+            let i = 0;
+            for (let mx = 30; mx < BW - 70; mx += 64, i++) {
+                const art = MOEBEL[i % MOEBEL.length];
+                if (art === 'automat') {
+                    // Fahrkartenautomat: Gehäuse, Bildschirm, Tasten, Ausgabefach
+                    x.fillStyle = '#3d4650'; x.fillRect(mx, fuss - 19, 10, 19);
+                    x.fillStyle = '#c8202f'; x.fillRect(mx, fuss - 19, 10, 3);
+                    x.fillStyle = '#9fd3f0'; x.fillRect(mx + 2, fuss - 15, 6, 5);
+                    x.fillStyle = '#cfd5db'; x.fillRect(mx + 2, fuss - 9, 6, 2);
+                    x.fillStyle = '#11161b'; x.fillRect(mx + 3, fuss - 5, 4, 1.5);
+                } else if (art === 'bank') {
+                    // Sitzbank mit Lehne
+                    x.fillStyle = '#5a636c'; x.fillRect(mx + 1, fuss - 6, 1.5, 6); x.fillRect(mx + 15.5, fuss - 6, 1.5, 6);
+                    x.fillStyle = '#8a5a2b'; x.fillRect(mx, fuss - 7, 18, 2); x.fillRect(mx, fuss - 12, 18, 2);
+                    x.fillStyle = '#5a636c'; x.fillRect(mx + 1, fuss - 12, 1.2, 5); x.fillRect(mx + 15.8, fuss - 12, 1.2, 5);
+                } else if (art === 'eimer') {
+                    // Mülleimer (getrennt: zwei Klappen)
+                    x.fillStyle = '#6b7580'; x.fillRect(mx, fuss - 9, 7, 9);
+                    x.fillStyle = '#f2b705'; x.fillRect(mx + 0.5, fuss - 8, 3, 2); x.fillStyle = '#2e86ab'; x.fillRect(mx + 3.5, fuss - 8, 3, 2);
+                } else if (art === 'laterne') {
+                    // Mast mit Lampe und Gleisschild
+                    x.fillStyle = '#4a525a'; x.fillRect(mx + 3, 3, 1.6, fuss - 3);
+                    x.fillStyle = '#4a525a'; x.fillRect(mx - 1, 3, 9, 2);
+                    x.fillStyle = '#fff4c2'; x.fillRect(mx, 5, 7, 1.2);
+                    x.fillStyle = '#f4f6fa'; x.fillRect(mx - 2, 9, 12, 8);
+                    x.fillStyle = '#0d2a5c'; x.font = "700 7px 'Barlow Semi Condensed', sans-serif"; x.fillText('1', mx + 2, 15.6);
+                } else if (art === 'vitrine') {
+                    // Fahrplanaushang auf zwei Stützen
+                    x.fillStyle = '#4a525a'; x.fillRect(mx + 1, fuss - 8, 1.2, 8); x.fillRect(mx + 11.8, fuss - 8, 1.2, 8);
+                    x.fillStyle = '#e9ecef'; x.fillRect(mx, fuss - 19, 14, 11);
+                    x.fillStyle = '#f2b705'; x.fillRect(mx + 1, fuss - 18, 12, 2.5);
+                    x.fillStyle = '#9aa3ad'; for (let z = 0; z < 3; z++) x.fillRect(mx + 1.5, fuss - 14.5 + z * 2, 11 - z * 2, 0.8);
+                } else if (art === 'getraenke') {
+                    // Getränke- und Snackautomat mit beleuchteter Front
+                    x.fillStyle = '#2e86ab'; x.fillRect(mx, fuss - 20, 11, 20);
+                    x.fillStyle = '#d8eef8'; x.fillRect(mx + 1.5, fuss - 18, 6, 13);
+                    x.fillStyle = '#e4572e'; for (let z = 0; z < 4; z++) x.fillRect(mx + 2.2, fuss - 17 + z * 3, 4.5, 1.2);
+                    x.fillStyle = '#11161b'; x.fillRect(mx + 8.5, fuss - 15, 1.5, 3); x.fillRect(mx + 1.5, fuss - 3.5, 6, 2);
+                }
+            }
+        }
         function uhr(cx, cy, r) {
             const d = new Date(), sek = d.getSeconds() + d.getMilliseconds() / 1000;
             x.fillStyle = "#3a4048"; x.fillRect(cx - 1.5, Math.max(0, cy - r - 8), 3, 8);
@@ -719,6 +779,8 @@
         return {
             ohneEbenen: true,                 // zeichnet nur auf die eigene Leinwand
             stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
                 document.body.classList.remove('fx-reduziert');
             },
@@ -726,9 +788,9 @@
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x) return;
-                // nur 15 Bilder pro Sekunde: die Züge fahren langsam, das schont ältere Monitor-Rechner
+                // nur 15 Bilder pro Sekunde, bei leerem Gleis nur 2 (für die Uhr): schont ältere Monitor-Rechner
                 if (t < naechstesBild) return;
-                naechstesBild = t + 1 / 15;
+                naechstesBild = t + (t0 !== null && !zustand(t - t0) && BW ? 1 / 2 : 1 / 15);
                 // der Streifen unter den Kacheln bis zum sichtbaren Rand
                 let oben = 0;
                 for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
@@ -752,6 +814,7 @@
                 x.fillStyle = '#bdb8ad'; x.fillRect(0, BAHNSTEIG, BW, 64 - BAHNSTEIG);
                 x.fillStyle = '#fafafa'; x.fillRect(0, BAHNSTEIG, BW, 2);
                 x.fillStyle = '#e6e1d4'; for (let i = 0; i < BW; i += 8) x.fillRect(i, BAHNSTEIG + 3, 6, 4);
+                moebel();
                 if (z) leute(z);
                 uhr(BW - 24, 17, 15.5);          // über der Laufschrift (Jonas: sonst verdeckt)
             },

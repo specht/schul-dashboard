@@ -351,6 +351,9 @@ test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel
     return k.map((el) => el.querySelector('h3')!.textContent!.trim());
   });
   const band = (name: string) => page.locator('.main .klasse', { has: page.locator('h3', { hasText: name }) }).locator('.fx-bh-band');
+  // kommt der Plan an, verschwindet der Werbetext sofort (nicht erst nach Sekunden über den Zeilen)
+  const kachel0 = page.locator('.main .klasse', { has: page.locator('h3', { hasText: namen[0] }) });
+  await expect(kachel0.locator('.fx-bh-ruhe')).toHaveCount(0, { timeout: 1500 });
   await expect(band(namen[0])).toHaveAttribute('data-text', /^Fällt aus: Ge in der 5\. Stunde\. Grund: [^.]+\.$/, { timeout: 10000 });
   await expect(band(namen[1])).toHaveAttribute('data-text',
     'Ersatzverkehr in der 2. Stunde: Ma mit Ha statt Cl. Hinweis: Aufgaben im Lernraum.   +++   Gleiswechsel! Bio in der 3. Stunde heute in Raum 118 statt 301.');

@@ -283,6 +283,11 @@ h5.sph-area-off {
     justify-content: flex-end;
     margin-top: 1.5em;
 }
+.sph-save-row .sph-discard {
+    margin-right: auto;
+    padding-left: 0;
+    color: #c0392b;
+}
 .sph-room-bar {
     padding: 0.6em 0.9em;
     margin-bottom: 1em;
@@ -672,7 +677,6 @@ body.dark .sph-group {
         </div>
         <div class="sph-actions">
             <button class="btn btn-outline-primary" id="sph_bu_generate"><i class="fa fa-random"></i>&nbsp;&nbsp;Plan würfeln</button>
-            <button class="btn btn-outline-secondary" id="sph_bu_undo"><i class="fa fa-undo"></i>&nbsp;&nbsp;Rückgängig</button>
         </div>
         <div id="sph_selection_bar" class="sph-selection" style="display: none;">
             <span id="sph_selection_text"></span>
@@ -689,8 +693,12 @@ body.dark .sph-group {
         <div id="sph_unresolved_summary"></div>
     </div>
 
+    <!-- Unter dem Plan: Rückgängig nimmt den letzten Zug zurück (ein Kind
+         ist schnell aus Versehen verschoben), Verwerfen wirft den ganzen
+         offenen Plan weg und sagt das deshalb auch. -->
     <div class="sph-actions sph-save-row" id="sph_save_row" style="display: none;">
-        <button class="btn btn-outline-danger" id="sph_bu_discard_cycle">Verwerfen</button>
+        <button class="btn btn-link sph-discard" id="sph_bu_discard_cycle">Neuen Plan verwerfen</button>
+        <button class="btn btn-outline-secondary" id="sph_bu_undo"><i class="fa fa-undo"></i>&nbsp;&nbsp;Rückgängig</button>
         <button class="btn btn-success" id="sph_bu_save"><i class="fa fa-check"></i>&nbsp;&nbsp;Speichern</button>
     </div>
 
@@ -903,9 +911,29 @@ function area_for_rule(area) {
     return [[0, w - 1], [0, h - 1]];
 }
 
+// Auswahl der SuS für Paare und Bereiche: Sie beginnt leer („Name wählen …“),
+// sonst stünde in beiden Feldern eines Paars schon derselbe erste Name.
+function sus_options() {
+    return '<option value="" disabled selected>Name wählen …</option>' +
+        sus.map(s => `<option value="${esc(s.email)}">${esc(s.display_name)}</option>`).join('');
+}
+
+// Liest zwei verschiedene Personen aus den Paar-Feldern; sonst Hinweis und null.
+function chosen_pair(id_a, id_b) {
+    let a = $(id_a).val(), b = $(id_b).val();
+    if (!a || !b) { dashboardAlert('Bitte wählen Sie zuerst beide Personen aus.'); return null; }
+    if (a === b) { dashboardAlert('Bitte wählen Sie zwei unterschiedliche Personen.'); return null; }
+    return [a, b];
+}
+
+function chosen_person(id) {
+    let email = $(id).val();
+    if (!email) dashboardAlert('Bitte wählen Sie zuerst eine Person aus.');
+    return email || null;
+}
+
 function refresh_dropdowns() {
-    let opts = sus.map(s => `<option value="${esc(s.email)}">${esc(s.display_name)}</option>`).join('');
-    $('#sph_pair_a, #sph_pair_b, #sph_rule_sus').html(opts);
+    $('#sph_pair_a, #sph_pair_b, #sph_rule_sus').html(sus_options());
 }
 
 function render_pairs() {
@@ -1065,7 +1093,7 @@ function shuffler_area_label(r) {
 }
 
 function render_shuffler_rules() {
-    let opts = sus.map(s => `<option value="${esc(s.email)}">${esc(s.display_name)}</option>`).join('');
+    let opts = sus_options();
     for (let id of ['#sph_sh_rule_sus', '#sph_sh_pair_a', '#sph_sh_pair_b']) {
         let keep = $(id).val();
         $(id).html(opts);
@@ -1675,6 +1703,8 @@ function render_room_bar() {
 // Kopf der Arbeitsansicht: woher der Plan kommt und was als Nächstes zu tun ist.
 function render_work_header(oc) {
     let steps = $('#sph_steps').empty();
+    $('#sph_bu_discard_cycle').text(is_reopened_edit ? 'Änderungen verwerfen'
+        : (open_mode === 'wishes' ? 'Wunschrunde verwerfen' : 'Neuen Plan verwerfen'));
     $('#sph_close_wishes_row').toggle(open_mode === 'wishes' && oc.wishes_open);
     if (open_mode === 'wishes') {
         let labels = ['Wünsche sammeln', 'Plan bauen', 'Speichern'];
@@ -2614,15 +2644,17 @@ document.addEventListener('DOMContentLoaded', function () {
         load_shuffler_rules(function () { $('#sph_shuffler_box').show(); });
     });
     $('#sph_sh_bu_add_rule').click(function () {
-        let email = $('#sph_sh_rule_sus').val();
+        let email = chosen_person('#sph_sh_rule_sus');
+        if (!email) return;
         let [xr, yr] = area_for_rule($('#sph_sh_rule_area').val());
         let rules = shuffler_rules.rules.filter(r => r.email !== email).concat([{email: email, x: xr, y: yr}]);
         save_shuffler_rules(rules, shuffler_rules.bff);
     });
     $('#sph_sh_bu_add_pair').click(function () {
-        let a = $('#sph_sh_pair_a').val(), b = $('#sph_sh_pair_b').val();
+        let pair = chosen_pair('#sph_sh_pair_a', '#sph_sh_pair_b');
+        if (!pair) return;
+        let [a, b] = pair;
         let freq = parseInt($('#sph_sh_pair_freq').val(), 10);
-        if (a === b) { dashboardAlert('Bitte wählen Sie zwei unterschiedliche Personen.'); return; }
         let taken = [a, b].find(e => shuffler_rules.bff.some(p => p.a === e || p.b === e));
         if (taken) {
             dashboardAlert(`${display_name(taken)} ist beim Shuffler schon in einem Paar. Der Shuffler kennt je Person nur einen Partner; entfernen Sie das andere Paar zuerst.`);
@@ -2705,8 +2737,9 @@ document.addEventListener('DOMContentLoaded', function () {
         save_groups(seating_groups.concat([[]]));
     });
     $('#sph_bu_add_forced').click(function () {
-        let a = $('#sph_pair_a').val(), b = $('#sph_pair_b').val();
-        if (a === b) { dashboardAlert('Bitte wählen Sie zwei unterschiedliche Personen.'); return; }
+        let pair = chosen_pair('#sph_pair_a', '#sph_pair_b');
+        if (!pair) return;
+        let [a, b] = pair;
         if (pair_exists(forbidden_pairs, a, b)) {
             dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „dürfen nicht zusammensitzen“ gesetzt. Bitte entfernen Sie das zuerst.`);
             return;
@@ -2719,8 +2752,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
     $('#sph_bu_add_forbidden').click(function () {
-        let a = $('#sph_pair_a').val(), b = $('#sph_pair_b').val();
-        if (a === b) { dashboardAlert('Bitte wählen Sie zwei unterschiedliche Personen.'); return; }
+        let pair = chosen_pair('#sph_pair_a', '#sph_pair_b');
+        if (!pair) return;
+        let [a, b] = pair;
         if (pair_exists(forced_pairs, a, b)) {
             dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „müssen zusammensitzen“ gesetzt. Bitte entfernen Sie das zuerst.`);
             return;
@@ -2737,7 +2771,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
     $('#sph_bu_add_rule').click(function () {
-        let email = $('#sph_rule_sus').val();
+        let email = chosen_person('#sph_rule_sus');
+        if (!email) return;
         let area = $('#sph_rule_area').val();
         let done = function (data) {
             if (data.success === false) { dashboardAlert(data.error || 'Konnte nicht gespeichert werden.'); return; }

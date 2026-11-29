@@ -559,9 +559,16 @@
             schneemann: () => [KREIS(0.5, 0.76, 0.2, 22), KREIS(0.5, 0.44, 0.14, 18), KREIS(0.5, 0.2, 0.1, 16), [[0.4, 0.11], [0.6, 0.11]], [[0.43, 0.11], [0.43, 0.0], [0.57, 0.0], [0.57, 0.11]], [[0.5, 0.21], [0.58, 0.23]], [[0.36, 0.44], [0.16, 0.34]], [[0.64, 0.44], [0.84, 0.34]]],
         };
         // Rechenaufgaben sind immer falsch, aber verschieden dumm (Jonas, 29.11.): knapp daneben, weit daneben, völlig sinnlos
-        const TEXTE = ['2 + 2 = 5', '9 · 9 = 80', '12 : 4 = 4', '15 − 6 = 8', '6 · 7 = 43', '25 + 25 = 51',
-            '7 · 8 = 87', '1 + 1 = 11', '10 : 2 = 20', '3² = 6', 'π ≈ 4', '100 % = 1000', '½ + ½ = ¼', '0 · 7 = 7', '√16 = 8', '9 + 10 = 21',
-            '1 + 1 = Fenster', '3 + 4 = blau', '7 · 6 = Mittwoch', 'x = ja', '2 + 2 = Fisch', '1 + 2 + 3 = viel', '10 : 0 = 10', '5 − 7 = geht nicht', 'a² + b² = Pizza'];
+        // eindeutig falsch, nie aus Versehen richtig (Jonas: „100 % = 1000“ kann auch stimmen – kreativer)
+        const TEXTE = [
+            // knapp daneben
+            '2 + 2 = 5', '9 · 9 = 80', '15 − 6 = 8', '6 · 7 = 43', '25 + 25 = 51', '20 : 4 = 6',
+            // weit daneben
+            '5 · 5 = 67', '7 · 8 = 87', '3 + 3 = 33', '8 − 8 = 88', '2 · 3 = 23', '4² = 42', '9 : 3 = 93', '12 + 12 = 1212',
+            '1000 : 10 = 1', '0 + 0 = 8', '11 · 11 = 2', '13 − 3 = 13', '½ + ½ = ¼', '√16 = 8', '9 + 10 = 21',
+            // völlig sinnlos
+            '1 + 1 = Fenster', '3 + 4 = blau', '7 · 6 = Mittwoch', '2 + 2 = Fisch', '1 + 2 + 3 = viel',
+            '5 − 7 = geht nicht', 'a² + b² = Pizza', '8 : 2 = Kuchen', '10 − 1 = Hausaufgabe', '3 · 3 = Nein'];
         let textBeutel = [];
         function naechsterText() {
             // ein gemischter Beutel: jede Rechnung kommt erst wieder, wenn alle anderen dran waren, nie zwei gleiche gleichzeitig

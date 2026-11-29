@@ -55,17 +55,18 @@ body.look-klotzchen .klasse > h3 {
 body.look-klotzchen .klasse > h3::after {
     content: ""; position: absolute; left: 50%; top: -.05vw; width: .5vw; height: .5vw; margin-left: -.25vw; background: #7d8790;
 }
-/* Laufschrift als Holzbalken */
+/* Laufschrift: durchsichtig wie im normalen Monitor (Jonas, 29.11.) – ein deckender Balken verdeckt am Schulmonitor mit
+   27 Klassen die unterste Kachelreihe; nur ein schmaler Holzbalken aus Pixelquadraten an der Oberkante */
 body.look-klotzchen .ticker,
 body.look-klotzchen .ticker.ticker-photo-bg {
-    background: repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 .3vw, transparent .3vw 1.5vw), #8a5a2b !important;
-    border: .3vw solid #3b2713;
-    box-shadow: inset .3vw .3vw 0 rgba(255,255,255,.25), inset -.3vw -.3vw 0 rgba(0,0,0,.3);
+    border-top: .35vw solid #8a5a2b;
+    border-image: repeating-linear-gradient(90deg, #8a5a2b 0 1.1vw, #74481f 1.1vw 2.2vw) 1;
+    border-image-width: .35vw 0 0 0;
 }
 body.look-klotzchen .ticker .ticker-message,
 body.look-klotzchen .ticker-photo-bg .ticker-message {
     color: #fff4d6;
-    text-shadow: none;
+    text-shadow: .13vw 0 0 #2b1a0a, -.13vw 0 0 #2b1a0a, 0 .13vw 0 #2b1a0a, 0 -.13vw 0 #2b1a0a;
 }
 
 /* Hintergrund-Schmuck (wird von monitor_effekte.js als eigene Ebene hinter die Kacheln gesetzt) */

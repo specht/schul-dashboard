@@ -586,7 +586,7 @@
                 let t = '';
                 for (let c = 0; c < z.length; c++) {
                     const ch = z[c];
-                    if (n > c * 2 + 4 || !/[A-Za-z0-9ÄÖÜäöü]/.test(ch)) { t += ch; continue; }
+                    if (n > c * 3 + 7 || !/[A-Za-z0-9ÄÖÜäöü]/.test(ch)) { t += ch; continue; }
                     fertig = false;
                     const vorrat = /[0-9]/.test(ch) ? FH_ZIFFERN : FH_BUCHSTABEN;
                     const zufall = vorrat[Math.floor(Math.random() * vorrat.length)];
@@ -599,7 +599,7 @@
                 teile.forEach((el, j) => { el.textContent = ziele[j]; delete el.dataset.fhZiel; el.classList.remove('fx-fh-dreht'); });
                 k._fhDreht--;
             }
-        }, 70);
+        }, 120);                                         // langsam genug, dass man das Blättern sieht (Jonas)
     }
     // Flughafen: geänderte Zeilen blättern durch wie ein Fallblatt (nur dann, sonst steht alles still)
     function fhKlappen(k) {
@@ -614,7 +614,7 @@
     }
     // Flughafen: kein Scrollen, sondern seitenweise (so viele Zeilen, wie passen), alle 4 s umklappen (Jonas, 29.11.: „ausgefallen,
     // vielleicht rudern wir zurück“ – zum Abschalten FH_BLAETTERN = false setzen)
-    const FH_BLAETTERN = true, FH_TAKT = 4;
+    const FH_BLAETTERN = true, FH_TAKT = 7;
     function fhBlaettern(k, weiter) {
         const zeilen = Array.from(k.querySelectorAll('.content table tr'));
         const inhalt = k.querySelector('.content');

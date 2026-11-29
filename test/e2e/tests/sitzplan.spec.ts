@@ -156,10 +156,11 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
     await expect(page.locator('#spa_seats')).toContainText(name);
   }
   // printing is a button of its own on the seating plan page, not here; the
-  // only buttons are the choice between whole names and first names
+  // only buttons are the choices of names and of the board's side
   await expect(page.locator('.spa-container').getByRole('button', { name: /Drucken/ })).toHaveCount(0);
-  await expect(page.locator('.spa-container button')).toHaveCount(2);
+  await expect(page.locator('.spa-container button')).toHaveCount(4);
   await expect(page.locator('#spa_name_choice button')).toHaveCount(2);
+  await expect(page.locator('#spa_turn_choice button')).toHaveCount(2);
 });
 
 test('Sitzplan: Plätze mit Foto und vollem Namen, Ziehen, feste Plätze, Verteilung im Raum', async ({ page }) => {

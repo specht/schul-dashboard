@@ -244,6 +244,7 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
   expect((await page.request.post('/api/add_monitor_schultermin', { data: { datum: '2099-01-01', motiv: 'adventskonzert' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/delete_monitor_schultermin', { data: { id: 'x' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'sturm' } })).status()).not.toBe(200);
+  expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 3 } })).status()).not.toBe(200);
 });
 
 test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
@@ -281,5 +282,22 @@ test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({
     await page.request.post('/api/monitor_effekte_test', { data: { effekt: '' } });
     const t = (await (await page.request.get('/api/monitor_effekte')).json()).look_termine || [];
     for (const x of t) await page.request.post('/api/delete_monitor_look_termin', { data: { id: x.id } });
+  }
+});
+
+test('Monitor-Effekte: Storys außerhalb der Pausen einstellen', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/manage_monitor');
+  const feld = page.locator('.ti_fx_ausserhalb');
+  await expect(feld).toBeVisible();
+  try {
+    await feld.fill('5');
+    await page.locator('.bu_fx_ausserhalb_speichern').click();
+    await expect(page.locator('.fx-ausserhalb-status')).toHaveText('Gespeichert.');
+    const stand = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(stand.storys_ausserhalb).toBe(5);
+    expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 99 } })).status()).not.toBe(200);
+  } finally {
+    await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 0 } });
   }
 });

@@ -164,7 +164,7 @@
                     <input type='checkbox' class='custom-control-input ti_monitor_storys' id='ti_monitor_storys' disabled>
                     <label class='custom-control-label' for='ti_monitor_storys'><b>Storys auf den Monitoren im Schulhaus</b></label>
                 </div>
-                <p class='small mb-1'>Kleine Geschichten auf einer Kachel. Sie kommen nur in den Pausen (unten einstellbar), zufällig im
+                <p class='small mb-1'>Kleine Geschichten auf einer Kachel. Sie kommen in den Pausen und, wenn eingestellt, auch dazwischen (beides unten einstellbar), zufällig im
                 Zeitraum verteilt, jeden Tag neu gemischt (nie zweimal dieselbe hintereinander) und auf allen Flur-Monitoren gleichzeitig; am Wochenende keine. Solange ein
                 Wettereffekt oder ein besonderer Tag zu sehen ist, ruhen sie. Die Schrift bleibt dabei lesbar.
                 <span class='fx-storys-status' data-testid='monitor-storys-status'></span></p>
@@ -179,6 +179,16 @@
                     <button class='btn btn-sm btn-outline-secondary mr-1 bu_fx_pausen_standard'>Standardzeiten</button>
                     <button class='btn btn-sm btn-success mr-2 bu_fx_pausen_speichern'><i class='fa fa-check'></i>&nbsp;&nbsp;Speichern</button>
                     <span class='small fx-pausen-status' data-testid='monitor-story-pausen-status'></span>
+                    <div class='small mt-2'>Überschneiden sich Pausen, werden sie beim Speichern zu einer zusammengefasst.</div>
+                </div>
+                <div class='fx-storys-ausserhalb mb-2' data-testid='monitor-storys-ausserhalb'>
+                    <span class='small'><b>Storys außerhalb der Pausen</b> (zwischen 7:30 und 15:00 Uhr, zufällig verteilt):</span>
+                    <div class='form-inline mt-1'>
+                        <input type='number' min='0' max='40' class='form-control form-control-sm mr-2 ti_fx_ausserhalb' style='width: 5em;'>
+                        <span class='small mr-2'>pro Tag</span>
+                        <button class='btn btn-sm btn-success mr-2 bu_fx_ausserhalb_speichern'><i class='fa fa-check'></i>&nbsp;&nbsp;Speichern</button>
+                        <span class='small fx-ausserhalb-status'></span>
+                    </div>
                 </div>
                 <div class='fx-story-auswahl mb-2' data-testid='monitor-story-auswahl'>
                     <span class='small'><b>Welche Storys kommen</b> (ohne Häkchen kommt eine Story nicht mehr in den Tagesplan; die Vorschau geht trotzdem):</span>
@@ -381,6 +391,7 @@
             if (d.storys_ruhen) plan_text = 'Gerade keine Storys: Es läuft ein Wettereffekt oder ein besonderer Tag.';
             $('.fx-storys-plan').text(d.storys === false ? '' : plan_text);
             if (!fx_pausen_geladen && d.story_pausen) { fx_pausen_zeigen(d.story_pausen); fx_pausen_geladen = true; }
+            if (typeof d.storys_ausserhalb === 'number' && !$('.ti_fx_ausserhalb').is(':focus')) $('.ti_fx_ausserhalb').val(d.storys_ausserhalb);
             if (d.storys_aus) fx_story_schalter_zeigen(d.storys_aus);
             if (d.looks) fx_look_zeigen(d);
             effekte_warnungen_zeigen(d);
@@ -512,6 +523,13 @@
             if (fehler) { $('.fx-pausen-status').text('Bitte bei jeder Pause Beginn vor Ende und eine Anzahl von 1 bis 9 eintragen.'); return; }
             api_call('/api/set_monitor_story_pausen', {pausen: JSON.stringify(liste)}, function(data) {
                 if (data.success) { fx_pausen_zeigen(data.story_pausen); $('.fx-pausen-status').text('Gespeichert.'); effekte_stand_laden(); }
+            });
+        });
+        $('.bu_fx_ausserhalb_speichern').on('click', function() {
+            const n = parseInt($('.ti_fx_ausserhalb').val(), 10);
+            if (!(n >= 0 && n <= 40)) { $('.fx-ausserhalb-status').text('Bitte eine Zahl von 0 bis 40.'); return; }
+            api_call('/api/set_monitor_storys_ausserhalb', {anzahl: n}, function(data) {
+                if (data.success) { $('.ti_fx_ausserhalb').val(data.storys_ausserhalb); $('.fx-ausserhalb-status').text('Gespeichert.'); effekte_stand_laden(); }
             });
         });
         $('.bu_fx_pausen_standard').on('click', function() {

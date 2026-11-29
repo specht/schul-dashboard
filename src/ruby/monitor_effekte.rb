@@ -54,7 +54,17 @@ module MonitorEffekte
             return nil unless von && bis && von < bis && anzahl.is_a?(Integer) && anzahl >= 1 && anzahl <= 9
             [format('%02d:%02d', von / 60, von % 60), format('%02d:%02d', bis / 60, bis % 60), anzahl]
         end
-        pausen.sort_by { |p| p[0] }
+        # überlappende oder aneinanderstoßende Pausen werden zu einer zusammengefasst (die Anzahl addiert sich, höchstens 9)
+        zusammen = []
+        pausen.sort_by { |p| p[0] }.each do |p|
+            if zusammen.any? && p[0] <= zusammen.last[1]
+                zusammen.last[1] = [zusammen.last[1], p[1]].max
+                zusammen.last[2] = [zusammen.last[2] + p[2], 9].min
+            else
+                zusammen << p.dup
+            end
+        end
+        zusammen
     end
 
     # Einzeln ausgeschaltete Storys aus „Monitore verwalten“ prüfen (Wunsch Jonas, 18.11.):
@@ -65,7 +75,12 @@ module MonitorEffekte
     end
 
     # Tagesplan: [{:sekunde (seit Mitternacht), :story}], gleich für dasselbe Datum
-    def self.story_plan(datum, storys = STORYS, pausen = STORY_PAUSEN)
+    # Storys außerhalb der Pausen (Jonas, 29.11.): so viele am Tag zwischen 7:30 und 15:00, zufällig verteilt, nie in einer Pause
+    # und so, dass sich keine zwei überschneiden; einstellbar auf „Monitore verwalten“ (0 = keine)
+    AUSSERHALB_VON = '07:30'
+    AUSSERHALB_BIS = '15:00'
+    AUSSERHALB_MAX = 40
+    def self.story_plan(datum, storys = STORYS, pausen = STORY_PAUSEN, ausserhalb = 0)
         return [] if datum.saturday? || datum.sunday? || storys.empty?
         rng = Random.new(datum.strftime('%Y%m%d').to_i * 7919 + 17)
         sek = lambda { |z| z.split(':').map(&:to_i).inject { |h, m| h * 60 + m } * 60 }
@@ -119,6 +134,37 @@ module MonitorEffekte
                 plan << {:sekunde => (a + versatz[i] + schon).floor, :story => x}
                 schon += story_dauer(x) + STORY_LUECKE
             end
+        end
+        # außerhalb der Pausen: freie Zeitstücke zwischen den Pausen, darin zufällige Startzeiten mit genug Abstand
+        if ausserhalb.to_i > 0
+            belegt = pausen.map { |von, bis, _| [sek.call(von), sek.call(bis)] }
+            plan.each { |e| belegt << [e[:sekunde], e[:sekunde] + story_dauer(e[:story]) + STORY_LUECKE] }
+            a0, a1 = sek.call(AUSSERHALB_VON), sek.call(AUSSERHALB_BIS)
+            n = ausserhalb.to_i
+            # zuerst Storys, die heute noch nicht dran waren (Beutel), nie zweimal hintereinander
+            beutel = (storys - plan.map { |e| e[:story] }).shuffle(random: rng)
+            letzte = nil
+            # gleichmäßig verteilt: das Zeitfenster in n gleiche Abschnitte, in jedem eine zufällige Startzeit
+            n.times do |i|
+                beutel = storys.shuffle(random: rng) if beutel.empty?
+                story = beutel.find { |x| x != letzte } || beutel.first
+                dauer = story_dauer(story) + STORY_LUECKE
+                b0 = a0 + (a1 - a0) * i / n
+                b1 = [a0 + (a1 - a0) * (i + 1) / n, a1 - dauer].min
+                40.times do |versuch|
+                    # nach vielen Fehlversuchen (Abschnitt voller Pausen) auch im ganzen Fenster suchen
+                    von, bis = versuch < 25 ? [b0, b1] : [a0, a1 - dauer]
+                    next if bis <= von
+                    s0 = von + (rng.rand * (bis - von)).floor
+                    next if belegt.any? { |x, y| s0 < y + 30 && s0 + dauer + 30 > x }
+                    plan << {:sekunde => s0, :story => story}
+                    belegt << [s0, s0 + dauer]
+                    beutel.delete_at(beutel.index(story))
+                    letzte = story
+                    break
+                end
+            end
+            plan.sort_by! { |e| e[:sekunde] }
         end
         plan
     end

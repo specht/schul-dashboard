@@ -346,6 +346,16 @@ class Main < Sinatra::Base
         MonitorEffekte.pausen_pruefen(liste) || MonitorEffekte::STORY_PAUSEN
     end
 
+    # Wie viele Storys außerhalb der Pausen (Monitore verwalten); ohne Eintrag keine
+    def monitor_storys_ausserhalb
+        rows = neo4j_query(<<~END_OF_QUERY)
+            MATCH (m:MonitorEinstellung {key: 'storys_ausserhalb'})
+            RETURN m.value AS wert;
+        END_OF_QUERY
+        n = rows.first && rows.first['wert'].to_i
+        [[n || 0, 0].max, MonitorEffekte::AUSSERHALB_MAX].min
+    end
+
     # Einzeln ausgeschaltete Storys (Monitore verwalten); ohne Eintrag sind alle an
     def monitor_storys_aus
         rows = neo4j_query(<<~END_OF_QUERY)
@@ -498,7 +508,7 @@ class Main < Sinatra::Base
             heute = Date.today
             mitternacht = Time.local(heute.year, heute.month, heute.day)
             # einzeln ausgeschaltete Storys kommen nicht in den Tagesplan
-            antwort[:storyplan] = MonitorEffekte.story_plan(heute, MonitorEffekte::STORYS - storys_aus, pausen).map { |e| {:ms => ((mitternacht + e[:sekunde]).to_f * 1000).to_i, :story => e[:story]} }
+            antwort[:storyplan] = MonitorEffekte.story_plan(heute, MonitorEffekte::STORYS - storys_aus, pausen, monitor_storys_ausserhalb).map { |e| {:ms => ((mitternacht + e[:sekunde]).to_f * 1000).to_i, :story => e[:story]} }
         else
             antwort[:storyplan] = []
         end
@@ -519,6 +529,7 @@ class Main < Sinatra::Base
             antwort[:schultermine] = termine.select { |t| (t[:bis].to_s.empty? ? t[:datum] : t[:bis]) >= Date.today.to_s }
             antwort[:schultermin_motive] = MonitorEffekte::SCHULTERMIN_MOTIVE
             antwort[:story_pausen] = pausen
+            antwort[:storys_ausserhalb] = monitor_storys_ausserhalb
             antwort[:looks] = MonitorEffekte::LOOKS
             antwort[:look_termine] = monitor_look_termine.select { |t| (t[:bis].to_s.empty? ? t[:datum] : t[:bis]) >= Date.today.to_s }
             antwort[:storys_aus] = storys_aus
@@ -601,6 +612,23 @@ class Main < Sinatra::Base
             info[:ws].send({:command => 'monitor_effekte_neu'}.to_json)
         end
         respond(:story_pausen => monitor_story_pausen)
+    end
+
+    post '/api/set_monitor_storys_ausserhalb' do
+        require_user_who_can_manage_monitors!
+        data = parse_request_data(:required_keys => [:anzahl], :types => {:anzahl => Integer})
+        anzahl = data[:anzahl]
+        assert(anzahl >= 0 && anzahl <= MonitorEffekte::AUSSERHALB_MAX, 'ungueltige_anzahl')
+        neo4j_query_expect_one(<<~END_OF_QUERY, {:wert => anzahl})
+            MERGE (m:MonitorEinstellung {key: 'storys_ausserhalb'})
+            SET m.value = $wert
+            RETURN m.value AS wert;
+        END_OF_QUERY
+        # die Monitore holen sich den neuen Tagesplan
+        (@@ws_clients[:monitor] || {}).each_pair do |client_id, info|
+            info[:ws].send({:command => 'monitor_effekte_neu'}.to_json)
+        end
+        respond(:storys_ausserhalb => monitor_storys_ausserhalb)
     end
 
     # Vorschau auf „Monitore verwalten“: Fenster im Folgen-Modus (/monitor…?effekt=folgen)

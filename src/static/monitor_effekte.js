@@ -15862,7 +15862,8 @@
         storyUhrAus();
         if (storyArt !== 'plan' || story) return;
         const jetzt = Date.now() + storyVersatz;
-        const e = storyPlan.find((x) => !storyGespielt.has(x.ms) && x.ms > jetzt - 20000);
+        // eine Story, die wegen einer noch laufenden nicht starten konnte, wird bis 90 s später nachgeholt
+        const e = storyPlan.find((x) => !storyGespielt.has(x.ms) && x.ms > jetzt - 90000);
         if (!e) return;
         storyUhr = setTimeout(() => {
             storyUhr = null;

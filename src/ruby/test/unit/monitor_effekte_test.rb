@@ -206,6 +206,25 @@ class MonitorEffekteTest < Minitest::Test
         assert MonitorEffekte.test_dauer('nikolaus') <= 60
     end
 
+    def test_story_plan_outside_breaks
+        montag = Date.new(2026, 11, 16)
+        sek = lambda { |z| h, m = z.split(':').map(&:to_i); (h * 60 + m) * 60 }
+        pausen = MonitorEffekte::STORY_PAUSEN
+        plan = MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 10)
+        assert_equal 27, plan.size, '17 in den Pausen + 10 außerhalb'
+        assert_equal plan, MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 10), 'gleicher Plan für dasselbe Datum'
+        plan.each { |e| assert e[:sekunde] >= sek.call('07:30') && e[:sekunde] <= sek.call('15:00') }
+        # keine zwei überschneiden sich
+        plan.each_cons(2) { |x, y| assert y[:sekunde] - x[:sekunde] >= MonitorEffekte.story_dauer(x[:story]), "#{x} / #{y}" }
+        assert_equal 17, MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 0).size
+    end
+
+    def test_overlapping_breaks_are_merged
+        p = MonitorEffekte.pausen_pruefen([['10:20', '10:30', 2], ['10:25', '10:40', 1], ['12:00', '12:05', 1]])
+        assert_equal [['10:20', '10:40', 3], ['12:00', '12:05', 1]], p
+        assert_equal [['10:00', '10:10', 9]], MonitorEffekte.pausen_pruefen([['10:00', '10:10', 6], ['10:05', '10:08', 5]])
+    end
+
     def test_story_plan_only_in_breaks
         montag = Date.new(2026, 11, 16)
         plan = MonitorEffekte.story_plan(montag)

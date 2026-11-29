@@ -114,6 +114,18 @@
             <p class='small text-danger fx-look-fehler' style='display: none;'></p>
             <ul class='list-unstyled small fx-look-termine' data-testid='monitor-look-termine'></ul>
             <div class='mb-2 fx-look-vorschau-knoepfe'></div>
+            <h5 class='mt-3'>Feste und besondere Tage</h5>
+            <p class='small mb-2'>Diese Tage erkennen die Monitore von selbst. Je Fest lässt sich einstellen: <b>automatisch</b> (das Datum wird
+            jedes Jahr neu berechnet), <b>eigener Tag oder Zeitraum</b> (gilt statt des automatischen Termins in diesem Jahr, in den Folgejahren
+            wieder automatisch; für einen einzelnen Tag bleibt „bis“ leer) oder <b>aus</b>. Einzelne besondere Tage gehen dem Wetter vor, bei
+            Weihnachten und Ostern hat das Wetter Vorrang. Feste und Schultermine gehen den Tages-Designs und den Storys vor.</p>
+            <div class='table-responsive'>
+                <table class='table table-sm fx-feste' data-testid='monitor-feste'>
+                    <thead><tr><th>Fest</th><th>Wann</th><th>Einstellung</th><th></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class='small text-danger fx-fest-fehler' style='display: none;'></p>
             <h5 class='mt-3'>Schultermine</h5>
             <p class='small mb-2'>An diesen Tagen zeigen die Monitore im Schulhaus statt der Fest- und Wettereffekte ein eigenes Motiv.
             Für einen einzelnen Tag bleibt „bis“ leer; beim Forschertag wird es mit drei Tagen vorbelegt.</p>
@@ -396,7 +408,62 @@
             if (d.looks) fx_look_zeigen(d);
             effekte_warnungen_zeigen(d);
             effekte_termine_zeigen(d);
+            fx_feste_zeigen(d);
         }
+        // Feste und besondere Tage: wann sie laufen, je Fest automatisch / eigener Termin / aus
+        const FX_WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+        function fx_tag(s) { const [j, m, t] = s.split('-'); return `${FX_WOCHENTAG[new Date(s + 'T12:00:00').getDay()]} ${t}.${m}.${j}`; }
+        function fx_feste_zeigen(d) {
+            if (!d.feste) return;
+            const tb = $('.fx-feste tbody');
+            if (tb.find('.fx-geaendert').length) return;              // nicht überschreiben, was gerade bearbeitet wird
+            tb.empty();
+            for (const f of d.feste) {
+                const tr = $('<tr>').attr('data-fest', f.fest).attr('data-testid', `monitor-fest-${f.fest}`).toggleClass('table-warning', f.heute).appendTo(tb);
+                const c1 = $('<td>').appendTo(tr);
+                $('<b>').text(f.name).appendTo(c1);
+                $('<div>').addClass('small text-muted').text(f.zeigt).appendTo(c1);
+                const c2 = $('<td>').addClass('fx-fest-wann').appendTo(tr);
+                let wann = 'kein Termin in den nächsten zwölf Monaten';
+                if (f.modus === 'aus') wann = 'ausgeschaltet';
+                else if (f.von) wann = f.von === f.bis ? fx_tag(f.von) : `${fx_tag(f.von)} bis ${fx_tag(f.bis)}`;
+                const w = $('<div>').text(wann).appendTo(c2);
+                if (f.heute) $('<span>').addClass('badge badge-warning ml-1').text('läuft heute').appendTo(w);
+                $('<div>').addClass('small text-muted').text(`automatisch: ${f.regel}`).appendTo(c2);
+                const c3 = $('<td>').appendTo(tr);
+                const sel = $('<select>').addClass('form-control form-control-sm mb-1 ti_fx_fest_modus').css('min-width', '12em').attr('aria-label', `Einstellung ${f.name}`).appendTo(c3);
+                for (const [v, t] of [['auto', 'automatisch'], ['eigen', 'eigener Tag/Zeitraum'], ['aus', 'aus']]) $('<option>').val(v).text(t).appendTo(sel);
+                sel.val(f.modus);
+                const eigen = $('<div>').addClass('form-inline fx-fest-eigen').toggle(f.modus === 'eigen').appendTo(c3);
+                $('<input>').attr('type', 'date').addClass('form-control form-control-sm mr-1 mb-1 ti_fx_fest_von').attr('aria-label', 'von').val(f.eigen_von).appendTo(eigen);
+                $('<span>').addClass('small mr-1 mb-1').text('bis').appendTo(eigen);
+                $('<input>').attr('type', 'date').addClass('form-control form-control-sm mb-1 ti_fx_fest_bis').attr('aria-label', 'bis (optional)').val(f.eigen_bis).appendTo(eigen);
+                $('<button>').addClass('btn btn-sm btn-success bu_fx_fest_speichern').html("<i class='fa fa-check'></i>&nbsp;&nbsp;Speichern").hide().appendTo(c3);
+                const c4 = $('<td>').appendTo(tr);
+                $('<button>').addClass('btn btn-sm btn-outline-info bu_fx_fest_vorschau').text('Vorschau').appendTo(c4);
+            }
+        }
+        $('.fx-feste').on('change input', 'select, input', function(e) {
+            const tr = $(e.currentTarget).closest('tr').addClass('fx-geaendert');
+            tr.find('.bu_fx_fest_speichern').show();
+            tr.find('.fx-fest-eigen').toggle(tr.find('.ti_fx_fest_modus').val() === 'eigen');
+        });
+        $('.fx-feste').on('click', '.bu_fx_fest_speichern', function(e) {
+            const knopf = $(e.currentTarget), tr = knopf.closest('tr');
+            const modus = tr.find('.ti_fx_fest_modus').val(), von = tr.find('.ti_fx_fest_von').val(), bis = tr.find('.ti_fx_fest_bis').val();
+            const fehler = $('.fx-fest-fehler');
+            if (modus === 'eigen' && !von) { fehler.text('Bitte für den eigenen Termin ein Datum wählen.').show(); return; }
+            if (modus === 'eigen' && bis && bis < von) { fehler.text('„bis“ darf nicht vor dem Startdatum liegen.').show(); return; }
+            fehler.hide();
+            knopf.prop('disabled', true);
+            api_call('/api/set_monitor_fest', {fest: tr.attr('data-fest'), modus: modus, von: modus === 'eigen' ? von : '', bis: modus === 'eigen' ? (bis || '') : ''}, function(data) {
+                knopf.prop('disabled', false);
+                if (data.success) { tr.removeClass('fx-geaendert'); effekte_stand_laden(); }
+            });
+        });
+        $('.fx-feste').on('click', '.bu_fx_fest_vorschau', function(e) {
+            $(`.bu_monitor_effekt_vorschau[data-effekt="${$(e.currentTarget).closest('tr').attr('data-fest')}"]`).first().trigger('click');
+        });
         // Schultermine: Liste der kommenden Termine, Eintragen und Löschen
         function effekte_termine_zeigen(d) {
             const motive = d.schultermin_motive || {};

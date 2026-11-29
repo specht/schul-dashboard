@@ -377,6 +377,44 @@ class Main < Sinatra::Base
         END_OF_QUERY
     end
 
+    # Einstellungen je Fest (Monitore verwalten): automatisch (ohne Eintrag), eigener Tag/Zeitraum oder aus
+    def monitor_fest_einstellungen
+        rows = neo4j_query(<<~END_OF_QUERY)
+            MATCH (f:MonitorFestEinstellung)
+            RETURN f.fest AS fest, f.modus AS modus, f.von AS von, f.bis AS bis;
+        END_OF_QUERY
+        h = {}
+        rows.each { |r| h[r['fest']] = {:modus => r['modus'], :von => r['von'] || '', :bis => r['bis'] || ''} }
+        h
+    end
+
+    post '/api/set_monitor_fest' do
+        require_user_who_can_manage_monitors!
+        data = parse_request_data(:required_keys => [:fest, :modus], :optional_keys => [:von, :bis], :max_string_length => 20)
+        assert(MonitorEffekte::FESTE_UEBERSICHT.map(&:first).include?(data[:fest]), 'unbekanntes_fest')
+        assert(MonitorEffekte::FEST_MODI.include?(data[:modus]), 'unbekannter_modus')
+        if data[:modus] == 'auto'
+            neo4j_query(<<~END_OF_QUERY, :fest => data[:fest])
+                MATCH (f:MonitorFestEinstellung {fest: $fest})
+                DETACH DELETE f;
+            END_OF_QUERY
+        else
+            von = bis = nil
+            if data[:modus] == 'eigen'
+                von = Date.parse(data[:von].to_s) rescue nil
+                assert(!von.nil?, 'datum_fehlt')
+                bis = data[:bis].to_s.strip.empty? ? nil : (Date.parse(data[:bis].to_s) rescue nil)
+                assert(data[:bis].to_s.strip.empty? || (!bis.nil? && bis >= von && bis - von <= MonitorEffekte::FEST_EIGEN_MAX_TAGE), 'ungueltiger_zeitraum')
+            end
+            neo4j_query(<<~END_OF_QUERY, :fest => data[:fest], :modus => data[:modus], :von => von ? von.to_s : '', :bis => bis ? bis.to_s : '')
+                MERGE (f:MonitorFestEinstellung {fest: $fest})
+                SET f.modus = $modus, f.von = $von, f.bis = $bis;
+            END_OF_QUERY
+        end
+        monitor_effekte_neu_melden
+        respond(:ok => true)
+    end
+
     # Die Monitore fragen sofort neu ab (ohne die Seite neu zu laden): ein Tages-Design erscheint oder
     # verschwindet an Ort und Stelle, Wetter, Storys und Scrollen laufen ungestört weiter.
     def monitor_effekte_neu_melden
@@ -486,7 +524,8 @@ class Main < Sinatra::Base
         # Wetter und Fest zugleich: Einzeltage (Valentinstag, Fasching, letzter Schultag)
         # gehen vor, bei Advent und Ostern hat das Wetter Vorrang
         termine = monitor_schultermine()
-        heute = MonitorEffekte.schultermin(Date.today, termine) || MonitorEffekte.fest(Date.today, @@ferien_feiertage, Time.now)
+        fest_einstellungen = monitor_fest_einstellungen
+        heute = MonitorEffekte.schultermin(Date.today, termine) || MonitorEffekte.fest(Date.today, @@ferien_feiertage, Time.now, fest_einstellungen)
         wetter, fest, ruht = MonitorEffekte.vorrang(MonitorEffekte.wetter(daten, MONITOR_DWD_WARNCELL, Time.now, regeln), heute)
         antwort = {:an => monitor_effekte_an?,
                    :storys => monitor_storys_an?,
@@ -528,6 +567,7 @@ class Main < Sinatra::Base
             antwort[:regeln] = regeln
             antwort[:schultermine] = termine.select { |t| (t[:bis].to_s.empty? ? t[:datum] : t[:bis]) >= Date.today.to_s }
             antwort[:schultermin_motive] = MonitorEffekte::SCHULTERMIN_MOTIVE
+            antwort[:feste] = MonitorEffekte.feste_uebersicht(Date.today, @@ferien_feiertage, fest_einstellungen)
             antwort[:story_pausen] = pausen
             antwort[:storys_ausserhalb] = monitor_storys_ausserhalb
             antwort[:looks] = MonitorEffekte::LOOKS

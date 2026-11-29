@@ -426,14 +426,85 @@ module MonitorEffekte
         t ? {:fest => t[:motiv], :nah => true} : nil
     end
 
-    def self.fest(datum = Date.today, ferien = [], zeit = nil)
+    # Übersicht „Feste und besondere Tage“ (Monitore verwalten): je Fest Name, was gezeigt wird, Regel der Automatik.
+    # Je Fest lässt sich einstellen: automatisch, eigener Tag/Zeitraum (statt des automatischen Termins in der Nähe) oder aus.
+    FESTE_UEBERSICHT = [
+        ['nikolaus', 'Nikolaus', 'Geputzte Stiefel voller Süßigkeiten, im Laufe des Tages bleiben die Verpackungen übrig.', '6. Dezember (fällt er aufs Wochenende: der Freitag davor bzw. der Montag danach)'],
+        ['weihnachten', 'Weihnachten', 'Lichterkette, alle 1,5–2 Minuten bringt der Weihnachtsmann Geschenke, ein Wichtel sammelt sie wieder ein.', '16. bis 26. Dezember'],
+        ['valentinstag', 'Valentinstag', 'Herzen, Herzballons und Amor, der jede Minute eine andere Klasse trifft.', '14. Februar (fällt er aufs Wochenende: der Freitag davor)'],
+        ['fasching', 'Fasching', 'Konfetti, Luftschlangen und Konfettikanonen.', 'Rosenmontag und Faschingsdienstag'],
+        ['ostern', 'Ostern', 'Der Osterhase hoppelt durchs Bild und versteckt Eier.', 'eine Woche vor den Osterferien bis Ostermontag'],
+        ['sommerferien', 'Letzter Schultag vor den Sommerferien', 'Sonne und Flugzeug mit Banner.', 'aus dem Ferienkalender'],
+        ['schulanfang', 'Erster Schultag nach den Sommerferien', 'Flugzeug mit „Willkommen zurück!“.', 'aus dem Ferienkalender, bis 12 Uhr'],
+    ].freeze
+    FEST_MODI = %w(auto eigen aus).freeze
+    # so weit um einen eigenen Zeitraum herum entfällt der automatische Termin (in anderen Jahren gilt wieder die Automatik)
+    FEST_EIGEN_UMKREIS = 90
+    FEST_EIGEN_MAX_TAGE = 31
+
+    # einstellungen: {'nikolaus' => {:modus => 'eigen', :von => 'JJJJ-MM-TT', :bis => 'JJJJ-MM-TT' oder ''}, …}
+    def self.fest(datum = Date.today, ferien = [], zeit = nil, einstellungen = {})
+        einstellungen ||= {}
+        eigene = {}
+        einstellungen.each do |key, e|
+            next unless e[:modus] == 'eigen'
+            von = (Date.parse(e[:von].to_s) rescue nil)
+            bis = e[:bis].to_s.empty? ? von : (Date.parse(e[:bis].to_s) rescue nil)
+            eigene[key] = [von, bis] if von && bis
+        end
+        # ein eigener Tag/Zeitraum gilt immer an seinen Tagen
+        FESTE_UEBERSICHT.each do |key, *_|
+            von, bis = eigene[key]
+            return {:fest => key, :nah => true} if von && datum >= von && datum <= bis
+        end
+        f = fest_automatisch(datum, ferien, zeit)
+        return f unless f
+        e = einstellungen[f[:fest]]
+        return nil if e && e[:modus] == 'aus'
+        if eigene[f[:fest]]
+            von, bis = eigene[f[:fest]]
+            return nil if datum >= von - FEST_EIGEN_UMKREIS && datum <= bis + FEST_EIGEN_UMKREIS
+        end
+        f
+    end
+
+    # Für die Übersicht: je Fest der nächste Zeitraum (ab heute), an dem es auf den Monitoren läuft – mit den Einstellungen
+    def self.feste_uebersicht(heute, ferien, einstellungen = {})
+        einstellungen ||= {}
+        naechste = {}
+        (0..400).each do |i|
+            d = heute + i
+            f = fest(d, ferien, nil, einstellungen)
+            FESTE_UEBERSICHT.each do |key, *_|
+                n = naechste[key]
+                next if n && n[:fertig]
+                if f && f[:fest] == key
+                    if n then n[:bis] = d else naechste[key] = {:von => d, :bis => d} end
+                elsif n
+                    n[:fertig] = true
+                end
+            end
+            break if naechste.size == FESTE_UEBERSICHT.size && naechste.values.all? { |n| n[:fertig] }
+        end
+        FESTE_UEBERSICHT.map do |key, name, zeigt, regel|
+            e = einstellungen[key] || {}
+            n = naechste[key]
+            {:fest => key, :name => name, :zeigt => zeigt, :regel => regel,
+             :modus => FEST_MODI.include?(e[:modus]) ? e[:modus] : 'auto',
+             :eigen_von => e[:von].to_s, :eigen_bis => e[:bis].to_s,
+             :von => n ? n[:von].to_s : nil, :bis => n ? n[:bis].to_s : nil,
+             :heute => !!(n && n[:von] == heute)}
+        end
+    end
+
+    def self.fest_automatisch(datum = Date.today, ferien = [], zeit = nil)
         # Nikolaus (Stiefel mit Süßigkeiten) geht der Adventsdeko vor
         return {:fest => 'nikolaus', :nah => true} if datum == nikolaustag(datum.year)
         # Advent erst ab dem 16. Dezember (Jonas, 29.11.: die Lichterkette ab 1.12. war zu lang); dann mit Weihnachtsmann
         if datum.month == 12 && datum.day >= 16 && datum.day <= 26
             return {:fest => 'weihnachten', :nah => true}
         end
-        return {:fest => 'valentinstag', :nah => true} if datum.month == 2 && datum.day == 14
+        return {:fest => 'valentinstag', :nah => true} if datum == valentinstag(datum.year)
         ostern = ostersonntag(datum.year)
         return {:fest => 'fasching', :nah => true} if datum == ostern - 48 || datum == ostern - 47
         return {:fest => 'sommerferien', :nah => true} if datum == letzter_schultag_vor_sommerferien(datum.year, ferien)
@@ -486,6 +557,13 @@ module MonitorEffekte
 
     # Nikolaus am 6. Dezember; fällt er aufs Wochenende, der nächstgelegene Schultag
     # (Samstag → Freitag davor, Sonntag → Montag danach)
+    # Valentinstag; fällt der 14. Februar aufs Wochenende, der Freitag davor (Jonas, 29.11.)
+    def self.valentinstag(jahr)
+        tag = Date.new(jahr, 2, 14)
+        tag -= 1 while tag.saturday? || tag.sunday?
+        tag
+    end
+
     def self.nikolaustag(jahr)
         tag = Date.new(jahr, 12, 6)
         return tag - 1 if tag.saturday?

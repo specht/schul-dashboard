@@ -245,6 +245,7 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
   expect((await page.request.post('/api/delete_monitor_schultermin', { data: { id: 'x' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'sturm' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 3 } })).status()).not.toBe(200);
+  expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'aus' } })).status()).not.toBe(200);
 });
 
 test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
@@ -299,5 +300,28 @@ test('Monitor-Effekte: Storys außerhalb der Pausen einstellen', async ({ page }
     expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 99 } })).status()).not.toBe(200);
   } finally {
     await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 0 } });
+  }
+});
+
+test('Monitor-Effekte: Feste und besondere Tage – Übersicht und eigener Termin', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/manage_monitor');
+  const zeile = page.getByTestId('monitor-fest-nikolaus');
+  await expect(zeile).toBeVisible();
+  await expect(page.getByTestId('monitor-feste').locator('tbody tr')).toHaveCount(7);
+  try {
+    await zeile.locator('.ti_fx_fest_modus').selectOption('eigen');
+    const tag = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+    const [j, m, t] = tag.split('-');
+    await zeile.locator('.ti_fx_fest_von').fill(tag);
+    await zeile.locator('.bu_fx_fest_speichern').click();
+    await expect(page.getByTestId('monitor-fest-nikolaus').locator('.fx-fest-wann')).toContainText(`${t}.${m}.${j}`);
+    await page.getByTestId('monitor-fest-nikolaus').locator('.ti_fx_fest_modus').selectOption('aus');
+    await page.getByTestId('monitor-fest-nikolaus').locator('.bu_fx_fest_speichern').click();
+    await expect(page.getByTestId('monitor-fest-nikolaus').locator('.fx-fest-wann')).toContainText('ausgeschaltet');
+    expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'eigen', von: '2099-12-01', bis: '2099-03-01' } })).status()).not.toBe(200);
+    expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'gibtsnicht', modus: 'aus' } })).status()).not.toBe(200);
+  } finally {
+    await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'auto' } });
   }
 });

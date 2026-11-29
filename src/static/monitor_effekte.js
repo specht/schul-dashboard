@@ -717,6 +717,7 @@
             x.fillRect(-r * 0.025, -r * 0.6, r * 0.05, r * 0.76); x.beginPath(); x.arc(0, -r * 0.6, r * 0.1, 0, 7); x.fill(); x.restore();
         }
         return {
+            ohneEbenen: true,                 // zeichnet nur auf die eigene Leinwand
             stop() {
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
                 document.body.classList.remove('fx-reduziert');
@@ -16210,8 +16211,11 @@
         if (document.hidden) return;
         try {
             kaestenMessen(t);
-            cxH.clearRect(0, 0, W, H);
-            cxV.clearRect(0, 0, W, H);
+            // die großen Ebenen nur leeren, wenn darauf gezeichnet wird – ein Tages-Design mit eigener Leinwand
+            // (Bahnhofs-Tag) lässt sie leer, das spart auf älteren Monitor-Rechnern viel Arbeit
+            const ebenen = !!(wetter || fest || story || funken.length || (lookAnim && !lookAnim.ohneEbenen));
+            if (ebenen || ebenenBenutzt) { cxH.clearRect(0, 0, W, H); cxV.clearRect(0, 0, W, H); }
+            ebenenBenutzt = ebenen;
             if (wetter) wetter.schritt(dt, t);
             if (fest) fest.schritt(dt, t);
             if (lookAnim) lookAnim.schritt(dt, t);
@@ -16227,6 +16231,7 @@
         }
     }
 
+    let ebenenBenutzt = true;
     function schleifeStarten() {
         if (laeuft) return;
         laeuft = true;

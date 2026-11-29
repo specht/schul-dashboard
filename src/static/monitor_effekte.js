@@ -731,30 +731,29 @@
                     G.dy0 = wahl.dy0; G.dy1 = wahl.dy1;
                     G.tafel = k; G.mitte = o.x + o.w / 2;
                     // mit Leiter: sie lehnt rechts neben der Schrift, das Kind steht darauf und schreibt nach links
-                    G.leiter = !!wahl.leiter; G.steig = 0;
-                    G.hoch = G.leiter ? Math.max(0, (UNTEN - 3.45 * VW) - (o.y + (wahl.dy0 + wahl.dy1) / 2)) : 0;
-                    if (G.leiter) {
-                        const bx = {x: o.x + o.w * 0.06, w: o.w * 0.42}, fs = (wahl.dy1 - wahl.dy0) * 1.05;
-                        kg.save(); kg.font = `${fs.toFixed(1)}px 'Alegreya Sans', sans-serif`; const tw = kg.measureText('6 7').width; kg.restore();
-                        G.leiterX = bx.x + (bx.w + tw) / 2 + 1.9 * VW;
-                    }
+                    G.leiter = !!wahl.leiter; G.steig = 0; G.LK = null;
+                    // mit Leiter: kleinere Schrift (in Reichweite von der Leiter aus), die Leiter lehnt an der Schriftmitte
+                    if (G.leiter) { G.dy0 = Math.max(wahl.dy0, wahl.dy1 - 2.6 * VW); G.leiterX = o.x + o.w * 0.27 + 2.5 * VW; }
                     const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
                     G.kinder = [0, 1, 2, 3].map((i) => { const f = figurNeu(farben[i]); f.x = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW; f.platz = i === 1 ? (G.leiter ? G.leiterX : o.x + o.w * 0.06 - 1.4 * VW) : (G.leiter ? G.leiterX + 3.4 * VW : o.x + o.w * 0.62) + (i === 0 ? 0 : i - 1) * 4 * VW; return f; });
                     G.von = von; G.phase = 'kommen'; G.ps = t;
+                    if (G.leiter) {
+                        G.LK = kleinesLeiterKind([o.x + o.w * 0.27, o.y + (G.dy0 + G.dy1) / 2], farben[1], G.kinder[1].x);
+                        G.kinder[1].e.style.display = 'none';
+                    }
                 }
             }
             const ps = t - (G.ps || t);
             const weiter = (ph) => { G.phase = ph; G.ps = t; };
             if (G.phase === 'kommen') {
                 let alle = true;
-                for (const k of G.kinder) if (!geheHin(k, k.platz, 6, dt)) alle = false;
-                if (alle) { for (const k of G.kinder) k.r = 1; weiter(G.leiter ? 'hoch' : 'schreiben'); }
-            } else if (G.phase === 'hoch' || G.phase === 'runter') {
-                // Sprosse für Sprosse hinauf bzw. hinunter
-                const sch = G.kinder[1], rauf = G.phase === 'hoch';
-                G.steig = sprossenHoehe(ps, G.hoch, !rauf); sch.gehen = rauf ? G.steig < G.hoch : G.steig > 0; sch.r = -1; kletterArme(sch, ps, -1);
-                if (rauf && G.steig >= G.hoch) { sch.aL = null; sch.aR = null; sch.gehen = false; weiter('schreiben'); }
-                if (!rauf && G.steig <= 0) { sch.aL = null; sch.aR = null; weiter('beiseite'); }
+                for (const k of G.kinder) if (!(G.LK && k === G.kinder[1]) && !geheHin(k, k.platz, 6, dt)) alle = false;
+                if (G.LK) { G.LK.schritt(dt, t); if (!G.LK.oben) alle = false; }
+                if (alle) { for (const k of G.kinder) k.r = 1; weiter('schreiben'); }
+            } else if (G.phase === 'runter') {
+                // wie bei Spinne und Rohrbruch: hinunterrutschen, Leiter einfahren
+                G.LK.schritt(dt, t);
+                if (G.LK.fertig) { const sch = G.kinder[1]; sch.x = G.LK.x; sch.e.style.display = ''; G.LK.entfernen(); G.LK = null; weiter('beiseite'); }
             } else if (G.phase === 'schreiben') {
                 // das zweite Kind schreibt groß „6 7“ an die Tafel, die anderen schauen zu
                 const sch = G.kinder[1];
@@ -762,12 +761,15 @@
                 G.bild.p = Math.min(1, ps / 2.6);
                 // das Kind schreibt wirklich: es geht mit, die Hand ist an der Kreidespitze
                 const bx = box(G.bild), sp = [bx.x + bx.w * (0.15 + 0.7 * G.bild.p), bx.y + bx.h * (0.3 + 0.4 * Math.abs(Math.sin(t * 9)))];
-                if (!G.leiter) { geheHin(sch, sp[0] - 1.9 * VW, 3, dt); sch.r = 1; } else sch.r = -1;
-                const dx = sp[0] - sch.x, dy = sp[1] - (UNTEN - 3.45 * VW - G.steig);
-                sch.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI));
-                G.kreide = sp;
+                if (G.LK) { G.LK.tr.handZiel = sp; G.LK.schritt(dt, t); G.kreide = G.LK.hand() || sp; }
+                else {
+                    geheHin(sch, sp[0] - 1.9 * VW, 3, dt); sch.r = 1;
+                    const dx = sp[0] - sch.x, dy = sp[1] - (UNTEN - 3.45 * VW);
+                    sch.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI));
+                    G.kreide = sp;
+                }
                 for (let i = 0; i < 4; i++) if (i !== 1) G.kinder[i].r = Math.sign(sp[0] - G.kinder[i].x) || -1;
-                if (ps > 3) { sch.aL = null; G.kreide = null; weiter(G.leiter ? 'runter' : 'beiseite'); }
+                if (ps > 3) { sch.aL = null; G.kreide = null; if (G.LK) { G.LK.tr.handZiel = null; G.LK.runter(); } weiter(G.LK ? 'runter' : 'beiseite'); }
             } else if (G.phase === 'beiseite') {
                 // das schreibende Kind tritt zur Seite, damit man das „6 7“ sieht
                 const sch = G.kinder[1], o = ort(G.tafel.el);
@@ -805,7 +807,6 @@
                 for (const f of G.putzer) if (!geheHin(f, f.raus, 6, dt)) weg = false;
                 if (weg) { for (const f of G.putzer) f.e.remove(); G.putzer = []; weiter('aus'); }
             }
-            if (G.leiter && ['hoch', 'schreiben', 'runter'].indexOf(G.phase) >= 0) leiterMalen(G.leiterX + 0.5 * VW, UNTEN, G.hoch + 4.4 * VW, 96, 0.4);
             for (const k of G.kinder) figurSetzen(k, t);
             if (G.kreide) { cxV.fillStyle = '#fbfaf5'; cxV.fillRect(G.kreide[0] - 0.12 * VW, G.kreide[1] - 0.4 * VW, 0.24 * VW, 0.55 * VW); }
             // bei der 6-7-Bewegung: offene Handflächen nach oben an den Händen (wie eine Waage, abwechselnd hoch und runter)
@@ -901,7 +902,7 @@
         }
 
         return {
-            stop() { gruppeWeg(); if (le) le.remove(); if (L.blase) L.blase.remove(); for (const p of passanten) { p.e.remove(); if (p.blase) p.blase.remove(); } if (T) delete T.el.dataset.fxStory; },
+            stop() { gruppeWeg(); if (G.LK) G.LK.entfernen(); if (le) le.remove(); if (L.blase) L.blase.remove(); for (const p of passanten) { p.e.remove(); if (p.blase) p.blase.remove(); } if (T) delete T.el.dataset.fxStory; },
             schritt(dt, t) {
                 if (pstart === null) pstart = t;
                 const ps = t - pstart;
@@ -909,7 +910,8 @@
                 L.arm = null; L.armR2 = null;
                 if (!bilderDa) bilderAnlegen();
                 // Bilder verschwinden, sobald auf der Tafel ein Plan steht
-                for (let i = bilder.length - 1; i >= 0; i--) if (!bilder[i].el.isConnected || !leer(bilder[i].el)) bilder.splice(i, 1);
+                // (das „6 7“ der Gruppe darf auch auf einer teilweise belegten Tafel stehen)
+                for (let i = bilder.length - 1; i >= 0; i--) if (!bilder[i].el.isConnected || (bilder[i].art !== 'sechssieben' && !leer(bilder[i].el))) bilder.splice(i, 1);
                 if (phase === 'waehlen') {
                     if (!story && ps > 0.5 && G.phase === 'aus' && (!vorschau || G.einmal)) {
                         // Tic-Tac-Toe (Jonas, 28.11.): eine Partie zieht sich über 2 Stunden, dann bleibt sie 2 Stunden stehen;
@@ -15603,6 +15605,84 @@
     // Reichweite – leer oder fast leer, sichtbar. Eins sprüht groß „6 7“ hinein, die anderen schauen zu. Dann tritt es zur
     // Seite, alle machen die 6-7-Handbewegung (Handflächen nach oben, abwechselnd hoch und runter) und gehen. Das „6 7“
     // bleibt zwei Minuten und verblasst. Ohne Leiter, ohne Sprechblasen.
+
+    // Kind auf der Teleskopleiter in Kindergröße (Jonas, 29.11.: dieselbe Kletterweise wie bei Spinne und Rohrbruch,
+    // Füße auf den Sprossen, Hand greift, rutscht am Ende herunter) – die ganze Leitergeometrie verkleinert auf die
+    // Größe der normalen Kinder (3,6 statt 5 vw breit). p: Punkt, an dem die Hand arbeitet. farbe: Pulli.
+    function kleinesLeiterKind(p, farbe, vonX) {
+        const SK = 3.6 / KIND_B;
+        const mit = (fn) => { const alt = VW; VW = alt * SK; try { return fn(); } finally { VW = alt; } };
+        const g = mit(() => leiterGeometrie(p));
+        const e = svgAusText(monteurkindSvg('leer'));
+        for (const n of e.querySelectorAll('[fill="#ff7a1a"]')) n.setAttribute('fill', farbe);
+        for (const n of e.querySelectorAll('[stroke="#ff7a1a"]')) n.setAttribute('stroke', farbe);
+        e.style.width = `${(KIND_B * SK).toFixed(2)}vw`;
+        domV.appendChild(e);
+        const q = (sl) => e.querySelector(sl);
+        const kb = KIND_B * SK * VW, kh = kb * 2;
+        const tr = {kind: e, kphase: 'hingehen', kstart: null, kx: vonX - kb / 2, leiterWinkel: 0, leiterLaenge: 7 * SK * VW, hand: null, handZiel: null,
+            ik: {a: {hose: q('.fx-ik-bein-a .fx-ik-hose'), schuh: q('.fx-ik-bein-a .fx-ik-schuh')}, b: {hose: q('.fx-ik-bein-b .fx-ik-hose'), schuh: q('.fx-ik-bein-b .fx-ik-schuh')},
+                arm: q('.fx-ik-arm path'), hand: q('.fx-ik-arm circle')}};
+        const LK = {
+            e, g, tr,
+            // 'hingehen' → 'aufstellen' → 'hoch' → 'oben' (bis runter() gerufen wird) → 'rutschen' → 'einfahren' → 'unten'
+            get phase() { return tr.kphase; },
+            get oben() { return tr.kphase === 'oben'; },
+            get fertig() { return tr.kphase === 'unten'; },
+            get x() { return tr.kx + kb / 2; },
+            hand: () => tr.hand,
+            runter() { if (tr.kphase === 'oben') { tr.kphase = g.braucht ? 'rutschen' : 'einfahren'; tr.kstart = null; } },
+            entfernen() { e.remove(); },
+            schritt(dt, t) {
+                if (tr.kstart === null) tr.kstart = t;
+                const ks = t - tr.kstart, boden = LAUF_BODEN - 0.2 * VW;
+                const weiter = (ph) => { tr.kphase = ph; tr.kstart = t; };
+                let gehen = false, richtung = -1, pose = null;
+                const ph = tr.kphase;
+                if (ph === 'hingehen') {
+                    const ziel = mit(() => standX(g, p));
+                    richtung = Math.sign(ziel - tr.kx) || -1;
+                    tr.kx += richtung * 7 * VW * dt; gehen = true;
+                    if ((richtung < 0 && tr.kx <= ziel) || (richtung > 0 && tr.kx >= ziel)) { tr.kx = ziel; gehen = false; richtung = -1; weiter(g.braucht ? 'aufstellen' : 'oben'); }
+                } else if (ph === 'aufstellen') {
+                    tr.leiterWinkel = g.winkel * glatt(ks / 0.35);
+                    tr.leiterLaenge = 7 * SK * VW + (g.laenge - 7 * SK * VW) * glatt((ks - 0.2) / 0.4);
+                    if (ks >= 0.6) weiter('hoch');
+                } else if (ph === 'hoch') {
+                    pose = mit(() => kletterPose(g, ks / 0.34));
+                    if (ks / 0.34 >= g.stufen) weiter('oben');
+                } else if (ph === 'oben') {
+                    pose = g.braucht ? mit(() => kletterPose(g, g.stufen)) : null;
+                    if (pose && tr.handZiel) pose = Object.assign({}, pose, {hand: tr.handZiel});
+                } else if (ph === 'rutschen') {
+                    const d = mit(() => rutschDauer(g)) * 1.4;
+                    pose = mit(() => rutschPose(g, Math.min(1, ks / d)));
+                    if (ks >= d) { tr.kx = mit(() => standX(g, p)); tr.hand = null; weiter('einfahren'); }
+                } else if (ph === 'einfahren') {
+                    tr.leiterLaenge = g.laenge + (7 * SK * VW - g.laenge) * glatt(ks / 0.3);
+                    tr.leiterWinkel = g.winkel * (1 - glatt((ks - 0.2) / 0.3));
+                    if (ks >= 0.5) { tr.leiterWinkel = 0; tr.leiterLaenge = 7 * SK * VW; weiter('unten'); }
+                }
+                e.classList.toggle('fx-geht', gehen);
+                e.classList.toggle('fx-ik', !!pose);
+                if (pose) {
+                    const hx = mit(() => g.huefteX(pose.hy));
+                    const ziel = pose.hand || mit(() => griffOrt(g, pose.hy));
+                    if (!tr.hand || pose.hand) tr.hand = ziel.slice();
+                    else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
+                    const [fx, fy] = mit(() => kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0));
+                    tr.kx = fx;
+                    e.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
+                } else {
+                    const spiegeln = gehen ? richtung > 0 : g.seite < 0;
+                    e.style.transform = `translate(${tr.kx.toFixed(1)}px, ${(boden - kh + (gehen ? Math.abs(Math.sin(t * 10.1)) * -0.15 * VW : 0)).toFixed(1)}px)${spiegeln ? ' scale(-1, 1)' : ''}`;
+                }
+                if (tr.kphase === 'hingehen' || tr.kphase === 'unten') mit(() => leiterMalen(tr.kx + kb * 0.5 - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13));
+                else if (g.braucht) mit(() => leiterMalen(g.fuss[0], g.fuss[1], tr.leiterLaenge, tr.leiterWinkel, 0.13));
+            },
+        };
+        return LK;
+    }
     let sechsZuletzt = [];
     // Kind steigt Sprosse für Sprosse: je Sprosse 0,5 s – Fuß hoch, dann hochdrücken, kurz stehen (Jonas: Sprosse für Sprosse)
     function sprossenHoehe(ps, hoch, runter) {
@@ -15653,7 +15733,7 @@
         const fl = document.createElement('canvas');
         fl.width = Math.max(1, Math.round(k0.w * DPR)); fl.height = Math.max(1, Math.round(k0.h * DPR));
         const fg = fl.getContext('2d'); fg.scale(DPR, DPR);
-        const fs = (dy1 - dy0) * 1.05, cyT = (dy0 + dy1) / 2;
+        const fs = wahl.leiter ? Math.min((dy1 - dy0) * 1.05, 2.6 * VW) : (dy1 - dy0) * 1.05, cyT = (dy0 + dy1) / 2;
         fg.font = `900 ${fs.toFixed(1)}px sans-serif`; fg.textBaseline = 'middle';
         const tb = fg.measureText('6 7').width;
         const tx0 = s > 0 ? k0.w * 0.06 : k0.w * 0.94 - tb, tx1 = tx0 + tb;
@@ -15672,9 +15752,11 @@
                 gehen: false, hopp: 0, aL: null, aR: null, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
         });
         const S = kinder[0];
-        const hoch = wahl.leiter ? Math.max(0, (LAUF_BODEN - 3.45 * VW) - (k0.y + (dy0 + dy1) / 2)) : 0;
-        let steig = 0;                                            // wie hoch das Kind gerade auf der Leiter steht
-        const leiterX = () => k0.x + (s > 0 ? tx1 : tx0) + s * 1.9 * VW;       // die Leiter steht neben der Schrift, zur Bildmitte hin
+        function S0x() { return kinder[0].x; }
+        const hoch = wahl.leiter ? 1 : 0, steig = 0;
+        // mit Leiter: ein Kind in Kindergröße steigt wie bei Spinne/Rohrbruch, das „normale“ Kind wartet unsichtbar
+        const LK = wahl.leiter ? kleinesLeiterKind([k0.x + (tx0 + tx1) / 2, k0.y + cyT], farben[0], S0x()) : null;
+        if (LK) S.e.style.display = 'none';
         let t0 = null, pstart = 0, phase = 'kommen', fertig = false, dose = null;
         function weg() { for (const kk of kinder) kk.e.remove(); delete T.el.dataset.fxStory; }
         function geheHin(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
@@ -15684,7 +15766,7 @@
         return {
             leiter: false,
             get fertig() { return fertig; },
-            stop() { weg(); },
+            stop() { weg(); if (LK) LK.entfernen(); },
             schritt(dt, t) {
                 if (t0 === null) { t0 = t; pstart = t; }
                 if (!T.el.isConnected || t - t0 > 200) { weg(); fertig = true; return; }
@@ -15694,26 +15776,22 @@
                 dose = null;
                 if (phase === 'kommen') {
                     let alle = true;
-                    for (const kk of kinder) if (!geheHin(kk, kk.platz, 7, dt)) alle = false;
-                    if (alle) weiter(hoch > 0 ? 'hoch' : 'spruehen');
-                } else if (phase === 'hoch') {
-                    // Leiter anlehnen und hinaufsteigen (Schritt für Schritt)
-                    S.x = leiterX(); S.r = -s;
-                    steig = sprossenHoehe(ps, hoch, false); S.gehen = steig < hoch; kletterArme(S, ps, s);
-                    if (steig >= hoch) { S.aL = null; S.aR = null; S.gehen = false; weiter('spruehen'); }
+                    for (const kk of kinder) if (!(LK && kk === S) && !geheHin(kk, kk.platz, 7, dt)) alle = false;
+                    if (LK) { LK.schritt(dt, t); if (!LK.oben) alle = false; }
+                    if (alle) weiter('spruehen');
                 } else if (phase === 'runter') {
-                    steig = sprossenHoehe(ps, hoch, true); S.gehen = steig > 0; kletterArme(S, ps, s);
-                    if (steig <= 0) { S.aL = null; S.aR = null; weiter('beiseite'); }
+                    // hinunterrutschen, Leiter einfahren; dann steht wieder das normale Kind da
+                    LK.schritt(dt, t);
+                    if (LK.fertig) { S.x = LK.x; S.e.style.display = ''; LK.entfernen(); weiter('beiseite'); }
                 } else if (phase === 'spruehen') {
                     // von links nach rechts sprühen; das Kind geht mit, die Dose ist an der Schrift
                     frei = Math.min(1, ps / 3.4);
                     const sx = k.x + tx0 + (tx1 - tx0) * frei, sy = k.y + dy0 + (dy1 - dy0) * (0.5 + 0.35 * Math.sin(ps * 9));
-                    if (hoch === 0) geheHin(S, sx - (s > 0 ? 1.6 : -1.6) * VW, 4, dt);
-                    zielen(S, [sx, sy]);
-                    dose = hand(S);
+                    if (LK) { LK.tr.handZiel = [sx, sy]; LK.schritt(dt, t); dose = LK.hand(); }
+                    else { geheHin(S, sx - (s > 0 ? 1.6 : -1.6) * VW, 4, dt); zielen(S, [sx, sy]); dose = hand(S); }
                     for (let i = 0; i < 3; i++) nebel.push({x: sx, y: sy, vx: zufall(-1.5, 1.5) * VW, vy: zufall(-1.5, 1.5) * VW, a: 0.5, r: zufall(0.2, 0.5) * VW});
                     for (let i = 1; i < 4; i++) kinder[i].r = Math.sign(sx - kinder[i].x) || -s;
-                    if (ps > 3.6) { S.aL = null; weiter(hoch > 0 ? 'runter' : 'beiseite'); }
+                    if (ps > 3.6) { S.aL = null; if (LK) { LK.tr.handZiel = null; LK.runter(); } weiter(LK ? 'runter' : 'beiseite'); }
                 } else if (phase === 'beiseite') {
                     // zur Seite treten, damit man das „6 7“ sieht
                     if (geheHin(S, k.x + (s > 0 ? tx1 : tx0) + s * 1.8 * VW, 6, dt)) weiter('handbewegung');
@@ -15747,11 +15825,9 @@
                     o.e.classList.toggle('fx-geht', o.gehen);
                     for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) { if (w !== null && w !== undefined) { arm.style.transition = 'none'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; } }
                 }
-                // Leiter, solange sie gebraucht wird (lehnt an der Kachel)
-                if (hoch > 0 && ['hoch', 'spruehen', 'runter'].indexOf(phase) >= 0) leiterMalen(leiterX() + s * 0.5 * VW, LAUF_BODEN, hoch + 4.4 * VW, s > 0 ? 96 : 84, 0.4);
                 // Sprühdose in der Hand
                 if (dose) {
-                    cxV.save(); cxV.translate(dose[0], dose[1]); cxV.rotate(-0.5 * S.r);
+                    cxV.save(); cxV.translate(dose[0], dose[1]); cxV.rotate(-0.5 * (LK ? -1 : S.r));
                     cxV.fillStyle = '#ff3d8b'; cxV.fillRect(-0.22 * VW, -0.75 * VW, 0.44 * VW, 1 * VW);
                     cxV.fillStyle = '#d6dbe0'; cxV.fillRect(-0.16 * VW, -0.95 * VW, 0.32 * VW, 0.2 * VW);
                     cxV.restore();

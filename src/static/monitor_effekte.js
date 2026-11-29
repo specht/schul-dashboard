@@ -525,7 +525,8 @@
         }
         function hinZu(zx, zh, dt, vx, vh) {
             const dx = zx - lift.x, dh = zh - lift.h;
-            lift.x += Math.sign(dx) * Math.min(Math.abs(dx), vx * VW * dt);
+            const sx = Math.sign(dx) * Math.min(Math.abs(dx), vx * VW * dt);
+            lift.x += sx; lift.fahrt = (lift.fahrt || 0) + sx;
             lift.h += Math.sign(dh) * Math.min(Math.abs(dh), vh * VW * dt);
             return Math.abs(dx) < 0.1 * VW && Math.abs(dh) < 0.1 * VW;
         }
@@ -543,13 +544,44 @@
                 [[0.3, 0.95], [0.3, 0.72], [0.4, 0.72], [0.4, 0.95]], KREIS(0.84, 0.22, 0.09, 16),
                 [[0.84, 0.03], [0.84, 0.08]], [[0.98, 0.22], [0.93, 0.22]], [[0.7, 0.22], [0.75, 0.22]], [[0.84, 0.41], [0.84, 0.36]]],
             ttt: () => [[[0.36, 0.05], [0.36, 0.95]], [[0.64, 0.05], [0.64, 0.95]], [[0.05, 0.36], [0.95, 0.36]], [[0.05, 0.64], [0.95, 0.64]]],
+            // weitere Kreidebilder (Jonas, 29.11.: mehr Möglichkeiten)
+            herz: () => [Array.from({length: 33}, (_, i) => { const w = i / 32 * 6.283; return [0.5 + 0.026 * 16 * Math.pow(Math.sin(w), 3), 0.46 - 0.026 * (13 * Math.cos(w) - 5 * Math.cos(2 * w) - 2 * Math.cos(3 * w) - Math.cos(4 * w))]; })],
+            stern: () => [Array.from({length: 11}, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.2 : 0.46; return [0.5 + Math.cos(a) * r, 0.54 + Math.sin(a) * r]; })],
+            blume: () => [[[0.5, 0.95], [0.5, 0.48]], [[0.5, 0.75], [0.36, 0.64], [0.5, 0.7]], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i / 6 * 6.283; return KREIS(0.5 + Math.cos(a) * 0.17, 0.3 + Math.sin(a) * 0.17, 0.1, 14); }), KREIS(0.5, 0.3, 0.08, 12)],
+            baum: () => [[[0.44, 0.95], [0.44, 0.6], [0.56, 0.6], [0.56, 0.95]], KREIS(0.5, 0.34, 0.26, 26), KREIS(0.4, 0.3, 0.05, 8), KREIS(0.6, 0.4, 0.05, 8), [[0.2, 0.95], [0.8, 0.95]]],
+            fisch: () => [Array.from({length: 25}, (_, i) => { const a = i / 24 * 6.283; return [0.45 + Math.cos(a) * 0.32, 0.5 + Math.sin(a) * 0.2]; }), [[0.76, 0.5], [0.97, 0.32], [0.97, 0.68], [0.76, 0.5]], KREIS(0.27, 0.45, 0.04, 8), [[0.2, 0.58], [0.28, 0.56]], KREIS(0.1, 0.25, 0.04, 8), KREIS(0.05, 0.12, 0.03, 8)],
+            rakete: () => [[[0.4, 0.75], [0.4, 0.3], [0.5, 0.06], [0.6, 0.3], [0.6, 0.75], [0.4, 0.75]], KREIS(0.5, 0.36, 0.06, 12), [[0.4, 0.58], [0.28, 0.78], [0.4, 0.72]], [[0.6, 0.58], [0.72, 0.78], [0.6, 0.72]], [[0.44, 0.78], [0.47, 0.95], [0.5, 0.82], [0.53, 0.97], [0.56, 0.78]]],
+            katze: () => [KREIS(0.5, 0.56, 0.3, 26), [[0.26, 0.4], [0.28, 0.12], [0.42, 0.28]], [[0.74, 0.4], [0.72, 0.12], [0.58, 0.28]], KREIS(0.4, 0.5, 0.04, 8), KREIS(0.6, 0.5, 0.04, 8), [[0.47, 0.62], [0.5, 0.65], [0.53, 0.62]], [[0.42, 0.66], [0.12, 0.6]], [[0.42, 0.69], [0.12, 0.72]], [[0.58, 0.66], [0.88, 0.6]], [[0.58, 0.69], [0.88, 0.72]]],
+            strichmann: () => [KREIS(0.5, 0.18, 0.1, 16), [[0.5, 0.28], [0.5, 0.62]], [[0.5, 0.4], [0.28, 0.24]], [[0.5, 0.4], [0.74, 0.5]], [[0.5, 0.62], [0.34, 0.95]], [[0.5, 0.62], [0.66, 0.95]], [[0.45, 0.2], [0.5, 0.23], [0.55, 0.2]]],
+            auto: () => [[[0.05, 0.7], [0.05, 0.5], [0.25, 0.48], [0.35, 0.3], [0.68, 0.3], [0.8, 0.48], [0.95, 0.52], [0.95, 0.7], [0.05, 0.7]], [[0.38, 0.34], [0.38, 0.48], [0.64, 0.48], [0.64, 0.34]], KREIS(0.25, 0.72, 0.09, 14), KREIS(0.75, 0.72, 0.09, 14)],
+            schiff: () => [[[0.12, 0.6], [0.88, 0.6], [0.74, 0.78], [0.26, 0.78], [0.12, 0.6]], [[0.5, 0.6], [0.5, 0.08]], [[0.5, 0.12], [0.8, 0.52], [0.5, 0.52]], Array.from({length: 13}, (_, i) => [0.05 + i * 0.075, 0.88 + Math.sin(i * 1.6) * 0.03])],
+            sonne: () => [KREIS(0.5, 0.5, 0.2, 22), ...Array.from({length: 8}, (_, i) => { const a = i / 8 * 6.283; return [[0.5 + Math.cos(a) * 0.28, 0.5 + Math.sin(a) * 0.28], [0.5 + Math.cos(a) * 0.44, 0.5 + Math.sin(a) * 0.44]]; }), [[0.42, 0.56], [0.5, 0.6], [0.58, 0.56]], KREIS(0.43, 0.45, 0.025, 6), KREIS(0.57, 0.45, 0.025, 6)],
+            schneemann: () => [KREIS(0.5, 0.76, 0.2, 22), KREIS(0.5, 0.44, 0.14, 18), KREIS(0.5, 0.2, 0.1, 16), [[0.4, 0.11], [0.6, 0.11]], [[0.43, 0.11], [0.43, 0.0], [0.57, 0.0], [0.57, 0.11]], [[0.5, 0.21], [0.58, 0.23]], [[0.36, 0.44], [0.16, 0.34]], [[0.64, 0.44], [0.84, 0.34]]],
         };
-        // Rechenaufgaben sind immer katastrophal falsch (Jonas, 28.11.)
-        const TEXTE = ['2 + 2 = 5', '7 · 8 = 87', 'π ≈ 4', '1 + 1 = 11', '10 : 2 = 20', '3² = 6', '9 − 3 = 12', '100 % = 1000'];
+        // Rechenaufgaben sind immer falsch, aber verschieden dumm (Jonas, 29.11.): knapp daneben, weit daneben, völlig sinnlos
+        const TEXTE = ['2 + 2 = 5', '9 · 9 = 80', '12 : 4 = 4', '15 − 6 = 8', '6 · 7 = 43', '25 + 25 = 51',
+            '7 · 8 = 87', '1 + 1 = 11', '10 : 2 = 20', '3² = 6', 'π ≈ 4', '100 % = 1000', '½ + ½ = ¼', '0 · 7 = 7', '√16 = 8', '9 + 10 = 21',
+            '1 + 1 = Fenster', '3 + 4 = blau', '7 · 6 = Mittwoch', 'x = ja', '2 + 2 = Fisch', '1 + 2 + 3 = viel', '10 : 0 = 10', '5 − 7 = geht nicht', 'a² + b² = Pizza'];
+        let textBeutel = [];
+        function naechsterText() {
+            // ein gemischter Beutel: jede Rechnung kommt erst wieder, wenn alle anderen dran waren, nie zwei gleiche gleichzeitig
+            const jetzt = new Set(bilder.filter((x) => x.art === 'text').map((x) => x.text));
+            if (!textBeutel.length) textBeutel = TEXTE.slice().sort(() => Math.random() - 0.5);
+            let i = textBeutel.findIndex((x) => !jetzt.has(x));
+            if (i < 0) i = 0;
+            return textBeutel.splice(i, 1)[0];
+        }
+        // jede Art von Zeichnung höchstens einmal gleichzeitig auf den Tafeln (Jonas, 29.11.); das Tic-Tac-Toe hat seine eigene Regel
+        const ARTEN = Object.keys(BILDER).filter((a) => a !== 'ttt').concat(['text']);
+        function freieArt(ohne) {
+            const belegt = new Set(bilder.filter((x) => x !== ohne).map((x) => x.art));
+            const frei = ARTEN.filter((a) => !belegt.has(a) && (!ohne || a !== ohne.art));
+            return frei.length ? auswahl(frei) : auswahl(ARTEN.filter((a) => !belegt.has(a))) || 'smiley';
+        }
         const bilder = [];
         function bildNeu(el, art) {
-            const b = {el, art: art || auswahl(['smiley', 'haus', 'ttt', 'text']), p: 1, marken: []};
-            if (b.art === 'text') b.text = auswahl(TEXTE);
+            const b = {el, art: art || freieArt(null), p: 1, marken: []};
+            if (b.art === 'text') b.text = naechsterText();
             else b.striche = BILDER[b.art]();
             if (b.art === 'ttt') { const f = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5); b.frei = f; for (let i = 0; i < 2; i++) b.marken.push({feld: b.frei.pop(), x: i % 2 === 0, p: 1}); }
             return b;
@@ -602,8 +634,7 @@
             const leere = kaesten.filter((k) => leer(k.el) && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW).sort(() => Math.random() - 0.5).slice(0, 3);
             if (!kaesten.length) return;
             bilderDa = true;
-            const arten = ['smiley', 'haus', 'text'].sort(() => Math.random() - 0.5);
-            leere.forEach((k, i) => bilder.push(bildNeu(k.el, i === 0 ? 'ttt' : arten[i - 1])));
+            leere.forEach((k, i) => bilder.push(bildNeu(k.el, i === 0 ? 'ttt' : freieArt(null))));
         }
 
         // ---------------- Zeichnen
@@ -750,7 +781,7 @@
                             // das alte Bild ist weg, ein neues (anderes) kommt
                             const alt = besuch.bild, i = bilder.indexOf(alt);
                             // auf eine ausgespielte Partie folgt gleich die nächste; sonst ein anderes Bild
-                            const neu = besuch.neu ? alt : bildNeu(alt.el, besuch.zuTtt || alt.art === 'ttt' ? 'ttt' : auswahl(['smiley', 'haus', 'text'].filter((a) => a !== alt.art)));
+                            const neu = besuch.neu ? alt : bildNeu(alt.el, besuch.zuTtt || alt.art === 'ttt' ? 'ttt' : freieArt(alt));
                             neu.p = 0; neu.marken = []; if (neu.art === 'ttt') neu.frei = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
                             if (i >= 0) bilder[i] = neu; besuch.bild = neu;
                         } else {
@@ -914,6 +945,9 @@
                 }
                 // --- Hebebühne, Kind, Werkzeug, Staub, Tropfen
                 if (phase === 'warten') { le.style.transform = 'translate(-20vw, 0)'; return; }
+                // wer auf der Bühne fährt, schaut in Fahrtrichtung (Jonas, 29.11.)
+                if (!L.frei && Math.abs(lift.fahrt || 0) > 0.05 * VW * dt * 60 && ['fahren', 'raus', 'runterfahren'].indexOf(phase) >= 0) L.r = Math.sign(lift.fahrt);
+                lift.fahrt = 0;
                 liftMalen();
                 const niest = L.niest && t - L.niest < 0.4 ? Math.sin((t - L.niest) / 0.4 * Math.PI) : 0;
                 if (L.frei) {
@@ -4445,7 +4479,7 @@
         let naechster = (vorschau || testLauf) ? 1.5 : zufall(10, 60);
         // der Weihnachtsmann fliegt erst ab dem 16. Dezember („nah“), davor nur die
         // Lichterkette; dann alle 60–90 Sekunden
-        const abstand = () => dauer(zufall(60, 90), 26);   // alle 60–90 Sekunden (Wunsch Jonas)
+        const abstand = () => dauer(zufall(90, 120), 26);  // alle 90–120 Sekunden (Jonas, 29.11.)
         // Geschenke, die er im Vorbeifliegen verteilt: vor den Kacheln, wo keine Schrift
         // ist (Wunsch Jonas), sonst halb hinter den Kacheln; sie verschwinden nach und
         // nach innerhalb von etwa einer halben Stunde

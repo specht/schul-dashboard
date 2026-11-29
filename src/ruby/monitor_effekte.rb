@@ -383,8 +383,9 @@ module MonitorEffekte
     def self.fest(datum = Date.today, ferien = [], zeit = nil)
         # Nikolaus (Stiefel mit Süßigkeiten) geht der Adventsdeko vor
         return {:fest => 'nikolaus', :nah => true} if datum == nikolaustag(datum.year)
-        if datum.month == 12 && datum.day <= 26
-            return {:fest => 'weihnachten', :nah => datum.day >= 16}
+        # Advent erst ab dem 16. Dezember (Jonas, 29.11.: die Lichterkette ab 1.12. war zu lang); dann mit Weihnachtsmann
+        if datum.month == 12 && datum.day >= 16 && datum.day <= 26
+            return {:fest => 'weihnachten', :nah => true}
         end
         return {:fest => 'valentinstag', :nah => true} if datum.month == 2 && datum.day == 14
         ostern = ostersonntag(datum.year)

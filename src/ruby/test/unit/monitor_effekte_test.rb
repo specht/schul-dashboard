@@ -143,8 +143,8 @@ class MonitorEffekteTest < Minitest::Test
         assert_equal Date.new(2025, 12, 5), MonitorEffekte.nikolaustag(2025)   # Samstag → Freitag
         assert_equal Date.new(2026, 12, 7), MonitorEffekte.nikolaustag(2026)   # Sonntag → Montag
         assert_equal({:fest => 'nikolaus', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 7)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 6)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 8)))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 6))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 8))
         assert_equal [nil, {:fest => 'nikolaus', :nah => true}, 'wetter'],
                      MonitorEffekte.vorrang({:effekt => 'schnee', :staerke => 1}, {:fest => 'nikolaus', :nah => true})
     end
@@ -347,8 +347,8 @@ class MonitorEffekteTest < Minitest::Test
 
     def test_feasts
         assert_nil MonitorEffekte.fest(Date.new(2026, 11, 30))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 1)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 15)))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 1))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 15))
         assert_equal({:fest => 'weihnachten', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 16)))
         assert_equal({:fest => 'weihnachten', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 18)))
         assert_nil MonitorEffekte.fest(Date.new(2026, 12, 27))

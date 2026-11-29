@@ -448,7 +448,7 @@
     // Die Gestaltung steht in monitor_looks.css (Klasse look-<name> am body); hier kommen nur die
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
-    const LOOKS = ['klotzchen', 'kreide'];
+    const LOOKS = ['klotzchen', 'kreide', 'bahnhof'];
     let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
@@ -464,6 +464,7 @@
         if (!name) return;
         document.body.classList.add('look-' + name);
         if (name === 'kreide') { kreideStarten(); return; }
+        if (name === 'bahnhof') { bahnhofStarten(); return; }
         const el = document.createElement('div');
         el.className = 'fx-look-deko';
         const teile = ['<div class="lk-wolke lk-w1"></div>', '<div class="lk-wolke lk-w2"></div>', '<div class="lk-sonne"></div>', '<div class="lk-mond"></div>', '<div class="lk-boden"></div>'];
@@ -476,6 +477,284 @@
         // Stein und Holz im Wechsel
         Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => k.classList.toggle('look-stein', i % 2 === 0));
         lookDeko = el;
+    }
+
+    // Bahnhofs-Tag (Jonas, 29.11.): jede Kachel eine Anzeigetafel, darüber ein Laufband mit Bahnansagen zu den echten
+    // Änderungen der Klasse; unten fahren Züge ein und aus, Leute steigen ein und aus, rechts eine Bahnhofsuhr.
+    // Das Laufband nimmt seine Fakten nur aus den Zeilen der Kachel (alt durchgestrichen, neu fett) und erfindet nie
+    // Uhrzeiten oder Verspätungen; Spaß gibt es nur in den Gründen. Kacheln ohne Änderung machen Werbung.
+    const BH_GRUENDE = ['Verzögerungen im Betriebsablauf', 'verspätete Bereitstellung des Zuges', 'eine Signalstörung',
+        'eine Weichenstörung', 'Bauarbeiten am Gleis', 'eine technische Störung am Zug', 'Warten auf Anschlussreisende'];
+    // Kacheln ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas: spart Rechenleistung)
+    const BH_WERBUNG = ['Besuchen Sie unser Bordrestaurant (Cafeteria) in der zweiten Pause.',
+        'Wir freuen uns, Sie in unserer Bahnlounge (Mensa) begrüßen zu dürfen.'];
+    function bhHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+    // die Einträge einer Kachel aus ihrer Tabelle lesen: je Feld alt (<s>) und neu (<b>), wie im Vertretungsplan
+    function bhEintraege(k) {
+        const out = [];
+        for (const tr of k.querySelectorAll('.content table tr')) {
+            const vt = tr.querySelector('td.vertretungs_text');
+            if (vt) { if (out.length) out[out.length - 1].text = vt.textContent.trim(); continue; }
+            const td = tr.children;
+            if (td.length < 5) continue;
+            // steht derselbe Wert alt und neu da, hat sich nichts geändert (dann auch nicht gelb)
+            const teil = (c) => {
+                const alt = ((c.querySelector('s') || {}).textContent || '').trim(), neu = ((c.querySelector('b') || {}).textContent || '').trim();
+                c.classList.toggle('fx-bh-gleich', !!alt && alt === neu);
+                return alt && alt === neu ? {alt: '', neu} : {alt, neu};
+            };
+            teil(td[1]);                                          // Klassen: nur fürs Gelb
+            const e = {std: td[0].textContent.trim(), fach: teil(td[2]), lehrer: teil(td[3]), raum: teil(td[4]), text: ''};
+            if (e.fach.neu === 'Testung' || !e.std) continue;
+            out.push(e);
+        }
+        return out;
+    }
+    function bhSpruch(e) {
+        const st = `in der ${e.std} Stunde`;
+        const grund = BH_GRUENDE[bhHash(e.std + e.fach.alt + e.fach.neu) % BH_GRUENDE.length];
+        let s;
+        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) s = `Fällt aus: ${e.fach.alt} ${st}. Grund: ${grund}.`;
+        else if (e.fach.alt && e.fach.neu) s = `Zugtausch ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
+        else if (e.lehrer.alt && e.lehrer.neu) s = `Ersatzverkehr ${st}: ${e.fach.neu ? e.fach.neu + ' ' : ''}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
+        else if (e.raum.alt && e.raum.neu) s = `Gleiswechsel! ${e.fach.neu ? e.fach.neu + ' ' : ''}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
+        else s = `Bitte beachten Sie die Änderung ${st}.`;
+        // „Entfall“ als Hinweis wiederholt nur, was schon dasteht
+        if (e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text)) s += ` Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}`;
+        return s;
+    }
+    function bhBaender() {
+        Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => {
+            const ein = bhEintraege(k);
+            let band = k.querySelector(':scope > .fx-bh-band'), ruhe = k.querySelector(':scope > .fx-bh-ruhe');
+            if (!ein.length) {
+                // keine Änderung: fester Hinweis, nichts bewegt sich
+                if (band) band.remove();
+                if (!ruhe) {
+                    ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
+                    ruhe.textContent = BH_WERBUNG[i % BH_WERBUNG.length];
+                    k.appendChild(ruhe);
+                }
+                return;
+            }
+            if (ruhe) ruhe.remove();
+            if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
+            const text = ein.map(bhSpruch).join('   +++   ');
+            if (band.dataset.text === text) return;
+            band.dataset.text = text;
+            const sp = band.firstChild;
+            sp.textContent = text;
+            sp.style.setProperty('--fx-bh-d', `${(8 + text.length * 0.11).toFixed(1)}s`);
+            sp.style.setProperty('--fx-bh-v', `-${(bhHash(text) % 80) / 10}s`);
+        });
+    }
+    function bahnhofStarten() {
+        document.body.classList.toggle('fx-reduziert', reduziert);
+        bhBaender();
+        // eigene Leinwand nur für den Streifen unter den Kacheln (die Effekt-Ebenen enden an der Laufschrift);
+        // klein und nur dort gezeichnet, das schont auch ältere Monitor-Rechner
+        if (!reduziert && buehne) {
+            const el = document.createElement('div');
+            el.className = 'fx-look-deko fx-bh';
+            el.appendChild(document.createElement('canvas'));
+            buehne.insertBefore(el, cvH || buehne.firstChild);
+            lookDeko = el;
+        }
+        lookAnim = BahnhofTag(lookDeko && lookDeko.firstChild);
+        if (lookDeko) schleifeStarten();
+    }
+    function BahnhofTag(cv) {
+        // Maße in Einheiten eines 64 hohen Streifens (u = Streifenhöhe / 64)
+        const GLEIS = 33, BAHNSTEIG = 35;
+        // Züge (Jonas, 29.11.: mit Lok, Steuerwagen und richtigen Köpfen). Vorne ist links, sie fahren nach links.
+        //   Schnellzug: spitze Köpfe an beiden Enden; Regionalexpress: Lok, Doppelstockwagen, Steuerwagen;
+        //   S-Bahn: abgerundete Köpfe mit Frontscheibe an beiden Enden. Fantasienamen, kein echtes Aussehen.
+        const ARTEN = {
+            schnell: {name: 'SX 67', teile: ['kopf', 'wagen', 'wagen', 'wagen', 'wagen', 'wagen', 'kopf'], wl: 118, h: 27, farbe: '#f2f3f5', streifen: '#1f6fb5', fenster: '#2a3440', spitz: true},
+            re: {name: 'RE 6', teile: ['lok', 'dd', 'dd', 'dd', 'steuer'], wl: 104, lok: 74, h: 31, farbe: '#c8202f', streifen: '#e8e8e8', fenster: '#2a2f36'},
+            s: {name: 'S 7', teile: ['kopf', 'wagen', 'kopf'], wl: 88, h: 26, farbe: '#b3262e', streifen: '#e2b33c', fenster: '#2a2f36'},
+        };
+        const PLAN = [['s', 1], ['re', 1], ['schnell', 1], ['s', 1], ['schnell', 0], ['re', 1]];
+        const EIN = 6, HALT = 14, AUS = 6, PAUSE = 2, DURCH = 5;
+        const KLEID = ['#e4572e', '#2e86ab', '#f2a541', '#5fad56', '#9c6ade', '#ef476f', '#118ab2', '#7a5c3e'];
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', ziffern = null, naechstesBild = 0;
+        // Wagen eines Zuges mit Lage (ab Zuganfang)
+        function segmente(a) {
+            let p = a.spitz ? 18 : 0;
+            return a.teile.map((typ, i) => { const w = typ === 'lok' ? a.lok : a.wl, s = {typ, x0: p, w, vorne: i === 0, hinten: i === a.teile.length - 1}; p += w; return s; });
+        }
+        const laenge = (a) => { const sg = segmente(a), l = sg[sg.length - 1]; return l.x0 + l.w + (a.spitz ? 18 : 0); };
+        function zustand(t) {
+            const dauern = PLAN.map(([, h]) => h ? EIN + HALT + AUS + PAUSE : DURCH + PAUSE), ges = dauern.reduce((p, q) => p + q);
+            let u = t % ges, i = 0;
+            while (u >= dauern[i]) { u -= dauern[i]; i++; }
+            const [art, halt] = PLAN[i], a = ARTEN[art], L = laenge(a), stop = (BW - L) / 2;
+            if (!halt) return {a, x: BW + 40 - (BW + L + 80) * (u / DURCH), i, phase: 'durch'};
+            if (u < EIN) { const p = u / EIN; return {a, x: stop + (BW + 40 - stop) * (1 - p) * (1 - p), i, phase: 'ein'}; }
+            if (u < EIN + HALT) return {a, x: stop, i, phase: 'halt', h: u - EIN};
+            if (u < EIN + HALT + AUS) { const p = (u - EIN - HALT) / AUS; return {a, x: stop - (stop + L + 40) * p * p, i, phase: 'aus'}; }
+            return null;
+        }
+        // feste Zufallszahlen je Zug, Wagen und Platz (sonst flackern die Fahrgäste)
+        const zz = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+        // Türen eines Wagens (Lage im Wagen)
+        function tueren(a, sg) {
+            if (sg.typ === 'lok') return [];
+            if (sg.typ === 'kopf' && !a.spitz) return sg.vorne ? [Math.round(sg.w * 0.55)] : [Math.round(sg.w * 0.35)];
+            if (sg.typ === 'kopf') return [sg.vorne ? sg.w - 14 : 6];
+            if (sg.typ === 'steuer') return [6];
+            return [6, sg.w - 14];
+        }
+        function zug(z) {
+            const a = z.a, y = GLEIS - a.h, unten = GLEIS - 2, offen = z.phase === 'halt' && z.h > 1 && z.h < HALT - 1.5;
+            for (const [k, sg] of segmente(a).entries()) {
+                const wx = z.x + sg.x0, w = sg.w;
+                if (wx > BW + 20 || wx + w < -20) continue;
+                const rundL = !a.spitz && sg.typ === 'kopf' && sg.vorne, rundR = (!a.spitz && sg.typ === 'kopf' && sg.hinten) || sg.typ === 'steuer';
+                // Wagenkasten
+                x.fillStyle = a.farbe; x.beginPath();
+                x.roundRect(wx + 1, y, w - 2, unten - y, [rundL ? 9 : 2, rundR ? 9 : 2, rundR ? 3 : 1, rundL ? 3 : 1]);
+                x.fill();
+                x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(wx + 3, y, w - 6, 1.2);              // Dachkante
+                x.fillStyle = a.streifen; x.fillRect(wx + (rundL ? 5 : 1), unten - 6, w - 2 - (rundL ? 4 : 0) - (rundR ? 4 : 0), 2.5);
+                // Drehgestelle
+                x.fillStyle = '#22272d'; x.fillRect(wx + 10, unten, 12, 2.5); x.fillRect(wx + w - 22, unten, 12, 2.5);
+                if (sg.typ === 'lok') {
+                    // Lok: Führerstände an beiden Enden, Lüftungsgitter, Stromabnehmer
+                    x.fillStyle = a.fenster; x.fillRect(wx + 4, y + 4, 9, 8); x.fillRect(wx + w - 13, y + 4, 9, 8);
+                    x.fillStyle = 'rgba(0,0,0,.25)'; for (let g = 0; g < 7; g++) x.fillRect(wx + 22 + g * 4.5, y + 6, 2, 12);
+                    x.fillStyle = '#7d858e'; x.fillRect(wx + 15, y + 6, 4, unten - y - 9); x.fillRect(wx + w - 19, y + 6, 4, unten - y - 9);
+                    x.strokeStyle = '#2b3138'; x.lineWidth = 1; x.beginPath();
+                    x.moveTo(wx + w * 0.3, y); x.lineTo(wx + w * 0.38, y - 6); x.lineTo(wx + w * 0.48, y - 6); x.moveTo(wx + w * 0.38, y - 6); x.lineTo(wx + w * 0.44, y);
+                    x.stroke();
+                    x.fillStyle = '#fff6c2'; x.fillRect(wx + 2, unten - 4, 2.5, 2);                // Spitzenlicht
+                    continue;
+                }
+                // Fenster mit Fahrgästen
+                const zwei = sg.typ === 'dd' || sg.typ === 'steuer';
+                const reihen = zwei ? [y + 4, y + 14] : [y + 5];
+                const zu = tueren(a, sg);
+                for (const [r, fy] of reihen.entries()) {
+                    for (let fx = wx + 6; fx < wx + w - 14; fx += 15) {
+                        if (zu.some((d) => fx + 12 > wx + d - 1 && fx < wx + d + 9)) continue;
+                        if ((rundL && fx < wx + 14) || (rundR && fx > wx + w - 24)) continue;
+                        x.fillStyle = a.fenster; x.fillRect(fx, fy, 11, zwei ? 7 : 8);
+                        if (zz(z.i * 131 + k * 17 + r * 7 + fx - wx) < 0.45) {
+                            x.fillStyle = KLEID[Math.floor(zz(k * 31 + fx - wx) * 8)]; x.fillRect(fx + 3, fy + (zwei ? 5 : 6), 5, 2);
+                            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(fx + 5.5, fy + (zwei ? 3.6 : 4.4), 1.8, 0, 7); x.fill();
+                        }
+                    }
+                }
+                // Köpfe: Frontscheibe und Licht (vorne weiß, hinten rot)
+                if (rundL) { x.fillStyle = a.fenster; x.beginPath(); x.moveTo(wx + 3, y + 12); x.quadraticCurveTo(wx + 3, y + 4, wx + 11, y + 4); x.lineTo(wx + 11, y + 12); x.fill(); x.fillStyle = '#fff6c2'; x.fillRect(wx + 2.5, unten - 5, 2.5, 2); }
+                if (rundR) { const ry = sg.typ === 'steuer' ? y + 3 : y + 4; x.fillStyle = a.fenster; x.beginPath(); x.moveTo(wx + w - 3, ry + 8); x.quadraticCurveTo(wx + w - 3, ry, wx + w - 11, ry); x.lineTo(wx + w - 11, ry + 8); x.fill(); x.fillStyle = '#d6303a'; x.fillRect(wx + w - 5, unten - 5, 2.5, 2); }
+                // Türen
+                for (const d of zu) { x.fillStyle = offen ? '#11161b' : '#7d858e'; x.fillRect(wx + d, y + (zwei ? 12 : 8), 8, unten - y - (zwei ? 12 : 8)); }
+                // Stromabnehmer auf dem mittleren S-Bahn-Wagen
+                if (!a.spitz && sg.typ === 'wagen') { x.strokeStyle = '#2b3138'; x.lineWidth = 1; x.beginPath(); x.moveTo(wx + w * 0.4, y); x.lineTo(wx + w * 0.47, y - 5); x.lineTo(wx + w * 0.57, y - 5); x.stroke(); }
+            }
+            if (a.spitz) {
+                // spitze Köpfe vorne und hinten
+                const L = laenge(a);
+                for (const [ex, s1] of [[z.x, 1], [z.x + L, -1]]) {
+                    x.fillStyle = a.farbe; x.beginPath(); x.moveTo(ex + s1 * 18, y); x.quadraticCurveTo(ex - s1 * 6, y + 4, ex, unten); x.lineTo(ex + s1 * 18, unten); x.fill();
+                    x.fillStyle = a.streifen; x.fillRect(Math.min(ex + s1 * 3, ex + s1 * 18), unten - 6, 15, 2.5);
+                    x.fillStyle = a.fenster; x.beginPath(); x.moveTo(ex + s1 * 16, y + 3); x.quadraticCurveTo(ex + s1 * 2, y + 6, ex + s1 * 3, y + 12); x.lineTo(ex + s1 * 16, y + 12); x.fill();
+                    x.fillStyle = s1 > 0 ? '#fff6c2' : '#d6303a'; x.fillRect(ex + (s1 > 0 ? 2 : -4.5), unten - 5, 2.5, 2);
+                }
+            }
+            // Zuglaufschild (Leuchtanzeige) am ersten Wagen mit Fahrgästen
+            const sg1 = segmente(a).find((q) => q.typ !== 'lok'), ax = z.x + sg1.x0 + (a.spitz ? 30 : 16), ay = y + 1.5;
+            x.fillStyle = '#111'; x.fillRect(ax, ay, 26, 7);
+            x.fillStyle = '#ffb000'; x.font = "600 6px 'Barlow Semi Condensed', sans-serif"; x.fillText(a.name, ax + 2, ay + 5.6);
+        }
+        function mensch(px, f, alpha, gehen, t) {
+            if (alpha <= 0) return;
+            x.globalAlpha = Math.min(1, alpha);
+            const py = BAHNSTEIG, sw = gehen ? Math.sin(t * 12) * 1.5 : 0;
+            x.strokeStyle = '#283038'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(px, py - 6); x.lineTo(px - 1.2 + sw, py); x.moveTo(px, py - 6); x.lineTo(px + 1.2 - sw, py); x.stroke();
+            x.fillStyle = f; x.fillRect(px - 2.6, py - 13, 5.2, 7.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, py - 15.5, 2.5, 0, 7); x.fill();
+            x.globalAlpha = 1;
+        }
+        // Leute nur an offenen Türen: erst steigen welche aus (ein paar Schritte, dann verschwinden sie in der Menge),
+        // dann kommen welche zur Tür und steigen ein. Niemand steht vor dem fahrenden Zug.
+        function leute(z) {
+            if (z.phase !== 'halt') return;
+            const a = z.a, h = z.h;
+            for (const [k, sg] of segmente(a).entries()) {
+                tueren(a, sg).forEach((d, j) => {
+                    const tx = z.x + sg.x0 + d + 4, n = z.i * 211 + k * 13 + j * 5;
+                    if (zz(n) < 0.55) {
+                        const p = (h - 1.6 - zz(n + 1) * 1.2) / 3.4, dir = zz(n + 2) < 0.5 ? -1 : 1;
+                        if (p > 0 && p < 1) mensch(tx + dir * Math.max(0, p - 0.2) * 22, KLEID[Math.floor(zz(n + 3) * 8)], p < 0.7 ? 1 : (1 - p) / 0.3, p > 0.2, h);
+                    }
+                    if (zz(n + 4) < 0.6) {
+                        const p = (h - 6.5 - zz(n + 5) * 1.5) / 3.6, dir = zz(n + 6) < 0.5 ? -1 : 1;
+                        if (p > 0 && p < 1) mensch(tx + dir * (1 - Math.min(1, p / 0.8)) * 22, KLEID[Math.floor(zz(n + 7) * 8)], p < 0.25 ? p / 0.25 : p > 0.85 ? (1 - p) / 0.15 : 1, p < 0.8, h);
+                    }
+                });
+            }
+        }
+        function uhr(cx, cy, r) {
+            const d = new Date(), sek = d.getSeconds() + d.getMilliseconds() / 1000;
+            x.fillStyle = "#3a4048"; x.fillRect(cx - 1.5, Math.max(0, cy - r - 8), 3, 8);
+            if (!ziffern) {
+                // das Zifferblatt einmal vorzeichnen und danach nur noch als Bild kopieren
+                const f = Math.max(1, cv.height / 64);          // Bildpunkte je Einheit
+                ziffern = document.createElement('canvas'); ziffern.width = ziffern.height = Math.ceil(2.3 * r * f);
+                const z = ziffern.getContext('2d'); z.scale(f, f); z.translate(1.15 * r, 1.15 * r);
+                z.fillStyle = '#fff'; z.strokeStyle = '#30363d'; z.lineWidth = r * 0.12; z.beginPath(); z.arc(0, 0, r, 0, 7); z.fill(); z.stroke();
+                z.fillStyle = '#111';
+                for (let i = 0; i < 60; i++) { const l = i % 5 ? r * 0.08 : r * 0.2, b = i % 5 ? r * 0.04 : r * 0.09; z.save(); z.rotate(i * Math.PI / 30); z.fillRect(-b / 2, -r * 0.88, b, l); z.restore(); }
+            }
+            x.drawImage(ziffern, cx - 1.15 * r, cy - 1.15 * r, 2.3 * r, 2.3 * r);
+            const zeiger = (w, l, b, f) => { x.save(); x.translate(cx, cy); x.rotate(w); x.fillStyle = f; x.fillRect(-b / 2, -l, b, l + r * 0.16); x.restore(); };
+            zeiger((d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, r * 0.52, r * 0.12, '#111');
+            zeiger(d.getMinutes() * Math.PI / 30, r * 0.76, r * 0.1, '#111');
+            // Sekundenzeiger: in 58,5 s herum, wartet oben, dann springt die Minute
+            x.save(); x.translate(cx, cy); x.rotate(Math.min(1, sek / 58.5) * 2 * Math.PI); x.fillStyle = '#c4161c';
+            x.fillRect(-r * 0.025, -r * 0.6, r * 0.05, r * 0.76); x.beginPath(); x.arc(0, -r * 0.6, r * 0.1, 0, 7); x.fill(); x.restore();
+        }
+        return {
+            stop() {
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x) return;
+                // nur 15 Bilder pro Sekunde: die Züge fahren langsam, das schont ältere Monitor-Rechner
+                if (t < naechstesBild) return;
+                naechstesBild = t + 1 / 15;
+                // der Streifen unter den Kacheln bis zum sichtbaren Rand
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g; ziffern = null;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                const tt = t - t0;
+                x.fillStyle = '#4b5157'; x.fillRect(0, 0, BW, GLEIS + 2);
+                x.fillStyle = '#3a3530'; x.fillRect(0, GLEIS, BW, 2);
+                x.fillStyle = '#8d9196'; x.fillRect(0, GLEIS - 1, BW, 1.5);
+                const z = zustand(tt);
+                if (z) zug(z);
+                x.fillStyle = '#bdb8ad'; x.fillRect(0, BAHNSTEIG, BW, 64 - BAHNSTEIG);
+                x.fillStyle = '#fafafa'; x.fillRect(0, BAHNSTEIG, BW, 2);
+                x.fillStyle = '#e6e1d4'; for (let i = 0; i < BW; i += 8) x.fillRect(i, BAHNSTEIG + 3, 6, 4);
+                if (z) leute(z);
+                uhr(BW - 24, 17, 15.5);          // über der Laufschrift (Jonas: sonst verdeckt)
+            },
+        };
     }
 
     // Kreidetafel-Tag (Jonas, 28.11.): Immer wieder fährt ein Kind auf einer Hebebühne zu einer Tafel, wischt sie mit dem

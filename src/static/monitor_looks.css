@@ -156,3 +156,84 @@ body.look-kreide .ticker.ticker-photo-bg {
 }
 body.look-kreide .ticker .ticker-message,
 body.look-kreide .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow: 0 0 .25vw #fff, 0 0 .1vw #fff; }
+
+/* ------------------------------------------------------------------
+   Bahnhofs-Tag (Jonas, 29.11.): jede Kachel eine Anzeigetafel wie am Bahnsteig (dunkelblau, weiße Schrift, Änderungen gelb),
+   das Klassenschild ein Gleisschild, darüber ein weißes Laufband mit Bahnansagen zu den echten Änderungen.
+   Eigene Gestaltung: kein Logo, keine Hausschrift und keine Zugnamen eines Bahnunternehmens. Schrift: Barlow Semi Condensed
+   (frei, SIL Open Font License, siehe fonts/BarlowSemiCondensed-OFL.txt). Die Zeilen laufen wie immer hoch und runter. */
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url(/fonts/BarlowSemiCondensed-Medium.ttf) format('truetype'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(/fonts/BarlowSemiCondensed-SemiBold.ttf) format('truetype'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url(/fonts/BarlowSemiCondensed-Bold.ttf) format('truetype'); }
+body.look-bahnhof .embed-responsive-item {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 24.4vw, rgba(40,44,50,.5) 24.4vw 25vw),
+        linear-gradient(180deg, #5d646c 0, #7b838b 8%, #8c949c 70%, #6d747b 88%) !important;
+}
+body.look-bahnhof .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: linear-gradient(180deg, #0d2a5c 0, #0a2250 100%);
+    border: .22vw solid #2b3138;
+    border-radius: .25vw;
+    box-shadow: 0 0 0 .08vw #9aa3ad inset, 0 .25vw .5vw rgba(0,0,0,.45);
+    color: #f4f6fa;
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    transition: none;
+}
+body.look-bahnhof .klasse.highlight { background: linear-gradient(180deg, #17428a 0, #12387a 100%); transition: none; }
+/* Aufhängung an der Hallendecke */
+body.look-bahnhof .klasse::before, body.look-bahnhof .klasse::after {
+    content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #3a4048;
+}
+body.look-bahnhof .klasse::before { left: 22%; }
+body.look-bahnhof .klasse::after { right: 22%; }
+/* Gleisschild statt Kiesel */
+body.look-bahnhof .klasse > h3 {
+    position: absolute; left: .3vw; top: .3vw;
+    width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .25vw 0;
+    border-radius: .15vw; box-shadow: none;
+    background: #f4f6fa; color: #0d2a5c;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
+}
+/* Laufband oben (wird von monitor_effekte.js eingesetzt) */
+body.look-bahnhof .klasse > .fx-bh-band {
+    position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 3.25vw;
+    background: #f4f6fa; color: #0d2a5c; overflow: hidden; white-space: nowrap;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-bahnhof .klasse > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+    will-change: transform;          /* läuft auf der Grafikkarte, auch auf älteren Rechnern flüssig */
+}
+body.look-bahnhof.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+/* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.) */
+body.look-bahnhof .klasse > .fx-bh-ruhe {
+    position: absolute; top: .3vw; left: 3.4vw; right: .6vw; bottom: .3vw; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
+}
+@keyframes fx-bh-lauf { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+body.look-bahnhof .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-bahnhof .main .klasse .content table { margin-top: 0; }
+body.look-bahnhof .klasse .content table td { color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; }
+body.look-bahnhof .klasse .content table tr { border-top-color: rgba(255,255,255,.14) !important; }
+body.look-bahnhof .klasse .content table td s { opacity: .55; font-weight: 500; }
+body.look-bahnhof .klasse .content table td b { font-weight: 700; }
+/* was sich geändert hat, ist gelb wie eine geänderte Abfahrt */
+body.look-bahnhof .klasse .content table td s + b { color: #ffd400; }
+body.look-bahnhof .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-bahnhof .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+/* Laufschrift: durchsichtig, läuft vorn am Bahnsteig */
+body.look-bahnhof .ticker,
+body.look-bahnhof .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+/* gleiche Schriftgröße, nur tiefer: die Schrift läuft vorn auf dem Bahnsteig, darüber fahren die Züge */
+body.look-bahnhof .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-bahnhof .ticker .ticker-message,
+body.look-bahnhof .ticker-photo-bg .ticker-message {
+    color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
+    text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
+}
+body.look-bahnhof .attribution { color: #e9ecef; }
+.fx-look-deko.fx-bh canvas { position: absolute; left: 0; width: 100%; top: 0; }
+.fx-look-deko.fx-bh { overflow: hidden; }

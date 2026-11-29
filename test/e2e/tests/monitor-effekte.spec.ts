@@ -7,7 +7,7 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 
 const EFFEKTE = ['schnee', 'regen', 'gewitter', 'hitze', 'sturm', 'glatteis', 'frost',
   'weihnachten', 'nikolaus', 'ostern', 'valentinstag', 'fasching', 'sommerferien', 'schulanfang',
-  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'nixe', 'handys', 'flieger', 'foto', 'elster', 'tausch', 'kaugummi', 'flurrennen', 'horde', 'schwaenzen', 'naschen', 'sechssieben', 'klotzchen', 'kreide', 'rundgang'];
+  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'nixe', 'handys', 'flieger', 'foto', 'elster', 'tausch', 'kaugummi', 'flurrennen', 'horde', 'schwaenzen', 'naschen', 'sechssieben', 'klotzchen', 'kreide', 'bahnhof', 'rundgang'];
 
 for (const effekt of EFFEKTE) {
   test(`Monitor-Effekt ${effekt}: läuft hinter den Kästen, die Einträge bleiben lesbar`, async ({ page }) => {
@@ -324,4 +324,45 @@ test('Monitor-Effekte: Feste und besondere Tage – Übersicht und eigener Termi
   } finally {
     await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'auto' } });
   }
+});
+
+test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel steht', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/monitor?look=bahnhof');
+  await expect(page.locator('body.look-bahnhof')).toHaveCount(1);
+  await expect(page.locator('.klasse .fx-bh-band, .klasse .fx-bh-ruhe').first()).toBeAttached({ timeout: 10000 });
+  // Einträge wie im Vertretungsplan (alt durchgestrichen, neu fett) in zwei Kacheln legen
+  const namen = await page.evaluate(() => {
+    const L = (a: string | null, n: string | null) => (a ? `<s>${a}</s>` : '') + (n ? `<b>${n}</b>` : '');
+    const zeile = (st: string, f: (string | null)[], l: (string | null)[], r: (string | null)[], text = '') =>
+      `<tr><td><b>${st}</b></td><td></td><td>${L(f[0], f[1])}</td><td>${L(l[0], l[1])}</td><td>${L(r[0], r[1])}</td></tr>` +
+      (text ? `<tr><td></td><td class="vertretungs_text" colspan="4"><span>${text}</span></td></tr>` : '');
+    const k = Array.from(document.querySelectorAll('.main .klasse')).slice(0, 2);
+    const inhalt = [
+      zeile('5.', ['Ge', null], ['Kr', null], ['204', null], 'Entfall'),
+      zeile('2.', ['Ma', 'Ma'], ['Cl', 'Ha'], ['112', '112'], 'Aufgaben im Lernraum') + zeile('3.', [null, 'Bio'], [null, 'Wn'], ['301', '118']),
+    ];
+    k.forEach((el, i) => {
+      let c = el.querySelector('.content');
+      if (!c) { c = document.createElement('div'); c.className = 'content'; el.appendChild(c); }
+      c.innerHTML = `<table>${inhalt[i]}</table>`;
+    });
+    return k.map((el) => el.querySelector('h3')!.textContent!.trim());
+  });
+  const band = (name: string) => page.locator('.main .klasse', { has: page.locator('h3', { hasText: name }) }).locator('.fx-bh-band');
+  await expect(band(namen[0])).toHaveAttribute('data-text', /^Fällt aus: Ge in der 5\. Stunde\. Grund: [^.]+\.$/, { timeout: 10000 });
+  await expect(band(namen[1])).toHaveAttribute('data-text',
+    'Ersatzverkehr in der 2. Stunde: Ma mit Ha statt Cl. Hinweis: Aufgaben im Lernraum.   +++   Gleiswechsel! Bio in der 3. Stunde heute in Raum 118 statt 301.');
+  // nie eine erfundene Verspätung
+  const alle = await page.locator('.main .klasse .fx-bh-band').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.text || ''));
+  for (const t of alle) expect(t).not.toMatch(/Verspätung|Minuten/);
+  // Kacheln ohne Änderung: kein Laufband, ein fester Hinweis
+  const ohne = page.locator('.main .klasse:not(:has(table)) ');
+  if (await ohne.count()) {
+    await expect(ohne.first().locator('.fx-bh-band')).toHaveCount(0);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Bordrestaurant|Bahnlounge/);
+  }
+  // die Züge haben eine eigene Leinwand unter den Kacheln
+  await expect(page.locator('.fx-look-deko.fx-bh canvas')).toHaveCount(1);
 });

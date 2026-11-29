@@ -268,6 +268,11 @@ test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({
     const wetter = await (await page.request.get('/api/monitor_effekte')).json();
     expect(wetter.wetter.effekt).toBe('gewitter');
     expect(wetter.look ?? null).toBeNull();
+    // a special day (feast, school event) also takes precedence over the design
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'nikolaus' } });
+    const fest = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(fest.fest.fest).toBe('nikolaus');
+    expect(fest.look ?? null).toBeNull();
     await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
     await page.goto('/monitor');
     await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });

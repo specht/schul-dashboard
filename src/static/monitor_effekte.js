@@ -598,7 +598,7 @@
         function box(b) {
             const o = ort(b.el), s = Math.min(o.w * 0.5, o.h * 0.72);
             // „6 7“ steht groß in der oberen Hälfte, damit die Kinder davor es nicht verdecken
-            if (b.art === 'sechssieben') { const y0 = o.y + 0.3 * VW, y1 = Math.min(o.y + o.h - 0.4 * VW, UNTEN - 1.2 * VW); return {x: o.x + o.w * 0.06, y: y0, w: o.w * 0.42, h: Math.max(1.5 * VW, y1 - y0)}; }
+            if (b.art === 'sechssieben') return {x: o.x + o.w * 0.06, y: o.y + b.dy0, w: o.w * 0.42, h: b.dy1 - b.dy0};
             return b.art === 'text' ? {x: o.x + o.w * 0.12, y: o.y + o.h * 0.25, w: o.w * 0.76, h: o.h * 0.5} : {x: o.x + o.w / 2 - s / 2, y: o.y + o.h / 2 - s / 2, w: s, h: s};
         }
         // Kreide-Look für Tafelbilder und Rechnungen (Jonas, 29.11.: sahen nicht nach Kreide aus): erst auf eine eigene Fläche
@@ -706,11 +706,22 @@
                 }
             }
             if (G.phase === 'aus' && t >= G.naechste && T === null && (phase === 'warten' || phase === 'waehlen')) {
-                // eine leere Tafel, die vom Boden aus erreichbar ist (unterste Reihe)
-                const frei = kaesten.filter((k) => leer(k.el) && !k.el.dataset.fxStory && !bilder.some((b) => b.el === k.el) && k.w > 8 * VW && k.y + k.h > UNTEN - 9 * VW);
+                // eine Tafel mit genug freier Fläche in Reichweite der Kinder: leer oder fast leer (Platz unter den Zeilen),
+                // und sichtbar (nicht unter dem Fensterrand) – Jonas, 29.11.
+                const bo = opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect();
+                const frei = [];
+                for (const k of kaesten) {
+                    if (k.el.dataset.fxStory || bilder.some((b) => b.el === k.el) || k.w < 8 * VW) continue;
+                    const rows = k.el.querySelectorAll('table tr');
+                    let oben = k.y + 0.3 * VW;
+                    if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); oben = r.bottom - bo.top + 0.3 * VW; }
+                    const y0 = Math.max(oben, UNTEN - 5.6 * VW), y1 = Math.min(k.y + k.h - 0.4 * VW, UNTEN - 1.2 * VW);
+                    if (y1 - y0 >= 2.6 * VW) frei.push({k, dy0: y0 - k.y, dy1: y1 - k.y, leer: !rows.length});
+                }
                 G.naechste = t + (vorschau ? 70 : 7200);
                 if (frei.length) {
-                    const k = auswahl(frei), o = ort(k.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    const wahl = auswahl(frei.filter((f) => f.leer).length ? frei.filter((f) => f.leer) : frei), k = wahl.k, o = ort(k.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    G.dy0 = wahl.dy0; G.dy1 = wahl.dy1;
                     G.tafel = k; G.mitte = o.x + o.w / 2;
                     const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
                     G.kinder = [0, 1, 2, 3].map((i) => { const f = figurNeu(farben[i]); f.x = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW; f.platz = i === 1 ? o.x + o.w * 0.06 - 1.4 * VW : o.x + o.w * 0.62 + (i === 0 ? 0 : i - 1) * 4 * VW; return f; });
@@ -726,7 +737,7 @@
             } else if (G.phase === 'schreiben') {
                 // das zweite Kind schreibt groß „6 7“ an die Tafel, die anderen schauen zu
                 const sch = G.kinder[1];
-                if (!G.bild) { G.bild = {el: G.tafel.el, art: 'sechssieben', text: '6 7', p: 0, marken: []}; bilder.push(G.bild); }
+                if (!G.bild) { G.bild = {el: G.tafel.el, art: 'sechssieben', text: '6 7', p: 0, marken: [], dy0: G.dy0, dy1: G.dy1}; bilder.push(G.bild); }
                 G.bild.p = Math.min(1, ps / 2.6);
                 // das Kind schreibt wirklich: es geht mit, die Hand ist an der Kreidespitze
                 const bx = box(G.bild), sp = [bx.x + bx.w * (0.15 + 0.7 * G.bild.p), bx.y + bx.h * (0.3 + 0.4 * Math.abs(Math.sin(t * 9)))];
@@ -15566,141 +15577,107 @@
         };
     }
 
-    // Six Seven (Jonas, 29.11.): Vier Kinder kommen zu einer freien Kachel. Eins sprüht groß „6 7“ hinein – in der untersten
-    // Reihe vom Boden aus, sonst mit der Teleskopleiter (Kletterweise wie Spinne und Rohrbruch). Ist es wieder unten, machen
-    // alle die 6-7-Handbewegung (beide Handflächen nach oben, abwechselnd hoch und runter), dann gehen sie. Das „6 7“ bleibt
-    // zwei Minuten stehen und verblasst dann. Ohne Sprechblasen.
+    // Six Seven (Jonas, 29.11., überarbeitet): Vier Kinder (alle gleich groß) kommen zu einer Kachel mit freier Fläche in
+    // Reichweite – leer oder fast leer, sichtbar. Eins sprüht groß „6 7“ hinein, die anderen schauen zu. Dann tritt es zur
+    // Seite, alle machen die 6-7-Handbewegung (Handflächen nach oben, abwechselnd hoch und runter) und gehen. Das „6 7“
+    // bleibt zwei Minuten und verblasst. Ohne Leiter, ohne Sprechblasen.
     let sechsZuletzt = [];
     function SechsSieben() {
         const LH = 7.2 * VW, REICH = 2.2 * VW;
-        const freie = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr') && k.w > 9 * VW && k.y < LAUF_BODEN - 4 * VW);
-        if (!freie.length) return null;
-        // am liebsten unten (vom Boden aus erreichbar), sonst eine freie Kachel weiter oben mit Leiter
-        const unten = freie.filter((k) => k.y + k.h > LAUF_BODEN - 6 * VW);
-        let pool = (unten.length ? unten : freie).filter((k) => sechsZuletzt.indexOf(kachelName(k.el)) < 0);
-        if (!pool.length) { sechsZuletzt = []; pool = unten.length ? unten : freie; }
-        const T = auswahl(pool);
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        // Kacheln mit freier Fläche, die ein Kind vom Boden aus erreicht (Schulter bei LAUF_BODEN − 3,45 vw, Arm 2,2 vw)
+        const kand = [];
+        for (const k of kaesten) {
+            if (k.el.dataset.fxStory || k.w < 9 * VW) continue;
+            const rows = k.el.querySelectorAll('table tr');
+            let oben = k.y + 0.3 * VW;
+            if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); oben = r.bottom - b0().top + 0.3 * VW; }
+            const y0 = Math.max(oben, LAUF_BODEN - 5.6 * VW), y1 = Math.min(k.y + k.h - 0.4 * VW, LAUF_BODEN - 1.2 * VW);
+            if (y1 - y0 >= 2.6 * VW) kand.push({k, y0, y1, leer: !rows.length});
+        }
+        if (!kand.length) return null;
+        let pool = kand.filter((c) => c.leer).length ? kand.filter((c) => c.leer) : kand;
+        let frisch = pool.filter((c) => sechsZuletzt.indexOf(kachelName(c.k.el)) < 0);
+        if (!frisch.length) { sechsZuletzt = []; frisch = pool; }
+        const wahl = auswahl(frisch), T = wahl.k;
         sechsZuletzt.push(kachelName(T.el));
         T.el.dataset.fxStory = 'sechssieben';
-        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
         const kachel = () => { const r = T.el.getBoundingClientRect(), o = b0(); return {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height}; };
-        const k0 = kachel();
-        const mitte = k0.x + k0.w / 2;
-        const leiter = k0.y + k0.h * 0.5 < LAUF_BODEN - 7 * VW;
-        // Schrift: auf einer eigenen Fläche, wird beim Sprühen von links nach rechts freigelegt
+        const k0 = kachel(), dy0 = wahl.y0 - k0.y, dy1 = wahl.y1 - k0.y;
+        // Schrift: links in der freien Fläche; die Kinder stehen rechts daneben (zur Bildmitte hin)
+        const s = k0.x + k0.w / 2 < W / 2 ? 1 : -1;               // Seite, auf der die Zuschauer stehen
         const fl = document.createElement('canvas');
         fl.width = Math.max(1, Math.round(k0.w * DPR)); fl.height = Math.max(1, Math.round(k0.h * DPR));
         const fg = fl.getContext('2d'); fg.scale(DPR, DPR);
-        const fs = Math.min(k0.h * 0.82, 6 * VW);
-        fg.font = `900 ${fs.toFixed(1)}px sans-serif`; fg.textAlign = 'center'; fg.textBaseline = 'middle';
-        fg.lineJoin = 'round'; fg.lineWidth = fs * 0.12; fg.strokeStyle = '#1f2a6b'; fg.strokeText('6 7', k0.w / 2, k0.h * 0.52);
-        fg.fillStyle = '#ff3d8b'; fg.fillText('6 7', k0.w / 2, k0.h * 0.52);
-        fg.fillStyle = 'rgba(255,255,255,.55)'; fg.font = `900 ${(fs * 0.98).toFixed(1)}px sans-serif`; fg.fillText('6 7', k0.w / 2 - fs * 0.03, k0.h * 0.5);
-        const tb = fg.measureText('6 7').width, tx0 = k0.w / 2 - tb / 2 - fs * 0.1, tx1 = k0.w / 2 + tb / 2 + fs * 0.1;
+        const fs = (dy1 - dy0) * 1.05, cyT = (dy0 + dy1) / 2;
+        fg.font = `900 ${fs.toFixed(1)}px sans-serif`; fg.textBaseline = 'middle';
+        const tb = fg.measureText('6 7').width;
+        const tx0 = s > 0 ? k0.w * 0.06 : k0.w * 0.94 - tb, tx1 = tx0 + tb;
+        fg.lineJoin = 'round'; fg.lineWidth = fs * 0.12; fg.strokeStyle = '#1f2a6b'; fg.textAlign = 'left';
+        fg.strokeText('6 7', tx0, cyT); fg.fillStyle = '#ff3d8b'; fg.fillText('6 7', tx0, cyT);
+        fg.fillStyle = 'rgba(255,255,255,.5)'; fg.fillText('6 7', tx0 - fs * 0.03, cyT - fs * 0.03);
         let frei = 0, alpha = 1;
         const nebel = [];
-        // Kinder: 0 = Sprayer, 1–3 = Zuschauer
-        const s = mitte < W / 2 ? -1 : 1;                         // sie kommen vom näheren Rand
+        const von = k0.x + k0.w / 2 < W / 2 ? -1 : 1;             // sie kommen vom näheren Rand
         const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
-        const kinder = [1, 2, 3].map((i) => {
+        const kinder = [0, 1, 2, 3].map((i) => {
             const e = schuelerSvg(farben[i], false, true); domV.appendChild(e);
-            const x0 = s < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW;
-            return {e, x: x0, r: -s, platz: Math.max(3 * VW, Math.min(W - 3 * VW, k0.x + (s > 0 ? tx1 : tx0) + s * (2 + i * 4.2) * VW)), raus: x0, gehen: false, hopp: 0, aL: null, aR: null,
-                armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
+            const x0 = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW;
+            const neben = k0.x + (s > 0 ? tx1 : tx0) + s * (1.6 + i * 3.6) * VW;
+            return {e, x: x0, r: -von, platz: i === 0 ? k0.x + tx0 + (s > 0 ? -1.4 : 1.4) * VW : Math.max(2.5 * VW, Math.min(W - 2.5 * VW, neben)), raus: x0,
+                gehen: false, hopp: 0, aL: null, aR: null, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
         });
-        // der Sprayer: mit Leiter (IK-Kind) oder vom Boden aus
-        const pL = [mitte - s * 0.5 * VW, k0.y + k0.h * 0.55];
-        const g = leiterGeometrie(pL);
-        const mitLeiter = leiter && g.braucht;
-        const kb = KIND_B * VW, kh = kb * 2, TAKT = 0.3;
-        const se = svgAusText(monteurkindSvg('leer')); domV.appendChild(se);
-        const q = (sl) => se.querySelector(sl);
-        const tr = {kind: se, kphase: 'hingehen', kstart: 0, kx: s < 0 ? -kb - VW : W + VW, leiterWinkel: 0, leiterLaenge: 7 * VW, hand: null,
-            ik: {a: {hose: q('.fx-ik-bein-a .fx-ik-hose'), schuh: q('.fx-ik-bein-a .fx-ik-schuh')}, b: {hose: q('.fx-ik-bein-b .fx-ik-hose'), schuh: q('.fx-ik-bein-b .fx-ik-schuh')},
-                arm: q('.fx-ik-arm path'), hand: q('.fx-ik-arm circle')}};
-        const S = {x: tr.kx + kb / 2, r: -s, aL: null};          // Sprayer ohne Leiter
-        const spArm = se.querySelector('.fx-tragarm-l');
-        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, spitze = null;
-        function weg() { for (const k of kinder) k.e.remove(); se.remove(); delete T.el.dataset.fxStory; }
+        const S = kinder[0];
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, dose = null;
+        function weg() { for (const kk of kinder) kk.e.remove(); delete T.el.dataset.fxStory; }
         function geheHin(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
-        function doseMalen(x, y) {
-            cxV.save(); cxV.translate(x, y); cxV.rotate(-0.5);
-            cxV.fillStyle = '#ff3d8b'; cxV.fillRect(-0.28 * VW, -0.9 * VW, 0.56 * VW, 1.2 * VW);
-            cxV.fillStyle = '#d6dbe0'; cxV.fillRect(-0.2 * VW, -1.12 * VW, 0.4 * VW, 0.24 * VW);
-            cxV.restore();
-        }
+        function zielen(o, p) { const dx = p[0] - o.x, dy = p[1] - (LAUF_BODEN - 3.45 * VW); if (Math.abs(dx) > 0.3 * VW) o.r = Math.sign(dx); o.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI)); }
+        function hand(o) { const w = (o.aL === null ? -155 : o.aL) * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH, LAUF_BODEN - 3.45 * VW - o.hopp - Math.cos(w) * REICH]; }
 
         return {
-            leiter: true,
+            leiter: false,
             get fertig() { return fertig; },
             stop() { weg(); },
             schritt(dt, t) {
-                if (t0 === null) { t0 = t; pstart = t; tr.kstart = t; }
+                if (t0 === null) { t0 = t; pstart = t; }
                 if (!T.el.isConnected || t - t0 > 200) { weg(); fertig = true; return; }
                 const ps = t - pstart;
-                const weiter = (ph) => { phase = ph; pstart = t; tr.kstart = t; };
+                const weiter = (ph) => { phase = ph; pstart = t; };
                 const k = kachel();
-                const boden = LAUF_BODEN - 0.2 * VW;
-                let pose = null, sGehen = false;
+                dose = null;
                 if (phase === 'kommen') {
                     let alle = true;
                     for (const kk of kinder) if (!geheHin(kk, kk.platz, 7, dt)) alle = false;
-                    let da;
-                    if (mitLeiter) { const z = standX(g, pL), r = Math.sign(z - tr.kx) || 1; tr.kx += r * 8 * VW * dt; sGehen = true; da = Math.abs(z - tr.kx) < 0.2 * VW; if (da) { tr.kx = z; sGehen = false; } }
-                    else da = geheHin(S, k.x + k.w * 0.15 - s * REICH * 0.7, 7, dt), sGehen = S.gehen;
-                    if (alle && da) { for (const kk of kinder) kk.r = -s; weiter(mitLeiter ? 'aufstellen' : 'spruehen'); }
-                } else if (phase === 'aufstellen') {
-                    tr.leiterWinkel = g.winkel * glatt(ps / 0.35);
-                    tr.leiterLaenge = 7 * VW + (g.laenge - 7 * VW) * glatt((ps - 0.2) / 0.4);
-                    if (ps >= 0.6) weiter('hoch');
-                } else if (phase === 'hoch') {
-                    pose = kletterPose(g, ps / TAKT);
-                    if (ps / TAKT >= g.stufen) weiter('spruehen');
+                    if (alle) weiter('spruehen');
                 } else if (phase === 'spruehen') {
-                    // von links nach rechts sprühen, Farbnebel aus der Dose
-                    frei = Math.min(1, ps / 3.2);
-                    const x = k.x + tx0 + (tx1 - tx0) * frei, y = k.y + k.h * (0.5 + 0.25 * Math.sin(ps * 9));
-                    spitze = [x, y];
-                    if (mitLeiter) pose = Object.assign({}, kletterPose(g, g.stufen), {hand: [x - s * 1.2 * VW, y + 0.6 * VW]});
-                    else { S.x = Math.max(S.x, x - REICH * 0.9); S.r = 1; const dx = x - S.x, dy = y - (LAUF_BODEN - 3.45 * VW); S.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI)); }
-                    for (let i = 0; i < 3; i++) nebel.push({x, y, vx: zufall(-1.5, 1.5) * VW, vy: zufall(-1.5, 1.5) * VW, a: 0.5, r: zufall(0.2, 0.5) * VW});
-                    // die anderen schauen begeistert zu
-                    for (const kk of kinder) kk.r = Math.sign(k.x + k.w / 2 - kk.x) || 1;
-                    if (ps > 3.4) { spitze = null; S.aL = null; weiter(mitLeiter ? 'rutschen' : 'zusammen'); }
-                } else if (phase === 'rutschen') {
-                    const d = rutschDauer(g) * 1.3;
-                    pose = rutschPose(g, Math.min(1, ps / d));
-                    if (ps >= d) { tr.hand = null; weiter('einfahren'); }
-                } else if (phase === 'einfahren') {
-                    tr.leiterLaenge = g.laenge + (7 * VW - g.laenge) * glatt(ps / 0.3);
-                    tr.leiterWinkel = g.winkel * (1 - glatt((ps - 0.2) / 0.3));
-                    if (ps >= 0.5) { tr.leiterWinkel = 0; tr.leiterLaenge = 7 * VW; S.x = tr.kx + kb / 2; weiter('zusammen'); }
-                } else if (phase === 'zusammen') {
-                    // der Sprayer stellt sich zu den anderen
-                    sGehen = !geheHin(S, k0.x + (s > 0 ? tx1 + 1.2 * VW : tx0 - 1.2 * VW), 7, dt);   // neben das „6 7“, nicht davor
-                    if (!sGehen) weiter('handbewegung');
+                    // von links nach rechts sprühen; das Kind geht mit, die Dose ist an der Schrift
+                    frei = Math.min(1, ps / 3.4);
+                    const sx = k.x + tx0 + (tx1 - tx0) * frei, sy = k.y + dy0 + (dy1 - dy0) * (0.5 + 0.35 * Math.sin(ps * 9));
+                    geheHin(S, sx - (s > 0 ? 1.6 : -1.6) * VW, 4, dt);
+                    zielen(S, [sx, sy]);
+                    dose = hand(S);
+                    for (let i = 0; i < 3; i++) nebel.push({x: sx, y: sy, vx: zufall(-1.5, 1.5) * VW, vy: zufall(-1.5, 1.5) * VW, a: 0.5, r: zufall(0.2, 0.5) * VW});
+                    for (let i = 1; i < 4; i++) kinder[i].r = Math.sign(sx - kinder[i].x) || -s;
+                    if (ps > 3.6) { S.aL = null; weiter('beiseite'); }
+                } else if (phase === 'beiseite') {
+                    // zur Seite treten, damit man das „6 7“ sieht
+                    if (geheHin(S, k.x + (s > 0 ? tx1 : tx0) + s * 1.8 * VW, 6, dt)) weiter('handbewegung');
                 } else if (phase === 'handbewegung') {
-                    // alle machen die 6-7-Bewegung: beide Hände vor sich, Handflächen nach oben, abwechselnd hoch und runter
-                    const alle = kinder.concat([S]);
-                    alle.forEach((o, i) => { o.r = -s; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -100 + w; o.aR = 256 - w; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
-                    if (ps > 4.5) {
-                        alle.forEach((o, i) => { o.aL = null; o.aR = null; o.hopp = 0; o.raus = s < 0 ? -6 * VW - i * 3 * VW : W + 6 * VW + i * 3 * VW; });
-                        weiter('gehen');
-                    }
+                    const mitteG = kinder.reduce((a, b) => a + b.x, 0) / 4;
+                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -100 + w; o.aR = 256 - w; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
+                    if (ps > 4.5) { kinder.forEach((o) => { o.aL = null; o.aR = null; o.hopp = 0; }); weiter('gehen'); }
                 } else if (phase === 'gehen') {
-                    let weg2 = true;
-                    for (const o of kinder.concat([S])) if (!geheHin(o, o.raus, 7, dt)) weg2 = false;
-                    sGehen = S.gehen;
-                    if (weg2) { for (const kk of kinder) kk.e.remove(); se.style.display = 'none'; weiter('stehen'); }
+                    let alleWeg = true;
+                    for (const o of kinder) if (!geheHin(o, o.raus, 7, dt)) alleWeg = false;
+                    if (alleWeg) { for (const kk of kinder) kk.e.style.display = 'none'; weiter('stehen'); }
                 } else if (phase === 'stehen') {
-                    // das „6 7“ bleibt zwei Minuten, dann verblasst es
                     alpha = ps < 120 ? 1 : Math.max(0, 1 - (ps - 120) / 3);
                     if (ps > 123) { weg(); fertig = true; return; }
                 }
-                // --- „6 7“ auf der Kachel (bis zur Sprühstelle freigelegt)
+                // „6 7“ (bis zur Sprühstelle freigelegt)
                 if (frei > 0 && alpha > 0) {
                     cxV.save(); cxV.globalAlpha = alpha;
-                    cxV.beginPath(); cxV.rect(k.x, k.y, tx0 + (tx1 - tx0) * frei, k.h); cxV.clip();
+                    cxV.beginPath(); cxV.rect(k.x, k.y, tx0 + (tx1 - tx0) * frei + 0.2 * VW, k.h); cxV.clip();
                     cxV.drawImage(fl, k.x, k.y, k.w, k.h); cxV.restore();
                 }
                 for (let i = nebel.length - 1; i >= 0; i--) {
@@ -15708,42 +15685,19 @@
                     if (n.a <= 0) { nebel.splice(i, 1); continue; }
                     cxV.fillStyle = `rgba(255,61,139,${n.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(n.x, n.y, n.r, 0, 6.283); cxV.fill();
                 }
-                // --- Zuschauer
+                // Kinder
                 for (const o of kinder) {
                     const y = LAUF_BODEN - LH * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * 10 + o.x)) * -0.13 * VW : 0);
                     o.e.style.transform = `translate(${(o.x - 1.8 * VW).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
                     o.e.classList.toggle('fx-geht', o.gehen);
                     for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) { if (w !== null && w !== undefined) { arm.style.transition = 'none'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; } }
                 }
-                // --- Sprayer
-                if (phase !== 'stehen') {
-                    se.classList.toggle('fx-ik', !!pose);
-                    if (pose) {
-                        const hx = g.huefteX(pose.hy), ziel = pose.hand || griffOrt(g, pose.hy);
-                        if (!tr.hand || pose.hand) tr.hand = ziel.slice(); else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                        const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
-                        tr.kx = fx; S.x = fx + kb / 2;
-                        se.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
-                        se.classList.remove('fx-geht');
-                        if (phase === 'spruehen') doseMalen(tr.hand[0], tr.hand[1]);
-                    } else {
-                        const unterwegsMitLeiter = mitLeiter && (phase === 'kommen' || phase === 'aufstellen' || phase === 'einfahren');
-                        const x = unterwegsMitLeiter ? tr.kx : S.x - kb / 2;
-                        const r = unterwegsMitLeiter ? (phase === 'kommen' ? (standX(g, pL) > tr.kx ? 1 : -1) : -1) : S.r;
-                        const hop = S.hopp || 0;
-                        se.style.transform = `translate(${x.toFixed(1)}px, ${(boden - kh - hop + (sGehen ? Math.abs(Math.sin(t * 10.1)) * -0.15 * VW : 0)).toFixed(1)}px)${(unterwegsMitLeiter ? (phase === 'kommen' && r > 0) || (phase !== 'kommen' && g.seite < 0) : r > 0) ? ' scale(-1, 1)' : ''}`;
-                        se.classList.toggle('fx-geht', sGehen);
-                        if (spArm) { const w = S.aL; if (w !== null && w !== undefined) { spArm.style.transition = 'none'; spArm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { spArm.style.transition = ''; spArm.style.transform = ''; } }
-                        const spArmR = se.querySelector('.fx-tragarm-r');
-                        if (spArmR) { if (S.aR !== null && S.aR !== undefined) { spArmR.style.transition = 'none'; spArmR.style.transform = `rotate(${S.aR.toFixed(1)}deg)`; } else { spArmR.style.transition = ''; spArmR.style.transform = ''; } }
-                        if (phase === 'spruehen' && spitze) { const w = (S.aL || -90) * Math.PI / 180; doseMalen(S.x + Math.sin(w) * -REICH, LAUF_BODEN - 3.45 * VW - Math.cos(w) * REICH); }
-                    }
-                    if (mitLeiter) {
-                        if (phase === 'kommen') leiterMalen(tr.kx + kb * 0.5 - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13);
-                        else if (['aufstellen', 'hoch', 'spruehen', 'rutschen', 'einfahren'].indexOf(phase) >= 0) leiterMalen(g.fuss[0], g.fuss[1], tr.leiterLaenge, tr.leiterWinkel, 0.13);
-                        else if (phase === 'zusammen' || phase === 'gehen') leiterMalen(S.x - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13);
-                        else if (phase === 'handbewegung') leiterMalen(S.x - s * 2 * VW - 3.5 * VW, boden - 0.3 * VW, 7 * VW, 0, 0.13);   // liegt am Boden
-                    }
+                // Sprühdose in der Hand
+                if (dose) {
+                    cxV.save(); cxV.translate(dose[0], dose[1]); cxV.rotate(-0.5 * S.r);
+                    cxV.fillStyle = '#ff3d8b'; cxV.fillRect(-0.22 * VW, -0.75 * VW, 0.44 * VW, 1 * VW);
+                    cxV.fillStyle = '#d6dbe0'; cxV.fillRect(-0.16 * VW, -0.95 * VW, 0.32 * VW, 0.2 * VW);
+                    cxV.restore();
                 }
             },
         };

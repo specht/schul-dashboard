@@ -570,6 +570,8 @@
                 return;
             }
             if (ruhe) ruhe.remove();
+            // Konzert-Tag: keine Laufbänder (Jonas: die passen nur zu Bahnhof und Flughafen)
+            if (lookName === 'konzert') { if (band) band.remove(); return; }
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;

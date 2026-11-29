@@ -22,7 +22,7 @@ module MonitorEffekte
     EFFEKTE = %w(schnee regen gewitter hitze sturm glatteis frost).freeze
     FESTE = %w(weihnachten nikolaus ostern valentinstag fasching sommerferien schulanfang adventskonzert forschertag).freeze
     # Storys: kleine Geschichten, die die Monitore von selbst ab und zu zeigen
-    STORYS = %w(roehre kiesel rohrbruch gondel spinne schief taube maus raupe ballon blasen heissluft ufo abflug brand kran bienen diebstahl brom ballspiel strom schatz umzug graffiti nixe handys flieger foto elster tausch kaugummi flurrennen horde schwaenzen naschen).freeze
+    STORYS = %w(roehre kiesel rohrbruch gondel spinne schief taube maus raupe ballon blasen heissluft ufo abflug brand kran bienen diebstahl brom ballspiel strom schatz umzug graffiti nixe handys flieger foto elster tausch kaugummi flurrennen horde schwaenzen naschen sechssieben).freeze
     # Storys nur in den Pausen (Jonas, 18.11.): [von, bis, wie viele]; zufällig im Zeitraum,
     # alle Plätze immer zufällig gemischt belegt (Jonas, 19.11.: nicht mehr „jede höchstens einmal
     # am Tag“), nie dieselbe zweimal hintereinander, alle Flur-Monitore nach demselben Plan
@@ -33,7 +33,7 @@ module MonitorEffekte
     STORY_LUECKE = 5     # Sekunden zwischen zwei Storys in derselben Pause
     # einzelne Storys dürfen länger dauern (Jonas, 18.11.: die Abflugtafel läuft 75–80 s;
     # höchstens 30 s normal, kaputt und Reparatur, danach 15 s gut) – mit etwas Reserve
-    STORY_DAUER_JE = {'abflug' => 90, 'kran' => 70, 'elster' => 85, 'naschen' => 105}.freeze
+    STORY_DAUER_JE = {'abflug' => 90, 'kran' => 70, 'elster' => 85, 'naschen' => 105, 'sechssieben' => 160}.freeze
     # Zeiten, in denen eine Story nicht kommen darf (Jonas, 18.11.: die Abflugtafel nicht
     # zwischen 7:45 und 8:00 Uhr); gilt für jede Pause, die diese Zeit berührt
     STORY_SPERRZEITEN = {'abflug' => [['07:45', '08:00']]}.freeze

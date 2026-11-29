@@ -498,9 +498,8 @@
             const td = tr.children;
             if (td.length < 5) continue;
             // steht derselbe Wert alt und neu da, hat sich nichts geändert (dann auch nicht gelb)
-            const text = (el) => el ? (el.dataset.fhZiel || el.textContent || '').trim() : '';
             const teil = (c) => {
-                const alt = text(c.querySelector('s')), neu = text(c.querySelector('b'));
+                const alt = ((c.querySelector('s') || {}).textContent || '').trim(), neu = ((c.querySelector('b') || {}).textContent || '').trim();
                 c.classList.toggle('fx-bh-gleich', !!alt && alt === neu);
                 return alt && alt === neu ? {alt: '', neu} : {alt, neu};
             };
@@ -547,7 +546,7 @@
                 return;
             }
             if (ruhe) ruhe.remove();
-            if (lookName === 'flughafen' && !k._fhDreht) { fhKlappen(k); if (FH_BLAETTERN) fhBlaettern(k, false); }
+            if (lookName === 'flughafen') { fhKlappen(k); if (FH_BLAETTERN) fhBlaettern(k, false); }
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;
@@ -564,51 +563,22 @@
     function bhBeobachten() {
         if (bhBeobachter || !window.MutationObserver) return;
         bhBeobachter = new MutationObserver((liste) => {
-            if (!liste.some((m) => !(m.target.closest && m.target.closest('.fx-bh-band, .fx-bh-ruhe, .fx-fh-dreht')))) return;
+            if (!liste.some((m) => !(m.target.closest && m.target.closest('.fx-bh-band, .fx-bh-ruhe')))) return;
             clearTimeout(bhUhr);
             bhUhr = setTimeout(bhBaender, 30);
         });
         bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
     }
-    // Fallblatt: jedes Zeichen blättert durch Buchstaben bzw. Ziffern, bis es stimmt – von links nach rechts
-    // nacheinander (Jonas, 29.11.: „mit aktivem Blättern der Buchstaben und Zahlen“). Nur beim Umklappen.
-    const FH_BUCHSTABEN = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', FH_ZIFFERN = '0123456789';
-    function fhDrehen(k, teile) {
-        if (!teile.length) return;
-        k._fhDreht = (k._fhDreht || 0) + 1;
-        const ziele = teile.map((el) => { const z = el.dataset.fhZiel || el.textContent; el.dataset.fhZiel = z; el.classList.add('fx-fh-dreht'); return z; });
-        let n = 0;
-        const uhr = setInterval(() => {
-            n++;
-            let fertig = true;
-            teile.forEach((el, j) => {
-                const z = ziele[j];
-                let t = '';
-                for (let c = 0; c < z.length; c++) {
-                    const ch = z[c];
-                    if (n > c * 2 + 4 || !/[A-Za-z0-9ÄÖÜäöü]/.test(ch)) { t += ch; continue; }
-                    fertig = false;
-                    const vorrat = /[0-9]/.test(ch) ? FH_ZIFFERN : FH_BUCHSTABEN;
-                    const zufall = vorrat[Math.floor(Math.random() * vorrat.length)];
-                    t += /[a-zäöü]/.test(ch) ? zufall.toLowerCase() : zufall;
-                }
-                if (el.textContent !== t) el.textContent = t;
-            });
-            if (fertig) {
-                clearInterval(uhr);
-                teile.forEach((el, j) => { el.textContent = ziele[j]; delete el.dataset.fhZiel; el.classList.remove('fx-fh-dreht'); });
-                k._fhDreht--;
-            }
-        }, 70);
-    }
-    // Flughafen: geänderte Zeilen blättern durch wie ein Fallblatt (nur dann, sonst steht alles still)
+    // Flughafen: geänderte Zeilen klappen kurz durch wie ein Fallblatt (nur dann, sonst steht alles still)
     function fhKlappen(k) {
         const zeilen = Array.from(k.querySelectorAll('.content table tr'));
         const alt = k._fhAlt || [];
         const neu = zeilen.map((tr) => tr.textContent);
         zeilen.forEach((tr, j) => {
             if (alt.indexOf(neu[j]) >= 0) return;
-            fhDrehen(k, Array.from(tr.querySelectorAll('b, s')));
+            const teile = tr.querySelectorAll('b, s');
+            for (const el of teile) el.classList.add('fx-fh-klapp');
+            setTimeout(() => { for (const el of teile) el.classList.remove('fx-fh-klapp'); }, 1000);
         });
         k._fhAlt = neu;
     }
@@ -641,7 +611,8 @@
         if (weiter && vorher !== i) {
             const teile = [];
             for (const g of seiten[i]) for (const tr of g) teile.push(...tr.querySelectorAll('b, s'));
-            fhDrehen(k, teile);
+            for (const el of teile) el.classList.add('fx-fh-klapp');
+            setTimeout(() => { for (const el of teile) el.classList.remove('fx-fh-klapp'); }, 1000);
         }
         if (!seite) { seite = document.createElement('div'); seite.className = 'fx-fh-seite'; k.appendChild(seite); }
         seite.textContent = `${i + 1}/${seiten.length}`;
@@ -707,7 +678,7 @@
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (FH_BLAETTERN && t > naechstesBlatt) {
                     naechstesBlatt = t + FH_TAKT;
-                    for (const k of document.querySelectorAll(opt.kaesten)) if (!k._fhDreht) fhBlaettern(k, true);
+                    for (const k of document.querySelectorAll(opt.kaesten)) fhBlaettern(k, true);
                 }
                 if (!x) return;
                 const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;

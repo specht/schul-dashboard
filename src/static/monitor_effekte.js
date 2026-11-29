@@ -513,7 +513,7 @@
     // Flughafen-Tag (Jonas, 29.11.): dieselben sicheren Fälle, nur mit Flughafen-Durchsagen
     const FH_GRUENDE = ['Nebel über dem Schulhof', 'verspätete Ankunft des Flugzeugs', 'die Enteisung der Tragflächen',
         'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus',
-        'starker Seitenwind am Schultor', 'Überbuchung des Fluges'];
+        'starker Seitenwind am Schultor', 'Überbuchung des Fluges', 'Personalmangel im Cockpit'];
     // Jonas, 29.11.: Glatteis nur im Winter, das Unwetter nur, wenn Sport ausfällt
     function fhGruende(fach) {
         if (/^sp(ort)?([ _-]?[jmw]|\d)?$/i.test(fach || '')) return ['ein Unwetter über dem Sportplatz'];

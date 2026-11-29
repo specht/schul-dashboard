@@ -448,7 +448,7 @@
     // Die Gestaltung steht in monitor_looks.css (Klasse look-<name> am body); hier kommen nur die
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
-    const LOOKS = ['klotzchen', 'kreide', 'bahnhof'];
+    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen'];
     let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
@@ -464,7 +464,7 @@
         if (!name) return;
         document.body.classList.add('look-' + name);
         if (name === 'kreide') { kreideStarten(); return; }
-        if (name === 'bahnhof') { bahnhofStarten(); return; }
+        if (name === 'bahnhof' || name === 'flughafen') { bahnhofStarten(); return; }
         const el = document.createElement('div');
         el.className = 'fx-look-deko';
         const teile = ['<div class="lk-wolke lk-w1"></div>', '<div class="lk-wolke lk-w2"></div>', '<div class="lk-sonne"></div>', '<div class="lk-mond"></div>', '<div class="lk-boden"></div>'];
@@ -510,14 +510,21 @@
         }
         return out;
     }
+    // Flughafen-Tag (Jonas, 29.11.): dieselben sicheren Fälle, nur mit Flughafen-Durchsagen
+    const FH_GRUENDE = ['Nebel über dem Schulhof', 'verspätete Ankunft des Flugzeugs', 'die Enteisung der Tragflächen',
+        'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus'];
+    const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
+        'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
     function bhSpruch(e) {
-        const st = `in der ${e.std} Stunde`;
-        const grund = BH_GRUENDE[bhHash(e.std + e.fach.alt + e.fach.neu) % BH_GRUENDE.length];
+        const st = `in der ${e.std} Stunde`, flug = lookName === 'flughafen';
+        const gr = flug ? FH_GRUENDE : BH_GRUENDE;
+        const grund = gr[bhHash(e.std + e.fach.alt + e.fach.neu) % gr.length];
+        const f = e.fach.neu ? e.fach.neu + ' ' : '';
         let s;
-        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) s = `Fällt aus: ${e.fach.alt} ${st}. Grund: ${grund}.`;
-        else if (e.fach.alt && e.fach.neu) s = `Zugtausch ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
-        else if (e.lehrer.alt && e.lehrer.neu) s = `Ersatzverkehr ${st}: ${e.fach.neu ? e.fach.neu + ' ' : ''}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
-        else if (e.raum.alt && e.raum.neu) s = `Gleiswechsel! ${e.fach.neu ? e.fach.neu + ' ' : ''}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
+        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) s = `${flug ? 'Annulliert' : 'Fällt aus'}: ${e.fach.alt} ${st}. Grund: ${grund}.`;
+        else if (e.fach.alt && e.fach.neu) s = flug ? `Zielflughafen geändert ${st}: ${e.fach.neu} statt ${e.fach.alt}.` : `Zugtausch ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
+        else if (e.lehrer.alt && e.lehrer.neu) s = `${flug ? 'Crew-Wechsel' : 'Ersatzverkehr'} ${st}: ${f}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
+        else if (e.raum.alt && e.raum.neu) s = flug ? `Gatewechsel! ${f}${st} heute an Gate ${e.raum.neu} statt ${e.raum.alt}.` : `Gleiswechsel! ${f}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
         else s = `Bitte beachten Sie die Änderung ${st}.`;
         // „Entfall“ als Hinweis wiederholt nur, was schon dasteht
         if (e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text)) s += ` Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}`;
@@ -532,12 +539,14 @@
                 if (band) band.remove();
                 if (!ruhe) {
                     ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
-                    ruhe.textContent = BH_WERBUNG[i % BH_WERBUNG.length];
+                    const wb = lookName === 'flughafen' ? FH_WERBUNG : BH_WERBUNG;
+                    ruhe.textContent = wb[i % wb.length];
                     k.appendChild(ruhe);
                 }
                 return;
             }
             if (ruhe) ruhe.remove();
+            if (lookName === 'flughafen') fhKlappen(k);
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;
@@ -560,6 +569,19 @@
         });
         bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
     }
+    // Flughafen: geänderte Zeilen klappen kurz durch wie ein Fallblatt (nur dann, sonst steht alles still)
+    function fhKlappen(k) {
+        const zeilen = Array.from(k.querySelectorAll('.content table tr'));
+        const alt = k._fhAlt || [];
+        const neu = zeilen.map((tr) => tr.textContent);
+        zeilen.forEach((tr, j) => {
+            if (alt.indexOf(neu[j]) >= 0) return;
+            const teile = tr.querySelectorAll('b, s');
+            for (const el of teile) el.classList.add('fx-fh-klapp');
+            setTimeout(() => { for (const el of teile) el.classList.remove('fx-fh-klapp'); }, 1000);
+        });
+        k._fhAlt = neu;
+    }
     function bahnhofStarten() {
         document.body.classList.toggle('fx-reduziert', reduziert);
         bhBaender();
@@ -573,9 +595,89 @@
             buehne.insertBefore(el, cvH || buehne.firstChild);
             lookDeko = el;
         }
-        lookAnim = BahnhofTag(lookDeko && lookDeko.firstChild);
+        lookAnim = (lookName === 'flughafen' ? FlughafenTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
         if (lookDeko) schleifeStarten();
     }
+    // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
+    // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
+    function FlughafenTag(cv) {
+        const BODEN = 34, ZYKLUS = 60, ROLLEN = 24, STARTEN = 12;
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
+        function flugzeug(px, py, sk, farbe, heck) {
+            x.save(); x.translate(px, py); x.scale(-sk, sk);
+            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
+            x.beginPath(); x.moveTo(38, -7); x.quadraticCurveTo(48, -4, 44, 3); x.lineTo(36, 3); x.fill();
+            x.fillStyle = heck; x.beginPath(); x.moveTo(-40, -6); x.lineTo(-48, -20); x.lineTo(-38, -20); x.lineTo(-28, -6); x.fill();
+            x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(-8, 0); x.lineTo(-20, 6); x.lineTo(4, 6); x.lineTo(10, 0); x.fill();
+            x.fillStyle = '#5b6670'; x.fillRect(-4, 4, 8, 3);
+            x.fillStyle = '#2a3440'; for (let i = 0; i < 10; i++) x.fillRect(-30 + i * 6, -4, 3, 3);
+            x.fillRect(38, -5, 5, 3);
+            x.fillStyle = '#22272d'; x.fillRect(28, 3, 2, 4); x.fillRect(-6, 3, 2, 4); x.fillRect(-2, 3, 2, 4);
+            x.restore();
+        }
+        function sitzreihe(sx) {
+            x.fillStyle = '#4a525a'; x.fillRect(sx, 52, 40, 2); x.fillRect(sx + 4, 54, 2, 6); x.fillRect(sx + 34, 54, 2, 6);
+            x.fillStyle = '#2e86ab'; for (let i = 0; i < 5; i++) { x.fillRect(sx + 1 + i * 8, 44, 6, 8); x.fillRect(sx + 1 + i * 8, 40, 6, 3); }
+        }
+        function weltuhr(cx, stadt, zone) {
+            // Ortszeit über die Zeitzone des Browsers (Sommer- und Winterzeit stimmen so von selbst)
+            let zeit = '';
+            try { zeit = new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', timeZone: zone}); } catch (e) { zeit = '--:--'; }
+            x.fillStyle = '#11161b'; x.fillRect(cx, 3, 46, 20);
+            x.fillStyle = '#ffb000'; x.font = "700 11px 'Barlow Semi Condensed', sans-serif"; x.fillText(zeit, cx + 8, 15);
+            x.fillStyle = '#cfd5db'; x.font = "600 6px 'Barlow Semi Condensed', sans-serif"; x.fillText(stadt, cx + 4, 21);
+        }
+        return {
+            ohneEbenen: true,
+            stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll(opt.kaesten)) delete k._fhAlt;
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x) return;
+                const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;
+                if (t < naechstesBild) return;
+                naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                // Himmel und Vorfeld hinter der Glasfront
+                x.fillStyle = '#b4dbf2'; x.fillRect(0, 0, BW, BODEN);
+                x.fillStyle = '#d6ecf8'; x.fillRect(0, BODEN - 10, BW, 10);
+                x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
+                x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
+                flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
+                if (z < ROLLEN) flugzeug(BW + 60 - (BW * 0.95) * (z / ROLLEN), BODEN + 2, 1, '#f4f6f8', '#1f6fb5');
+                else if (z < ROLLEN + STARTEN) {
+                    const p = (z - ROLLEN) / STARTEN;
+                    flugzeug(BW * 0.05 + 60 - BW * 0.6 * p * p, BODEN + 2 - Math.max(0, p - 0.4) * 70, 1 - 0.3 * p, '#f4f6f8', '#1f6fb5');
+                }
+                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren
+                x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
+                x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
+                for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
+                weltuhr(BW - 205, 'BERLIN', 'Europe/Berlin');
+                weltuhr(BW - 155, 'NEW YORK', 'America/New_York');
+                weltuhr(BW - 105, 'TOKIO', 'Asia/Tokyo');
+            },
+        };
+    }
+
     function BahnhofTag(cv) {
         // Maße in Einheiten eines 64 hohen Streifens (u = Streifenhöhe / 64)
         const GLEIS = 33, BAHNSTEIG = 35;

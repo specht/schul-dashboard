@@ -238,3 +238,81 @@ body.look-bahnhof .ticker-photo-bg .ticker-message {
 body.look-bahnhof .attribution { color: #e9ecef; }
 .fx-look-deko.fx-bh canvas { position: absolute; left: 0; width: 100%; top: 0; }
 .fx-look-deko.fx-bh { overflow: hidden; }
+
+/* ------------------------------------------------------------------
+   Flughafen-Tag (Jonas, 29.11.): jede Kachel eine schwarze Fluganzeige mit Klappschildern (jedes Zeichen auf einem eigenen
+   Plättchen mit Trennfuge – reines CSS über der Schrift, der Inhalt bleibt unverändert), die Klasse auf einem gelben
+   Gate-Schild, ein dunkles Laufband mit oranger Leuchtschrift. Eigene Gestaltung, kein Flughafen- oder Airline-Design. */
+@font-face { font-family: 'PT Mono'; src: url(/fonts/PTMono-Regular.ttf) format('truetype'); }
+body.look-flughafen .embed-responsive-item {
+    background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 .15vw, transparent .15vw 2vw),
+        linear-gradient(180deg, #d9dee3 0, #c4cad0 60%, #aeb5bc 100%) !important;
+}
+body.look-flughafen .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: #0b0f14; border: .22vw solid #3a4048; border-radius: .3vw;
+    box-shadow: 0 .25vw .6vw rgba(0,0,0,.35);
+    color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; transition: none;
+}
+body.look-flughafen .klasse.highlight { background: #1b2430; transition: none; }
+body.look-flughafen .klasse::before, body.look-flughafen .klasse::after {
+    content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #6b737b;
+}
+body.look-flughafen .klasse::before { left: 22%; }
+body.look-flughafen .klasse::after { right: 22%; }
+/* Gate-Schild statt Kiesel */
+body.look-flughafen .klasse > h3 {
+    position: absolute; left: .3vw; top: .3vw;
+    width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .3vw 0 .25vw;
+    border-radius: .15vw; box-shadow: none; background: #ffcc00; color: #111;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
+}
+body.look-flughafen .klasse > h3::before { content: "GATE "; font-size: .6vw; font-weight: 700; opacity: .75; vertical-align: .15vw; }
+body.look-flughafen .klasse > .fx-bh-band {
+    position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 4.3vw;
+    background: #1c232b; color: #ffb000; overflow: hidden; white-space: nowrap; border-radius: .08vw;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-flughafen .klasse > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%; will-change: transform;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+}
+body.look-flughafen.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-flughafen .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-flughafen .klasse > .fx-bh-ruhe {
+    position: absolute; top: 2.2vw; left: 1vw; right: .6vw; bottom: .3vw; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
+}
+body.look-flughafen .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-flughafen .main .klasse .content table { margin-top: 0; }
+body.look-flughafen .klasse .content table td { color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; white-space: nowrap; padding: 0 .3vw; }
+body.look-flughafen .klasse .content table tr { border-top-color: rgba(255,255,255,.1) !important; }
+/* Klappschilder */
+body.look-flughafen .klasse .content table td b,
+body.look-flughafen .klasse .content table td s {
+    display: inline-block; font-family: 'PT Mono', monospace; font-weight: 400; font-size: .92vw; letter-spacing: 0; padding: .05vw 0;
+    background:
+        linear-gradient(180deg, rgba(255,255,255,.07) 0 47%, #000 47% 53%, rgba(0,0,0,.18) 53% 100%),
+        repeating-linear-gradient(90deg, #3a424c 0 calc(1ch - .12vw), #05080b calc(1ch - .12vw) 1ch);
+    border-radius: .06vw; text-decoration-thickness: .12vw;
+}
+body.look-flughafen .klasse .content table td s { opacity: .55; margin-right: .25vw; }
+body.look-flughafen .klasse .content table td.vertretungs_text { white-space: normal; }
+body.look-flughafen .klasse .content table td s + b { color: #ffcc00; }
+body.look-flughafen .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-flughafen .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+/* eine geänderte Zeile klappt kurz durch (nur dann) */
+body.look-flughafen .klasse .content table td .fx-fh-klapp { animation: fx-fh-klapp .9s linear 1; transform-origin: 50% 50%; }
+@keyframes fx-fh-klapp {
+    0%, 25%, 50%, 75%, 100% { transform: scaleY(1); }
+    12%, 37%, 62% { transform: scaleY(.08); }
+}
+/* Laufschrift: durchsichtig, gleiche Größe, etwas tiefer (wie am Bahnhofs-Tag) */
+body.look-flughafen .ticker, body.look-flughafen .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-flughafen .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-flughafen .ticker .ticker-message, body.look-flughafen .ticker-photo-bg .ticker-message {
+    color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
+    text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
+}

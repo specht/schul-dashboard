@@ -403,7 +403,7 @@ module MonitorEffekte
     # Tages-Designs (Jonas, 24.11.): ein eigener Look für den ganzen Flur-Monitor an bestimmten Tagen,
     # datumsbezogen auf „Monitore verwalten“ eingetragen. Weitere Designs kommen später hier dazu.
     # Die Looks sind eigene Gestaltungen (keine Namen, Figuren oder Bilder aus Spielen oder Filmen).
-    LOOKS = {'klotzchen' => 'Klötzchen-Tag', 'kreide' => 'Kreidetafel-Tag', 'bahnhof' => 'Bahnhofs-Tag'}.freeze
+    LOOKS = {'klotzchen' => 'Klötzchen-Tag', 'kreide' => 'Kreidetafel-Tag', 'bahnhof' => 'Bahnhofs-Tag', 'flughafen' => 'Flughafen-Tag'}.freeze
 
     # Welches Design gilt an diesem Tag? termine: [{:look, :datum, :bis}]; der erste passende gewinnt.
     def self.look_heute(datum, termine)

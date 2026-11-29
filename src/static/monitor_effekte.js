@@ -513,15 +513,18 @@
     // Flughafen-Tag (Jonas, 29.11.): dieselben sicheren Fälle, nur mit Flughafen-Durchsagen
     const FH_GRUENDE = ['Nebel über dem Schulhof', 'verspätete Ankunft des Flugzeugs', 'die Enteisung der Tragflächen',
         'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus',
-        'ein Unwetter über dem Sportplatz', 'ein Gewitter über der Aula', 'Glatteis auf dem Rollfeld', 'Schneefall auf der Startbahn',
-        'starker Seitenwind am Schultor', 'Turbulenzen im Lehrerzimmer', 'Überbuchung des Fluges', 'eine fehlende Landeerlaubnis',
-        'ein Fehlalarm am Gepäckband', 'die Sicherheitskontrolle der Federmäppchen', 'ein verirrter Heißluftballon über dem Dach',
-        'Wartungsarbeiten an der Startbahn', 'ein vergessener Koffer im Klassenzimmer', 'Sandsturm im Sandkasten'];
+        'starker Seitenwind am Schultor', 'Überbuchung des Fluges'];
+    // Jonas, 29.11.: Glatteis nur im Winter, das Unwetter nur, wenn Sport ausfällt
+    function fhGruende(fach) {
+        if (/^sp(ort)?([ _-]?[jmw]|\d)?$/i.test(fach || '')) return ['ein Unwetter über dem Sportplatz'];
+        const monat = new Date().getMonth();
+        return [0, 1, 11].indexOf(monat) >= 0 ? FH_GRUENDE.concat(['Glatteis auf dem Rollfeld']) : FH_GRUENDE;
+    }
     const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
         'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
     function bhSpruch(e) {
         const st = `in der ${e.std} Stunde`, flug = lookName === 'flughafen';
-        const gr = flug ? FH_GRUENDE : BH_GRUENDE;
+        const gr = flug ? fhGruende(e.fach.alt) : BH_GRUENDE;
         const grund = gr[bhHash(e.std + e.fach.alt + e.fach.neu) % gr.length];
         const f = e.fach.neu ? e.fach.neu + ' ' : '';
         let s;

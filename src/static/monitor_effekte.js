@@ -448,7 +448,7 @@
     // Die Gestaltung steht in monitor_looks.css (Klasse look-<name> am body); hier kommen nur die
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
-    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen', 'konzert'];
+    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen', 'adventskonzert'];
     let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
@@ -464,7 +464,7 @@
         if (!name) return;
         document.body.classList.add('look-' + name);
         if (name === 'kreide') { kreideStarten(); return; }
-        if (name === 'bahnhof' || name === 'flughafen' || name === 'konzert') { bahnhofStarten(); return; }
+        if (name === 'bahnhof' || name === 'flughafen' || name === 'adventskonzert') { bahnhofStarten(); return; }
         const el = document.createElement('div');
         el.className = 'fx-look-deko';
         const teile = ['<div class="lk-wolke lk-w1"></div>', '<div class="lk-wolke lk-w2"></div>', '<div class="lk-sonne"></div>', '<div class="lk-mond"></div>', '<div class="lk-boden"></div>'];
@@ -522,7 +522,7 @@
     }
     const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
         'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
-    // Konzert-Tag (Jonas, 29.11.): Programmansagen; die Gründe sind ganze Sätze
+    // Adventskonzert (Jonas, 29.11.; andere Konzerte bekommen eigene Bildschirme): Programmansagen; die Gründe sind ganze Sätze
     const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
         'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
     // leere Kacheln: keine Hinweise auf Mensa und Cafeteria (Jonas)
@@ -536,7 +536,7 @@
         return `Bitte beachten Sie die Änderung ${st}.`;
     }
     function bhSpruch(e) {
-        if (lookName === 'konzert') {
+        if (lookName === 'adventskonzert') {
             const k = kzSpruch(e);
             return e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text) ? `${k} Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}` : k;
         }
@@ -563,15 +563,15 @@
                 if (band) band.remove();
                 if (!ruhe) {
                     ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
-                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'konzert' ? KZ_WERBUNG : BH_WERBUNG;
+                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
                     ruhe.textContent = wb[i % wb.length];
                     k.appendChild(ruhe);
                 }
                 return;
             }
             if (ruhe) ruhe.remove();
-            // Konzert-Tag: keine Laufbänder (Jonas: die passen nur zu Bahnhof und Flughafen)
-            if (lookName === 'konzert') { if (band) band.remove(); return; }
+            // Adventskonzert: keine Laufbänder (Jonas: die passen nur zu Bahnhof und Flughafen)
+            if (lookName === 'adventskonzert') { if (band) band.remove(); return; }
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;
@@ -607,7 +607,7 @@
             buehne.insertBefore(el, cvH || buehne.firstChild);
             lookDeko = el;
         }
-        lookAnim = (lookName === 'flughafen' ? FlughafenTag : lookName === 'konzert' ? KonzertTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
+        lookAnim = (lookName === 'flughafen' ? FlughafenTag : lookName === 'adventskonzert' ? KonzertTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
         if (lookDeko) schleifeStarten();
     }
     // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
@@ -689,7 +689,7 @@
         };
     }
 
-    // Konzert-Tag: Bühne mit Rampenlicht, zwei Chorgruppen, Dirigentin, Weihnachtsbäume, aufsteigende Noten und ein Schild
+    // Adventskonzert: Bühne mit Rampenlicht, zwei Chorgruppen, Dirigentin, Weihnachtsbäume, aufsteigende Noten und ein Schild
     // „Heute Adventskonzert“. Alles einfache Flächen; 10 Bilder pro Sekunde reichen für Taktstock und Münder.
     function KonzertTag(cv) {
         let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
@@ -16514,8 +16514,8 @@
 
     // Wendet an, was gerade gelten soll – startet und stoppt nur, was sich ändert
     function anwenden(soll) {
-        // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Konzert-Tag (Jonas, 29.11.)
-        if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'konzert'});
+        // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Adventskonzert (Jonas, 29.11.)
+        if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'adventskonzert'});
         if (reduziert) { if (!lookFest) lookSetzen(soll.look || ''); return; }
         const w = soll.wetter ? `${soll.wetter.effekt}:${soll.wetter.staerke}:${soll.wetter.zeus ? 'zeus' : ''}:${soll.wetter.stufe || ''}` : '';
         const f = soll.fest ? `${soll.fest.fest}:${soll.fest.nah ? 1 : 0}` : '';

@@ -27,13 +27,14 @@ export const ACCOUNTS = {
 // Further role accounts, only in the test stack's copy of the example data
 // (test/prepare_example_data.rb). All log in with an e-mail code.
 export const ROLE_ACCOUNTS: Record<string, string> = {
-  zeugnis_admin: 'zeugnis.admin@beispielschule.de', // teacher: report cards, OKO, Kurslisten, Projekttage, Lab8/9, Antikenfahrt
+  zeugnis_admin: 'zeugnis.admin@beispielschule.de', // teacher: report cards, OKO, Kurslisten, Projekttage, Lab8/9, Antikenfahrt, timetable data
   technikteam: 'technik@beispielschule.de', // teacher: technology team, aula, news, monitors
   sekretariat: 'sekretariat@beispielschule.de', // staff: Sekretariat, lunch, photos
   bibliothek: 'bibliothek@beispielschule.de', // staff: library management
   gev: 'gev@beispielschule.de', // parent council
   externe_ag: 'externe.ag@beispielschule.de', // external club leader
   sv: 'elli.mustermann@mail.beispielschule.de', // student with student council roles
+  otium: 'otium.aufsicht@beispielschule.de', // teacher on Otium duty (role OTIUM)
 };
 
 type Factor = 'email' | 'otp';
@@ -301,9 +302,16 @@ async function loginWithCode(page: Page, email: string) {
 // behind the menu button first).
 export async function openProfileMenu(page: Page) {
   const toggler = page.locator('.navbar-toggler');
-  if (await toggler.isVisible()) await toggler.click();
-  await page.locator('#navbarDropdownProfile').click();
-  await expect(page.locator('[aria-labelledby="navbarDropdownProfile"]')).toBeVisible();
+  if (await toggler.isVisible()) {
+    await toggler.click();
+    // phones: the menu slides open first – a click while it moves got lost
+    await expect(page.locator('.navbar-collapse.show:not(.collapsing)')).toBeVisible();
+  }
+  const menu = page.locator('[aria-labelledby="navbarDropdownProfile"]');
+  await expect(async () => {
+    if (!(await menu.isVisible())) await page.locator('#navbarDropdownProfile').click();
+    await expect(menu).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 // Enters email and code on the login pages, without visiting / first –

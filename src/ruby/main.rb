@@ -15,6 +15,7 @@ require 'kramdown'
 require 'mail'
 require './lesson_mail_templates.rb'
 require './design_tokens.rb'
+require './cling.rb'
 require './fach_code.rb'
 require './vertretung_lesson_key.rb'
 require './student_lessons.rb'
@@ -130,9 +131,11 @@ require './include/color-schemes.rb'
 require './include/comment.rb'
 require './include/cypher.rb'
 require './include/datenpflege.rb'
+require './include/datenpflege_stundenplan.rb'
 require './include/schuelerliste.rb'
 require './include/development.rb'
 require './include/directory.rb'
+require './include/schueler_seite.rb'
 require './include/email.rb'
 require './include/event.rb'
 require './include/ext_user.rb'
@@ -170,6 +173,7 @@ require './include/public_event.rb'
 require './include/roles.rb'
 require './include/salzh.rb'
 require './include/school_wifi.rb'
+require './include/session_user_tag.rb'
 require './include/sitzplan_daten.rb'
 require './include/sitzplaneditor.rb'
 require './include/sitzplanhelfer.rb'
@@ -485,6 +489,15 @@ class SetupDatabase
                             WHERE t.body IN $old
                             SET t.body = $body
                         END_OF_QUERY
+                    end
+                    # once: colours from before the Cling palette become
+                    # their replacement (the built-in ones as chosen, others
+                    # the nearest)
+                    neo4j_query("MATCH (t:LessonMailTemplate) RETURN t.reason AS reason, t.color AS color;").each do |row|
+                        next if row['color'].nil? || Cling.include?(row['color'])
+                        replacement = LessonMailTemplates.cling_color(row['color'])
+                        next unless replacement
+                        neo4j_query("MATCH (t:LessonMailTemplate {reason: $reason}) SET t.color = $color;", :reason => row['reason'], :color => replacement)
                     end
                 end
                 transaction do
@@ -1561,6 +1574,26 @@ class Main < Sinatra::Base
         end
     end
 
+    # lessons per week of a lesson in the timetable valid today (0 if it
+    # has none now)
+    def self.lesson_hours_now(lesson_key)
+        today = Date.today.strftime('%Y-%m-%d')
+        timetables = @@lessons[:timetables] || {}
+        start_date = (@@lessons[:start_date_for_date] || {})[today] || timetables.keys.select { |d| d <= today }.max
+        return 0 if start_date.nil?
+        lesson = (timetables[start_date] || {})[lesson_key]
+        return 0 if lesson.nil?
+        (lesson[:stunden] || {}).values.map(&:size).sum
+    end
+
+    # a student's lessons in the timetable valid now (all of them while
+    # there is none, in the summer)
+    def self.current_lessons_of_student(email)
+        keys = (@@lessons_for_user[email] || []).select { |key| @@lessons[:lesson_keys][key] }
+        now = keys.select { |key| lesson_hours_now(key) > 0 }
+        now.empty? ? keys : now
+    end
+
     def self.update_mailing_lists()
         self.update_antikenfahrt_groups()
         self.update_forschertage_groups()
@@ -1646,6 +1679,28 @@ class Main < Sinatra::Base
             @@mailing_lists[email][:recipients] = all_teachers.to_a.sort
         end
 
+        # the teachers of an upper-school student (lehrer.<the address's
+        # name>@…): who teaches them now, and the tutor. For teachers (the
+        # student's page shows it, include/schueler_seite.rb), not in the
+        # overview of all lists (:teachers_of, directory.rb)
+        @@user_info.each_pair do |email, user|
+            next if user[:teacher] || user[:klasse].nil? || (user[:klassenstufe] || 0) < 11
+            teachers = Set.new()
+            Main.current_lessons_of_student(email).each do |lesson_key|
+                (@@lessons[:lesson_keys][lesson_key][:lehrer] || []).each do |shorthand|
+                    teachers << @@shorthands[shorthand] if @@shorthands[shorthand]
+                end
+            end
+            teachers << user[:tutor] if user[:tutor] && @@user_info[user[:tutor]]
+            next if teachers.empty?
+            list_email = "lehrer.#{email.split('@').first}@#{MAILING_LIST_DOMAIN}".downcase
+            next if @@mailing_lists.include?(list_email)
+            @@mailing_lists[list_email] = {
+                :label => "Lehrkräfte von #{user[:display_name]}",
+                :recipients => teachers.to_a.sort,
+                :teachers_of => email,
+            }
+        end
         @@mailing_lists["lehrer@#{MAILING_LIST_DOMAIN}"] = {
             :label => "Gesamtes Kollegium",
             :recipients => @@user_info.keys.select do |email|
@@ -2348,6 +2403,7 @@ class Main < Sinatra::Base
                                         @session_user[:color_scheme] = results.first['u'][:color_scheme]
                                         @session_user[:new_design] = results.first['u'][:new_design]
                                         @session_user[:ui_preview] = results.first['u'][:ui_preview]
+                                        @session_user[:ui_preview_ts] = results.first['u'][:ui_preview_ts]
                                         @session_user[:ui_preview_granted] = results.first['u'][:ui_preview_granted]
                                         @session_user[:ui_preview_quick] = results.first['u'][:ui_preview_quick]
                                         @session_user[:ui_vividness] = results.first['u'][:ui_vividness]
@@ -2414,12 +2470,6 @@ class Main < Sinatra::Base
         debug "[#{(@session_user || {})[:nc_login] || (@session_user || {})[:email] || 'anon'}] #{request.request_method} #{request.path}"
     end
 
-    # who a page was loaded for, as its requests repeat it (not secret: the
-    # page's own user; a hash so the address isn't in every request)
-    def self.session_user_tag(user)
-        return '' unless user && user[:email]
-        Digest::SHA256.hexdigest("dashboard-user:#{user[:email]}")[0, 16]
-    end
 
     get "/.well-known/sso_public_key.pem" do
         content_type "text/plain"
@@ -2661,7 +2711,7 @@ class Main < Sinatra::Base
                 # if schueler_logged_in? && @session_user[:klassenstufe] <= 6
                 #     nav_items << ['/mittagessen', 'Mittagessen', 'fa fa-cutlery']
                 # end
-                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data)
+                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data) || user_with_role_logged_in?(:can_manage_timetable)
                     nav_items << :admin
                 end
                 if (schueler_logged_in? && @session_user[:klasse] == PK5_CURRENT_KLASSE)
@@ -2744,7 +2794,10 @@ class Main < Sinatra::Base
                         io.puts "<a class='dropdown-item nav-icon' href='/admin'><div class='icon'><i class='fa fa-wrench'></i></div><span class='label'>Administration</span></a>"
                     end
                     if user_with_role_logged_in?(:can_manage_data)
-                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege'><div class='icon'><i class='fa fa-database'></i></div><span class='label'>Datenpflege</span></a>"
+                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege'><div class='icon'><i class='fa fa-database'></i></div><span class='label'>Datenpflege Schüler:innen</span></a>"
+                    end
+                    if user_with_role_logged_in?(:can_manage_timetable)
+                        io.puts "<a class='dropdown-item nav-icon' href='/datenpflege_stundenplan'><div class='icon'><i class='fa fa-calendar'></i></div><span class='label'>Datenpflege Stundenplan</span></a>"
                     end
                     if user_who_can_manage_tablets_logged_in?
                         io.puts "<a class='dropdown-item nav-icon' href='/bookings'><div class='icon'><i class='fa fa-bookmark'></i></div><span class='label'>Buchungen</span></a>"

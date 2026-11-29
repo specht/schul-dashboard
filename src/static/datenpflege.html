@@ -4,106 +4,13 @@
         background-image: none;
         background-color: #{(@session_user || {})[:dark] ? '#000' : '#fff'};
     }
-    /* the tables take the whole width; running text keeps a line length that reads */
-    .dp-page { max-width: none; padding-block: 1em 3em; }
-    .dp-page p, .dp-page .alert, .dp-page .dp-form { max-width: 60em; }
-    .dp-page h5 { margin-top: 1.4em; }
-    .dp-form { display: flex; flex-wrap: wrap; gap: 0.6em 1em; align-items: flex-end; }
-    .dp-form label { display: block; margin-bottom: 0.2em; }
-    .dp-scroll { max-width: 100%; overflow-x: auto; }
-    .dp-klassen { width: auto; }
-    .dp-klassen input { width: 6em; }
-    .dp-section summary { cursor: pointer; }
-    .dp-section { margin-bottom: 0.5em; }
-    .dp-section .dp-hint { margin: 0.3em 0; }
-    .dp-list { width: auto; margin: 0.3em 0 0.8em; }
-    .dp-list th, .dp-list td { padding: 0.2em 1.2em 0.2em 0; white-space: nowrap; vertical-align: top; }
-    .dp-klassen-box { margin-top: 1em; }
-    .dp-list .ti_email { width: 15em; }
-    .dp-list .ti_link { width: 16em; }
-    .dp-list .ti_row_klasse { display: inline-block; width: 12em; vertical-align: middle; }
-    .dp-dropped td:last-child, .dp-removed td:last-child, .dp-added td:last-child { white-space: nowrap; }
-    .dp-klassen-box summary { cursor: pointer; }
-    /* changes as in a word diff: old struck through on red, new on green */
-    .dp-what { color: var(--pv-muted, #666); margin-right: 0.3em; }
-    .dp-old, .dp-new { padding: 0.05em 0.25em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-    /* text and ground set together, so both read on every scheme, light and dark */
-    .dp-old { background: #ffe4e1; color: #8e1519; text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: rgba(142, 21, 25, 0.5); }
-    .dp-new { background: #d3f3db; color: #0d4f20; text-decoration: none; }
-    body.dark .dp-old { background: #4a1c1f; color: #ffb8b2; text-decoration-color: rgba(255, 184, 178, 0.55); }
-    body.dark .dp-new { background: #163a22; color: #93e2a8; }
-    .dp-old + .dp-new { margin-left: 0.2em; }
-    /* what the Klassenleitung said about a row (the check of the draft) */
-    .dp-teacher-note { color: var(--acc-text, #8a5a00); white-space: normal; }
-    .dp-none { font-style: italic; text-decoration: none; }
-    .dp-actions { display: flex; flex-wrap: wrap; gap: 0.6em; align-items: center; margin-top: 1em; }
-    .dp-actions .dp-spacer { flex: 1; }
-    .dp-files { width: auto; }
-    .dp-file-aktuell td { font-weight: bold; }
-    /* the drop area for the export (like the bank statements' upload) */
-    .dp-form { align-items: flex-start; }
-    .dp-drop {
-        flex: 1 1 22em;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.35em;
-        min-height: 8.5em;
-        margin: 0;
-        padding: 1.2em;
-        border: 2px dashed var(--pv-line, #bbb);
-        border-radius: 14px;
-        color: var(--pv-muted, #666);
-        text-align: center;
-        cursor: pointer;
-        transition: background-color 0.15s, border-color 0.15s;
-    }
-    .dp-drop .ti { font-size: 2rem; line-height: 1; }
-    .dp-drop:hover, .dp-drop.dp-over, .dp-drop:focus-within {
-        border-color: var(--acc-text, #888);
-        background-color: var(--acc-soft, rgba(0, 0, 0, 0.04));
-        color: var(--pv-ink, inherit);
-    }
-    .dp-drop-file { font-weight: 600; color: var(--pv-ink, inherit); overflow-wrap: anywhere; }
-    .dp-date { flex: none; }
-    .dp-override-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6em 1em; margin: 0.5em 0 1.5em; }
-    .dp-override-form label { display: block; margin-bottom: 0.2em; }
-    .dp-of-student { flex: 1 1 18em; min-width: 0; }
-    .dp-of-rufname { flex: 1 1 12em; min-width: 0; }
-    .dp-of-geschlecht { flex: 0 1 12em; }
-    .dp-row-actions { white-space: nowrap; text-align: right; }
-    .dp-notify { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.8em; margin: 0.6em 0 0.3em; }
-    .dp-notify input { width: auto; }
-    .dp-corrections-title { margin-top: 1.2em; font-weight: 600; }
-    .dp-correction-angekommen td, .dp-correction-erledigt td, .dp-correction-geht-nicht td { color: var(--pv-muted, #6b7280); }
-    .dp-who-official, .dp-wontfix { font-size: 0.85em; color: var(--pv-muted, #6b7280); }
-    .dp-notify-subject { margin: 0.8em 0 0.4em; }
-    .dp-notify-body { white-space: pre-wrap; font-size: 0.9em; padding: 0.8em; border: 1px solid var(--pv-line, #e1e4e8); border-radius: 8px; max-height: 50vh; overflow-y: auto; }
-    .dp-date label { display: block; margin-bottom: 0.2em; }
-    .dp-manual-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6em 1em; margin: 0.5em 0 1.5em; }
-    .dp-manual-form label { display: block; margin-bottom: 0.2em; }
-    .dp-mf-wide { flex: 1 1 16em; min-width: 0; }
-    .dp-mf-mid { flex: 1 1 10em; min-width: 0; }
-    .dp-mf-small { flex: 0 1 8em; min-width: 0; }
-    /* while the services read the data again (about half a minute): a bar
-       that is seen wherever the page is scrolled, the page rests meanwhile */
-    .dp-reloading { position: fixed; left: 50%; bottom: calc(2.6em + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-                    z-index: 1060; display: flex; gap: 0.6em; align-items: flex-start; width: max-content; max-width: calc(100vw - 2em);
-                    padding: 0.7em 1.1em; border-radius: 10px; background: #1f2328; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
-    body.dark .dp-reloading { background: #e8e9ec; color: #1f2328; }
-    .dp-reloading i { font-size: 1.2em; line-height: 1.2; }
-    .dp-reloading .dp-spin { animation: dp-spin 1s linear infinite; }
-    @keyframes dp-spin { to { transform: rotate(360deg); } }
-    body.dp-busy .dp-page { pointer-events: none; opacity: 0.55; transition: opacity 0.2s; }
-    /* phones in the new design: above the tab bar */
-    @media (max-width: 767px) { body.ui-preview .dp-reloading { bottom: calc(5em + env(safe-area-inset-bottom, 0px)); } }
 </style>
+#{File.read('/static/_datenpflege_style.html')}
+#{File.read('/static/_datenpflege_shared.html')}
 <div class='container-fluid white'>
     <div class='dp-page'>
-        <h2>Datenpflege</h2>
+        <h2>Datenpflege Schüler:innen</h2>
         <div class='api_messages' style='display: none;'></div>
-        <h4>Schüler:innen</h4>
         #{print_datenpflege()}
         #{print_schuelerliste_overview()}
         #{print_schuelerliste_tutors()}
@@ -270,36 +177,7 @@
             window.location.reload();
         }
 
-        // after a change: the services read the data again (about half a
-        // minute); a bar says so where it is seen, the page rests, and it
-        // reloads once the web service answers with a new time
-        function wait_for_reload(before) {
-            $('body').addClass('dp-busy');
-            // Tabler in the new design, Fork Awesome in today's
-            const preview = document.body.classList.contains('ui-preview');
-            const bar = $("<div class='dp-reloading' role='status' aria-live='polite' data-testid='dp-reloading'><i aria-hidden='true'></i><span></span></div>");
-            bar.find('i').addClass(preview ? 'ti ti-loader-2 dp-spin' : 'fa fa-spinner fa-spin');
-            bar.find('span').text('Gespeichert. Die Daten werden neu geladen – das dauert etwa eine halbe Minute, dann erscheint die Seite neu.');
-            $('body').append(bar);
-            const started = Date.now();
-            const poll = function () {
-                fetch('/api/data_status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-                    .then((r) => r.ok ? r.json() : null)
-                    .catch(() => null)
-                    .then(function (info) {
-                        if (info && info.loaded_at && info.loaded_at !== before) {
-                            reload_here();
-                        } else if (Date.now() - started > 5 * 60 * 1000) {
-                            $('body').removeClass('dp-busy');
-                            bar.find('i').attr('class', preview ? 'ti ti-alert-triangle' : 'fa fa-exclamation-triangle');
-                            bar.find('span').text('Neu laden dauert ungewöhnlich lange – bitte die Dienste prüfen.');
-                        } else {
-                            setTimeout(poll, 3000);
-                        }
-                    });
-            };
-            setTimeout(poll, 3000);
-        }
+        function wait_for_reload(before) { dp_wait_for_reload(before, reload_here); }
 
         function after_change(data) {
             if (!data.ok) {
@@ -499,13 +377,7 @@
         });
 
         // ---- the data repo: a failed push, a planned list withdrawn ----
-        $('#bu_push').click(function (e) {
-            $(e.currentTarget).prop('disabled', true);
-            api_call('/api/datenpflege/push', {}, function (data) {
-                if (data.ok) reload_here();
-                else { $(e.currentTarget).prop('disabled', false); message(data.message); }
-            });
-        });
+        dp_bind_push(reload_here, message);
         $(document).on('click', '.bu_delete_list', function (e) {
             const date = $(e.currentTarget).data('date');
             const shown = date.split('-').reverse().join('.');
@@ -553,8 +425,9 @@
         let wontfix = null;
         $(document).on('click', '.bu_sl_wontfix', function (e) {
             const b = $(e.currentTarget);
-            wontfix = { review: b.data('review'), done: true };
-            if (b.data('missing')) wontfix.missing = b.data('missing'); else wontfix.student = b.data('student');
+            // (attr: the ids as written, .data() would turn digits into numbers)
+            wontfix = { review: b.attr('data-review'), done: true, row: b.closest('tr') };
+            if (b.attr('data-missing')) wontfix.missing = b.attr('data-missing'); else wontfix.student = b.attr('data-student');
             $('#dp_wontfix_name').text(' – ' + b.data('name'));
             $('#ti_wontfix_reason').val('');
             $('#dpWontfixModal').modal('show');
@@ -564,13 +437,44 @@
             const reason = $('#ti_wontfix_reason').val().trim();
             if (!wontfix) return;
             if (!reason) { $('#ti_wontfix_reason').trigger('focus'); return; }
-            api_call('/api/schuelerliste/done', Object.assign({ reason: reason }, wontfix), function (data) { if (data.success) reload_here(); });
+            const row = wontfix.row;
+            delete wontfix.row;
+            api_call('/api/schuelerliste/done', Object.assign({ reason: reason }, wontfix), function (data) {
+                if (!data.success) return;
+                $('#dpWontfixModal').modal('hide');
+                replace_correction(row, data);
+            });
         });
+        // ticked off in place: the row as the server has it now, the counts
+        // and the progress again – no reload
+        function replace_correction(row, data) {
+            if (!data.row || !row || !row.length) { reload_here(); return; }
+            row.replaceWith(data.row);
+            count_corrections();
+        }
+        function count_corrections() {
+            const box = $('.dp-corrections-box');
+            const all = box.find('tr.dp-correction');
+            const open = all.filter("[data-finished='false']").length;
+            box.find('.dp-open-count').text(open);
+            box.find('.dp-progress').attr('aria-valuenow', all.length - open);
+            box.find('.dp-progress-bar').css('width', (all.length ? 100 * (all.length - open) / all.length : 0) + '%');
+            box.find('.dp-corrections-group').each(function () {
+                $(this).find('.dp-group-open').text($(this).find("tr.dp-correction[data-finished='false']").length);
+            });
+            box.find('.dp-late').prop('hidden', box.find('tr.dp-correction-nicht-angekommen').length === 0);
+        }
         $(document).on('click', '.bu_sl_done', function (e) {
             const b = $(e.currentTarget);
-            const payload = { review: b.data('review'), done: b.data('done') === true || b.data('done') === 'true' };
-            if (b.data('missing')) payload.missing = b.data('missing'); else payload.student = b.data('student');
-            api_call('/api/schuelerliste/done', payload, function (data) { if (data.success) reload_here(); });
+            const payload = { review: b.attr('data-review'), done: b.attr('data-done') === 'true' };
+            if (b.attr('data-noted') === 'true') payload.noted = true;
+            if (b.attr('data-missing')) payload.missing = b.attr('data-missing'); else payload.student = b.attr('data-student');
+            b.closest('td').find('button').prop('disabled', true);
+            const row = b.closest('tr');
+            api_call('/api/schuelerliste/done', payload, function (data) {
+                if (!data.success) { b.closest('td').find('button').prop('disabled', false); return; }
+                replace_correction(row, data);
+            });
         });
         $(document).on('click', '.bu_sl_take_override', function (e) {
             const b = $(e.currentTarget);

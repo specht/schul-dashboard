@@ -150,6 +150,32 @@ Anführungsstrichen. Die Spalten haben folgende Bedeutungen:
 Wir sehen hier auch, dass Kurse problemlos zusammengelegt werden 
 können, z.B. findet der Latein-Leistungskurs gemeinsam für die 11. und 12. Klassen statt.
 
+### Untis-Export als ZIP hochladen
+
+Statt einer TXT-Datei kann der Stundenplan auch als HTML-Export der 
+Lehrer- und Klassenpläne aus Untis kommen, gepackt als ZIP 
+(`stundenplan/JJJJ-MM-TT.zip`, gilt wie die TXT-Dateien ab dem Datum 
+im Namen; die Pausenaufsichten stehen mit in den Lehrerplänen).
+
+Wer die Rolle `can_manage_timetable` hat (Admins haben sie immer), lädt 
+das ZIP unter Admin → **Datenpflege Stundenplan** hoch und wählt den 
+Tag, ab dem es gilt. Die Rolle ist von der für die Schülerdaten 
+(`can_manage_data`) getrennt: Wer den Stundenplan pflegt, sieht die 
+Schülerdaten nicht und umgekehrt. Hochladen ändert noch nichts: Das Dashboard vergleicht den 
+Export mit dem Stundenplan, der bis zu diesem Tag gilt, und zeigt
+
+- wie viele Stunden sich ändern, neu dazukommen oder entfallen,
+- je Klasse jede geänderte Stunde (bisher und neu),
+- geänderte Pausenaufsichten,
+- Kürzel und Klassen, die das Dashboard nicht kennt (deren Unterricht 
+  erschiene bei niemandem).
+
+Erst *Übernehmen* legt die Datei im Datenrepository ab (als Commit) und 
+lädt die Daten neu. Gibt es für den Tag schon ein ZIP, muss man das 
+Ersetzen bestätigen; eine TXT-Datei für denselben Tag hätte Vorrang, 
+deshalb lehnt das Dashboard das Hochladen dann ab. Ein geplanter 
+Stundenplan (Datum in der Zukunft) lässt sich bis dahin wieder löschen.
+
 
 
 ## Schüler:innen
@@ -199,9 +225,9 @@ Dabei ist zu beachten:
 
 ### Datenpflege im Dashboard
 
-Wer Daten einspielen darf (Rolle `can_manage_data`, Admins haben sie immer),
-findet unter
-Admin → **Datenpflege** den Abgleich mit der LUSD:
+Wer Schülerdaten einspielen darf (Rolle `can_manage_data`, Admins haben sie
+immer), findet unter
+Admin → **Datenpflege Schüler:innen** den Abgleich mit der LUSD:
 
 1. Den Export aus der LUSD (Excel oder CSV) in das Feld ziehen und den Tag
    wählen, ab dem die Liste gelten soll.
@@ -274,6 +300,17 @@ die häufigen Fälle:
   die Klasse von Hand (`schueler/klassen-von-hand.yaml`, gilt für jeden
   Export, solange die LUSD keine bekannte Klasse liefert); »Nicht mehr da«
   wie bei *Neu*.
+
+**Korrekturen abarbeiten:** Was die Klassenleitungen melden, steht auf der
+Seite Datenpflege nach dem, was zu tun ist: *In der LUSD ändern* (ein Wert ist
+dort falsch, gezeigt als »jetzt → richtig« mit amtlichem Namen und Geburtstag),
+*Anmerkungen* (lesen und entscheiden: »Erledigt«, »Nichts zu tun« oder »Geht
+nicht…« mit Grund), *Nicht mehr an der Schule*, *Fehlt in der Liste* und *Nur
+im Dashboard*. Abhaken geht ohne Neuladen, ein Balken zeigt den Fortschritt;
+die Lehrkraft sieht die Antwort auf ihrer Liste. Bestätigungen zählen nur mit:
+dort ist in der LUSD nichts zu tun. Wird nach dem Abarbeiten ein neuer Export
+als Entwurf behalten, ist jede Korrektur, die er enthält, »angekommen«; was als
+erledigt abgehakt, im neuen Export aber noch anders ist, wird hervorgehoben.
 
 Im Vergleich des Entwurfs zählen die Antworten der Klassenleitungen: Wen sie
 als neu bestätigt haben (»Stimmt«) und wessen Abgang sie bestätigt haben,

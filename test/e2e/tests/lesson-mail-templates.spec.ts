@@ -1,4 +1,4 @@
-import { test, expect, login, dashboardDialog, showDayInTimetable, ACCOUNTS } from './fixtures';
+import { test, expect, login, dashboardDialog, showDayInTimetable, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /unterrichtsmails: admins change the texts teachers send to parents from a
@@ -158,7 +158,18 @@ async function openMailDialog(page: Page) {
 test('Mails aus dem Unterricht: Lehrkraft sieht die Mail vor dem Senden', async ({ page }, testInfo) => {
   await login(page, ACCOUNTS.admin);
   const modal = await openMailDialog(page);
-  await modal.locator('#ti_mail_reason').selectOption('homework');
+  // the reasons as a list with a dot in each one's colour; the button then
+  // shows the reason with its dot
+  const reasonButton = modal.locator('#bu_mail_reason');
+  await expect(reasonButton).toContainText('Grund auswählen');
+  await reasonButton.click();
+  const homework = modal.locator('.mail-reason-item[data-reason="homework"]');
+  await expect(homework).toBeVisible();
+  expect(await homework.locator('.mail-reason-dot').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(250, 170, 33)');
+  await homework.click();
+  await expect(reasonButton).toContainText('Hausaufgaben fehlen');
+  await expect(modal.locator('#ti_mail_reason')).toHaveValue('homework');
+  expect(await reasonButton.locator('.mail-reason-dot').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(250, 170, 33)');
   const preview = modal.getByTestId('mail-preview');
   // folded on phones (one line, the send buttons stay close), open on
   // larger screens; the choice is remembered
@@ -267,6 +278,9 @@ test('Mails aus dem Unterricht: Lehrkraft schickt mehreren Eltern je einen eigen
   const pendingFirst = table.locator('tr', { hasText: `»${label}« (${first})` });
   const pendingSecond = table.locator('tr', { hasText: `»${label}« (${second})` });
   await expect(pendingFirst).toContainText('wird um');
+  // the summary: the reason's colour before it
+  await expect(pendingFirst.locator('.mail-reason-dot')).toHaveCount(1);
+  expect(await pendingFirst.locator('.mail-reason-dot').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(pendingFirst).toContainText('hat sich umgesetzt');
   await expect(pendingSecond).toContainText('wird um');
   await expect(pendingSecond).not.toContainText('umgesetzt');
@@ -314,6 +328,21 @@ test('Mails aus dem Unterricht: eigene Vorlage anlegen, testen, freischalten, au
   await page.locator('#ti_lesson_mail_label').fill(name);
   await page.locator('#ti_lesson_mail_note_hint').fill('Turnbeutel');
   await page.locator('#ti_lesson_mail_cc_klassenleitung').check();
+  // the colour from the Cling palette, behind a button: a new one starts
+  // with »Golf«, the menu offers the swatches, a pick closes it
+  const colour = page.locator('#bu_lesson_mail_color');
+  await expect(colour).toContainText('Golf');
+  await expect(page.locator('.lesson-mail-swatches')).toBeHidden();
+  await colour.click();
+  await expect(page.locator('.lesson-mail-swatch[aria-label="Golf"]')).toHaveAttribute('aria-checked', 'true');
+  await page.locator('.lesson-mail-swatch[aria-label="Gras"]').click();
+  await expect(page.locator('.lesson-mail-swatches')).toBeHidden();
+  await expect(colour).toContainText('Gras');
+  await expect(page.locator('.lesson-mail-swatch[aria-label="Gras"]')).toHaveAttribute('aria-checked', 'true');
+  // the button shows the colour, not its name (that only for screen readers)
+  expect(await colour.locator('.lesson-mail-color-current').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(74, 160, 63)');
+  await expect(colour.locator('.lesson-mail-color-name')).toHaveClass(/sr-only/);
+  await expect(page.locator('.lesson-mail-swatch[aria-label="Golf"]')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#ti_lesson_mail_body').fill('Liebe Eltern,\n\n{Vorname} hatte heute kein Sportzeug dabei{Notiz}.\n\nViele Grüße\n{Lehrkraft}');
   await expect(page.locator('#lesson_mail_preview_body')).toContainText('Max hatte heute kein Sportzeug dabei');
   await page.locator('#bu_save_lesson_mail').click();
@@ -322,10 +351,28 @@ test('Mails aus dem Unterricht: eigene Vorlage anlegen, testen, freischalten, au
   await expect(option).toHaveText(`${name} (Test)`);
   const reason = (await option.getAttribute('value'))!;
   expect(reason).toMatch(/^eigen_/);
+  // saved with its colour
+  await page.reload();
+  await page.locator('#ti_lesson_mail_reason').selectOption(reason);
+  await expect(page.locator('#bu_lesson_mail_color')).toContainText('Gras');
+  // the reason's colour as a dot in front of it, in the button and in the
+  // list before every reason; choosing from the list shows that reason
+  const reasonButton = page.locator('#bu_lesson_mail_reason');
+  await expect(reasonButton).toContainText(name);
+  expect(await reasonButton.locator('.lesson-mail-dot').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(74, 160, 63)');
+  await reasonButton.click();
+  const material = page.locator('.lesson-mail-reason-item[data-reason="material"]');
+  await expect(material).toBeVisible();
+  expect(await material.locator('.lesson-mail-dot').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(250, 211, 28)');
+  await material.click();
+  await expect(reasonButton).toContainText('Material fehlt');
+  await expect(page.locator('#ti_lesson_mail_label')).toHaveValue('Material fehlt');
+  await page.locator('#ti_lesson_mail_reason').selectOption(reason);
+  await expect(page.locator('.lesson-mail-swatch[aria-label="Gras"]')).toHaveAttribute('aria-checked', 'true');
 
   // names are unique
   const twice = await page.request.post('/api/create_lesson_mail_template', {
-    data: { label: name, color: '#204a87', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'x', body: 'y' },
+    data: { label: name, color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'x', body: 'y' },
   });
   expect((await twice.json()).errors).toContain(`Eine Vorlage »${name}« gibt es schon.`);
 
@@ -396,7 +443,7 @@ test('Mails aus dem Unterricht: Testvorlage im Mail-Dialog', async ({ page }, te
   const name = `Probe ${testInfo.project.name} ${Date.now()}`;
   await login(page, ACCOUNTS.admin);
   const created = await page.request.post('/api/create_lesson_mail_template', {
-    data: { label: name, color: '#204a87', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe im Fach {Fach}', body: 'Liebe Eltern,\n\n{Vorname} war heute da.\n\n{Lehrkraft}' },
+    data: { label: name, color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe im Fach {Fach}', body: 'Liebe Eltern,\n\n{Vorname} war heute da.\n\n{Lehrkraft}' },
   });
   const reason = (await created.json()).reason;
   expect(reason).toMatch(/^eigen_/);
@@ -412,7 +459,7 @@ test('Mails aus dem Unterricht: Testvorlage im Mail-Dialog', async ({ page }, te
   await expect(pending).toContainText(`Test, nur an ${ACCOUNTS.admin}`);
   // test mails go out right away (the mail bot is not part of the test stack)
   await expect(notice).toContainText(ACCOUNTS.admin);
-  const rules = { label: name, color: '#204a87', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' };
+  const rules = { label: name, color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' };
 
   // switched on, the same student can get the real mail: a test mail does
   // not count as the one mail per reason and student
@@ -428,7 +475,11 @@ test('Mails aus dem Unterricht: Testvorlage im Mail-Dialog', async ({ page }, te
   await expect(rows.filter({ hasNotText: 'Test, nur an' })).toContainText('wird um');
   // the real one does count
   await expect(firstPick).toBeDisabled();
-  for (let i = 0; i < 2; i++) await rows.first().getByRole('button', { name: 'Abbrechen' }).click();
+  // one after the other: each row has to be gone before the next click
+  for (let left = 2; left > 0; left--) {
+    await rows.first().getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(rows).toHaveCount(left - 1);
+  }
   await expect(rows).toHaveCount(0);
   await modal2.locator('#ti_mail_reason').selectOption('praise');
   await expect(notice).toBeHidden();
@@ -440,7 +491,7 @@ test('Mails aus dem Unterricht: Testvorlage im Mail-Dialog', async ({ page }, te
 test('Mails aus dem Unterricht: eigene Vorlagen legen nur Admins an', async ({ page }) => {
   await login(page, ACCOUNTS.teacher);
   expect((await page.request.post('/api/create_lesson_mail_template', {
-    data: { label: 'Darf nicht', color: '#204a87', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'x', body: 'y' },
+    data: { label: 'Darf nicht', color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'x', body: 'y' },
   })).status()).not.toBe(200);
   // unknown reasons are refused when sending
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -462,8 +513,11 @@ test('Mails aus dem Unterricht: Klassenleitung schreibt ohne Stunde', async ({ p
   const modal = page.locator('#mailModal');
   await expect(modal).toBeVisible();
   await modal.locator('#ti_mail_reason').selectOption(reason);
-  const pick = modal.locator('.ti-mail-pick').first();
-  const name = (await modal.locator('.mail-sus-pick span').first().textContent())!.split(', ')[1];
+  // the first student without such a mail today (an aborted run may have
+  // left one: one mail per reason and student)
+  const free = modal.locator('.mail-sus-pick', { has: page.locator('.ti-mail-pick:not([disabled])') }).first();
+  const pick = free.locator('.ti-mail-pick');
+  const name = (await free.locator('span').textContent())!.split(', ')[1];
   await pick.check();
   await modal.locator('#bu_send_lesson_mails').click();
   const pending = modal.locator('#div_email_sus_table tr', { hasText: `»${label}« (${name})` });
@@ -471,10 +525,16 @@ test('Mails aus dem Unterricht: Klassenleitung schreibt ohne Stunde', async ({ p
   await pending.getByText('Mail ansehen').click();
   await expect(pending.getByTestId('queued-mail')).toContainText('im Fach Klassenleitung');
   // the overview of the class's mails: each mail with the day it goes out
-  const [, mm, dd] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }).split('-');
+  // (the next day when sent just before midnight)
+  const day = (offset: number) => {
+    const [, mm, dd] = new Date(Date.now() + offset).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }).split('-');
+    return `KL ${dd}.${mm}.`;
+  };
   const overview = await page.context().newPage();
   await overview.goto('/email_overview/5a');
-  await expect(overview.locator('td .badge', { hasText: `KL ${dd}.${mm}.` }).first()).toBeVisible();
+  const row = overview.locator('tr', { hasText: name });
+  await expect(row.locator('.badge', { hasText: /^KL \d\d\.\d\d\.$/ }).first()).toBeVisible();
+  expect([day(0), day(24 * 3600 * 1000)]).toContain((await row.locator('.badge', { hasText: /^KL / }).last().textContent())!.trim());
   await overview.close();
   // reopened, the mail of today is still listed
   await page.reload();
@@ -507,7 +567,7 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
   const nextWeek = berlin(new Date(Date.now() + 7 * 24 * 3600 * 1000));
   const name = `Datum ${testInfo.project.name} ${Date.now()}`;
   const created = await page.request.post('/api/create_lesson_mail_template', {
-    data: { label: name, color: '#204a87', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: '{Vorname} hat {Datum} gefehlt.' },
+    data: { label: name, color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: '{Vorname} hat {Datum} gefehlt.' },
   });
   const reason = (await created.json()).reason;
   const preview = async (datum: string) => (await (await page.request.post('/api/preview_lesson_mail', {
@@ -552,6 +612,72 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
 
   // tidy up
   await page.request.post('/api/save_lesson_mail_template', {
-    data: { reason, label: name, color: '#204a87', status: 'hidden', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' },
+    data: { reason, label: name, color: '#143b86', status: 'hidden', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' },
   });
+});
+
+// The class's overview of sent mails outlines what came in since one last
+// looked (reloads within half an hour are the same visit); one's own mails
+// are not new to oneself.
+test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Besuch', async ({ page, newUserPage }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/email_overview/5a');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const colleague = await newUserPage();
+  await login(colleague, ACCOUNTS.teacher);
+  const sent = await colleague.request.post('/api/send_email', {
+    data: { email: ACCOUNTS.schueler, reason: 'praise', details: '', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
+  });
+  expect(sent.status()).toBe(200);
+  const tag = (await sent.json()).entry.tag;
+  try {
+    await page.reload();
+    await expect(page.getByTestId('mail-overview-new')).toContainText('seit deinem letzten Besuch');
+    const row = page.locator('tr', { hasText: 'Max Mustermann' });
+    await expect(row.locator('.badge[data-new="1"]').first()).toBeVisible();
+    await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
+    // all mails in sight: the badges wrap in their month, nothing to scroll
+    // sideways or cut off
+    const table = page.locator('.mail-overview-table');
+    expect(await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+    expect(await row.locator('td').nth(1).evaluate((td) => getComputedStyle(td).whiteSpace)).not.toBe('nowrap');
+  } finally {
+    expect((await colleague.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
+  }
+});
+
+// The Otium sends for any lesson, also a Vertretung the dashboard can't put
+// into a course: such a lesson has a place of its own per class, day and
+// lesson ('_vertretung_<klasse>'), only for the Otium and only for students
+// of that class; {Fach} is »Vertretung« unless the Vertretungsplan says more.
+test('Mails aus dem Unterricht: Otium schickt auch bei Vertretungsstunden', async ({ page, newUserPage }) => {
+  await login(page, ROLE_ACCOUNTS.otium);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const [y, m, d] = today.split('-').map((x) => parseInt(x, 10));
+  const offset = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(2000, 0, 1)) / 86400000) * 100 + 3;
+  const mail = { email: ACCOUNTS.schueler, reason: 'disturbance_otium', details: 'Lärm', lesson_key: '_vertretung_5a', lesson_offset: 0, datum: today, stunde: 3 };
+
+  const preview = await page.request.post('/api/preview_lesson_mail', { data: mail });
+  expect(preview.status()).toBe(200);
+  expect((await preview.json()).text).toContain('im Fach Vertretung ein derart ausgeprägtes Störverhalten (Lärm)');
+
+  const sent = await page.request.post('/api/send_email', { data: mail });
+  expect(sent.status()).toBe(200);
+  const entry = (await sent.json()).entry;
+  // the server sets the place: day and lesson
+  expect(entry.lesson_offset).toBe(offset);
+  const pending = await (await page.request.post('/api/get_pending_mails', { data: { lesson_key: '_vertretung_5a', lesson_offset: offset } })).json();
+  expect(pending.results[ACCOUNTS.schueler].map((x: any) => x.tag)).toContain(entry.tag);
+  expect((await page.request.post('/api/cancel_email', { data: { tag: entry.tag } })).status()).toBe(200);
+
+  // only students of that class
+  expect((await page.request.post('/api/send_email', { data: { ...mail, email: ACCOUNTS.schueler_oberstufe } })).status()).not.toBe(200);
+  // only the Otium
+  const teacher = await newUserPage();
+  await login(teacher, ACCOUNTS.teacher);
+  expect((await teacher.request.post('/api/send_email', { data: { ...mail, reason: 'praise' } })).status()).not.toBe(200);
+  // a lesson with a course as before
+  const regular = await page.request.post('/api/send_email', { data: { ...mail, lesson_key: 'Ma_5a', lesson_offset: 0 } });
+  expect(regular.status()).toBe(200);
+  expect((await page.request.post('/api/cancel_email', { data: { tag: (await regular.json()).entry.tag } })).status()).toBe(200);
 });

@@ -7,7 +7,7 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 
 const EFFEKTE = ['schnee', 'regen', 'gewitter', 'hitze', 'sturm', 'glatteis', 'frost',
   'weihnachten', 'nikolaus', 'ostern', 'valentinstag', 'fasching', 'sommerferien', 'schulanfang',
-  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'klotzchen', 'rundgang'];
+  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'nixe', 'handys', 'flieger', 'foto', 'elster', 'tausch', 'kaugummi', 'flurrennen', 'horde', 'schwaenzen', 'naschen', 'klotzchen', 'kreide', 'rundgang'];
 
 for (const effekt of EFFEKTE) {
   test(`Monitor-Effekt ${effekt}: läuft hinter den Kästen, die Einträge bleiben lesbar`, async ({ page }) => {
@@ -196,7 +196,7 @@ test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Lo
   expect(stand.look).toBe('klotzchen');
   expect(stand.look_termine.length).toBe(1);
   // the preview window shows the look, the real monitors stay as they are
-  await page.locator('.bu_fx_look_vorschau').click();
+  await page.locator('.bu_fx_look_vorschau[data-look="klotzchen"]').click();
   await expect(page.locator('.if_monitor_vorschau')).toHaveAttribute('src', '/monitor?effekt=klotzchen');
   // on the monitor itself the look is switched on for the day (no preview parameter needed)
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -244,4 +244,37 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
   expect((await page.request.post('/api/add_monitor_schultermin', { data: { datum: '2099-01-01', motiv: 'adventskonzert' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/delete_monitor_schultermin', { data: { id: 'x' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'sturm' } })).status()).not.toBe(200);
+});
+
+test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // in the preview, design and story together
+  await page.goto('/monitor?effekt=ufo,klotzchen');
+  await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
+  await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
+  // on the monitor: the day's design is on, a test of a story in the school shows the story and keeps the design
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await page.request.post('/api/add_monitor_look_termin', { data: { look: 'klotzchen', datum: iso(new Date()), bis: '' } });
+  try {
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
+    const stand = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(stand.story).toBe('ufo');
+    expect(stand.look).toBe('klotzchen');
+    // on design days there are no stories in the day plan (only the design); a weather test takes precedence over the design
+    expect(stand.storys_ruhen).toBe(true);
+    expect(stand.storyplan).toEqual([]);
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'gewitter' } });
+    const wetter = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(wetter.wetter.effekt).toBe('gewitter');
+    expect(wetter.look ?? null).toBeNull();
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
+    await page.goto('/monitor');
+    await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
+    await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
+  } finally {
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: '' } });
+    const t = (await (await page.request.get('/api/monitor_effekte')).json()).look_termine || [];
+    for (const x of t) await page.request.post('/api/delete_monitor_look_termin', { data: { id: x.id } });
+  }
 });

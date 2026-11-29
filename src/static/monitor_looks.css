@@ -241,7 +241,7 @@ body.look-bahnhof .attribution { color: #e9ecef; }
 
 /* ------------------------------------------------------------------
    Flughafen-Tag (Jonas, 29.11.): jede Kachel eine schwarze Fluganzeige mit Klappschildern (jedes Zeichen auf einem eigenen
-   Plättchen mit Trennfuge – reines CSS über der Schrift, der Inhalt bleibt unverändert), die Klasse auf einem gelben
+   Plättchen mit Trennfuge – reines CSS über der Schrift, der Inhalt bleibt unverändert; es klappt nichts, Jonas: „verwirrend“), die Klasse auf einem gelben
    Gate-Schild, ein dunkles Laufband mit oranger Leuchtschrift. Eigene Gestaltung, kein Flughafen- oder Airline-Design. */
 @font-face { font-family: 'PT Mono'; src: url(/fonts/PTMono-Regular.ttf) format('truetype'); }
 body.look-flughafen .embed-responsive-item {
@@ -303,12 +303,6 @@ body.look-flughafen .klasse .content table td.vertretungs_text { white-space: no
 body.look-flughafen .klasse .content table td s + b { color: #ffcc00; }
 body.look-flughafen .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
 body.look-flughafen .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
-/* eine geänderte Zeile klappt kurz durch (nur dann) */
-body.look-flughafen .klasse .content table td .fx-fh-klapp { animation: fx-fh-klapp .9s linear 1; transform-origin: 50% 50%; }
-@keyframes fx-fh-klapp {
-    0%, 25%, 50%, 75%, 100% { transform: scaleY(1); }
-    12%, 37%, 62% { transform: scaleY(.08); }
-}
 /* Laufschrift: durchsichtig, gleiche Größe, etwas tiefer (wie am Bahnhofs-Tag) */
 body.look-flughafen .ticker, body.look-flughafen .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
 body.look-flughafen .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }

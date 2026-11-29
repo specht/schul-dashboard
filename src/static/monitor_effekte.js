@@ -546,7 +546,6 @@
                 return;
             }
             if (ruhe) ruhe.remove();
-            if (lookName === 'flughafen') fhKlappen(k);
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;
@@ -568,19 +567,6 @@
             bhUhr = setTimeout(bhBaender, 30);
         });
         bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
-    }
-    // Flughafen: geänderte Zeilen klappen kurz durch wie ein Fallblatt (nur dann, sonst steht alles still)
-    function fhKlappen(k) {
-        const zeilen = Array.from(k.querySelectorAll('.content table tr'));
-        const alt = k._fhAlt || [];
-        const neu = zeilen.map((tr) => tr.textContent);
-        zeilen.forEach((tr, j) => {
-            if (alt.indexOf(neu[j]) >= 0) return;
-            const teile = tr.querySelectorAll('b, s');
-            for (const el of teile) el.classList.add('fx-fh-klapp');
-            setTimeout(() => { for (const el of teile) el.classList.remove('fx-fh-klapp'); }, 1000);
-        });
-        k._fhAlt = neu;
     }
     function bahnhofStarten() {
         document.body.classList.toggle('fx-reduziert', reduziert);
@@ -633,7 +619,6 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
-                for (const k of document.querySelectorAll(opt.kaesten)) delete k._fhAlt;
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {

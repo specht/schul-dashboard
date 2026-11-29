@@ -599,24 +599,47 @@
             const o = ort(b.el), s = Math.min(o.w * 0.5, o.h * 0.72);
             return b.art === 'text' ? {x: o.x + o.w * 0.12, y: o.y + o.h * 0.25, w: o.w * 0.76, h: o.h * 0.5} : {x: o.x + o.w / 2 - s / 2, y: o.y + o.h / 2 - s / 2, w: s, h: s};
         }
+        // Kreide-Look für Tafelbilder und Rechnungen (Jonas, 29.11.: sahen nicht nach Kreide aus): erst auf eine eigene Fläche
+        // malen, dann mit einem festen Muster aus Körnern und Schrägstreifen stellenweise ausstanzen – wie Kreide auf rauer Tafel
+        const kc = document.createElement('canvas'), kg = kc.getContext('2d');
+        let kcW = 0, kcH = 0;
+        const korn = (() => {
+            const c = document.createElement('canvas'); c.width = c.height = 180;
+            const g = c.getContext('2d');
+            for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${(0.35 + Math.random() * 0.6).toFixed(2)})`; const r = 0.4 + Math.random() * 1.1; g.fillRect(Math.random() * 180, Math.random() * 180, r, r); }
+            g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.8;
+            for (let i = 0; i < 70; i++) { const x = Math.random() * 180, y = Math.random() * 180, l = 3 + Math.random() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * 0.35); g.stroke(); }
+            return c;
+        })();
+        let kornMuster = null;
+        function kreideBeginn() {
+            const bw = Math.round(W * DPR), bh = Math.round(H * DPR);
+            if (bw !== kcW || bh !== kcH) { kc.width = kcW = bw; kc.height = kcH = bh; }
+            kg.setTransform(DPR, 0, 0, DPR, 0, 0); kg.clearRect(0, 0, W, H);
+        }
+        function kreideEnde() {
+            if (!kornMuster) kornMuster = kg.createPattern(korn, 'repeat');
+            kg.save(); kg.globalCompositeOperation = 'destination-out'; kg.fillStyle = kornMuster; kg.fillRect(0, 0, W, H); kg.restore();
+            cxV.drawImage(kc, 0, 0, W, H);
+        }
         function striche(st, bx, p) {
             // zeichnet die Striche bis zum Anteil p der Gesamtlänge; gibt die Kreidespitze zurück
             let ges = 0; const lang = st.map((pl) => { let l = 0; for (let i = 1; i < pl.length; i++) l += Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1]); ges += l; return l; });
             let rest = p * ges, spitze = null;
-            cxV.strokeStyle = KREIDE; cxV.lineWidth = 0.24 * VW; cxV.lineCap = 'round'; cxV.lineJoin = 'round';
-            cxV.beginPath();
+            kg.strokeStyle = KREIDE; kg.lineWidth = 0.3 * VW; kg.lineCap = 'round'; kg.lineJoin = 'round';
+            kg.beginPath();
             st.forEach((pl, k) => {
                 if (rest <= 0) return;
                 const P = (q) => [bx.x + q[0] * bx.w, bx.y + q[1] * bx.h];
-                cxV.moveTo(...P(pl[0])); spitze = P(pl[0]);
+                kg.moveTo(...P(pl[0])); spitze = P(pl[0]);
                 for (let i = 1; i < pl.length && rest > 0; i++) {
                     const d = Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1]);
                     const f = Math.min(1, rest / d), q = [pl[i - 1][0] + (pl[i][0] - pl[i - 1][0]) * f, pl[i - 1][1] + (pl[i][1] - pl[i - 1][1]) * f];
-                    cxV.lineTo(...P(q)); spitze = P(q); rest -= d;
+                    kg.lineTo(...P(q)); spitze = P(q); rest -= d;
                 }
                 void lang[k];
             });
-            cxV.stroke();
+            kg.stroke();
             return spitze;
         }
         function feldBox(bx, f) { const c = f % 3, r = Math.floor(f / 3); return {x: bx.x + bx.w * (c / 3 + 0.06), y: bx.y + bx.h * (r / 3 + 0.06), w: bx.w * 0.21, h: bx.h * 0.21}; }
@@ -626,11 +649,19 @@
             let spitze = null;
             if (b.art === 'text') {
                 const fs = Math.min(bx.h * 0.8, 3.2 * VW);
-                cxV.save(); cxV.font = `${fs.toFixed(1)}px 'Alegreya Sans', sans-serif`; cxV.textBaseline = 'middle';
-                const tw = cxV.measureText(b.text).width, x0 = bx.x + (bx.w - tw) / 2;
-                cxV.beginPath(); cxV.rect(x0 - VW, bx.y - VW, tw * b.p + VW, bx.h + 2 * VW); cxV.clip();
-                cxV.fillStyle = KREIDE; cxV.shadowColor = 'rgba(255,255,255,.35)'; cxV.shadowBlur = 0.2 * VW;
-                cxV.fillText(b.text, x0, bx.y + bx.h / 2); cxV.restore();
+                kg.save(); kg.font = `${fs.toFixed(1)}px 'Alegreya Sans', sans-serif`; kg.textBaseline = 'middle';
+                const tw = kg.measureText(b.text).width, x0 = bx.x + (bx.w - tw) / 2;
+                kg.beginPath(); kg.rect(x0 - VW, bx.y - VW, tw * b.p + VW, bx.h + 2 * VW); kg.clip();
+                kg.fillStyle = KREIDE; kg.shadowColor = 'rgba(255,255,255,.3)'; kg.shadowBlur = 0.15 * VW;
+                // wie von Hand: jedes Zeichen leicht schief und versetzt (fest je Zeichen, flackert nicht)
+                let cx0 = x0;
+                for (let i = 0; i < b.text.length; i++) {
+                    const ch = b.text[i], cw = kg.measureText(ch).width;
+                    kg.save(); kg.translate(cx0 + cw / 2, bx.y + bx.h / 2 + Math.sin(i * 2.7) * fs * 0.06); kg.rotate(Math.sin(i * 1.9 + 0.5) * 0.09);
+                    kg.fillText(ch, -cw / 2, 0); kg.restore();
+                    cx0 += cw;
+                }
+                kg.restore();
                 spitze = [x0 + tw * b.p, bx.y + bx.h * (0.35 + 0.3 * Math.abs(Math.sin(b.p * 60)))];
             } else spitze = striche(b.striche, bx, b.p);
             for (const m of b.marken) { const s = striche(markeStriche(m), feldBox(bx, m.feld), m.p); if (m.p < 1) spitze = s; }
@@ -916,7 +947,9 @@
                 }
                 // --- Tafelbilder (unter der Abdeckung), Abdeckung, das gerade gemalte Bild darüber
                 let malSpitze = null;
+                kreideBeginn();
                 for (const b of bilder) if (!(T && T.el === b.el && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen')) { const s = bildMalen(b); if (T && besuch && besuch.art === 'ttt' && b === besuch.bild) malSpitze = s; }
+                kreideEnde();
                 if (T && decke) {
                     const o = ort(T.el), rb = T.rand || (T.rand = parseFloat(getComputedStyle(T.el).borderLeftWidth) || 0.38 * VW);
                     cxV.save(); cxV.globalAlpha = T.blass === undefined ? 1 : T.blass;
@@ -929,7 +962,7 @@
                     }
                     cxV.drawImage(decke, o.x, o.y, o.w, o.h); cxV.restore();
                 }
-                if (T && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen') malSpitze = bildMalen(besuch.bild);
+                if (T && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen') { kreideBeginn(); malSpitze = bildMalen(besuch.bild); kreideEnde(); }
                 if (phase === 'malen' && malSpitze) {
                     // die Bühne fährt mit, damit die Kreide in der Hand genau an der Linie ist (Jonas)
                     hinZu(malSpitze[0] - REICH * 0.9 * (lift.x < malSpitze[0] ? 1 : -1), hoeheFuer(malSpitze[1] - 0.6 * VW), dt, 5, 3);

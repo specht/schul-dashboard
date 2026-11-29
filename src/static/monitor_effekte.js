@@ -512,7 +512,11 @@
     }
     // Flughafen-Tag (Jonas, 29.11.): dieselben sicheren Fälle, nur mit Flughafen-Durchsagen
     const FH_GRUENDE = ['Nebel über dem Schulhof', 'verspätete Ankunft des Flugzeugs', 'die Enteisung der Tragflächen',
-        'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus'];
+        'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus',
+        'ein Unwetter über dem Sportplatz', 'ein Gewitter über der Aula', 'Glatteis auf dem Rollfeld', 'Schneefall auf der Startbahn',
+        'starker Seitenwind am Schultor', 'Turbulenzen im Lehrerzimmer', 'Überbuchung des Fluges', 'eine fehlende Landeerlaubnis',
+        'ein Fehlalarm am Gepäckband', 'die Sicherheitskontrolle der Federmäppchen', 'ein verirrter Heißluftballon über dem Dach',
+        'Wartungsarbeiten an der Startbahn', 'ein vergessener Koffer im Klassenzimmer', 'Sandsturm im Sandkasten'];
     const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
         'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
     function bhSpruch(e) {

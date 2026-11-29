@@ -448,7 +448,7 @@
     // Die Gestaltung steht in monitor_looks.css (Klasse look-<name> am body); hier kommen nur die
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
-    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen'];
+    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen', 'konzert'];
     let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
@@ -464,7 +464,7 @@
         if (!name) return;
         document.body.classList.add('look-' + name);
         if (name === 'kreide') { kreideStarten(); return; }
-        if (name === 'bahnhof' || name === 'flughafen') { bahnhofStarten(); return; }
+        if (name === 'bahnhof' || name === 'flughafen' || name === 'konzert') { bahnhofStarten(); return; }
         const el = document.createElement('div');
         el.className = 'fx-look-deko';
         const teile = ['<div class="lk-wolke lk-w1"></div>', '<div class="lk-wolke lk-w2"></div>', '<div class="lk-sonne"></div>', '<div class="lk-mond"></div>', '<div class="lk-boden"></div>'];
@@ -522,7 +522,24 @@
     }
     const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
         'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
+    // Konzert-Tag (Jonas, 29.11.): Programmansagen; die Gründe sind ganze Sätze
+    const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
+        'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
+    // leere Kacheln: keine Hinweise auf Mensa und Cafeteria (Jonas)
+    const KZ_WERBUNG = ['Heute ist Adventskonzert – wir freuen uns auf Sie!', 'Programm wie geplant.'];
+    function kzSpruch(e) {
+        const st = `in der ${e.std} Stunde`, f = e.fach.neu ? e.fach.neu + ' ' : '';
+        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) return `Entfällt: ${e.fach.alt} ${st}. ${KZ_GRUENDE[bhHash(e.std + e.fach.alt) % KZ_GRUENDE.length]}`;
+        if (e.fach.alt && e.fach.neu) return `Programmänderung ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
+        if (e.lehrer.alt && e.lehrer.neu) return `Umbesetzung ${st}: ${f}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
+        if (e.raum.alt && e.raum.neu) return `Saalwechsel! ${f}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
+        return `Bitte beachten Sie die Änderung ${st}.`;
+    }
     function bhSpruch(e) {
+        if (lookName === 'konzert') {
+            const k = kzSpruch(e);
+            return e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text) ? `${k} Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}` : k;
+        }
         const st = `in der ${e.std} Stunde`, flug = lookName === 'flughafen';
         const gr = flug ? fhGruende(e.fach.alt) : BH_GRUENDE;
         const grund = gr[bhHash(e.std + e.fach.alt + e.fach.neu) % gr.length];
@@ -546,7 +563,7 @@
                 if (band) band.remove();
                 if (!ruhe) {
                     ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
-                    const wb = lookName === 'flughafen' ? FH_WERBUNG : BH_WERBUNG;
+                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'konzert' ? KZ_WERBUNG : BH_WERBUNG;
                     ruhe.textContent = wb[i % wb.length];
                     k.appendChild(ruhe);
                 }
@@ -588,7 +605,7 @@
             buehne.insertBefore(el, cvH || buehne.firstChild);
             lookDeko = el;
         }
-        lookAnim = (lookName === 'flughafen' ? FlughafenTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
+        lookAnim = (lookName === 'flughafen' ? FlughafenTag : lookName === 'konzert' ? KonzertTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
         if (lookDeko) schleifeStarten();
     }
     // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
@@ -666,6 +683,91 @@
                 weltuhr(BW - 205, 'BERLIN', 'Europe/Berlin');
                 weltuhr(BW - 155, 'NEW YORK', 'America/New_York');
                 weltuhr(BW - 105, 'TOKIO', 'Asia/Tokyo');
+            },
+        };
+    }
+
+    // Konzert-Tag: Bühne mit Rampenlicht, zwei Chorgruppen, Dirigentin, Weihnachtsbäume, aufsteigende Noten und ein Schild
+    // „Heute Adventskonzert“. Alles einfache Flächen; 10 Bilder pro Sekunde reichen für Taktstock und Münder.
+    function KonzertTag(cv) {
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
+        function saenger(px, f, mund) {
+            x.fillStyle = f; x.beginPath(); x.moveTo(px - 6, 34); x.lineTo(px + 6, 34); x.lineTo(px + 5, 16); x.lineTo(px - 5, 16); x.fill();
+            x.fillStyle = '#fff'; x.fillRect(px - 5, 16, 10, 2.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, 11, 4, 0, 7); x.fill();
+            x.fillStyle = '#3b2a1a'; x.beginPath(); x.arc(px, 9.5, 4, Math.PI, 0); x.fill();
+            x.fillStyle = '#5a1020'; x.beginPath(); x.ellipse(px, 12.5, 1.2, mund, 0, 0, 7); x.fill();
+            x.fillStyle = '#1f2a44'; x.fillRect(px - 4, 20, 8, 6);
+        }
+        function dirigentin(px, t) {
+            x.fillStyle = '#111'; x.fillRect(px - 4, 18, 8, 16);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, 13, 4, 0, 7); x.fill();
+            x.fillStyle = '#6b4a2a'; x.beginPath(); x.arc(px, 11.5, 4, Math.PI, 0); x.fill();
+            const w = Math.sin(t * 4) * 0.6, ax = px + 3 + Math.cos(-0.9 + w) * 10, ay = 20 + Math.sin(-0.9 + w) * 10;
+            x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 3, 20); x.lineTo(ax, ay); x.stroke();
+            x.strokeStyle = '#f4f0e0'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + Math.cos(-1.2 + w) * 8, ay + Math.sin(-1.2 + w) * 8); x.stroke();
+        }
+        function baum(px) {
+            x.fillStyle = '#1e5b2e';
+            for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(px, 4 + i * 9); x.lineTo(px - 9 - i * 3, 16 + i * 9); x.lineTo(px + 9 + i * 3, 16 + i * 9); x.fill(); }
+            x.fillStyle = '#5a3b22'; x.fillRect(px - 2, 34, 4, 2);
+            x.fillStyle = '#f3d77a'; x.beginPath(); x.arc(px, 4, 2, 0, 7); x.fill();
+            ['#e4572e', '#f3d77a', '#2e86ab'].forEach((f, i) => { x.fillStyle = f; x.beginPath(); x.arc(px - 5 + i * 5, 14 + i * 7, 1.6, 0, 7); x.fill(); });
+        }
+        function schild(cx) {
+            // „Heute Adventskonzert“ auf einer Tafel mit Goldrand, an zwei Schnüren
+            // auf einem Ständer links neben dem Chor
+            x.font = "700 12px 'Alegreya Sans', sans-serif";
+            const tx = 'Heute Adventskonzert', w = x.measureText(tx).width + 18;
+            x.fillStyle = '#4a2f1a'; x.fillRect(cx - 1, 20, 2, 14); x.fillRect(cx - 8, 33, 16, 1.5);
+            x.fillStyle = '#6d0f1f'; x.fillRect(cx - w / 2, 2, w, 19);
+            x.strokeStyle = '#c9a227'; x.lineWidth = 1.4; x.strokeRect(cx - w / 2 + 1.5, 3.5, w - 3, 16);
+            x.fillStyle = '#f3d77a'; x.textAlign = 'center'; x.fillText(tx, cx, 15.5); x.textAlign = 'start';
+        }
+        return {
+            ohneEbenen: true,
+            stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x || t < naechstesBild) return;
+                naechstesBild = t + 1 / 10;
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64, tt = t - t0;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                x.fillStyle = '#3a2414'; x.fillRect(0, 0, BW, 36);
+                x.fillStyle = '#6b4423'; x.fillRect(0, 34, BW, 8);
+                x.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < BW; i += 22) x.fillRect(i, 34, 1, 8);
+                const farben = ['#7a1020', '#1f3b73', '#7a1020', '#1f3b73', '#7a1020'], mitte = BW / 2;
+                for (let gr = 0; gr < 2; gr++) for (let i = 0; i < 5; i++) saenger(mitte - 260 + gr * 360 + i * 16, farben[i], 1 + Math.abs(Math.sin(tt * 4 + i + gr)) * 1.4);
+                dirigentin(mitte, tt);
+                schild(mitte - 360);
+                baum(150); baum(BW - 200);
+                x.fillStyle = 'rgba(243,215,122,.9)'; x.font = "12px serif";
+                for (let i = 0; i < 4; i++) { const p = (tt * 0.25 + i * 0.25) % 1; x.globalAlpha = 1 - p; x.fillText(i % 2 ? '♪' : '♫', mitte - 220 + i * 170, 32 - p * 28); }
+                x.globalAlpha = 1;
+                x.fillStyle = '#2a1a10'; x.fillRect(0, 42, BW, 22);
+                // Rampenlicht: einfache helle Flecken statt Verläufen (schont ältere Rechner)
+                for (let i = 20; i < BW; i += 80) {
+                    x.fillStyle = 'rgba(255,220,140,.10)'; x.beginPath(); x.ellipse(i, 40, 26, 14, 0, Math.PI, 0); x.fill();
+                    x.fillStyle = 'rgba(255,220,140,.14)'; x.beginPath(); x.ellipse(i, 40, 14, 8, 0, Math.PI, 0); x.fill();
+                    x.fillStyle = '#f3d77a'; x.fillRect(i - 3, 41, 6, 2);
+                }
             },
         };
     }
@@ -16410,6 +16512,8 @@
 
     // Wendet an, was gerade gelten soll – startet und stoppt nur, was sich ändert
     function anwenden(soll) {
+        // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Konzert-Tag (Jonas, 29.11.)
+        if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'konzert'});
         if (reduziert) { if (!lookFest) lookSetzen(soll.look || ''); return; }
         const w = soll.wetter ? `${soll.wetter.effekt}:${soll.wetter.staerke}:${soll.wetter.zeus ? 'zeus' : ''}:${soll.wetter.stufe || ''}` : '';
         const f = soll.fest ? `${soll.fest.fest}:${soll.fest.nah ? 1 : 0}` : '';

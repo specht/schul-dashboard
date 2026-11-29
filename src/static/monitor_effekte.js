@@ -575,6 +575,8 @@
         const ARTEN = Object.keys(BILDER).filter((a) => a !== 'ttt').concat(['text']);
         function freieArt(ohne) {
             const belegt = new Set(bilder.filter((x) => x !== ohne).map((x) => x.art));
+            // fehlt gerade eine Rechnung, kommt als Nächstes eine (Jonas: die falschen Matheaufgaben sollen immer zu sehen sein)
+            if (!belegt.has('text') && (!ohne || ohne.art !== 'text')) return 'text';
             const frei = ARTEN.filter((a) => !belegt.has(a) && (!ohne || a !== ohne.art));
             return frei.length ? auswahl(frei) : auswahl(ARTEN.filter((a) => !belegt.has(a))) || 'smiley';
         }
@@ -631,10 +633,11 @@
         let bilderDa = false;
         function bilderAnlegen() {
             // erst wenn die Kacheln gemessen sind
-            const leere = kaesten.filter((k) => leer(k.el) && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW).sort(() => Math.random() - 0.5).slice(0, 3);
+            const leere = kaesten.filter((k) => leer(k.el) && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW).sort(() => Math.random() - 0.5).slice(0, 4);
             if (!kaesten.length) return;
             bilderDa = true;
-            leere.forEach((k, i) => bilder.push(bildNeu(k.el, i === 0 ? 'ttt' : freieArt(null))));
+            // immer ein Tic-Tac-Toe und eine falsche Rechnung (Jonas, 29.11.), dazu andere Bilder
+            leere.forEach((k, i) => bilder.push(bildNeu(k.el, i === 0 ? 'ttt' : i === 1 ? 'text' : freieArt(null))));
         }
 
         // ---------------- Zeichnen

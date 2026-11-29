@@ -597,6 +597,8 @@
         }
         function box(b) {
             const o = ort(b.el), s = Math.min(o.w * 0.5, o.h * 0.72);
+            // „6 7“ steht groß in der oberen Hälfte, damit die Kinder davor es nicht verdecken
+            if (b.art === 'sechssieben') return {x: o.x + o.w * 0.3, y: o.y + o.h * 0.05, w: o.w * 0.4, h: o.h * 0.45};
             return b.art === 'text' ? {x: o.x + o.w * 0.12, y: o.y + o.h * 0.25, w: o.w * 0.76, h: o.h * 0.5} : {x: o.x + o.w / 2 - s / 2, y: o.y + o.h / 2 - s / 2, w: s, h: s};
         }
         // Kreide-Look für Tafelbilder und Rechnungen (Jonas, 29.11.: sahen nicht nach Kreide aus): erst auf eine eigene Fläche
@@ -647,8 +649,10 @@
         function bildMalen(b) {
             const bx = box(b);
             let spitze = null;
-            if (b.art === 'text') {
-                const fs = Math.min(bx.h * 0.8, 3.2 * VW);
+            // die Putzkolonne wischt von links nach rechts: was schon gewischt ist, ist weg
+            if (b.wisch) { kg.save(); kg.beginPath(); kg.rect(bx.x - VW + (bx.w + 2 * VW) * b.wisch, bx.y - 2 * VW, bx.w + 4 * VW, bx.h + 4 * VW); kg.clip(); }
+            if (b.art === 'text' || b.art === 'sechssieben') {
+                const fs = b.art === 'sechssieben' ? bx.h * 1.05 : Math.min(bx.h * 0.8, 3.2 * VW);
                 kg.save(); kg.font = `${fs.toFixed(1)}px 'Alegreya Sans', sans-serif`; kg.textBaseline = 'middle';
                 const tw = kg.measureText(b.text).width, x0 = bx.x + (bx.w - tw) / 2;
                 kg.beginPath(); kg.rect(x0 - VW, bx.y - VW, tw * b.p + VW, bx.h + 2 * VW); kg.clip();
@@ -665,7 +669,128 @@
                 spitze = [x0 + tw * b.p, bx.y + bx.h * (0.35 + 0.3 * Math.abs(Math.sin(b.p * 60)))];
             } else spitze = striche(b.striche, bx, b.p);
             for (const m of b.marken) { const s = striche(markeStriche(m), feldBox(bx, m.feld), m.p); if (m.p < 1) spitze = s; }
+            if (b.wisch) kg.restore();
             return spitze;
+        }
+
+        // ---------------- „6 7“ (Jonas, 29.11.): alle 2 Stunden kommt eine Kindergruppe, eins schreibt „6 7“ auf eine leere Tafel,
+        // alle machen die 6-7-Handbewegung (beide Handflächen nach oben, abwechselnd hoch und runter wie eine Waage).
+        // 10 Minuten später kommt die Putzkolonne mit Stangenwischern und wischt es weg. Vorschau: gleich und kurz hintereinander.
+        const G = {naechste: null, phase: 'aus', kinder: [], putzer: [], bild: null, putzAb: null};
+        function gruppeWeg() { for (const k of G.kinder.concat(G.putzer)) k.e.remove(); G.kinder = []; G.putzer = []; }
+        function figurNeu(farbe, gr) {
+            const e = schuelerSvg(farbe, false, true);
+            if (gr) e.style.width = `${3.6 * gr}vw`;
+            domV.appendChild(e);
+            return {e, gr: gr || 1, x: 0, r: 1, gehen: false, hopp: 0, aL: null, aR: null, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
+        }
+        function figurSetzen(o, t) {
+            const y = UNTEN - LH * o.gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * 9 + o.x)) * -0.13 * VW : 0);
+            o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+            o.e.classList.toggle('fx-geht', o.gehen);
+            for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) {
+                if (!arm) continue;
+                if (w !== null && w !== undefined) { arm.style.transition = 'none'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; }
+            }
+        }
+        function geheHin(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
+        function gruppeSchritt(dt, t) {
+            if (G.naechste === null) G.naechste = t + (vorschau ? 6 : zufall(600, 7200));
+            // Putzkolonne fällig?
+            if (G.putzAb !== null && t >= G.putzAb && G.phase === 'aus') {
+                G.putzAb = null;
+                if (G.bild && bilder.indexOf(G.bild) >= 0) {
+                    const o = ort(G.bild.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    G.putzer = [0, 1].map((i) => { const f = figurNeu('#5a6e8c', 1.18); f.x = von < 0 ? -5 * VW - i * 4 * VW : W + 5 * VW + i * 4 * VW; return f; });
+                    G.ziel = [o.x + o.w * 0.25, o.x + o.w * 0.75]; G.von = von; G.phase = 'putzen-kommen';
+                }
+            }
+            if (G.phase === 'aus' && t >= G.naechste) {
+                // eine leere Tafel, die vom Boden aus erreichbar ist (unterste Reihe)
+                const frei = kaesten.filter((k) => leer(k.el) && !k.el.dataset.fxStory && !bilder.some((b) => b.el === k.el) && k.w > 8 * VW && k.y + k.h > UNTEN - 9 * VW);
+                G.naechste = t + (vorschau ? 70 : 7200);
+                if (frei.length) {
+                    const k = auswahl(frei), o = ort(k.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    G.tafel = k; G.mitte = o.x + o.w / 2;
+                    const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+                    G.kinder = [0, 1, 2, 3].map((i) => { const f = figurNeu(farben[i]); f.x = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW; f.platz = G.mitte + (i - 1.5) * 4.4 * VW; return f; });
+                    G.von = von; G.phase = 'kommen'; G.ps = t;
+                }
+            }
+            const ps = t - (G.ps || t);
+            const weiter = (ph) => { G.phase = ph; G.ps = t; };
+            if (G.phase === 'kommen') {
+                let alle = true;
+                for (const k of G.kinder) if (!geheHin(k, k.platz, 6, dt)) alle = false;
+                if (alle) { for (const k of G.kinder) k.r = 1; weiter('schreiben'); }
+            } else if (G.phase === 'schreiben') {
+                // das zweite Kind schreibt groß „6 7“ an die Tafel, die anderen schauen zu
+                const sch = G.kinder[1];
+                sch.r = Math.sign(G.mitte - sch.x) || 1; sch.aL = -150 + Math.sin(t * 14) * 8;
+                if (!G.bild) { G.bild = {el: G.tafel.el, art: 'sechssieben', text: '6 7', p: 0, marken: []}; bilder.push(G.bild); }
+                G.bild.p = Math.min(1, ps / 2.2);
+                if (ps > 2.6) { sch.aL = null; weiter('handbewegung'); }
+            } else if (G.phase === 'handbewegung') {
+                // alle zur Mitte gedreht, beide Handflächen nach oben, abwechselnd hoch und runter
+                G.kinder.forEach((k, i) => {
+                    k.r = i < 2 ? 1 : -1;
+                    const w = Math.sin(t * 7 + i * 0.4) * 28;
+                    // ein Arm hoch, der andere runter, im Wechsel
+                    k.aL = -100 + w; k.aR = 256 - w;
+                    k.hopp = Math.abs(Math.sin(t * 9 + i * 0.4)) * 0.15 * VW;
+                });
+                if (ps > 4.5) { G.kinder.forEach((k, i) => { k.aL = null; k.aR = null; k.hopp = 0; k.raus = G.von < 0 ? -5 * VW - i * 3 * VW : W + 5 * VW + i * 3 * VW; }); weiter('gehen'); }
+            } else if (G.phase === 'gehen') {
+                let weg = true;
+                for (const k of G.kinder) if (!geheHin(k, k.raus, 7, dt)) weg = false;
+                if (weg) { for (const k of G.kinder) k.e.remove(); G.kinder = []; G.putzAb = t + (vorschau ? 20 : 600); weiter('aus'); }
+            } else if (G.phase === 'putzen-kommen') {
+                let da = true;
+                G.putzer.forEach((f, i) => { if (!geheHin(f, G.ziel[i], 5, dt)) da = false; });
+                if (da) { G.putzer.forEach((f) => { f.r = 1; }); weiter('putzen'); }
+            } else if (G.phase === 'putzen') {
+                // Stangenwischer hoch an die Tafel, im Zickzack von links nach rechts
+                G.bild.wisch = Math.min(1, ps / 3.2);
+                G.putzer.forEach((f, i) => { f.aL = -150 + Math.sin(t * 6 + i) * 12; });
+                if (ps > 3.4) {
+                    const i = bilder.indexOf(G.bild); if (i >= 0) bilder.splice(i, 1);
+                    G.bild = null;
+                    G.putzer.forEach((f, i) => { f.aL = null; f.raus = G.von < 0 ? -6 * VW - i * 4 * VW : W + 6 * VW + i * 4 * VW; });
+                    weiter('putzen-gehen');
+                }
+            } else if (G.phase === 'putzen-gehen') {
+                let weg = true;
+                for (const f of G.putzer) if (!geheHin(f, f.raus, 6, dt)) weg = false;
+                if (weg) { for (const f of G.putzer) f.e.remove(); G.putzer = []; weiter('aus'); }
+            }
+            for (const k of G.kinder) figurSetzen(k, t);
+            // bei der 6-7-Bewegung: offene Handflächen nach oben an den Händen (wie eine Waage, abwechselnd hoch und runter)
+            if (G.phase === 'handbewegung') for (const k of G.kinder) {
+                const w = (k.aL || -100) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
+                const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
+                cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
+                cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+            }
+            for (const f of G.putzer) figurSetzen(f, t);
+            // Stangenwischer der Putzkolonne
+            if (G.phase === 'putzen' || G.phase === 'putzen-kommen' || G.phase === 'putzen-gehen') {
+                for (const f of G.putzer) {
+                    const d = f.r > 0 ? 1 : -1, hx = f.x + d * 0.6 * VW, hy = UNTEN - 4.2 * VW;
+                    const oben = G.phase === 'putzen' && G.tafel ? [ort(G.tafel.el).x + ort(G.tafel.el).w * ((G.bild ? G.bild.wisch : 1) * 0.9 + 0.05), ort(G.tafel.el).y + ort(G.tafel.el).h * (0.35 + 0.3 * Math.sin(t * 7))] : [hx + d * 0.5 * VW, hy - 4.5 * VW];
+                    cxV.strokeStyle = '#8a8f96'; cxV.lineWidth = 0.22 * VW; cxV.lineCap = 'round';
+                    cxV.beginPath(); cxV.moveTo(hx, hy + 1.5 * VW); cxV.lineTo(oben[0], oben[1]); cxV.stroke();
+                    cxV.fillStyle = '#3f7fbf'; cxV.fillRect(oben[0] - 1 * VW, oben[1] - 0.35 * VW, 2 * VW, 0.7 * VW);
+                }
+            }
+            // „6 7!“ steigt bei der Handbewegung auf
+            if (G.phase === 'handbewegung' && G.kinder.length) {
+                cxV.save(); cxV.font = `900 ${(1.6 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                const a = Math.max(0, 1 - ps / 4.5);
+                cxV.globalAlpha = a; cxV.lineWidth = 0.3 * VW; cxV.strokeStyle = '#fff'; cxV.fillStyle = '#c0392b';
+                const y = UNTEN - LH - 0.6 * VW - ps * 0.6 * VW;
+                cxV.strokeText('6 7!', G.mitte, y); cxV.fillText('6 7!', G.mitte, y);
+                cxV.restore();
+            }
         }
         // zu Beginn: bis zu drei leere Tafeln bekommen ein Bild
         let bilderDa = false;
@@ -741,7 +866,7 @@
         }
 
         return {
-            stop() { if (le) le.remove(); if (L.blase) L.blase.remove(); for (const p of passanten) { p.e.remove(); if (p.blase) p.blase.remove(); } if (T) delete T.el.dataset.fxStory; },
+            stop() { gruppeWeg(); if (le) le.remove(); if (L.blase) L.blase.remove(); for (const p of passanten) { p.e.remove(); if (p.blase) p.blase.remove(); } if (T) delete T.el.dataset.fxStory; },
             schritt(dt, t) {
                 if (pstart === null) pstart = t;
                 const ps = t - pstart;
@@ -756,7 +881,7 @@
                         // nur auf leeren Kacheln. Vorschau: Zug bei jedem Besuch, 20 s stehen lassen.
                         const STEHT = vorschau ? 20 : 7200;
                         const ttt = bilder.find((b) => b.art === 'ttt' && b.p >= 1 && b.frei.length && t >= (b.naechster || 0));
-                        const weg = bilder.filter((b) => b.art !== 'ttt' || (b.fertig && t - b.fertig > STEHT));
+                        const weg = bilder.filter((b) => b.art !== 'sechssieben' && (b.art !== 'ttt' || (b.fertig && t - b.fertig > STEHT)));
                         // in der Vorschau reihum alles, ohne Zufall (Jonas: alle Effekte ohne Wartezeit zeigen)
                         const r = vorschau ? [0.9, 0.4, 0.1][besuchNr % 3] : Math.random();
                         const alles = vorschau;
@@ -764,7 +889,7 @@
                         // es läuft immer ein Tic-Tac-Toe, solange es eine leere Tafel gibt (Jonas, 28.11.)
                         const tttLeer = !bilder.some((b) => b.art === 'ttt');
                         const freieTafel = tttLeer ? kaesten.find((k) => leer(k.el) && !k.el.dataset.fxStory && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW && !bilder.some((b) => b.el === k.el)) : null;
-                        const tauschBild = tttLeer && !freieTafel ? bilder.find((b) => !b.el.dataset.fxStory) : null;
+                        const tauschBild = tttLeer && !freieTafel ? bilder.find((b) => !b.el.dataset.fxStory && b.art !== 'sechssieben') : null;
                         if (freieTafel || tauschBild) {
                             let b = tauschBild;
                             if (freieTafel) { b = bildNeu(freieTafel.el, 'ttt'); b.p = 0; b.marken = []; b.frei = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5); bilder.push(b); }
@@ -988,6 +1113,7 @@
                         if (w !== null) { arm.style.transition = 'transform .12s'; arm.style.transform = `rotate(${w}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; }
                     }
                 }
+                gruppeSchritt(dt, t);
                 // --- Hebebühne, Kind, Werkzeug, Staub, Tropfen
                 if (phase === 'warten') { le.style.transform = 'translate(-20vw, 0)'; return; }
                 // wer auf der Bühne fährt, schaut in Fahrtrichtung (Jonas, 29.11.)

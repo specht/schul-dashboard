@@ -750,6 +750,8 @@
                             T.farbe = getComputedStyle(T.el).backgroundColor || '#2f4c3c';
                             if (besuch.art !== 'ttt') deckeNeu(T.el);
                             if (besuch.art === 'bild') besuch.waschen = alles || Math.random() < 0.5;
+                            // die Bühne kommt vom Rand, der dem Ziel näher ist (Jonas, 29.11.: links, wenn sie links etwas will)
+                            if (lift.x < 0 || lift.x > W) { const zo = ort(T.el); lift.x = zo.x + zo.w / 2 < W / 2 ? -8 * VW : W + 8 * VW; lift.h = 0; }
                             besuchNr += 1;
                             weiter('fahren');
                         }

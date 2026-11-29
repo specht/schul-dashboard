@@ -15573,10 +15573,10 @@
     let sechsZuletzt = [];
     function SechsSieben() {
         const LH = 7.2 * VW, REICH = 2.2 * VW;
-        const freie = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr') && k.w > 9 * VW && k.y + k.h < LAUF_BODEN + 1 * VW);
+        const freie = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr') && k.w > 9 * VW && k.y < LAUF_BODEN - 4 * VW);
         if (!freie.length) return null;
         // am liebsten unten (vom Boden aus erreichbar), sonst eine freie Kachel weiter oben mit Leiter
-        const unten = freie.filter((k) => k.y + k.h > LAUF_BODEN - 9 * VW);
+        const unten = freie.filter((k) => k.y + k.h > LAUF_BODEN - 6 * VW);
         let pool = (unten.length ? unten : freie).filter((k) => sechsZuletzt.indexOf(kachelName(k.el)) < 0);
         if (!pool.length) { sechsZuletzt = []; pool = unten.length ? unten : freie; }
         const T = auswahl(pool);
@@ -15605,7 +15605,7 @@
         const kinder = [1, 2, 3].map((i) => {
             const e = schuelerSvg(farben[i], false, true); domV.appendChild(e);
             const x0 = s < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW;
-            return {e, x: x0, r: -s, platz: Math.max(3 * VW, Math.min(W - 3 * VW, mitte + s * (3 + i * 4.2) * VW)), raus: x0, gehen: false, hopp: 0, aL: null, aR: null,
+            return {e, x: x0, r: -s, platz: Math.max(3 * VW, Math.min(W - 3 * VW, k0.x + (s > 0 ? tx1 : tx0) + s * (2 + i * 4.2) * VW)), raus: x0, gehen: false, hopp: 0, aL: null, aR: null,
                 armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
         });
         // der Sprayer: mit Leiter (IK-Kind) oder vom Boden aus
@@ -15677,7 +15677,7 @@
                     if (ps >= 0.5) { tr.leiterWinkel = 0; tr.leiterLaenge = 7 * VW; S.x = tr.kx + kb / 2; weiter('zusammen'); }
                 } else if (phase === 'zusammen') {
                     // der Sprayer stellt sich zu den anderen
-                    sGehen = !geheHin(S, mitte + s * 1 * VW, 7, dt);
+                    sGehen = !geheHin(S, k0.x + (s > 0 ? tx1 + 1.2 * VW : tx0 - 1.2 * VW), 7, dt);   // neben das „6 7“, nicht davor
                     if (!sGehen) weiter('handbewegung');
                 } else if (phase === 'handbewegung') {
                     // alle machen die 6-7-Bewegung: beide Hände vor sich, Handflächen nach oben, abwechselnd hoch und runter
@@ -15741,7 +15741,8 @@
                     if (mitLeiter) {
                         if (phase === 'kommen') leiterMalen(tr.kx + kb * 0.5 - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13);
                         else if (['aufstellen', 'hoch', 'spruehen', 'rutschen', 'einfahren'].indexOf(phase) >= 0) leiterMalen(g.fuss[0], g.fuss[1], tr.leiterLaenge, tr.leiterWinkel, 0.13);
-                        else if (phase === 'zusammen' || phase === 'handbewegung' || phase === 'gehen') leiterMalen(S.x - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13);
+                        else if (phase === 'zusammen' || phase === 'gehen') leiterMalen(S.x - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13);
+                        else if (phase === 'handbewegung') leiterMalen(S.x - s * 2 * VW - 3.5 * VW, boden - 0.3 * VW, 7 * VW, 0, 0.13);   // liegt am Boden
                     }
                 }
             },

@@ -526,7 +526,7 @@
     const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
         'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
     // leere Kacheln: keine Hinweise auf Mensa und Cafeteria (Jonas)
-    const KZ_WERBUNG = ['Heute ist Adventskonzert – wir freuen uns auf Sie!', 'Programm wie geplant.'];
+    const KZ_WERBUNG = ['Heute ist Adventskonzert – wir freuen uns auf euch!', 'Programm wie geplant.'];
     function kzSpruch(e) {
         const st = `in der ${e.std} Stunde`, f = e.fach.neu ? e.fach.neu + ' ' : '';
         if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) return `Entfällt: ${e.fach.alt} ${st}. ${KZ_GRUENDE[bhHash(e.std + e.fach.alt) % KZ_GRUENDE.length]}`;

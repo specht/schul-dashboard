@@ -489,7 +489,7 @@
     function KreideTag() {
         // am Kreidetafel-Tag ist die Laufschrift eine undurchsichtige Holzleiste: alle stehen auf ihrer Oberkante (UNTEN),
         // sonst verschwinden Füße, Räder und Bühne dahinter (Jonas, 28.11.)
-        // Alle 3–5 Minuten kommt ein Kind (jedes Mal ein anderes) auf der Hebebühne (Jonas, 28.11.). Bei jedem Besuch
+        // Alle 2–3 Minuten kommt ein Kind (jedes Mal ein anderes) auf der Hebebühne (Jonas, 28.11.). Bei jedem Besuch
         // passiert eins von drei Dingen: eine Plan-Tafel wischen und neu schreiben, ein Tafelbild auf einer leeren Tafel
         // wegwischen und ein neues malen, oder einen Zug im Tic-Tac-Toe machen. Dazu manchmal: die Kreide ist alle
         // (Kind holt neue), die Kreide quietscht (Kinder unten halten sich die Ohren zu), Schwamm auswaschen, Niesen.
@@ -900,7 +900,7 @@
                     if (ps > 0.9) { fertigMitTafel(); besuch = null; weiter('raus'); }
                 } else if (phase === 'raus') {
                     if (T === null && L.rand === undefined) L.rand = lift.x < W / 2 ? -9 * VW : W + 9 * VW;
-                    if (hinZu(lift.x, 0, dt, 0, 4) && hinZu(L.rand, 0, dt, 5, 4)) { L.rand = undefined; L.pause = vorschau ? 1.5 : zufall(180, 300); weiter('warten'); }
+                    if (hinZu(lift.x, 0, dt, 0, 4) && hinZu(L.rand, 0, dt, 5, 4)) { L.rand = undefined; L.pause = vorschau ? 1.5 : zufall(120, 180); weiter('warten'); }
                 } else if (phase === 'warten') {
                     if (ps > L.pause) { kindNeu(); weiter('waehlen'); }
                 }

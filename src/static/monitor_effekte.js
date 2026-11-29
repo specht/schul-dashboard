@@ -758,8 +758,8 @@
                     const o = ort(T.el);
                     if (besuch.art === 'ttt') {
                         const fb = feldBox(box(besuch.bild), besuch.marke.feld);
-                        if (hinZu(fb.x - REICH * 0.95, hoeheFuer(fb.y + fb.h / 2), dt, 11, 7)) weiter('malen');
-                    } else if (hinZu(o.x + 1.6 * VW - 3 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 11, 7)) weiter('wischen');
+                        if (hinZu(fb.x - REICH * 0.95, hoeheFuer(fb.y + fb.h / 2), dt, 4.5, 3)) weiter('malen');
+                    } else if (hinZu(o.x + 1.6 * VW - 3 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 4.5, 3)) weiter('wischen');
                 } else if (phase === 'wischen') {
                     const o = ort(T.el), dauer = Math.max(3, o.w / VW * 0.22), u = Math.min(1, ps / dauer);
                     const zuege = Math.max(3, Math.round(o.w / (3.2 * VW)));
@@ -768,7 +768,7 @@
                     if (letzter) { dg.beginPath(); dg.moveTo(letzter[0], letzter[1]); dg.lineTo(kx, ky); dg.stroke(); }
                     letzter = [kx, ky];
                     const kopf = [o.x + kx, o.y + ky];
-                    hinZu(kopf[0] - 4.2 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 14, 4);
+                    hinZu(kopf[0] - 4.2 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 5, 2.5);
                     zielen(kopf); T.kopf = kopf;
                     if (Math.random() < dt * 12) staub.push({x: kopf[0] + zufall(-1, 1) * VW, y: kopf[1] + 0.3 * VW, vy: zufall(0.5, 1.5) * VW, r: zufall(0.3, 0.7) * VW, a: 0.35});
                     if (besuch.niesen && u > 0.55 && !besuch.genies) { besuch.genies = true; niesen(); }
@@ -814,7 +814,7 @@
                 } else if (phase === 'zurZeile') {
                     const o = ort(T.el), z = zeilen[zeile];
                     const tip = [o.x + z.zeichen[0].x, o.y + z.y + z.h * 0.6];
-                    const da = hinZu(tip[0] - REICH * 0.95, hoeheFuer(tip[1]), dt, 12, 8);
+                    const da = hinZu(tip[0] - REICH * 0.95, hoeheFuer(tip[1]), dt, 4.5, 3);
                     zielen(tip);
                     // Passanten unten, die die quietschende Kreide hören werden
                     if (besuch.quietschen && !besuch.passanten && zeile === 0) {
@@ -844,7 +844,7 @@
                         dg.beginPath(); dg.arc(lx, ly, c.h * 0.3, 0, 6.283); dg.fill(); dg.restore();
                     }
                     const tip = [o.x + lx, o.y + ly];
-                    hinZu(tip[0] - REICH * 0.95, hoeheFuer(o.y + z.y + z.h * 0.6), dt, 30, 8);
+                    hinZu(tip[0] - REICH * 0.95, hoeheFuer(o.y + z.y + z.h * 0.6), dt, 5, 3);
                     zielen(tip); T.tip = tip;
                     // Quietschen, sobald die Passanten unter der Bühne sind
                     if (besuch.quietschen && !besuch.quietscht && (passanten.length && passanten.every((p) => p.da) || (zeile >= 1 && pz > 2))) { besuch.quietscht = t; for (const p of passanten) p.ohren = t;
@@ -875,15 +875,15 @@
                     }
                     if (ps > 2.4) { if (L.blase) { L.blase.remove(); L.blase = null; } weiter('runterfahren'); }
                 } else if (phase === 'runterfahren') {
-                    if (hinZu(lift.x, 0, dt, 0, 9)) { L.frei = true; L.fx = lift.x; L.raus = lift.x < W / 2 ? -5 * VW : W + 5 * VW; weiter('holen'); }
+                    if (hinZu(lift.x, 0, dt, 0, 4)) { L.frei = true; L.fx = lift.x; L.raus = lift.x < W / 2 ? -5 * VW : W + 5 * VW; weiter('holen'); }
                 } else if (phase === 'holen') {
                     L.geht = true; L.r = Math.sign(L.raus - L.fx);
-                    L.fx += L.r * 10 * VW * dt;
+                    L.fx += L.r * 5 * VW * dt;
                     if ((L.r < 0 && L.fx <= L.raus) || (L.r > 0 && L.fx >= L.raus)) { L.schachtel = true; L.stummel = false; weiter('zurueck'); }
                 } else if (phase === 'zurueck') {
                     if (ps < 1.5) { L.geht = false; } else {
                         L.geht = true; L.r = Math.sign(lift.x - L.fx);
-                        L.fx += L.r * 10 * VW * dt;
+                        L.fx += L.r * 5 * VW * dt;
                         if (Math.abs(lift.x - L.fx) < 0.3 * VW) { L.frei = false; L.geht = false; L.schachtel = false; besuch.geholt = true; weiter('zurZeile'); }
                     }
                 } else if (phase === 'malen') {
@@ -898,7 +898,7 @@
                     if (ps > 0.9) { fertigMitTafel(); besuch = null; weiter('raus'); }
                 } else if (phase === 'raus') {
                     if (T === null && L.rand === undefined) L.rand = lift.x < W / 2 ? -9 * VW : W + 9 * VW;
-                    if (hinZu(lift.x, 0, dt, 0, 9) && hinZu(L.rand, 0, dt, 12, 9)) { L.rand = undefined; L.pause = vorschau ? 1.5 : zufall(180, 300); weiter('warten'); }
+                    if (hinZu(lift.x, 0, dt, 0, 4) && hinZu(L.rand, 0, dt, 5, 4)) { L.rand = undefined; L.pause = vorschau ? 1.5 : zufall(180, 300); weiter('warten'); }
                 } else if (phase === 'warten') {
                     if (ps > L.pause) { kindNeu(); weiter('waehlen'); }
                 }
@@ -920,7 +920,7 @@
                 if (T && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen') malSpitze = bildMalen(besuch.bild);
                 if (phase === 'malen' && malSpitze) {
                     // die Bühne fährt mit, damit die Kreide in der Hand genau an der Linie ist (Jonas)
-                    hinZu(malSpitze[0] - REICH * 0.9 * (lift.x < malSpitze[0] ? 1 : -1), hoeheFuer(malSpitze[1] - 0.6 * VW), dt, 25, 14);
+                    hinZu(malSpitze[0] - REICH * 0.9 * (lift.x < malSpitze[0] ? 1 : -1), hoeheFuer(malSpitze[1] - 0.6 * VW), dt, 5, 3);
                     zielen(malSpitze);
                 }
                 // --- Passanten unten

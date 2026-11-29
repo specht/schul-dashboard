@@ -546,7 +546,7 @@
                 return;
             }
             if (ruhe) ruhe.remove();
-            if (lookName === 'flughafen') { fhKlappen(k); if (FH_BLAETTERN) fhBlaettern(k, false); }
+            if (lookName === 'flughafen') fhKlappen(k);
             if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
             const text = ein.map(bhSpruch).join('   +++   ');
             if (band.dataset.text === text) return;
@@ -582,41 +582,6 @@
         });
         k._fhAlt = neu;
     }
-    // Flughafen: kein Scrollen, sondern seitenweise (so viele Zeilen, wie passen), alle 4 s umklappen (Jonas, 29.11.: „ausgefallen,
-    // vielleicht rudern wir zurück“ – zum Abschalten FH_BLAETTERN = false setzen)
-    const FH_BLAETTERN = true, FH_TAKT = 4;
-    function fhBlaettern(k, weiter) {
-        const zeilen = Array.from(k.querySelectorAll('.content table tr'));
-        const inhalt = k.querySelector('.content');
-        // Gruppen: eine Zeile mit ihrem Hinweis darunter
-        const gruppen = [];
-        for (const tr of zeilen) { if (tr.querySelector('td.vertretungs_text') && gruppen.length) gruppen[gruppen.length - 1].push(tr); else gruppen.push([tr]); }
-        // Seiten: so viele Gruppen, wie in die Kachel passen (Jonas: so viele Zeilen wie passen, kein Scrollen)
-        for (const tr of zeilen) tr.classList.remove('fx-fh-weg');
-        const platz = inhalt ? inhalt.clientHeight : 0, seiten = [];
-        let aktuell = [], hoehe = 0;
-        for (const g of gruppen) {
-            const h = g.reduce((a, tr) => a + tr.offsetHeight, 0);
-            if (aktuell.length && hoehe + h > platz + 1) { seiten.push(aktuell); aktuell = []; hoehe = 0; }
-            aktuell.push(g); hoehe += h;
-        }
-        if (aktuell.length) seiten.push(aktuell);
-        let seite = k.querySelector(':scope > .fx-fh-seite');
-        if (seiten.length < 2) { if (seite) seite.remove(); k._fhSeite = 0; return; }
-        let i = (k._fhSeite || 0) + (weiter ? 1 : 0);
-        if (i >= seiten.length) i = 0;
-        const vorher = k._fhSeite;
-        k._fhSeite = i;
-        seiten.forEach((sg, j) => { for (const g of sg) for (const tr of g) tr.classList.toggle('fx-fh-weg', j !== i); });
-        if (weiter && vorher !== i) {
-            const teile = [];
-            for (const g of seiten[i]) for (const tr of g) teile.push(...tr.querySelectorAll('b, s'));
-            for (const el of teile) el.classList.add('fx-fh-klapp');
-            setTimeout(() => { for (const el of teile) el.classList.remove('fx-fh-klapp'); }, 1000);
-        }
-        if (!seite) { seite = document.createElement('div'); seite.className = 'fx-fh-seite'; k.appendChild(seite); }
-        seite.textContent = `${i + 1}/${seiten.length}`;
-    }
     function bahnhofStarten() {
         document.body.classList.toggle('fx-reduziert', reduziert);
         bhBaender();
@@ -637,7 +602,7 @@
     // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
     function FlughafenTag(cv) {
         const BODEN = 34, ZYKLUS = 60, ROLLEN = 24, STARTEN = 12;
-        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0, naechstesBlatt = 0;
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
         function flugzeug(px, py, sk, farbe, heck) {
             x.save(); x.translate(px, py); x.scale(-sk, sk);
             x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
@@ -668,18 +633,12 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
-                for (const k of document.querySelectorAll(opt.kaesten)) { delete k._fhAlt; delete k._fhSeite; }
-                for (const el of document.querySelectorAll('.fx-fh-seite')) el.remove();
-                for (const el of document.querySelectorAll('.fx-fh-weg')) el.classList.remove('fx-fh-weg');
+                for (const k of document.querySelectorAll(opt.kaesten)) delete k._fhAlt;
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
-                if (FH_BLAETTERN && t > naechstesBlatt) {
-                    naechstesBlatt = t + FH_TAKT;
-                    for (const k of document.querySelectorAll(opt.kaesten)) fhBlaettern(k, true);
-                }
                 if (!x) return;
                 const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;
                 if (t < naechstesBild) return;

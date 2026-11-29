@@ -303,12 +303,6 @@ body.look-flughafen .klasse .content table td.vertretungs_text { white-space: no
 body.look-flughafen .klasse .content table td s + b { color: #ffcc00; }
 body.look-flughafen .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
 body.look-flughafen .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
-/* Blättern statt Scrollen: immer eine Änderung (mit Hinweis) sichtbar, die Tabelle steht still; unten rechts „1/3“ */
-body.look-flughafen .klasse .content table { transform: none !important; }
-body.look-flughafen .klasse .content table tr.fx-fh-weg { display: none; }
-body.look-flughafen .klasse > .fx-fh-seite {
-    position: absolute; right: .45vw; bottom: .2vw; font-family: 'PT Mono', monospace; font-size: .75vw; color: #9fb3c8;
-}
 /* eine geänderte Zeile klappt kurz durch (nur dann) */
 body.look-flughafen .klasse .content table td .fx-fh-klapp { animation: fx-fh-klapp .9s linear 1; transform-origin: 50% 50%; }
 @keyframes fx-fh-klapp {

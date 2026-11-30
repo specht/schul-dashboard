@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, login, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 
 // The typing trainer (/typing, include/typing.rb, typing_trainer.js): keys
 // read without a text field, a wrong key marked and the right one needed,
@@ -12,6 +12,7 @@ async function typeRound(page: Page, wrong = -1) {
   await expect(page.locator('#ty_card')).toBeVisible();
   const text = (await page.locator('#ty_text').textContent())!.replace(/\u00a0/g, ' ');
   expect(text.length).toBeGreaterThan(40);
+  const top = (await page.locator('#ty_text').boundingBox())!.y;
   for (let i = 0; i < text.length; i++) {
     if (i === wrong) {
       const bad = text[i] === 'f' ? 'j' : 'f';
@@ -22,7 +23,11 @@ async function typeRound(page: Page, wrong = -1) {
     }
     await page.keyboard.press(text[i] === ' ' ? 'Space' : text[i]);
     // without a mistake: the streak from 5 on
-    if (wrong < 0 && i === 9) await expect(page.locator('#ty_combo')).toHaveText('10 richtig in Folge');
+    if (wrong < 0 && i === 9) {
+      await expect(page.locator('#ty_combo')).toHaveText('10 richtig in Folge');
+      // the streak appearing moves nothing
+      expect((await page.locator('#ty_text').boundingBox())!.y).toBe(top);
+    }
   }
   await expect(page.locator('#ty_result')).toBeVisible();
   return text;
@@ -338,4 +343,21 @@ test('Tipptrainer: nur mit der Rolle (oder als Lehrkraft), der Tastatur-Test fü
   expect(s.status()).not.toBe(200);
   await page.goto('/typing_test');
   await expect(page.locator('.ty-page h2')).toHaveText('Tastatur-Test');
+});
+
+test('Tipptrainer: eine Runde, die nicht zählt, bekommt keine drei Sterne', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'a physical keyboard');
+  // a teacher without rounds so far (no speed of late to compare with)
+  await login(page, ROLE_ACCOUNTS.zeugnis_admin);
+  await page.clock.install();
+  await page.goto('/typing');
+  const text = (await page.locator('#ty_text').textContent())!;
+  // without a mistake, but slower than the step's target
+  for (const ch of text) {
+    await page.keyboard.press(ch === ' ' ? 'Space' : ch);
+    await page.clock.runFor(2700);
+  }
+  await expect(page.locator('#ty_result')).toBeVisible();
+  await expect(page.locator('#ty_check')).toContainText('Diese Runde zählt noch nicht');
+  await expect(page.locator('#ty_stars .ty-star-on')).toHaveCount(2);
 });

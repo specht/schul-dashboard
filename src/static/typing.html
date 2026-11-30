@@ -132,7 +132,7 @@
         .ty-brand { flex: 1 1 auto; }
         .ty-path { order: 10; flex: 1 1 100%; }
     }
-    .ty-card { position: relative; width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
+    .ty-card { position: relative; width: min(100%, max(calc(var(--ty-k) * 15.5), 58rem)); }
     .ty-kind { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.6rem; }
     .ty-dots { display: inline-flex; gap: 5px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 500; }
     .ty-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: color-mix(in srgb, var(--ty-ink) 15%, transparent); }
@@ -179,7 +179,7 @@
     .ty-subjects { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--ty-ink) 7%, transparent); }
     .ty-subject { border: 0; border-radius: 9px; padding: 0.35rem 0.85rem; background: transparent; color: var(--ty-muted); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
     .ty-subject.active { background: var(--ty-surface); color: var(--ty-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
-    .ty-subject-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
+    .ty-subject-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: min(100%, max(calc(var(--ty-k) * 15.5), 58rem)); }
     .ty-subject-note { color: var(--ty-muted); font-size: 0.9rem; }
     /* before the first key: where the fingers rest (a s d f, j k l ö) */
     .ty-key.ty-rest { outline: 2px solid color-mix(in srgb, var(--ty-acc) 55%, transparent); outline-offset: 3px; }
@@ -243,6 +243,14 @@
     /* motivation: the streak, the round's progress, words that light up,
        confetti – quiet without motion where the device asks for it */
     .ty-kind-left { display: inline-flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+    /* the streak at the end of the hint line: it comes and goes without
+       moving anything; the line above the text stays one line where it can */
+    .ty-card > .ty-combo { position: absolute; right: 0; bottom: 0.45rem; }
+    @media (min-width: 700px) {
+        .ty-kind { flex-wrap: nowrap; }
+        .ty-kind-left, .ty-kind-right { min-width: 0; white-space: nowrap; }
+        .ty-kind-left > span { overflow: hidden; text-overflow: ellipsis; }
+    }
     .ty-combo { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.7rem; border-radius: 999px; font: 700 0.85rem/1.2 var(--ty-mono); text-transform: none; letter-spacing: 0; transition: background-color 0.3s, color 0.3s; }
     .ty-combo[hidden] { display: none; }
     .ty-combo-1 { background: color-mix(in srgb, #3f8fe0 22%, var(--ty-surface)); color: color-mix(in srgb, #3f8fe0 75%, var(--ty-ink)); }
@@ -309,7 +317,7 @@
     .ty-finish { flex: none; font-size: 1.3rem; color: var(--ty-muted); }
     .ty-text .ty-ghost { box-shadow: inset 0 -0.16em 0 #9b6dd6; }
     /* the race's rivals: their speed against hers */
-    .ty-rivals { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); text-align: center; }
+    .ty-rivals { width: min(100%, max(calc(var(--ty-k) * 15.5), 58rem)); text-align: center; }
     .ty-rivals[hidden] { display: none; }
     .ty-rivals h3 { margin: 0 0 0.4rem; font-family: var(--ty-mono); font-weight: 700; }
     .ty-rivals > p { color: var(--ty-muted); margin-bottom: 1rem; }
@@ -324,7 +332,7 @@
     .ty-rival-speed { font-weight: 700; font-size: 0.9rem; }
     @media (max-width: 800px) { .ty-rival-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* the games to choose */
-    .ty-games { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .ty-games { width: min(100%, max(calc(var(--ty-k) * 15.5), 58rem)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
     .ty-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.55rem; text-align: left; padding: 1.2rem 1.2rem 1rem; border-radius: 18px; border: 1px solid var(--ty-line); background: var(--ty-surface); color: var(--ty-ink); cursor: pointer; box-shadow: 0 4px 18px color-mix(in srgb, var(--ty-ink) 7%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
     .ty-game:hover, .ty-game:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 28px color-mix(in srgb, var(--ty-ink) 13%, transparent); }
     .ty-game-icon { width: 3.2rem; height: 3.2rem; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; background: var(--ty-f); color: var(--ty-ink); }
@@ -341,7 +349,7 @@
     .ty-panel-facts:empty { display: none; }
     .ty-result-buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 0.8rem; }
     /* the games' field */
-    .ty-play { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
+    .ty-play { width: min(100%, max(calc(var(--ty-k) * 15.5), 58rem)); }
     .ty-play-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
     .ty-play-title { color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
     .ty-play-score { font: 700 1.8rem/1 var(--ty-mono); font-variant-numeric: tabular-nums; }
@@ -478,13 +486,14 @@
                 <div class='ty-lane'><span class='ty-lane-name'>Du</span><span class='ty-lane-track'><span class='ty-runner ty-runner-me' id='ty_runner_me'><i class='ti ti-keyboard' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
                 <div class='ty-lane'><span class='ty-lane-name' id='ty_rival_name'></span><span class='ty-lane-track'><span class='ty-runner ty-runner-rival' id='ty_runner_rival'></span><span class='ty-bubble' id='ty_bubble' hidden></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
             </div>
-            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-kind-right'><span class='ty-budget' id='ty_budget' hidden></span><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
+            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span></span><span class='ty-kind-right'><span class='ty-budget' id='ty_budget' hidden></span><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
             <div class='ty-text' id='ty_text' aria-live='off'></div>
             <div class='ty-roundbar-box'>
                 <div class='ty-roundbar' id='ty_roundbar' aria-hidden='true'><span></span><span class='ty-pace' id='ty_pace'></span></div>
                 <span class='ty-pacer' id='ty_pacer' title='Ziel-Tempo: bleib vor der Fahne' hidden><i class='ti ti-flag-3' aria-hidden='true'></i></span>
             </div>
             <div class='ty-hint' id='ty_hint'></div>
+            <span class='ty-combo' id='ty_combo' hidden></span>
         </div>
         <div class='ty-result' id='ty_result' hidden>
             <div class='ty-result-face' id='ty_result_face' hidden></div>

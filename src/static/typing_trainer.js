@@ -855,7 +855,7 @@
         if (!round.guide) return;
         var n = Object.keys(round.missed).length;
         var max = allowed_errors(round.text.length);
-        b.textContent = n > max ? 'Zu viele Fehler für eine gute Runde – mach ruhig weiter' : 'Fehler: ' + n + ' von ' + max + ' erlaubten';
+        b.textContent = n > max ? 'Fehler: ' + n + ', zu viele für eine gute Runde' : 'Fehler: ' + n + ' von ' + max + ' erlaubten';
         b.className = 'ty-budget' + (n > max ? ' ty-budget-over' : (n === max ? ' ty-budget-last' : ''));
     }
     function render_round_progress() {
@@ -1149,20 +1149,25 @@
             level = state.level;
             var goal = D.goal || 30;
             var new_ms = (state.milestones || []).filter(function (m) { return milestones_before.indexOf(m) < 0; });
-            show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal, new_ms);
+            // does the round count for the next keys (after the last key: always)
+            var counts = level > level_before || state.good_in_a_row > 0 || !D.levels[level_before];
+            show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal, new_ms, counts);
             render_check({ apm: exact_apm, acc: acc, target: target_before, errors: errors_n, allowed: allowed_errors(chars),
                 at_end: !D.levels[level_before], level_up: level > level_before, good: level > level_before || state.good_in_a_row > 0 });
             render_head();
         });
     }
 
-    function show_result(apm, acc, best_before, recent, level_up, goal_reached, new_milestones) {
+    function show_result(apm, acc, best_before, recent, level_up, goal_reached, new_milestones, counts) {
         show_only('ty_result');
         $id('ty_result_face').hidden = true;
         result_buttons('Nächste Runde', new_round);
         $id('ty_apm_label').textContent = 'Anschläge pro Minute';
         $id('ty_acc_label').textContent = 'gleich richtig';
         var n = stars(apm, acc, recent);
+        // three stars only for a round that counts – no »Klasse!« above
+        // »zählt noch nicht«
+        if (counts === false) n = Math.min(n, 2);
         var sbox = $id('ty_stars');
         sbox.textContent = '';
         for (var i = 0; i < 3; i++) {

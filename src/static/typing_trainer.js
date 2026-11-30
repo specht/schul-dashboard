@@ -101,7 +101,7 @@
         'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress', 'arrow-left': 'fa-arrow-left', lock: 'fa-lock',
         target: 'fa-bullseye', 'cloud-rain': 'fa-tint', 'ghost-2': 'fa-snapchat-ghost', clock: 'fa-clock-o', headphones: 'fa-headphones',
         heart: 'fa-heart', 'player-play': 'fa-play', refresh: 'fa-refresh', backspace: 'fa-long-arrow-left', 'flag-3': 'fa-flag-checkered',
-        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad' };
+        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad', cat: 'fa-paw', snail: 'fa-bug', horse: 'fa-paw', rocket: 'fa-rocket' };
     function icon(name) {
         var preview = document.body.classList.contains('ui-preview');
         var i = el('i', preview ? 'ti ti-' + name : 'fa ' + (FA[name] || ''));
@@ -218,7 +218,7 @@
     var play = null;       // a game without a text: {mode, next(), typed(ch), …}
     var timers = [];
     function every(fn, ms) { timers.push(setInterval(fn, ms)); }
-    var VIEWS = ['ty_card', 'ty_result', 'ty_games', 'ty_panel', 'ty_play'];
+    var VIEWS = ['ty_card', 'ty_result', 'ty_games', 'ty_panel', 'ty_play', 'ty_rivals'];
     function show_only(id) { VIEWS.forEach(function (v) { $id(v).hidden = v !== id; }); }
     // whatever runs stops (a round not finished is not stored)
     function stop_all() {
@@ -1363,17 +1363,50 @@
         });
     }
 
-    // ---------- the race: a text against her ghost (her own speed of late) ----------
+    // ---------- the race: a text against a rival at her own speed of late ----------
+    // the rival she picks sets how hard it is: slower than her, as fast, faster
+    var RIVALS = {
+        snail: { icon: 'snail', name: 'Schnecke', the: 'die', dat: 'der', factor: 0.85 },
+        cat: { icon: 'cat', name: 'Katze', the: 'die', dat: 'der', factor: 1 },
+        horse: { icon: 'horse', name: 'Pferd', the: 'das', dat: 'dem', factor: 1.1 },
+        rocket: { icon: 'rocket', name: 'Rakete', the: 'die', dat: 'der', factor: 1.25 },
+    };
+    var RIVAL_ORDER = ['snail', 'cat', 'horse', 'rocket'];
+    var STORE_RIVAL = 'pv_typing_rival';
+    var rival = 'cat';
+    try { rival = localStorage.getItem(STORE_RIVAL) || 'cat'; } catch (e) {}
+    if (!RIVALS[rival]) rival = 'cat';
+    function cap_first(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+    function base_apm() { return Math.round(state.recent_apm || state.target || 25); }
+    function rival_apm(key) { return Math.max(10, Math.round(base_apm() * RIVALS[key].factor)); }
     function runner(id, p) {
         $id(id).style.left = 'calc((100% - 2rem) * ' + Math.max(0, Math.min(1, p)).toFixed(4) + ')';
     }
-    function start_race() {
-        var ghost_apm = Math.max(15, Math.round(state.recent_apm || state.target || 25));
-        begin_round(plain_text(), 'g_race', 'Wettrennen: dein Geist schreibt ' + ghost_apm + ' Anschläge pro Minute',
-            { ghost_apm: ghost_apm, on_start: start_ghost, on_finish: finish_race });
+    function show_rivals() {
+        stop_all();
+        show_only('ty_rivals');
+        Array.prototype.forEach.call(document.querySelectorAll('.ty-rival'), function (b) {
+            b.classList.toggle('active', b.dataset.rival === rival);
+            b.querySelector('.ty-rival-speed').textContent = rival_apm(b.dataset.rival) + ' Anschläge pro Minute';
+        });
+        render_subjects();
+        render_keyboard();
+    }
+    function start_race(key) {
+        rival = RIVALS[key] ? key : rival;
+        try { localStorage.setItem(STORE_RIVAL, rival); } catch (e) {}
+        var r = RIVALS[rival];
+        var apm = rival_apm(rival);
+        begin_round(plain_text(), 'g_race', 'Wettrennen: ' + cap_first(r.the) + ' ' + r.name + ' tippt ' + apm + ' Anschläge pro Minute',
+            { ghost_apm: apm, rival: rival, on_start: start_ghost, on_finish: finish_race });
         $id('ty_race').hidden = false;
+        $id('ty_rival_name').textContent = r.name;
+        var run = $id('ty_runner_rival');
+        run.textContent = '';
+        run.className = 'ty-runner ty-runner-rival ty-f-' + ({ snail: 'l2', cat: 'l1', horse: 'l3', rocket: 'l4' })[rival];
+        run.appendChild(icon(r.icon));
         runner('ty_runner_me', 0);
-        runner('ty_runner_ghost', 0);
+        runner('ty_runner_rival', 0);
     }
     function start_ghost() {
         round.t0 = performance.now();
@@ -1386,31 +1419,36 @@
                 paint(old);
                 paint(g);
             }
-            runner('ty_runner_ghost', g / round.text.length);
+            runner('ty_runner_rival', g / round.text.length);
         }, 100);
     }
     function finish_race() {
         var r = round;
+        var who = RIVALS[r.rival];
         timers.forEach(function (t) { clearInterval(t); });
         timers = [];
         var her = performance.now() - r.t0;
-        var ghost = r.text.length * 60000 / r.ghost_apm;
-        var diff = (ghost - her) / 1000;
+        var other = r.text.length * 60000 / r.ghost_apm;
+        var diff = (other - her) / 1000;
         var win = diff > 0;
-        runner('ty_runner_ghost', Math.min(1, her / ghost));
+        runner('ty_runner_rival', Math.min(1, her / other));
         var chars = r.text.length;
         var ms = Math.max(500, Math.round(r.ms));
         var apm = Math.round(chars * 60000 / ms);
         var acc = r.first_ok / chars;
+        var harder = RIVAL_ORDER[RIVAL_ORDER.indexOf(r.rival) + 1];
         save('g_race', chars, ms, r.first_ok, r.errors, r.times, function (before) {
+            var praise = [];
+            if (win && harder) praise.push('Traust du dich an ' + (RIVALS[harder].the === 'das' ? 'das' : 'die') + ' ' + RIVALS[harder].name + '?');
+            if (win && !harder) praise.push('Schneller als eine Rakete!');
             show_custom({
                 stars: win && acc >= D.good_accuracy ? 3 : (win || acc >= D.good_accuracy ? 2 : 1),
-                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : 'Dein Geist war schneller'),
+                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : cap_first(who.the) + ' ' + who.name + ' war schneller'),
                 a: [apm, 'Anschläge pro Minute'],
-                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', win ? 'vor deinem Geist' : 'hinter deinem Geist'],
-                praise: win ? ['Dein Geist lernt mit: beim nächsten Mal ist er so schnell wie du jetzt.'] : [],
+                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', (win ? 'vor ' : 'hinter ') + who.dat + ' ' + who.name],
+                praise: praise,
                 note: win ? '' : 'Mit wenig Fehlern bist du am schnellsten – nochmal?',
-                next: ['Nochmal', start_race], other: ['Andere Spiele', function () { set_activity('games'); }],
+                next: ['Nochmal', function () { start_race(r.rival); }], other: ['Anderer Gegner', show_rivals],
                 before: before, win: win,
             });
         });
@@ -1995,10 +2033,16 @@
             set_activity(e.currentTarget.dataset.activity);
         });
     });
+    Array.prototype.forEach.call(document.querySelectorAll('.ty-rival'), function (b) {
+        b.addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            start_race(e.currentTarget.dataset.rival);
+        });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('.ty-game'), function (b) {
         b.addEventListener('click', function (e) {
             e.currentTarget.blur();
-            ({ g_keys: start_keys, g_rain: start_rain, g_race: start_race })[e.currentTarget.dataset.game]();
+            ({ g_keys: start_keys, g_rain: start_rain, g_race: show_rivals })[e.currentTarget.dataset.game]();
         });
     });
 

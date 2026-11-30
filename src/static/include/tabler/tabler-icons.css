@@ -96,6 +96,7 @@
 .ti-caret-right:before { content: "\eb5f"; }
 .ti-caret-up:before { content: "\eb60"; }
 .ti-cash:before { content: "\ea55"; }
+.ti-cat:before { content: "\f65b"; }
 .ti-certificate:before { content: "\ed76"; }
 .ti-chart-bar:before { content: "\ea59"; }
 .ti-chart-pie:before { content: "\ea5d"; }
@@ -181,6 +182,7 @@
 .ti-help-circle:before { content: "\f91d"; }
 .ti-history:before { content: "\ebea"; }
 .ti-home:before { content: "\eac1"; }
+.ti-horse:before { content: "\fc46"; }
 .ti-hourglass:before { content: "\ef93"; }
 .ti-id:before { content: "\eac3"; }
 .ti-id-badge:before { content: "\eff7"; }
@@ -261,6 +263,7 @@
 .ti-shield:before { content: "\eb24"; }
 .ti-shopping-cart:before { content: "\eb25"; }
 .ti-sitemap:before { content: "\eb9d"; }
+.ti-snail:before { content: "\102c9"; }
 .ti-snowflake:before { content: "\ec0b"; }
 .ti-sort-ascending-letters:before { content: "\ef18"; }
 .ti-speakerphone:before { content: "\ed61"; }

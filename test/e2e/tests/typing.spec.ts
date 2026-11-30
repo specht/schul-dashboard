@@ -254,11 +254,17 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   await expect(page.locator('#ty_apm_label')).toHaveText('Wort gefangen');
   await page.locator('#bu_ty_other').click();
 
-  // the race against the ghost
+  // the race: a rival picked, at her own speed (the snail slower, the rocket faster)
   await page.locator('#bu_ty_game_race').click();
+  await expect(page.locator('.ty-rival')).toHaveCount(4);
+  const speed = async (id: string) => parseInt((await page.locator(`#${id} .ty-rival-speed`).textContent())!);
+  expect(await speed('bu_ty_rival_snail')).toBeLessThan(await speed('bu_ty_rival_rocket'));
+  await page.locator('#bu_ty_rival_cat').click();
   await expect(page.locator('#ty_race')).toBeVisible();
+  await expect(page.locator('#ty_rival_name')).toHaveText('Katze');
   await typeRound(page);
-  await expect(page.locator('#ty_acc_label')).toHaveText(/(vor|hinter) deinem Geist/);
+  await expect(page.locator('#ty_acc_label')).toHaveText(/^(vor|hinter) der Katze$/);
+  await expect(page.locator('#bu_ty_other')).toHaveText('Anderer Gegner');
 
   // the test: three minutes from the first key
   await page.locator('#bu_ty_mode_test').click();

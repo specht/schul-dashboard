@@ -269,9 +269,23 @@
     .ty-lane-track { position: relative; flex: 1 1 auto; height: 2rem; border-radius: 999px; background: color-mix(in srgb, var(--ty-ink) 6%, transparent); }
     .ty-runner { position: absolute; top: 0; left: 0; width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; transition: left 0.15s linear; }
     .ty-runner-me { background: var(--ty-acc); color: var(--ty-acc-ink); }
-    .ty-runner-ghost { background: color-mix(in srgb, #9b6dd6 40%, var(--ty-surface)); color: color-mix(in srgb, #6b3fb0 80%, var(--ty-ink)); }
+    .ty-runner-rival { background: var(--ty-f, color-mix(in srgb, #9b6dd6 40%, var(--ty-surface))); color: var(--ty-ink); }
     .ty-finish { flex: none; font-size: 1.3rem; color: var(--ty-muted); }
     .ty-text .ty-ghost { box-shadow: inset 0 -0.16em 0 #9b6dd6; }
+    /* the race's rivals: their speed against hers */
+    .ty-rivals { width: min(100%, calc(var(--ty-k) * 15.5)); text-align: center; }
+    .ty-rivals[hidden] { display: none; }
+    .ty-rivals h3 { margin: 0 0 0.4rem; font-family: var(--ty-mono); font-weight: 700; }
+    .ty-rivals > p { color: var(--ty-muted); margin-bottom: 1rem; }
+    .ty-rival-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; }
+    .ty-rival { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 1.1rem 0.8rem 0.9rem; border-radius: 18px; border: 1px solid var(--ty-line); background: var(--ty-surface); color: var(--ty-ink); cursor: pointer; box-shadow: 0 4px 18px color-mix(in srgb, var(--ty-ink) 7%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
+    .ty-rival:hover, .ty-rival:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 28px color-mix(in srgb, var(--ty-ink) 13%, transparent); }
+    .ty-rival.active { box-shadow: 0 0 0 3px var(--ty-acc), 0 6px 20px color-mix(in srgb, var(--ty-acc) 25%, transparent); }
+    .ty-rival-icon { width: 4rem; height: 4rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 2.3rem; background: var(--ty-f); }
+    .ty-rival-name { font: 700 1.15rem/1.2 var(--ty-mono); }
+    .ty-rival-text { color: var(--ty-muted); font-size: 0.9rem; }
+    .ty-rival-speed { font-weight: 700; font-size: 0.9rem; }
+    @media (max-width: 800px) { .ty-rival-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* the games to choose */
     .ty-games { width: min(100%, calc(var(--ty-k) * 15.5)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
     .ty-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.55rem; text-align: left; padding: 1.2rem 1.2rem 1rem; border-radius: 18px; border: 1px solid var(--ty-line); background: var(--ty-surface); color: var(--ty-ink); cursor: pointer; box-shadow: 0 4px 18px color-mix(in srgb, var(--ty-ink) 7%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
@@ -408,7 +422,7 @@
         <div class='ty-card' id='ty_card'>
             <div class='ty-race' id='ty_race' hidden>
                 <div class='ty-lane'><span class='ty-lane-name'>Du</span><span class='ty-lane-track'><span class='ty-runner ty-runner-me' id='ty_runner_me'><i class='ti ti-keyboard' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
-                <div class='ty-lane'><span class='ty-lane-name'>Geist</span><span class='ty-lane-track'><span class='ty-runner ty-runner-ghost' id='ty_runner_ghost'><i class='ti ti-ghost-2' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
+                <div class='ty-lane'><span class='ty-lane-name' id='ty_rival_name'></span><span class='ty-lane-track'><span class='ty-runner ty-runner-rival' id='ty_runner_rival'></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
             </div>
             <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-kind-right'><span class='ty-budget' id='ty_budget' hidden></span><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
             <div class='ty-text' id='ty_text' aria-live='off'></div>
@@ -448,11 +462,21 @@
                 <span class='ty-game-best' id='ty_best_g_rain'></span>
             </button>
             <button type='button' class='ty-game' data-game='g_race' id='bu_ty_game_race'>
-                <span class='ty-game-icon ty-f-l4'><i class='ti ti-ghost-2' aria-hidden='true'></i></span>
+                <span class='ty-game-icon ty-f-l4'><i class='ti ti-flag-3' aria-hidden='true'></i></span>
                 <span class='ty-game-title'>Wettrennen</span>
-                <span class='ty-game-text'>Schreib um die Wette mit deinem Geist – er ist so schnell wie du in den letzten Runden.</span>
+                <span class='ty-game-text'>Schreib um die Wette – gegen eine Schnecke, eine Katze, ein Pferd oder eine Rakete.</span>
                 <span class='ty-game-best' id='ty_best_g_race'></span>
             </button>
+        </div>
+        <div class='ty-rivals' id='ty_rivals' hidden>
+            <h3>Gegen wen tippst du?</h3>
+            <p>Alle richten sich nach deinem Tempo aus den letzten Runden – manche sind ein bisschen langsamer, manche schneller.</p>
+            <div class='ty-rival-list'>
+                <button type='button' class='ty-rival' data-rival='snail' id='bu_ty_rival_snail'><span class='ty-rival-icon ty-f-l2'><i class='ti ti-snail' aria-hidden='true'></i></span><span class='ty-rival-name'>Schnecke</span><span class='ty-rival-text'>etwas langsamer als du</span><span class='ty-rival-speed'></span></button>
+                <button type='button' class='ty-rival' data-rival='cat' id='bu_ty_rival_cat'><span class='ty-rival-icon ty-f-l1'><i class='ti ti-cat' aria-hidden='true'></i></span><span class='ty-rival-name'>Katze</span><span class='ty-rival-text'>so schnell wie du</span><span class='ty-rival-speed'></span></button>
+                <button type='button' class='ty-rival' data-rival='horse' id='bu_ty_rival_horse'><span class='ty-rival-icon ty-f-l3'><i class='ti ti-horse' aria-hidden='true'></i></span><span class='ty-rival-name'>Pferd</span><span class='ty-rival-text'>etwas schneller als du</span><span class='ty-rival-speed'></span></button>
+                <button type='button' class='ty-rival' data-rival='rocket' id='bu_ty_rival_rocket'><span class='ty-rival-icon ty-f-l4'><i class='ti ti-rocket' aria-hidden='true'></i></span><span class='ty-rival-name'>Rakete</span><span class='ty-rival-text'>viel schneller als du</span><span class='ty-rival-speed'></span></button>
+            </div>
         </div>
         <div class='ty-panel' id='ty_panel' hidden>
             <div class='ty-panel-icon' id='ty_panel_icon' aria-hidden='true'></div>

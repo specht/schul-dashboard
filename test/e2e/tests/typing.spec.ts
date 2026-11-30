@@ -81,7 +81,7 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(page.locator('#ty_dots .ty-dot-on')).toHaveCount(1);
   // why it counted: both conditions ticked, what comes next
   await expect(page.locator('#ty_check .ty-check-ok')).toHaveCount(2);
-  await expect(page.locator('#ty_check')).toContainText('Gute Runde! Noch 2 gute Runden hintereinander, dann kommen d und k.');
+  await expect(page.locator('#ty_check')).toContainText('Gute Runde! Noch 2 gute Runden hintereinander, heute noch, dann kommen d und k.');
 
   // the round's result stays until »Nächste Runde« is tapped – space is
   // part of the exercise and must not skip it
@@ -106,7 +106,7 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(way.locator('.ty-step[data-level="1"]')).toHaveClass(/ty-step-done/);
   await expect(way.locator('.ty-step[data-level="1"] .ty-step-text')).toContainText(/\d+ Runden?, beste \d+ Anschläge\/Min\., \d+ % gleich richtig/);
   await expect(way.locator('.ty-step-now')).toHaveAttribute('data-level', '2');
-  await expect(way.locator('.ty-step-now .ty-step-text')).toContainText('Hier bist du: 0 von 3 guten Runden');
+  await expect(way.locator('.ty-step-now .ty-step-text')).toContainText('Hier bist du: heute 0 von 3 guten Runden');
   await expect(way.locator('.ty-step[data-level="22"]')).toHaveClass(/ty-step-later/);
   await expect(way.locator('.ty-step[data-milestone="80"]')).toHaveClass(/ty-step-later/);
   // keys don't count while it is open; Escape closes it
@@ -129,7 +129,7 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(section.locator('#ti_sp_typing_level')).toHaveValue('2');
   // the way on her page: step 1 done, step 2 now
   await expect(section.locator('.sp-typing-way tr.sp-typing-done').first()).toContainText('geschafft');
-  await expect(section.locator('.sp-typing-way tr.sp-typing-now')).toContainText('jetzt: 0 von 3 guten Runden');
+  await expect(section.locator('.sp-typing-way tr.sp-typing-now')).toContainText('jetzt: heute 0 von 3 guten Runden');
   await section.locator('#ti_sp_typing_level').selectOption('5');
   await section.locator('#ti_sp_typing_goal').selectOption('45');
   await section.locator('#bu_sp_typing_level').click();
@@ -261,10 +261,10 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   expect(await speed('bu_ty_rival_snail')).toBeLessThan(await speed('bu_ty_rival_rocket'));
   await page.locator('#bu_ty_rival_cat').click();
   await expect(page.locator('#ty_race')).toBeVisible();
-  await expect(page.locator('#ty_rival_name')).toHaveText('Kiki');
+  await expect(page.locator('#ty_rival_name')).toHaveText('Katze');
   await expect(page.locator('#ty_runner_rival svg')).toHaveCount(1);
   await typeRound(page);
-  await expect(page.locator('#ty_acc_label')).toHaveText(/^(vor|hinter) Kiki$/);
+  await expect(page.locator('#ty_acc_label')).toHaveText(/^(vor|hinter) der Katze$/);
   // and says something afterwards
   await expect(page.locator('#ty_result_face .ty-face-say')).not.toBeEmpty();
   await expect(page.locator('#bu_ty_other')).toHaveText('Anderer Gegner');

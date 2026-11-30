@@ -297,8 +297,8 @@ class Main < Sinatra::Base
         way = if at_end
             next_ms ? "Alle Tasten frei, jetzt flüssig schreiben: nächstes Ziel #{next_ms} Anschläge pro Minute mit höchstens #{allowed} % Fehlern." : 'Alle Tasten frei und alle Ziele geschafft.'
         else
-            "Jetzt: #{h.(keys_of.(level))}, #{s[:good_in_a_row]} von #{TYPING_GOOD_ROUNDS} guten Runden hintereinander " +
-            "(eine gute Runde: höchstens #{allowed} % Fehler und mindestens #{target} Anschläge pro Minute). Danach: #{h.(keys_of.(level + 1))}."
+            "Jetzt: #{h.(keys_of.(level))}, heute #{s[:good_in_a_row]} von #{TYPING_GOOD_ROUNDS} guten Runden hintereinander " +
+            "(eine gute Runde: höchstens #{allowed} % Fehler und mindestens #{target} Anschläge pro Minute; die #{TYPING_GOOD_ROUNDS} müssen am selben Tag hintereinander kommen). Danach: #{h.(keys_of.(level + 1))}."
         end
         io.puts "<p class='sp-typing-facts'>#{way}</p>"
         unless rounds.empty?
@@ -347,7 +347,7 @@ class Main < Sinatra::Base
                 state = if lv < level
                     'geschafft'
                 elsif lv == level
-                    "jetzt: #{s[:good_in_a_row]} von #{TYPING_GOOD_ROUNDS} guten Runden, Ziel #{TypingRules.target(lv)} Anschläge/Min."
+                    "jetzt: heute #{s[:good_in_a_row]} von #{TYPING_GOOD_ROUNDS} guten Runden, Ziel #{TypingRules.target(lv)} Anschläge/Min."
                 else
                     'kommt noch'
                 end

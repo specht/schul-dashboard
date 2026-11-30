@@ -116,4 +116,19 @@ class TypingTest < Minitest::Test
         assert_equal 60_000, r[:active_ms]
         assert_equal 60_000, TypingRules.round({ :ts => Time.now.to_i, :level => 1, :mode => 'words', :chars => 80, :ms => 60_000, :first_ok => 80 })[:active_ms]
     end
+
+    # the three good rounds on one day: a good round a day doesn't add up
+    def test_good_rounds_count_on_the_same_day
+        target = TypingRules.target(2)
+        fast = (80 * 60_000.0 / target).floor - 100
+        today = round(2, ms: fast)
+        yesterday = round(2, ms: fast, days_ago: 1)
+        before = round(2, ms: fast, days_ago: 2)
+        refute TypingRules.level_up?([today, yesterday, before], 2)
+        refute TypingRules.level_up?([today, today, yesterday], 2)
+        assert TypingRules.level_up?([today, today, today, yesterday], 2)
+        assert_equal 1, TypingRules.summary([today, yesterday, before], 2)[:good_in_a_row]
+        # a new day: the row starts again
+        assert_equal 0, TypingRules.summary([yesterday, before], 2)[:good_in_a_row]
+    end
 end

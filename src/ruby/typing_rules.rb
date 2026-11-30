@@ -105,11 +105,12 @@ module TypingRules
     end
 
     # the next pair opens after GOOD_ROUNDS good rounds in a row on the
-    # current level since it was set (rounds newest first; since: unix time)
+    # current level since it was set, all on the same day – one good round a
+    # day for three days doesn't open them (rounds newest first; since: unix time)
     def self.level_up?(rounds, level, since = 0)
         return false if level >= LEVELS.size
         on_level = rounds.select { |r| practice?(r) && r[:level] == level && r[:ts] >= since }.first(GOOD_ROUNDS)
-        on_level.size == GOOD_ROUNDS && on_level.all? { |r| good?(r, level) }
+        on_level.size == GOOD_ROUNDS && on_level.all? { |r| good?(r, level) && r[:date] == on_level.first[:date] }
     end
 
     # everything the page and the teacher's view need, from the rounds
@@ -182,7 +183,8 @@ module TypingRules
                    :accuracy => l[:chars] > 0 ? (l[:first_ok].to_f / l[:chars]).round(3) : 0 }]
         end
         on_level = rounds.select { |r| practice?(r) && r[:level] == level && r[:ts] >= since }
-        good_in_a_row = on_level.take_while { |r| good?(r, level) }.size
+        # the good rounds in a row today (yesterday's don't carry over)
+        good_in_a_row = on_level.take_while { |r| good?(r, level) && r[:date] == today.strftime('%Y-%m-%d') }.size
         {
             :level => level,
             :target => target(level),

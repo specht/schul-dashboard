@@ -1191,7 +1191,7 @@
         } else if (c.good) {
             var left = D.good_rounds - state.good_in_a_row;
             var keys = (D.levels[level] || []).map(function (k) { return k === SHIFT ? 'die Großbuchstaben' : k; }).join(' und ');
-            say = 'Gute Runde! ' + (left === 1 ? 'Noch eine gute Runde' : 'Noch ' + left + ' gute Runden') + ' hintereinander, dann kommen ' + keys + '.';
+            say = 'Gute Runde! ' + (left === 1 ? 'Noch eine gute Runde' : 'Noch ' + left + ' gute Runden') + ' hintereinander, heute noch, dann kommen ' + keys + '.';
         } else {
             var why = !acc_ok && !apm_ok ? 'zu viele Fehler und noch etwas zu langsam' : (!acc_ok ? 'mehr als ' + c.allowed + ' Fehler' : 'noch ' + Math.ceil(c.target - c.apm) + ' Anschläge pro Minute zu langsam');
             say = 'Diese Runde zählt noch nicht: ' + why + '. Die Reihe fängt wieder bei 0 an – die nächste kann schon eine gute sein. ' +
@@ -1377,12 +1377,12 @@
     var INK = 'stroke="#3b2f2a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"';
     var RIVALS = {
         snail: {
-            name: 'Susi', full: 'Susi Schnecke', factor: 0.85, finger: 'l2',
+            name: 'Schnecke', the: 'die', den: 'die', dat: 'der', factor: 0.85, finger: 'l2',
             art: '<path d="M71 50 L67 32 M85 50 L89 32" stroke="#7cc46a" stroke-width="4.5" stroke-linecap="round"/>' +
                 '<rect x="6" y="68" width="82" height="18" rx="9" fill="#9ad67f" ' + INK + '/>' +
                 '<circle cx="78" cy="60" r="14" fill="#9ad67f" ' + INK + '/>' +
                 '<circle cx="40" cy="52" r="26" fill="#f6a44c" ' + INK + '/>' +
-                '<path d="M40 52 m-3 0 a3 3 0 1 1 6 0 a7 7 0 1 1 -14 0 a11 11 0 1 1 22 0 a15 15 0 1 1 -30 0" fill="none" stroke="#c8661d" stroke-width="3" stroke-linecap="round"/>' +
+                '<path d="M37 52 a3 3 0 1 1 6 0 a7 7 0 1 1 -14 0 a11 11 0 1 1 22 0 a15 15 0 1 1 -30 0" fill="none" stroke="#c8661d" stroke-width="3" stroke-linecap="round"/>' +
                 '<circle cx="67" cy="30" r="6.5" fill="#fff" ' + INK + '/><circle cx="68.5" cy="30.5" r="3" fill="#3b2f2a"/>' +
                 '<circle cx="89" cy="30" r="6.5" fill="#fff" ' + INK + '/><circle cx="90.5" cy="30.5" r="3" fill="#3b2f2a"/>' +
                 '<path d="M73 64 Q79 69 85 64" fill="none" stroke="#3b2f2a" stroke-width="2.2" stroke-linecap="round"/>' +
@@ -1391,7 +1391,7 @@
                 lost: 'Du warst schneller als ich. Gut gemacht!', won: 'Langsam, aber gewonnen!' },
         },
         cat: {
-            name: 'Kiki', full: 'Kiki Katze', factor: 1, finger: 'l1',
+            name: 'Katze', the: 'die', den: 'die', dat: 'der', factor: 1, finger: 'l1',
             art: '<path d="M20 44 L24 8 L46 28 Z" fill="#f5a24b" ' + INK + '/><path d="M80 44 L76 8 L54 28 Z" fill="#f5a24b" ' + INK + '/>' +
                 '<path d="M26 34 L28 17 L39 28 Z M74 34 L72 17 L61 28 Z" fill="#ffb3c1"/>' +
                 '<ellipse cx="50" cy="56" rx="35" ry="31" fill="#f5a24b" ' + INK + '/>' +
@@ -1407,7 +1407,7 @@
                 lost: 'Schnurr … du warst schneller!', won: 'Miau! Diesmal war ich schneller.' },
         },
         fox: {
-            name: 'Fritz', full: 'Fritz Fuchs', factor: 1.1, finger: 'l3',
+            name: 'Fuchs', the: 'der', den: 'den', dat: 'dem', factor: 1.1, finger: 'l3',
             art: '<path d="M18 46 L16 6 L44 30 Z" fill="#ee7a2e" ' + INK + '/><path d="M82 46 L84 6 L56 30 Z" fill="#ee7a2e" ' + INK + '/>' +
                 '<path d="M21 36 L20 15 L35 29 Z M79 36 L80 15 L65 29 Z" fill="#5a3020"/>' +
                 '<path d="M50 93 Q28 88 16 62 Q12 40 30 29 H70 Q88 40 84 62 Q72 88 50 93 Z" fill="#ee7a2e" ' + INK + '/>' +
@@ -1421,15 +1421,17 @@
                 lost: 'Respekt! Revanche?', won: 'Fuchsschlau gewonnen!' },
         },
         rocket: {
-            name: 'Rudi', full: 'Rudi Rakete', factor: 1.25, finger: 'l4',
-            art: '<g class="ty-c-flame"><path d="M26 39 C12 40 3 50 3 50 C3 50 12 60 26 61 Z" fill="#ff7a1a"/>' +
+            name: 'Rakete', the: 'die', den: 'die', dat: 'der', factor: 1.25, finger: 'l4',
+            // drawn pointing right, turned to point up and to the right (taking off)
+            art: '<g transform="rotate(-40 50 50)">' +
+                '<g class="ty-c-flame"><path d="M26 39 C12 40 3 50 3 50 C3 50 12 60 26 61 Z" fill="#ff7a1a"/>' +
                 '<path d="M26 44 C18 45 11 50 11 50 C11 50 18 55 26 56 Z" fill="#ffd23f"/></g>' +
                 '<path d="M32 38 L22 20 L50 34 Z M32 62 L22 80 L50 66 Z" fill="#e5484d" ' + INK + '/>' +
                 '<path d="M24 37 H62 Q86 37 97 50 Q86 63 62 63 H24 Q19 50 24 37 Z" fill="#eef2f8" ' + INK + '/>' +
                 '<path d="M36 37.5 V62.5" stroke="#e5484d" stroke-width="5"/>' +
                 '<circle cx="64" cy="50" r="10.5" fill="#7cc4ff" ' + INK + '/>' +
-                '<circle cx="60.8" cy="48" r="1.9" fill="#3b2f2a"/><circle cx="67.2" cy="48" r="1.9" fill="#3b2f2a"/>' +
-                '<path d="M60 52.5 Q64 56 68 52.5" fill="none" stroke="#3b2f2a" stroke-width="1.7" stroke-linecap="round"/>',
+                '<path d="M58.5 46 A7 7 0 0 1 64 42.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>' +
+                '</g>',
             say: { start: '3, 2, 1 … Start!', ahead: 'Wuuusch!', behind: 'Mehr Schub! Mehr Schub!',
                 lost: 'Schneller als eine Rakete – wow!', won: 'Raketentempo! Nochmal?' },
         },
@@ -1467,7 +1469,7 @@
         try { localStorage.setItem(STORE_RIVAL, rival); } catch (e) {}
         var r = RIVALS[rival];
         var apm = rival_apm(rival);
-        begin_round(plain_text(), 'g_race', 'Wettrennen gegen ' + r.full + ': ' + apm + ' Anschläge pro Minute',
+        begin_round(plain_text(), 'g_race', 'Wettrennen gegen ' + r.den + ' ' + r.name + ': ' + apm + ' Anschläge pro Minute',
             { ghost_apm: apm, rival: rival, on_start: start_ghost, on_finish: finish_race, leader: null, said_at: -1e9 });
         $id('ty_race').hidden = false;
         $id('ty_race').classList.remove('ty-racing');
@@ -1543,13 +1545,13 @@
         var harder = RIVAL_ORDER[RIVAL_ORDER.indexOf(r.rival) + 1];
         save('g_race', chars, ms, r.first_ok, r.errors, r.times, function (before) {
             var praise = [];
-            if (win && harder) praise.push('Traust du dich an ' + RIVALS[harder].full + '?');
+            if (win && harder) praise.push('Traust du dich an ' + RIVALS[harder].den + ' ' + RIVALS[harder].name + '?');
             show_custom({
                 stars: win && acc >= D.good_accuracy ? 3 : (win || acc >= D.good_accuracy ? 2 : 1),
-                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : who.name + ' war schneller'),
+                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : who.the.charAt(0).toUpperCase() + who.the.slice(1) + ' ' + who.name + ' war schneller'),
                 face: [r.rival, win ? who.say.lost : who.say.won],
                 a: [apm, 'Anschläge pro Minute'],
-                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', (win ? 'vor ' : 'hinter ') + who.name],
+                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', (win ? 'vor ' : 'hinter ') + who.dat + ' ' + who.name],
                 praise: praise,
                 note: win ? '' : 'Mit wenig Fehlern bist du am schnellsten – nochmal?',
                 next: ['Nochmal', function () { start_race(r.rival); }], other: ['Anderer Gegner', show_rivals],
@@ -2018,7 +2020,7 @@
         dots.textContent = '';
         if (next_pair) {
             for (var i = 0; i < D.good_rounds; i++) dots.appendChild(el('span', 'ty-dot' + (i < state.good_in_a_row ? ' ty-dot-on' : '')));
-            dots.appendChild(el('span', null, state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden hintereinander'));
+            dots.appendChild(el('span', null, 'heute ' + state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden hintereinander'));
         }
     }
 
@@ -2226,7 +2228,7 @@
                 var st = stats[String(lv)];
                 var text = '';
                 if (status === 'now') {
-                    text = 'Hier bist du: ' + state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden – ab ' + (D.targets[lv - 1]) + ' Anschlägen pro Minute und wenig Fehlern';
+                    text = 'Hier bist du: heute ' + state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden hintereinander – ab ' + (D.targets[lv - 1]) + ' Anschlägen pro Minute und wenig Fehlern';
                 } else if (status === 'later') {
                     text = 'kommt noch';
                 }

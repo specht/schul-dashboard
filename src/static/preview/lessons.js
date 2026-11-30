@@ -377,6 +377,8 @@
             var tests = tests_on(meta[o].datum);
             var own = tests.filter(function (t) { return t.own; });
             var other = tests.filter(function (t) { return !t.own; });
+            // one block (the wide table puts it in a row of its own)
+            var tbox = el('div', 'pv-kb-testbox');
             if (own.length) {
                 var box = el('div', 'pv-kb-tests');
                 own.forEach(function (t) {
@@ -385,11 +387,12 @@
                     c.appendChild(el('span', null, test_text(t, false)));
                     box.appendChild(c);
                 });
-                cell.appendChild(box);
+                tbox.appendChild(box);
             }
             if (other.length) {
-                cell.appendChild(el('div', 'pv-kb-test-other', 'In der Klasse: ' + other.map(function (t) { return test_text(t, true); }).join(', ')));
+                tbox.appendChild(el('div', 'pv-kb-test-other', 'In der Klasse: ' + other.map(function (t) { return test_text(t, true); }).join(', ')));
             }
+            if (tbox.firstChild) cell.appendChild(tbox);
         }
         var i = info(o);
         var thema = str(i.thema);

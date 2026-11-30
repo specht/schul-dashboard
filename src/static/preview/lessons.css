@@ -1271,3 +1271,18 @@ body:not(.pv-kb-none) .pv-kb-hint {
     margin-bottom: 12px;
     color: var(--pv-muted);
 }
+
+/* the wide table: the cell's parts stand in their columns; the day's tests
+   in a row of their own below them, across the columns of the entries (a
+   part without a column would take the first free one, at the left) */
+@container pv-kb-list (min-width: 900px) {
+    .ui-preview .pv-kb .pv-kb-what > .pv-kb-testbox {
+        grid-row: 2;
+        grid-column: 3 / -1;
+        margin-top: 4px;
+    }
+
+    .ui-preview .pv-kb .pv-kb-testbox .pv-kb-tests {
+        margin-bottom: 2px;
+    }
+}

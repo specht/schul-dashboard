@@ -24,7 +24,7 @@ async function testsOf(page: Page, datum: string) {
   return ((await r.json()).events as Event[]).filter((e) => e.extendedProps.type === 'test');
 }
 
-test('Neues Design: Kursbuch zeigt Klassenarbeiten und trägt sie in den Kalender ein', async ({ page }) => {
+test('Neues Design: Kursbuch zeigt Klassenarbeiten und trägt sie in den Kalender ein', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   const stamp = Date.now().toString(36);
   const comment = `Brüche ${stamp}`;
@@ -80,6 +80,21 @@ test('Neues Design: Kursbuch zeigt Klassenarbeiten und trägt sie in den Kalende
     // after a reload as well
     await page.reload();
     await expect(weekRow(page).locator('.pv-kb-test')).toHaveText(`Klassenarbeit: ${comment}`);
+
+    // the wide table (the list 900 px and more): the tests in a row below the
+    // entries, across their columns – not in a narrow column at the left
+    if (testInfo.project.name === 'desktop') {
+      await page.setViewportSize({ width: 1920, height: 1000 });
+      await expect(page.locator('tr.pv-kb-colhead')).toBeVisible();
+      const pos = await weekRow(page).evaluate((tr) => {
+        const t = tr.querySelector('.pv-kb-testbox')!.getBoundingClientRect();
+        const w = tr.querySelector('.pv-kb-when')!.getBoundingClientRect();
+        return { left: t.left, whenRight: w.right, width: t.width, top: t.top, whenTop: w.top };
+      });
+      expect(pos.left, JSON.stringify(pos)).toBeGreaterThan(pos.whenRight);
+      expect(pos.width).toBeGreaterThan(400);
+      expect(pos.top).toBeGreaterThanOrEqual(pos.whenTop);
+    }
   } finally {
     if (datum) {
       for (const e of await testsOf(page, datum)) {

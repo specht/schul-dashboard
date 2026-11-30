@@ -109,6 +109,12 @@ class Main < Sinatra::Base
                 .pr-label { font-weight: 600; margin-bottom: 0.3em; }
                 .pr-shot { display: flex; gap: 1em; align-items: flex-start; margin-top: 0.9em; }
                 .pr-shot-preview { flex: none; width: 11rem; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--pv-hover, #eef0f3); display: flex; align-items: center; justify-content: center; color: var(--pv-muted, #6c757d); font-size: 0.85em; text-align: center; padding: 0.4em; box-shadow: inset 0 0 0 1px var(--pv-line, #dee2e6); }
+                .pr-shot-preview { flex-direction: column; gap: 0.45rem; }
+                /* the dialog lies outside the page's container: calm like the page's secondary buttons */
+                .ui-preview #problemReportModal .modal-body .btn-secondary { background-color: var(--pv-hover); border-color: var(--pv-line); color: var(--pv-ink); }
+                .pr-spin { font-size: 1.7rem; line-height: 1; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
+                @keyframes pr-spin { to { transform: rotate(360deg); } }
+                @media (prefers-reduced-motion: reduce) { .pr-spin { animation-duration: 2.5s; } }
                 .pr-shot-preview img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
                 .pr-shot-preview.pr-off img { opacity: 0.25; }
                 .pr-shot-side { min-width: 0; }
@@ -140,7 +146,7 @@ class Main < Sinatra::Base
                                 <label class="pr-label" for="ti_problem_text">Was ist passiert?</label>
                                 <textarea class="form-control" id="ti_problem_text" rows="4" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
                                 <div class="pr-shot">
-                                    <div class="pr-shot-preview" id="pr_shot_preview"><span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
+                                    <div class="pr-shot-preview" id="pr_shot_preview" aria-live="polite"><i class="ti ti-loader-2 pr-spin" aria-hidden="true"></i><span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
                                     <div class="pr-shot-side">
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" id="ti_problem_shot" checked disabled>
@@ -168,10 +174,18 @@ class Main < Sinatra::Base
                     var modal = $('#problemReportModal');
                     var shot = null;
                     var MAX_SIDE = 1600;
-                    function set_shot(data_url, text) {
+                    // busy: the picture is being taken (a turning icon above the text)
+                    function set_shot(data_url, text, busy) {
                         shot = data_url;
                         var box = document.getElementById('pr_shot_preview');
                         box.textContent = '';
+                        box.setAttribute('aria-busy', busy ? 'true' : 'false');
+                        if (busy) {
+                            var spin = document.createElement('i');
+                            spin.className = 'ti ti-loader-2 pr-spin';
+                            spin.setAttribute('aria-hidden', 'true');
+                            box.appendChild(spin);
+                        }
                         if (data_url) {
                             var img = document.createElement('img');
                             img.src = data_url;
@@ -210,7 +224,7 @@ class Main < Sinatra::Base
                     }
                     // what is on the screen, without this dialog
                     function take_shot() {
-                        set_shot(null, 'Bildschirmfoto wird aufgenommen …');
+                        set_shot(null, 'Bildschirmfoto wird aufgenommen …', true);
                         var w = window.innerWidth, h = window.innerHeight, y = window.scrollY || 0;
                         load_library(function () {
                             window.modernScreenshot.domToCanvas(document.body, {

@@ -60,6 +60,9 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   // a screenshot of the page, to be sent unless taken out
   await expect(modal.locator('#pr_shot_preview img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/, { timeout: 20_000 });
   await expect(modal.locator('#ti_problem_shot')).toBeChecked();
+  // while it was taken a turning icon showed; with the picture it is gone
+  await expect(modal.locator('#pr_shot_preview .pr-spin')).toHaveCount(0);
+  await expect(modal.locator('#pr_shot_preview')).toHaveAttribute('aria-busy', 'false');
   // nothing without a note
   await modal.locator('#bu_send_problem').click();
   await expect(modal.locator('#ti_problem_text')).toBeFocused();

@@ -3251,7 +3251,8 @@ class Main < Sinatra::Base
                         hide = false if teacher_tablet_logged_in?
                         hidden_something = true if hide
                         style = hide ? 'display: none;' : ''
-                        tio.puts "<a data-id='#{id}' onclick=\"load_timetable('#{id}'); window.selected_shorthand = '#{@@user_info[email][:shorthand]}'; \" class='btn btn-sm ttc ttc-teacher' style='#{style}'>#{@@user_info[email][:shorthand]}</a>"
+                        # the name for the plan menu's search (new design: "Sür" also by name)
+                        tio.puts "<a data-id='#{id}' data-name='#{CGI.escapeHTML(@@user_info[email][:display_name].to_s)}' onclick=\"load_timetable('#{id}'); window.selected_shorthand = '#{@@user_info[email][:shorthand]}'; \" class='btn btn-sm ttc ttc-teacher' style='#{style}'>#{@@user_info[email][:shorthand]}</a>"
                     end
                     tio.string
                 end

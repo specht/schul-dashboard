@@ -786,7 +786,7 @@ function quick_search_keywords_for(href, keywords) {
 
 function quick_search_prepare(item, keywords) {
     let extra = quick_search_keywords_for(item.href, keywords);
-    item.words = quick_search_words(item.label + ' ' + (item.terms || '') + ' ' + extra);
+    item.words = quick_search_words(item.label + ' ' + (item.terms || '') + ' ' + (item.shorthand || '') + ' ' + extra);
     item.label_norm = quick_search_normalize(item.label);
     item.shorthand_norm = item.shorthand ? quick_search_normalize(item.shorthand) : null;
     return item;
@@ -867,6 +867,9 @@ function quick_search_update() {
     list.empty();
     let query = $('#ti_quick_search').val();
     quick_search.results = [];
+    // on the timetable, nothing typed yet: one's own plans to tap (timetable.html)
+    let plans = (quick_search_words(query).length === 0 && window.quick_search_plans) ? window.quick_search_plans(quick_search_close) : null;
+    if (plans) list.append(plans);
     if (quick_search.failed) {
         list.append(quick_search_message('quick-search-hint', 'Die Suche ist gerade nicht verfügbar.'));
         return;
@@ -876,7 +879,8 @@ function quick_search_update() {
         return;
     }
     if (quick_search_words(query).length === 0) {
-        list.append(quick_search_message('quick-search-hint', 'Name, Kürzel, Klasse, Kurs, Raum oder Seite eingeben'));
+        // (with the plans above, the field's placeholder says it already)
+        if (!plans) list.append(quick_search_message('quick-search-hint', 'Name, Kürzel, Klasse, Kurs, Raum oder Seite eingeben'));
         // only where there is a keyboard (same as the keys line)
         list.append($('<div class="quick-search-hint quick-search-tip text-muted">').append(
             'Tipp: Die Suche öffnet sich auf jeder Seite mit ', $('<kbd>').text('/'), ' oder ', $('<kbd>').text('Strg'), '+', $('<kbd>').text('K'), '.'));

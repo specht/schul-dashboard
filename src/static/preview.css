@@ -6366,6 +6366,18 @@ body.ui-preview:has(.container-fluid.solid)::before {
     }
 }
 
+/* on the timetable, nothing typed yet: one's own plans (timetable.html,
+   quick_search_plans), the chips of the plan menu */
+.ui-preview .quick-search-plans {
+    padding: 0 6px 10px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .quick-search-plans .pv-plan-group {
+    margin-top: 4px;
+}
+
 /* ---------- Allgemeiner Teil (timetable.html, #atNotesModal) ----------
    The page's own styles give the name column a white background and the
    hint rows a grey band; here: the surface, hairlines, quiet hints, the

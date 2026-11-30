@@ -949,10 +949,41 @@ function preview_plan_items() {
         // Kürzel with a leading _ are no teachers (accounts without lessons)
         if (group === 'Lehrkräfte' && el.textContent.trim().charAt(0) === '_' && !el.classList.contains('active')) return;
         // the chip panel shows one's own (Kürzel, classes, rooms) at first, the rest after "Alle …"
-        items.push({ el: el, label: el.textContent.trim(), group: group, active: el.classList.contains('active'), extra: el.style.display === 'none' });
+        items.push({ el: el, label: el.textContent.trim(), name: el.getAttribute('data-name') || '', group: group, active: el.classList.contains('active'), extra: el.style.display === 'none' });
     });
     return items;
 }
+
+// what was typed against a plan: its label anywhere ("08" finds "108"), a
+// teacher's name by the start of a word; ä/ö/ü/ß as a/o/u/ss ("Sur" finds "Sür")
+function preview_plan_norm(s) {
+    return (s || '').toString().toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function preview_plan_matches(x, q) {
+    if (q === '') return true;
+    if (preview_plan_norm(x.label).indexOf(q) >= 0) return true;
+    return preview_plan_norm(x.name).split(/[\s\-.]+/).some(function(w) { return w.indexOf(q) === 0; });
+}
+function preview_plan_chip(x, on_pick) {
+    let chip = $('<button type="button" class="pv-plan-chip">').text(x.label).toggleClass('active', x.active);
+    if (x.name) chip.attr('title', x.name);
+    chip.on('click', function() { on_pick(); x.el.click(); });
+    return chip;
+}
+
+// the search (code.js) with nothing typed yet: one's own plans – Kürzel,
+// classes, rooms – as in the plan menu, one tap away (on phones the search
+// is what sits on top of the timetable)
+window.quick_search_plans = function(close) {
+    if (!document.body.classList.contains('ui-preview')) return null;
+    let items = preview_plan_items();
+    if (items.length < 2) return null;
+    let own = items.filter(function(x) { return !x.extra || x.active; });
+    if (own.length === 0) return null;
+    let chips = $('<div class="pv-plan-chips">');
+    for (let x of own) chips.append(preview_plan_chip(x, close));
+    return $('<div class="quick-search-plans">').append($('<div class="pv-plan-group">').text('Deine Pläne'), chips);
+};
 
 // closes the plan menu; on phones it slides down first (a sheet like the others)
 // New design: what doesn't fit into a block in the grid is cut after the
@@ -1316,23 +1347,19 @@ function preview_open_plan_menu(button) {
     let expanded = {};
     let menu = $('<div class="pv-plan-menu" role="dialog" aria-label="Plan wählen">');
     // search only with a keyboard nearby: on phones the keyboard would cover the list
-    let input = phone ? null : $('<input type="search" class="form-control" placeholder="Kürzel, Klasse oder Raum" aria-label="Plan suchen">');
+    let input = phone ? null : $('<input type="search" class="form-control" placeholder="Name, Kürzel, Klasse oder Raum" aria-label="Plan suchen">');
     let list = $('<div class="pv-plan-list">');
     let fill = function() {
-        let q = input ? input.val().trim().toLowerCase() : '';
+        let q = input ? preview_plan_norm(input.val().trim()) : '';
         list.empty();
         for (let group of ['Pläne', 'Lehrkräfte', 'Klassen', 'Räume']) {
-            let all = items.filter(function(x) { return x.group === group && (q === '' || x.label.toLowerCase().indexOf(q) >= 0); });
+            let all = items.filter(function(x) { return x.group === group && preview_plan_matches(x, q); });
             if (all.length === 0) continue;
             let found = (q !== '' || expanded[group]) ? all : all.filter(function(x) { return !x.extra || x.active; });
             let more = all.length - found.length;
             list.append($('<div class="pv-plan-group">').text(group));
             let chips = $('<div class="pv-plan-chips">');
-            for (let x of found) {
-                let chip = $('<button type="button" class="pv-plan-chip">').text(x.label).toggleClass('active', x.active);
-                chip.on('click', function() { preview_close_plan_menu(false); x.el.click(); });
-                chips.append(chip);
-            }
+            for (let x of found) chips.append(preview_plan_chip(x, function() { preview_close_plan_menu(false); }));
             if (more > 0) {
                 let all_button = $('<button type="button" class="pv-plan-more">').text('Alle ' + group + ' (' + all.length + ')');
                 all_button.on('click', function() { expanded[group] = true; fill(); });

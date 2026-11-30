@@ -463,7 +463,7 @@
     function render_round_progress() {
         $id('ty_roundbar').firstChild.style.width = Math.round(round.pos / round.text.length * 100) + '%';
     }
-    // right at the first try in a row: from 5 on, in colours that grow with it
+    // right at the first try in a row: from 5 on, in colours that rise with it
     function render_combo(bump) {
         var c = $id('ty_combo');
         var n = round.combo || 0;
@@ -692,19 +692,41 @@
     // ---------- the head: today, days in a row, best, the way to the next keys ----------
     function render_head() {
         render_goal();
-        set_fact('ty_streak', 'flame', state.streak > 1 ? state.streak + ' Tage in Folge' : '');
-        set_fact('ty_best', 'trophy', state.best_apm > 0 ? 'Beste: ' + state.best_apm + ' Anschläge/Min.' : '');
+        stat('ty_streak', 'flame', state.streak > 1 ? String(state.streak) : '', 'Tage in Folge');
+        stat('ty_best', 'trophy', state.best_apm > 0 ? String(state.best_apm) : '', 'Rekord pro Min.');
         var total = 0, open = 0;
         D.levels.forEach(function (pair, i) { total += pair.length; if (i < level) open += pair.length; });
         $id('ty_keys_label').textContent = open + ' von ' + total + ' Tasten';
-        var bar = $id('ty_bar');
-        bar.firstChild.style.width = Math.round(open / total * 100) + '%';
-        bar.setAttribute('aria-valuemax', String(total));
-        bar.setAttribute('aria-valuenow', String(open));
+        // the stage she is in
+        var stage = (D.stages || []).filter(function (st) { return level >= st[1] && level <= st[2]; })[0];
+        $id('ty_stage_chip').textContent = stage ? stage[0] + ', Stufe ' + level + ' von ' + D.levels.length : '';
+        // every step a segment: done, now, to come; a gap between the stages
+        var steps = $id('ty_steps');
+        steps.textContent = '';
+        var firsts = (D.stages || []).map(function (st) { return st[1]; });
+        D.levels.forEach(function (pair, i) {
+            var lv = i + 1;
+            var seg = el('span', 'ty-seg' + (lv < level ? ' ty-seg-done' : (lv === level ? ' ty-seg-now' : '')) + (lv > 1 && firsts.indexOf(lv) >= 0 ? ' ty-seg-stage' : ''));
+            seg.title = 'Stufe ' + lv + ': ' + pair.map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ');
+            steps.appendChild(seg);
+        });
+        steps.setAttribute('aria-valuemax', String(D.levels.length));
+        steps.setAttribute('aria-valuenow', String(level));
+        // the next keys as small keycaps, and what it takes
         var next_pair = D.levels[level];
-        $id('ty_target_label').textContent = next_pair
-            ? 'Nächste Tasten: ' + next_pair.map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ') + ' – bei ' + state.target + ' Anschlägen pro Minute und wenig Fehlern'
-            : 'Alle Tasten frei!';
+        var nx = $id('ty_target_label');
+        nx.textContent = '';
+        if (next_pair) {
+            nx.appendChild(document.createTextNode('Als Nächstes'));
+            next_pair.forEach(function (k) {
+                var cap = el('span', 'ty-mini-key ty-f-' + (k === SHIFT ? 'l4' : (FINGER[k] || (SHIFTED[k] ? FINGER[SHIFTED[k]] : 't'))));
+                if (k === SHIFT) cap.appendChild(icon('arrow-up')); else cap.textContent = k;
+                nx.appendChild(cap);
+            });
+            nx.appendChild(document.createTextNode('ab ' + state.target + ' Anschlägen/Min.'));
+        } else {
+            nx.textContent = 'Alle Tasten frei!';
+        }
         var dots = $id('ty_dots');
         dots.textContent = '';
         if (next_pair) {
@@ -712,32 +734,52 @@
             dots.appendChild(el('span', null, state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden hintereinander'));
         }
     }
-    // today's practice against the daily goal (set by the teacher)
+
+    // today against the daily goal (set by the teacher) as a ring; the goal
+    // is no limit: past it, the minutes go on counting
     function render_goal() {
         var box = $id('ty_goal');
         var goal = D.goal || 30;
+        var minutes = Math.floor(state.today_minutes);
         var done = state.today_minutes >= goal;
         box.textContent = '';
         box.classList.toggle('ty-goal-done', done);
-        box.appendChild(icon(done ? 'trophy' : 'keyboard'));
-        // the goal is no limit: past it, the minutes go on counting
-        box.appendChild(el('span', null, done ? 'Tagesziel geschafft, heute ' + Math.floor(state.today_minutes) + ' Min.' : 'Heute ' + Math.floor(state.today_minutes) + ' von ' + goal + ' Min.'));
-        if (!done) {
-            var bar = el('span', 'ty-goal-bar');
-            var fill = el('span');
-            fill.style.width = Math.min(100, Math.round(state.today_minutes / goal * 100)) + '%';
-            bar.appendChild(fill);
-            box.appendChild(bar);
-        }
+        var ring = el('span', 'ty-ring');
+        var NS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 40 40');
+        svg.setAttribute('aria-hidden', 'true');
+        var circ = 2 * Math.PI * 16;
+        ['ty-ring-track', 'ty-ring-fill'].forEach(function (cls) {
+            var c = document.createElementNS(NS, 'circle');
+            c.setAttribute('cx', '20'); c.setAttribute('cy', '20'); c.setAttribute('r', '16');
+            c.setAttribute('class', cls);
+            if (cls === 'ty-ring-fill') {
+                c.setAttribute('stroke-dasharray', String(circ));
+                c.setAttribute('stroke-dashoffset', String(circ * (1 - Math.min(1, state.today_minutes / goal))));
+            }
+            svg.appendChild(c);
+        });
+        ring.appendChild(svg);
+        ring.appendChild(icon(done ? 'trophy' : 'keyboard'));
+        box.appendChild(ring);
+        var t = el('span', 'ty-stat-text');
+        t.appendChild(el('b', null, done ? minutes + ' Min.' : minutes + '/' + goal + ' Min.'));
+        t.appendChild(el('span', null, done ? 'Tagesziel geschafft!' : 'heute geübt'));
+        box.appendChild(t);
+        box.title = done ? 'Tagesziel geschafft, heute ' + minutes + ' Min.' : 'Heute ' + minutes + ' von ' + goal + ' Min.';
     }
 
-    function set_fact(id, name, text) {
+    function stat(id, name, number, label) {
         var e = $id(id);
         e.textContent = '';
-        e.hidden = !text;
-        if (!text) return;
+        e.hidden = !number;
+        if (!number) return;
         e.appendChild(icon(name));
-        e.appendChild(document.createTextNode(text));
+        var t = el('span', 'ty-stat-text');
+        t.appendChild(el('b', null, number));
+        t.appendChild(el('span', null, label));
+        e.appendChild(t);
     }
 
     // ---------- keys ----------
@@ -821,18 +863,28 @@
             }
         });
     }
-    function way_open() { return !$id('ty_way').hidden; }
+    function way_open() { return $id('ty_app').classList.contains('ty-way-open'); }
+    // a drawer from the right: shown, then slid in (and the other way round)
     function open_way() {
         render_way();
         $id('ty_way').hidden = false;
+        $id('ty_way_veil').hidden = false;
+        void $id('ty_way').offsetWidth;
+        $id('ty_app').classList.add('ty-way-open');
         var now = $id('ty_way_list').querySelector('.ty-step-now');
         if (now) now.scrollIntoView({ block: 'center' });
         $id('bu_ty_way_close').focus();
     }
     function close_way() {
-        $id('ty_way').hidden = true;
+        $id('ty_app').classList.remove('ty-way-open');
         $id('bu_ty_way').blur();
+        setTimeout(function () {
+            if (way_open()) return;
+            $id('ty_way').hidden = true;
+            $id('ty_way_veil').hidden = true;
+        }, reduced_motion() ? 0 : 300);
     }
+    $id('ty_way_veil').addEventListener('click', close_way);
     $id('bu_ty_way').addEventListener('click', open_way);
     $id('bu_ty_way_close').addEventListener('click', close_way);
 
@@ -846,7 +898,9 @@
     function fullscreen_label() {
         fs_button.textContent = '';
         fs_button.appendChild(icon(in_fullscreen() ? 'arrows-minimize' : 'arrows-maximize'));
-        fs_button.appendChild(el('span', null, in_fullscreen() ? 'Vollbild beenden' : 'Vollbild'));
+        var label = in_fullscreen() ? 'Vollbild beenden' : 'Vollbild';
+        fs_button.title = label;
+        fs_button.setAttribute('aria-label', label);
     }
     if (!(root.requestFullscreen || root.webkitRequestFullscreen)) {
         fs_button.hidden = true;

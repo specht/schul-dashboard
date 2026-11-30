@@ -54,7 +54,7 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(page.locator('#ty_hint')).toContainText('Leg die Finger auf a s d f und j k l ö');
   await expect(page.locator('.ty-key.ty-rest')).toHaveCount(8);
   // the daily goal (30 minutes unless the teacher set another)
-  await expect(page.locator('#ty_goal')).toContainText(/Heute \d+ von \d+ Min\.|Tagesziel geschafft/);
+  await expect(page.locator('#ty_goal')).toContainText(/\d+\/\d+ Min\.heute geübt|Tagesziel geschafft/);
 
   // a round with one mistake: marked in red, 79 of 80 at the first try
   const saved = page.waitForResponse('**/api/typing/round');
@@ -114,7 +114,7 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(teacher.locator('.sp-typing #ti_sp_typing_goal')).toHaveValue('45');
   await page.goto('/typing');
   await expect(page.locator('#ty_keys_label')).toHaveText(/^10 von \d+ Tasten$/);
-  await expect(page.locator('#ty_goal')).toContainText(/von 45 Min\./);
+  await expect(page.locator('#ty_goal')).toContainText(/\/45 Min\./);
   // the subjects: with few keys, Latin has to wait (mixed words meanwhile)
   await page.locator('.ty-subject[data-subject="la"]').click();
   await expect(page.locator('.ty-subject[data-subject="la"]')).toHaveAttribute('aria-checked', 'true');

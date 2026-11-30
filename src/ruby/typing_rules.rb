@@ -15,6 +15,9 @@ module TypingRules
         %w(u g), %w(. ,), %w(o c), %w(m w),
         %w(z b), %w(p v), %w(ü ä), %w(ß y),
         %w(x q), %w(- ? !),
+        # digits and the signs school texts need: dates, pages, direct
+        # speech, English apostrophes, brackets
+        %w(1 2 3 4 5), %w(6 7 8 9 0), %w(: ; "), %w(' ( ) /),
     ].freeze
     # the way through the keys in stages: [name, first level, last level]
     STAGES = [
@@ -23,7 +26,12 @@ module TypingRules
         ['Sätze', 9, 12],
         ['Weitere Buchstaben', 13, 16],
         ['Seltene Zeichen', 17, 18],
+        ['Zahlen und Zeichen', 19, 22],
     ].freeze
+    # after the last key: writing fluently – milestones of speed instead of
+    # new keys (a round counts with few mistakes only)
+    FLUENT_STAGE = 'Flüssig schreiben'
+    MILESTONES = [80, 100, 125, 150].freeze
     GOOD_ROUNDS = 3
     GOOD_ACCURACY = 0.93
 
@@ -31,7 +39,15 @@ module TypingRules
     # and rising slowly – accuracy comes first, speed follows (a slow but
     # steady typist moves on)
     def self.target(level)
-        [25 + 3 * (level - 1), 90].min
+        # the number row is slow for everyone: no more than at step 18
+        [25 + 3 * ([level, 18].min - 1), 90].min
+    end
+
+    # the milestones reached: a round on the last step, few mistakes, that fast
+    def self.milestones(rounds)
+        MILESTONES.select do |m|
+            rounds.any? { |r| r[:level] == LEVELS.size && accuracy(r) >= GOOD_ACCURACY && apm(r) >= m }
+        end
     end
 
     # a round's numbers from the database: {:ts, :date, :level, :mode,
@@ -137,6 +153,7 @@ module TypingRules
             :keys => key_stats,
             :days => day_list,
             :levels => level_stats,
+            :milestones => milestones(rounds),
         }
     end
 end

@@ -26,6 +26,19 @@ window.TYPING_TEXTS = {
             'Wer hat den Brief geschrieben?',
             'Lies den Text und beantworte die Fragen!',
             'Im Wald wohnt ein alter Wolf.',
+            // with digits and the signs of the last steps
+            'Lies S. 34, Nr. 5 und unterstreiche alle Nomen.',
+            'Der Fuchs sagte: "Die Trauben sind mir zu sauer."',
+            'Unser Diktat hat 120 Wörter; morgen schreiben wir es.',
+            'Das Gedicht (drei Strophen) lernen wir bis Freitag.',
+            'Wir lesen Kapitel 7 bis 9 und schreiben eine Zusammenfassung.',
+        ],
+        // fluent writing: short connected texts
+        paragraphs: [
+            'Es war einmal ein kleiner Fuchs, der im Wald wohnte. Jeden Morgen lief er zum Bach und trank. Eines Tages sah er dort einen Raben mit einem Stück Käse. Der Fuchs überlegte, wie er an den Käse kommen könnte.',
+            'Eine Fabel ist eine kurze Geschichte. Meistens sprechen darin Tiere wie Menschen. Am Ende steht oft eine Lehre, die man sich merken soll. Bekannte Fabeln stammen von Äsop.',
+            'Heute schreiben wir einen Bericht über den Wandertag. Ein Bericht beantwortet die W-Fragen: Wer? Was? Wann? Wo? Wie? Warum? Er wird sachlich und im Präteritum geschrieben.',
+            'Nomen schreibt man groß, Verben und Adjektive klein. Am Satzanfang schreibt man immer groß. Nach einem Doppelpunkt schreibt man groß, wenn ein ganzer Satz folgt.',
         ],
     },
     gewi: {
@@ -50,6 +63,17 @@ window.TYPING_TEXTS = {
             'Im Regenwald regnet es fast jeden Tag.',
             'Die Wüste Sahara liegt in Afrika.',
             'Auf einer Karte ist oben meistens Norden.',
+            'Rom wurde der Sage nach 753 v. Chr. gegründet.',
+            'Die Cheopspyramide ist etwa 4500 Jahre alt.',
+            'Berlin hat rund 3,8 Millionen Einwohner.',
+            'Im Jahr 1492 erreichte Kolumbus Amerika.',
+            'Der Nil (etwa 6650 km) ist einer der längsten Flüsse der Welt.',
+        ],
+        paragraphs: [
+            'In der Steinzeit lebten die Menschen als Jäger und Sammler. Sie zogen den Tieren hinterher und wohnten in Höhlen oder Zelten. Werkzeuge stellten sie aus Stein, Holz und Knochen her. Erst später wurden sie sesshaft und bauten Häuser.',
+            'Das alte Ägypten lag am Nil. Jedes Jahr trat der Fluss über die Ufer und brachte fruchtbaren Schlamm. So konnten die Bauern Getreide anbauen. An der Spitze des Staates stand der Pharao.',
+            'Die Erde hat sieben Kontinente und fünf Ozeane. Der größte Kontinent ist Asien, der kleinste Australien. Auf einer Karte zeigt die Legende, was die Farben und Zeichen bedeuten.',
+            'In einer Demokratie bestimmen die Bürger mit. Sie wählen Vertreter, die für sie Entscheidungen treffen. Auch in der Schule gibt es Wahlen, zum Beispiel für die Klassensprecher.',
         ],
     },
     la: {
@@ -76,6 +100,15 @@ window.TYPING_TEXTS = {
             'Roma magna est.',
             'Hodie in templo sumus.',
             'Servi saepe laborant.',
+            'Marcus clamat: "Salve, amice!"',
+            'Quintus duos equos et tres canes habet.',
+            'Lectio 5: Servus in foro est.',
+            'Roma (urbs magna) in Italia est.',
+        ],
+        paragraphs: [
+            'Marcus et Cornelia in villa sunt. Pater in horto laborat. Mater in atrio sedet et legit. Subito servus intrat et clamat: Venite, amici adsunt!',
+            'Hodie Quintus in forum properat. Ibi multi homines sunt. Mercatores clamant, pueri rident. Quintus amicum videt et salutat: Salve, Gai!',
+            'Puella aquam portat. Via longa est, sed puella laeta est. Nam in villa mater et soror exspectant. Tandem puella domum venit.',
         ],
     },
     en: {
@@ -102,6 +135,16 @@ window.TYPING_TEXTS = {
             'London is a big city.',
             'We have English on Monday.',
             'The birds sing in the morning.',
+            "Don't forget your homework!",
+            "It's 7 o'clock and the bus is late.",
+            'My birthday is on 12 May.',
+            'Tom says: "Let\'s play football!"',
+            'There are 28 students in our class.',
+        ],
+        paragraphs: [
+            "My name is Emma and I'm eleven years old. I live in Berlin with my parents and my little brother. We have got a cat called Mia. On Saturdays I play football in a club.",
+            'Our school starts at 8 o\'clock. First we have English, then Maths. In the break we play in the schoolyard. After school I do my homework and meet my friends.',
+            "London is the capital of England. It's a very big city with many old buildings. You can see Big Ben and the Tower of London. Many tourists take a boat trip on the Thames.",
         ],
     },
 };

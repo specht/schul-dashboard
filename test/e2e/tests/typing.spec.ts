@@ -85,13 +85,16 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await page.locator('#bu_ty_way').click();
   const way = page.locator('#ty_way');
   await expect(way).toBeVisible();
-  await expect(way.locator('.ty-step')).toHaveCount(18);
-  await expect(way.locator('h4')).toHaveCount(5);
+  // 22 steps in 6 stages, then 4 milestones of speed
+  await expect(way.locator('.ty-step[data-level]')).toHaveCount(22);
+  await expect(way.locator('.ty-step[data-milestone]')).toHaveCount(4);
+  await expect(way.locator('h4')).toHaveCount(7);
   await expect(way.locator('.ty-step[data-level="1"]')).toHaveClass(/ty-step-done/);
   await expect(way.locator('.ty-step[data-level="1"] .ty-step-text')).toContainText(/\d+ Runden?, beste \d+ Anschläge\/Min\., \d+ % gleich richtig/);
   await expect(way.locator('.ty-step-now')).toHaveAttribute('data-level', '2');
   await expect(way.locator('.ty-step-now .ty-step-text')).toContainText('Hier bist du: 0 von 3 guten Runden');
-  await expect(way.locator('.ty-step[data-level="18"]')).toHaveClass(/ty-step-later/);
+  await expect(way.locator('.ty-step[data-level="22"]')).toHaveClass(/ty-step-later/);
+  await expect(way.locator('.ty-step[data-milestone="80"]')).toHaveClass(/ty-step-later/);
   // keys don't count while it is open; Escape closes it
   await page.keyboard.press('Escape');
   await expect(way).toBeHidden();
@@ -126,6 +129,13 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await page.reload();
   await page.locator('.ty-subject[data-subject="la"]').click();
   await expect(page.locator('#ty_subject_note')).toHaveText('');
+  // the last step: the next goal is speed
+  await teacher.request.post('/api/typing/set_level', { data: { email: MALLORY, level: 22 } });
+  await page.reload();
+  await expect(page.locator('#ty_target_label')).toContainText('Alle Tasten frei! Nächstes Ziel: 80 Anschläge/Min.');
+  await page.locator('#bu_ty_way').click();
+  await expect(page.locator('#ty_way .ty-step[data-milestone="80"]')).toHaveClass(/ty-step-now/);
+  await page.keyboard.press('Escape');
   // back to 30 for the next run
   await teacher.request.post('/api/typing/set_level', { data: { email: MALLORY, level: 5, goal: 30 } });
   await teacherContext.close();

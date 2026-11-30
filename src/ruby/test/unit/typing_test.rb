@@ -51,4 +51,20 @@ class TypingTest < Minitest::Test
         # no practice yesterday or today: no streak
         assert_equal 0, TypingRules.summary([round(3, days_ago: 2)], 3)[:streak]
     end
+
+    def test_the_number_row_needs_no_more_speed_than_step_18
+        assert_equal TypingRules.target(18), TypingRules.target(22)
+        assert TypingRules.target(18) <= 90
+        assert TypingRules.target(1) < TypingRules.target(10)
+    end
+
+    def test_milestones_on_the_last_step_with_few_mistakes
+        last = TypingRules::LEVELS.size
+        fast = round(last, ms: 80 * 60_000 / 110)          # 110 per minute
+        sloppy = round(last, ms: 80 * 60_000 / 160, first_ok: 60)
+        earlier = round(last - 1, ms: 80 * 60_000 / 160)
+        assert_equal [80, 100], TypingRules.milestones([fast, sloppy, earlier])
+        assert_equal [], TypingRules.milestones([sloppy, earlier])
+        refute TypingRules.level_up?([fast] * 3, last)
+    end
 end

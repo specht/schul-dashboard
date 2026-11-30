@@ -26,13 +26,18 @@
 
     // ---------- the keyboard: rows, fingers ----------
     // finger: l4 l3 l2 l1 (left pinky … index), r1 … r4, t (thumbs)
+    // a German keyboard, staggered as a real one: [key, finger, width in key
+    // units]; every row 15 units wide (Tab 1.5, Caps 1.75, shift 1.25 – so Q
+    // starts half a key further right than 1, A a quarter key further than Q);
+    // keys starting with '~' are not practised (drawn quietly)
     var ROWS = [
-        [['^', 'l4'], ['1', 'l4'], ['2', 'l3'], ['3', 'l2'], ['4', 'l1'], ['5', 'l1'], ['6', 'r1'], ['7', 'r1'], ['8', 'r2'], ['9', 'r3'], ['0', 'r4'], ['ß', 'r4'], ['´', 'r4']],
-        [['q', 'l4'], ['w', 'l3'], ['e', 'l2'], ['r', 'l1'], ['t', 'l1'], ['z', 'r1'], ['u', 'r1'], ['i', 'r2'], ['o', 'r3'], ['p', 'r4'], ['ü', 'r4'], ['+', 'r4']],
-        [['a', 'l4'], ['s', 'l3'], ['d', 'l2'], ['f', 'l1'], ['g', 'l1'], ['h', 'r1'], ['j', 'r1'], ['k', 'r2'], ['l', 'r3'], ['ö', 'r4'], ['ä', 'r4'], ['#', 'r4']],
-        [['⇧L', 'l4', 'wide'], ['y', 'l4'], ['x', 'l3'], ['c', 'l2'], ['v', 'l1'], ['b', 'l1'], ['n', 'r1'], ['m', 'r1'], [',', 'r2'], ['.', 'r3'], ['-', 'r4'], ['⇧R', 'r4', 'wide']],
-        [[' ', 't', 'space']],
+        [['^', 'l4'], ['1', 'l4'], ['2', 'l3'], ['3', 'l2'], ['4', 'l1'], ['5', 'l1'], ['6', 'r1'], ['7', 'r1'], ['8', 'r2'], ['9', 'r3'], ['0', 'r4'], ['ß', 'r4'], ['´', 'r4'], ['~back', 'r4', 2]],
+        [['~tab', 'l4', 1.5], ['q', 'l4'], ['w', 'l3'], ['e', 'l2'], ['r', 'l1'], ['t', 'l1'], ['z', 'r1'], ['u', 'r1'], ['i', 'r2'], ['o', 'r3'], ['p', 'r4'], ['ü', 'r4'], ['+', 'r4'], ['~enter', 'r4', 1.5]],
+        [['~caps', 'l4', 1.75], ['a', 'l4'], ['s', 'l3'], ['d', 'l2'], ['f', 'l1'], ['g', 'l1'], ['h', 'r1'], ['j', 'r1'], ['k', 'r2'], ['l', 'r3'], ['ö', 'r4'], ['ä', 'r4'], ['#', 'r4'], ['~enter2', 'r4', 1.25]],
+        [['⇧L', 'l4', 1.25], ['<', 'l4'], ['y', 'l4'], ['x', 'l3'], ['c', 'l2'], ['v', 'l1'], ['b', 'l1'], ['n', 'r1'], ['m', 'r1'], [',', 'r2'], ['.', 'r3'], ['-', 'r4'], ['⇧R', 'r4', 2.75]],
+        [[' ', 't', 6.25]],
     ];
+    var MOD_LABEL = { '~back': ['icon', 'arrow-left'], '~tab': ['text', 'Tab'], '~enter': ['text', 'Enter'], '~enter2': ['text', ''], '~caps': ['icon', 'lock'] };
     var FINGER = {};
     ROWS.forEach(function (row) { row.forEach(function (k) { FINGER[k[0]] = k[1]; }); });
     // after »mit dem«
@@ -43,7 +48,7 @@
     var HOME = { f: true, j: true };
     var REST = { a: 1, s: 1, d: 1, f: 1, j: 1, k: 1, l: 1, 'ö': 1 };
     // characters typed with shift: on which key
-    var SHIFTED = { '!': '1', '?': 'ß' };
+    var SHIFTED = { '!': '1', '?': 'ß', ':': '.', ';': ',', '"': '2', "'": '#', '(': '8', ')': '9', '/': '7' };
     var LEFT = { l4: 1, l3: 1, l2: 1, l1: 1 };
 
     // the key a character is on, and whether it needs shift
@@ -179,6 +184,20 @@
             var nouns = shuffle(words_available().filter(function (w) { return w[0] !== w[0].toLowerCase(); }));
             return fill(nouns.slice(0, 14));
         }
+        // digits and signs: the finger's way from its home key up and back,
+        // then the way they are written in texts
+        var signs = newest_keys().filter(function (k) { return k !== SHIFT && !/[a-zäöüß]/.test(k); });
+        if (!fresh.length && signs.some(function (k) { return /[0-9:;"'()\/]/.test(k); })) {
+            var sg = [];
+            signs.forEach(function (k) {
+                var base = SHIFTED[k] || k;
+                var h = HOME_OF[FINGER[base]];
+                if (h) sg.push(h + k + h, h + k + h);
+            });
+            var ws = shuffle(words_available()).slice(0, 12);
+            ws.forEach(function (w, i) { sg.push(with_signs(w, signs, 1)); });
+            return fill(sg);
+        }
         // full stop and comma: short words, a comma, a full stop and a capital after it
         if (!fresh.length) return words_text();
         var groups = [];
@@ -204,8 +223,14 @@
                 }
             });
         }
-        var words = shuffle(words_with(fresh)).slice(0, 8);
-        return fill(groups.concat(words));
+        // the patterns about half the round, then the first real words with the new keys
+        var words = shuffle(words_with(fresh)).slice(0, 10);
+        if (!words.length) return fill(groups);
+        var out = [], len = 0, i = 0;
+        while (len < ROUND_CHARS * 0.5) { out.push(groups[i % groups.length]); len += groups[i % groups.length].length + 1; i += 1; }
+        i = 0;
+        while (len < ROUND_CHARS) { out.push(words[i % words.length]); len += words[i % words.length].length + 1; i += 1; }
+        return out.join(' ');
     }
 
     // steps 1–3: ordered alternations of the open keys
@@ -307,6 +332,17 @@
         keys.forEach(function (k) { (TEXTS[k].sentences || []).forEach(function (t) { if (sentence_ok(t)) list.push(t); }); });
         return list;
     }
+    // fluent writing (after the last key): a short connected text
+    function paragraphs_available() {
+        var keys = subject === 'mixed' ? Object.keys(TEXTS) : [subject];
+        var list = [];
+        keys.forEach(function (k) { (TEXTS[k].paragraphs || []).forEach(function (t) { if (sentence_ok(t)) list.push(t); }); });
+        return list;
+    }
+    function paragraph_text() {
+        var list = paragraphs_available();
+        return list.length ? list[Math.floor(Math.random() * list.length)] : sentences_text();
+    }
     function sentences_text() {
         var list = sentences_available().slice();
         var out = [];
@@ -352,16 +388,47 @@
         }
         return finish(out);
     }
-    // with , . open: now and then after a word
+    // a word as signs are written with it (chance: how often)
+    function random_number(digits) {
+        var n = 1 + Math.floor(Math.random() * 3);
+        var out = '';
+        for (var i = 0; i < n; i++) out += digits[Math.floor(Math.random() * digits.length)];
+        return out.replace(/^0+(?=\d)/, '');
+    }
+    function with_signs(word, signs, chance) {
+        var digits = signs.filter(function (k) { return /[0-9]/.test(k); });
+        var r = Math.random();
+        if (r > chance) return word;
+        var options = [];
+        if (digits.length) options.push(function () { return word + ' ' + random_number(digits); });
+        if (signs.indexOf(':') >= 0) options.push(function () { return word + ':'; });
+        if (signs.indexOf(';') >= 0) options.push(function () { return word + ';'; });
+        if (signs.indexOf('"') >= 0) options.push(function () { return '"' + word + '"'; });
+        if (signs.indexOf('(') >= 0 && signs.indexOf(')') >= 0) options.push(function () { return '(' + word + ')'; });
+        if (signs.indexOf('/') >= 0) {
+            var other = words_available().filter(function (w) { return w !== word && /^[a-zäöüß]+$/.test(w) === /^[a-zäöüß]+$/.test(word); });
+            if (other.length) options.push(function () { return word + '/' + other[Math.floor(Math.random() * other.length)]; });
+        }
+        if (!options.length) return word;
+        return options[Math.floor(Math.random() * options.length)]();
+    }
+
+    // with , . open: now and then after a word; digits and the other signs
+    // as they come in texts
     function finish(parts) {
+        var extra = signs_open().filter(function (k) { return /[0-9:;"()\/]/.test(k); });
+        if (extra.length) parts = parts.map(function (w) { return with_signs(w, extra, 0.15); });
         var signs = signs_open().filter(function (s) { return s === ',' || s === '.' || s === '!' || s === '?'; });
         if (signs.length) {
             for (var i = 0; i < parts.length - 1; i++) {
-                if (Math.random() < 0.18) parts[i] += signs[Math.floor(Math.random() * signs.length)];
+                // never after a sign that ends a word already (»zum;.«)
+                if (Math.random() < 0.18 && !/[:;\/]$/.test(parts[i])) parts[i] += signs[Math.floor(Math.random() * signs.length)];
             }
         }
+        // a hyphen between two plain words (»Mathe-Heft«), not after signs
         var minus = signs_open().indexOf('-') >= 0;
-        if (minus && parts.length > 3) parts[1] = parts[1] + '-' + parts[2];
+        var plain = /^[A-Za-zÄÖÜäöüß]+$/;
+        if (minus && parts.length > 3 && plain.test(parts[1]) && plain.test(parts[2])) parts[1] = parts[1] + '-' + parts[2];
         return parts.join(' ');
     }
 
@@ -372,14 +439,18 @@
         var r = state.rounds_on_level || 0;
         var has_words = words_available().length >= 12;
         var has_text = sentences_available().length >= 3;
+        var fluent = level >= D.levels.length && paragraphs_available().length > 0;
         var cycle;
-        if (has_words) cycle = has_text ? ['words', 'text', 'words', 'review'] : ['words', 'words', 'words', 'review'];
+        if (fluent) cycle = ['para', 'words', 'text', 'para', 'review'];
+        else if (has_words) cycle = has_text ? ['words', 'text', 'words', 'review'] : ['words', 'words', 'words', 'review'];
         else if (letters_open().some(function (k) { return VOWELS.indexOf(k) >= 0; })) cycle = ['syllables', 'intro'];
         else cycle = ['practice', 'intro'];
         var mode = r === 0 ? 'intro' : cycle[(r - 1) % cycle.length];
         if (mode === 'review' && !weak_keys().length) mode = 'words';
+        // the last step's introduction is over once its keys are known: then texts
+        if (mode === 'intro' && fluent && r > 0) mode = 'para';
         var text = { intro: intro_text, practice: practice_text, syllables: syllables_text, words: words_text,
-            text: sentences_text, review: review_text }[mode]();
+            text: sentences_text, para: paragraph_text, review: review_text }[mode]();
         round = {
             text: text, pos: 0, mode: mode, combo: 0, best_combo: 0,
             missed: {}, errors: {}, times: {}, first_ok: 0, ms: 0, last: null, started: false,
@@ -388,7 +459,8 @@
         var fresh = newest_keys().map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ');
         $id('ty_kind').textContent = {
             intro: 'Neue Tasten: ' + fresh, practice: 'Grundübung', syllables: 'Silben',
-            words: 'Wörter' + from, text: 'Sätze' + from, review: 'Wiederholung: ' + weak_keys().join(', '),
+            words: 'Wörter' + from, text: 'Sätze' + from, para: 'Text' + (subject !== 'mixed' ? ': ' + TEXTS[subject].label : ''),
+            review: 'Wiederholung: ' + weak_keys().join(', '),
         }[mode];
         render_subjects();
         $id('ty_card').hidden = false;
@@ -408,7 +480,8 @@
         round.spans = [];
         for (var i = 0; i < round.text.length; i++) {
             var ch = round.text[i];
-            var sp = el('span', null, ch === ' ' ? '\u00a0' : ch);
+            // a normal space: lines break between words, never inside one
+            var sp = el('span', null, ch);
             round.spans.push(sp);
             box.appendChild(sp);
         }
@@ -488,6 +561,13 @@
     // the keyboard: built once, then only its classes change (so that a key
     // can be seen going down)
     var key_els = {};
+    // the keycaps as printed on a German keyboard: capital letters, the
+    // shifted sign small on top
+    var UPPER_SIGN = {'^':'°','1':'!','2':'"','3':'§','4':'$','5':'%','6':'&','7':'/','8':'(','9':')','0':'=',
+        'ß':'?','´':'`','+':'*','#':"'",'<':'>',',':';','.':':','-':'_'};
+    function cap_label(k) {
+        return k.length === 1 && k !== 'ß' && k.toUpperCase() !== k ? k.toUpperCase() : k;
+    }
     function build_keyboard() {
         var kb = $id('ty_kb');
         kb.textContent = '';
@@ -495,9 +575,19 @@
             var r = el('div', 'ty-row');
             row.forEach(function (k) {
                 var name = k[0];
-                var key = el('div', 'ty-key ty-f-' + k[1] + (k[2] === 'wide' ? ' ty-wide' : '') + (k[2] === 'space' ? ' ty-space-key' : ''));
+                var key = el('div', 'ty-key ty-f-' + k[1] + (name.charAt(0) === '~' ? ' ty-mod' : ''));
+                key.style.setProperty('--u', String(k[2] || 1));
                 if (name === '⇧L' || name === '⇧R') key.appendChild(icon('arrow-up'));
-                else if (name !== ' ') key.textContent = name;
+                else if (MOD_LABEL[name]) {
+                    if (MOD_LABEL[name][0] === 'icon') key.appendChild(icon(MOD_LABEL[name][1]));
+                    else key.textContent = MOD_LABEL[name][1];
+                }
+                else if (UPPER_SIGN[name]) {
+                    key.classList.add('ty-two');
+                    key.appendChild(el('span', 'ty-up', UPPER_SIGN[name]));
+                    key.appendChild(el('span', null, name));
+                }
+                else if (name !== ' ') key.textContent = cap_label(name);
                 if (HOME[name]) key.classList.add('ty-home');
                 key_els[name] = key;
                 r.appendChild(key);
@@ -636,6 +726,7 @@
         var recent_before = state.recent_apm || 0;
         var level_before = level;
         var minutes_before = state.today_minutes;
+        var milestones_before = (state.milestones || []).slice();
         api_call('/api/typing/round', {
             level: level, mode: round.mode, chars: chars, ms: ms, first_ok: round.first_ok,
             errors: round.errors, times: round.times,
@@ -645,12 +736,13 @@
             state = data.state;
             level = state.level;
             var goal = D.goal || 30;
-            show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal);
+            var new_ms = (state.milestones || []).filter(function (m) { return milestones_before.indexOf(m) < 0; });
+            show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal, new_ms);
             render_head();
         });
     }
 
-    function show_result(apm, acc, best_before, recent, level_up, goal_reached) {
+    function show_result(apm, acc, best_before, recent, level_up, goal_reached, new_milestones) {
         $id('ty_card').hidden = true;
         $id('ty_result').hidden = false;
         var n = stars(apm, acc, recent);
@@ -671,6 +763,7 @@
         if (acc >= 0.99) praise.push('Fast ohne Fehler!');
         if ((round.best_combo || 0) >= 10) praise.push('Längste Serie: ' + round.best_combo + ' richtig in Folge.');
         if (goal_reached) praise.push('Tagesziel geschafft!');
+        if (new_milestones && new_milestones.length) praise.push('Meilenstein geschafft: ' + new_milestones[new_milestones.length - 1] + ' Anschläge pro Minute!');
         $id('ty_praise').textContent = praise.join(' ');
         // the keys she missed most in this round
         var missed = Object.keys(round.errors).sort(function (a, b) { return round.errors[b] - round.errors[a]; }).slice(0, 3);
@@ -685,7 +778,7 @@
         } else {
             lu.hidden = true;
         }
-        if (level_up || goal_reached) confetti();
+        if (level_up || goal_reached || (new_milestones && new_milestones.length)) confetti();
         render_keyboard();
     }
 
@@ -700,6 +793,7 @@
         // the stage she is in
         var stage = (D.stages || []).filter(function (st) { return level >= st[1] && level <= st[2]; })[0];
         $id('ty_stage_chip').textContent = stage ? stage[0] + ', Stufe ' + level + ' von ' + D.levels.length : '';
+        if (level >= D.levels.length && (state.rounds_on_level || 0) > 0) $id('ty_stage_chip').textContent = D.fluent_stage;
         // every step a segment: done, now, to come; a gap between the stages
         var steps = $id('ty_steps');
         steps.textContent = '';
@@ -708,6 +802,16 @@
             var lv = i + 1;
             var seg = el('span', 'ty-seg' + (lv < level ? ' ty-seg-done' : (lv === level ? ' ty-seg-now' : '')) + (lv > 1 && firsts.indexOf(lv) >= 0 ? ' ty-seg-stage' : ''));
             seg.title = 'Stufe ' + lv + ': ' + pair.map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ');
+            steps.appendChild(seg);
+        });
+        // after the last key: the speed milestones
+        var reached = state.milestones || [];
+        var at_end = level >= D.levels.length;
+        var next_ms = (D.milestones || []).filter(function (m) { return reached.indexOf(m) < 0; })[0];
+        (D.milestones || []).forEach(function (m, i) {
+            var done = reached.indexOf(m) >= 0;
+            var seg = el('span', 'ty-seg' + (done ? ' ty-seg-done' : (at_end && m === next_ms ? ' ty-seg-now' : '')) + (i === 0 ? ' ty-seg-stage' : ''));
+            seg.title = D.fluent_stage + ': ' + m + ' Anschläge pro Minute';
             steps.appendChild(seg);
         });
         steps.setAttribute('aria-valuemax', String(D.levels.length));
@@ -720,12 +824,12 @@
             nx.appendChild(document.createTextNode('Als Nächstes'));
             next_pair.forEach(function (k) {
                 var cap = el('span', 'ty-mini-key ty-f-' + (k === SHIFT ? 'l4' : (FINGER[k] || (SHIFTED[k] ? FINGER[SHIFTED[k]] : 't'))));
-                if (k === SHIFT) cap.appendChild(icon('arrow-up')); else cap.textContent = k;
+                if (k === SHIFT) cap.appendChild(icon('arrow-up')); else cap.textContent = cap_label(k);
                 nx.appendChild(cap);
             });
             nx.appendChild(document.createTextNode('ab ' + state.target + ' Anschlägen/Min.'));
         } else {
-            nx.textContent = 'Alle Tasten frei!';
+            nx.textContent = next_ms ? 'Alle Tasten frei! Nächstes Ziel: ' + next_ms + ' Anschläge/Min.' : 'Alle Tasten und alle Ziele geschafft!';
         }
         var dots = $id('ty_dots');
         dots.textContent = '';
@@ -842,7 +946,7 @@
                 D.levels[lv - 1].forEach(function (k) {
                     var cap = el('span', 'ty-mini-key ty-f-' + (k === SHIFT ? 'l4' : (FINGER[k] || (SHIFTED[k] ? FINGER[SHIFTED[k]] : 't'))));
                     if (k === SHIFT) { cap.appendChild(icon('arrow-up')); cap.appendChild(document.createTextNode(' Großbuchstaben')); }
-                    else cap.textContent = k;
+                    else cap.textContent = cap_label(k);
                     keys.appendChild(cap);
                 });
                 body.appendChild(keys);
@@ -861,6 +965,25 @@
                 row.appendChild(body);
                 box.appendChild(row);
             }
+        });
+        // after the last key: writing fluently, milestones of speed
+        box.appendChild(el('h4', null, D.fluent_stage));
+        var reached = state.milestones || [];
+        var at_end = level >= D.levels.length;
+        var next_ms = (D.milestones || []).filter(function (m) { return reached.indexOf(m) < 0; })[0];
+        (D.milestones || []).forEach(function (m) {
+            var status = reached.indexOf(m) >= 0 ? 'done' : (at_end && m === next_ms ? 'now' : 'later');
+            var row = el('div', 'ty-step ty-step-' + status);
+            row.dataset.milestone = String(m);
+            var mark = el('span', 'ty-step-mark');
+            mark.appendChild(icon(status === 'done' ? 'check' : 'trophy'));
+            row.appendChild(mark);
+            var body = el('div', 'ty-step-body');
+            body.appendChild(el('div', 'ty-step-title', m + ' Anschläge pro Minute'));
+            body.appendChild(el('div', 'ty-step-text', status === 'done' ? 'geschafft' :
+                (status === 'now' ? 'Hier bist du: Texte schreiben, mit wenig Fehlern so schnell' : 'kommt nach allen Tasten')));
+            row.appendChild(body);
+            box.appendChild(row);
         });
     }
     function way_open() { return $id('ty_app').classList.contains('ty-way-open'); }

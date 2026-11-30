@@ -82,6 +82,8 @@ class Main < Sinatra::Base
         {
             :levels => TYPING_LEVELS,
             :stages => TypingRules::STAGES,
+            :fluent_stage => TypingRules::FLUENT_STAGE,
+            :milestones => TypingRules::MILESTONES,
             :targets => (1..TYPING_LEVELS.size).map { |l| TypingRules.target(l) },
             :good_rounds => TYPING_GOOD_ROUNDS,
             :good_accuracy => TYPING_GOOD_ACCURACY,
@@ -100,7 +102,7 @@ class Main < Sinatra::Base
                                   :max_value_lengths => { :mode => 10 })
         level, since = typing_level_since(@session_user[:email])
         assert(data[:level] == level, 'level changed')
-        assert(%w(intro practice syllables words text review drill).include?(data[:mode]))
+        assert(%w(intro practice syllables words text para review drill).include?(data[:mode]))
         assert(data[:chars].between?(1, 2000) && data[:ms].between?(500, 30 * 60_000) && data[:first_ok].between?(0, data[:chars]))
         # per key: a character (or ' '), small numbers only
         errors = data[:errors].select { |k, v| k.to_s.size.between?(1, 2) && v.is_a?(Integer) && v.between?(0, 2000) }
@@ -196,6 +198,13 @@ class Main < Sinatra::Base
                         "<td class='sp-num'>#{st ? st[:rounds] : ''}</td><td class='sp-num'>#{st ? st[:minutes].to_s.sub('.', ',') : ''}</td>" +
                         "<td class='sp-num'>#{st ? st[:best_apm] : ''}</td><td class='sp-num'>#{st ? "#{(st[:accuracy] * 100).round} %" : ''}</td></tr>"
             end
+        end
+        # after the last key: speed milestones
+        io.puts "<tr class='sp-typing-stage'><td></td><td colspan='6'>#{h.(TypingRules::FLUENT_STAGE)}</td></tr>"
+        TypingRules::MILESTONES.each do |m|
+            reached = s[:milestones].include?(m)
+            at_end = level == TYPING_LEVELS.size
+            io.puts "<tr class='sp-typing-#{reached ? 'done' : (at_end ? 'now' : 'later')}'><td></td><td>#{m} Anschläge/Min.</td><td>#{reached ? 'geschafft' : (at_end ? 'jetzt: mit wenig Fehlern so schnell' : 'kommt noch')}</td><td colspan='4'></td></tr>"
         end
         io.puts "</tbody></table></div>"
         io.puts "<div class='sp-typing-level'><label for='ti_sp_typing_level'>Stufe</label><select class='form-control' id='ti_sp_typing_level'>"

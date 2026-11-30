@@ -56,6 +56,7 @@ AVAILABLE_ROLES = {
     :can_import_ical => 'kann einen externen Kalender einbinden',
     :can_manage_data => 'kann Schülerdaten einspielen',
     :can_manage_timetable => 'kann Stundenplandaten einspielen',
+    :can_use_typing => 'Tipptrainer',
 }
 
 ROLE_TRANSITIONS = <<~END_OF_STRING

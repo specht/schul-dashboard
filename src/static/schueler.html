@@ -27,6 +27,13 @@
     .ui-preview .sp-facts .pv-copy { max-width: 26em; }
     .sp-none { color: var(--pv-muted, #5f6368); }
     .sp-hint { margin-top: 0.25em; font-size: 0.85em; color: var(--pv-muted, #5f6368); }
+    /* the typing trainer (include/typing.rb): practice, weak keys, the level */
+    .sp-typing-facts { margin: 0.3em 0; }
+    .sp-typing-days { width: auto; min-width: 100%; }
+    .sp-typing-days .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sp-typing-level { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.8em; margin-top: 0.6em; }
+    .sp-typing-level label { margin: 0; font-weight: 600; }
+    .sp-typing-level select { width: auto; max-width: 100%; }
     @media (max-width: 575px) {
         /* phones: the label above its value */
         .sp-facts { grid-template-columns: minmax(0, 1fr); gap: 0.1em; }
@@ -41,6 +48,17 @@
 <script>
     // the new design: the addresses as its copy fields (pv_copy, preview.js)
     document.addEventListener('DOMContentLoaded', function () {
+        // the typing trainer: a teacher sets the level
+        var level_button = document.getElementById('bu_sp_typing_level');
+        if (level_button) level_button.addEventListener('click', function (e) {
+            var button = e.currentTarget;
+            var box = button.closest('.sp-typing');
+            button.disabled = true;
+            api_call('/api/typing/set_level', { email: box.dataset.email, level: parseInt(document.getElementById('ti_sp_typing_level').value, 10) }, function (data) {
+                if (data.success) window.location.reload();
+                else button.disabled = false;
+            });
+        });
         if (!window.pv_copy) return;
         document.querySelectorAll('.sp-copy').forEach(function (span) {
             span.replaceWith(pv_copy.field(span.dataset.copy, { what: 'Adresse' }));

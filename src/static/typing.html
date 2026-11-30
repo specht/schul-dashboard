@@ -1,272 +1,147 @@
-#{this_is_a_page_for_logged_in_users}
+#{this_is_a_page_for_typing}
 <style>
-    /* Tastatur-Test (/typing): before a typing trainer, check on the device
-       (an iPad with a keyboard case) how its keys reach the page – in a text
-       field and without one. Nothing is stored. */
-    .ty-page { max-width: 52em; padding-block: 1em 3em; }
-    .ty-lead { color: var(--pv-muted, #5f6368); }
-    .ty-target { font: 600 1.35rem/1.6 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; margin: 0.4em 0 0.6em; overflow-wrap: anywhere; }
-    .ty-target span { border-radius: 4px; padding: 0 1px; }
-    .ty-target .ty-ok { color: var(--pv-ok, #2f8a46); }
-    .ty-target .ty-bad { background: rgba(212, 63, 58, 0.18); color: #b42318; text-decoration: line-through; }
-    .ty-target .ty-next { background: var(--acc-soft, #e8f0fe); outline: 2px solid var(--acc, #1a73e8); }
-    body.dark .ty-target .ty-bad { color: #ff8f8f; }
-    .ty-field { width: 100%; font: 1.15rem/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0.5em 0.7em; border-radius: 10px; }
-    .ty-pad { min-height: 4.2em; padding: 0.8em 1em; border: 2px dashed var(--pv-line, #c7ccd1); border-radius: 12px; font: 1.15rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--pv-ink, inherit); cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .ty-pad.ty-active { border-style: solid; border-color: var(--acc, #1a73e8); }
-    .ty-pad:empty::before { content: attr(data-hint); color: var(--pv-muted, #8a8f98); }
-    .ty-buttons { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.7em 0 0; }
-    .ty-section { margin-top: 2em; }
-    .ty-results { list-style: none; padding: 0; margin: 0.6em 0 0; }
-    .ty-results li { display: flex; gap: 0.6em; align-items: flex-start; padding: 0.3em 0; border-bottom: 1px solid var(--pv-line, #e1e4e8); }
-    .ty-mark { flex: none; width: 1.6em; text-align: center; font-weight: 700; }
-    .ty-mark-ok { color: var(--pv-ok, #2f8a46); }
-    .ty-mark-bad { color: #b42318; }
-    .ty-mark-open { color: var(--pv-muted, #8a8f98); }
-    body.dark .ty-mark-bad { color: #ff8f8f; }
-    .ty-log { max-height: 16em; overflow: auto; font: 0.8rem/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--pv-hover, #f3f4f6); border-radius: 10px; padding: 0.6em 0.8em; white-space: pre; }
-    .ty-summary { width: 100%; min-height: 9em; font: 0.85rem/1.4 ui-monospace, Menlo, Consolas, monospace; border-radius: 10px; padding: 0.6em 0.8em; }
-    .ty-device { font-size: 0.85rem; color: var(--pv-muted, #5f6368); overflow-wrap: anywhere; }
+    /* Tipptrainer (include/typing.rb, typing_trainer.js). One surface: the
+       head with the progress, the text to type, the keyboard below with the
+       next key in its finger's colour; after a round the result in its place. */
+    .ty-app {
+        max-width: 62rem;
+        padding-block: 1rem 2.5rem;
+        /* the fingers: the same colour left and right (pinky, ring, middle,
+           index), mixed with the surface so that it reads light and dark */
+        --ty-f-pinky: color-mix(in srgb, #9b6dd6 38%, var(--ty-surface));
+        --ty-f-ring: color-mix(in srgb, #3f8fe0 38%, var(--ty-surface));
+        --ty-f-middle: color-mix(in srgb, #2fae6a 38%, var(--ty-surface));
+        --ty-f-index: color-mix(in srgb, #f0a030 42%, var(--ty-surface));
+        --ty-f-thumb: color-mix(in srgb, #8a8f98 28%, var(--ty-surface));
+        --ty-ink: var(--pv-ink, #1f2328);
+        --ty-muted: var(--pv-muted, #5f6368);
+        --ty-line: var(--pv-line, #d8dce1);
+        --ty-acc: var(--acc, #1a73e8);
+        --ty-acc-soft: var(--acc-soft, #e8f0fe);
+        --ty-bad: #d43f3a;
+        --ty-surface: var(--pv-surface, #fff);
+        --ty-card: var(--pv-hover, #f3f4f6);
+        color: var(--ty-ink);
+    }
+    body.dark .ty-app { --ty-bad: #ff7b72; }
+    /* today's design in dark has no tokens: its own colours */
+    body.dark:not(.ui-preview) .ty-app {
+        --ty-ink: #e6e8eb;
+        --ty-muted: #a3a9b1;
+        --ty-line: #4a5058;
+        --ty-surface: #15191e;
+        --ty-card: #1f242a;
+        --ty-acc-soft: #1d3557;
+    }
+
+    .ty-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 1.5rem; margin-bottom: 1.2rem; }
+    .ty-head h2 { margin: 0; flex: 1 1 auto; color: var(--ty-ink); }
+    .ty-facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; color: var(--ty-muted); font-variant-numeric: tabular-nums; }
+    .ty-facts i { margin-right: 0.3rem; }
+    .ty-progress { margin: 0 0 1.2rem; }
+    .ty-progress-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; margin-bottom: 0.35rem; font-weight: 600; }
+    .ty-progress-sub { color: var(--ty-muted); font-weight: 400; }
+    .ty-bar { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ty-ink) 10%, transparent); overflow: hidden; }
+    .ty-bar > span { display: block; height: 100%; background: var(--ty-acc); border-radius: 5px; transition: width 0.4s; }
+    .ty-dots { display: flex; gap: 6px; margin-top: 0.5rem; align-items: center; color: var(--ty-muted); font-size: 0.9rem; }
+    .ty-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: color-mix(in srgb, var(--ty-ink) 15%, transparent); }
+    .ty-dot.ty-dot-on { background: var(--pv-ok, #2f8a46); }
+
+    /* the text to type */
+    .ty-card { position: relative; padding: 1.2rem 1.4rem; border-radius: 16px; background: var(--ty-card); }
+    .ty-kind { color: var(--ty-muted); font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+    .ty-text { font: 500 2rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.03em; overflow-wrap: anywhere; min-height: 3.4em; user-select: none; -webkit-user-select: none; }
+    .ty-text span { border-radius: 5px; }
+    .ty-text .ty-done { color: color-mix(in srgb, var(--ty-ink) 35%, transparent); }
+    .ty-text .ty-done.ty-missed { color: var(--ty-bad); }
+    .ty-text .ty-now { background: var(--ty-acc); color: var(--acc-ink, #fff); box-shadow: 0 0 0 3px var(--ty-acc); }
+    .ty-text .ty-now.ty-space { background: var(--ty-acc-soft); box-shadow: inset 0 -4px 0 var(--ty-acc), 0 0 0 3px var(--ty-acc-soft); }
+    .ty-text .ty-now.ty-wrong { animation: ty-shake 0.25s; background: var(--ty-bad); box-shadow: 0 0 0 3px var(--ty-bad); }
+    @keyframes ty-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+    .ty-hint { margin-top: 0.7rem; min-height: 1.5em; color: var(--ty-muted); font-size: 1.05rem; }
+    .ty-hint b { color: var(--ty-ink); }
+    .ty-start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: color-mix(in srgb, var(--ty-card) 80%, transparent); font-size: 1.3rem; font-weight: 700; text-align: center; padding: 1rem; }
+    .ty-start[hidden] { display: none; }
+
+    /* the keyboard: QWERTZ, each key in its finger's colour */
+    .ty-kb { margin-top: 1.4rem; display: flex; flex-direction: column; gap: 0.35rem; user-select: none; -webkit-user-select: none; }
+    .ty-row { display: flex; gap: 0.35rem; justify-content: center; }
+    .ty-key { flex: 0 0 3.1rem; height: 3.1rem; display: flex; align-items: center; justify-content: center; border-radius: 8px; font: 600 1.15rem/1 ui-monospace, Menlo, Consolas, monospace; color: var(--ty-ink); background: var(--ty-f, var(--ty-f-thumb)); border: 2px solid transparent; position: relative; transition: transform 0.1s; }
+    .ty-key.ty-wide { flex-basis: 4.6rem; font-size: 0.85rem; }
+    .ty-key.ty-space-key { flex-basis: 18rem; }
+    .ty-key.ty-locked { background: transparent; border-color: var(--ty-line); color: color-mix(in srgb, var(--ty-ink) 30%, transparent); }
+    .ty-key.ty-home::after { content: ''; position: absolute; bottom: 0.45rem; width: 0.8rem; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.6; }
+    .ty-key.ty-next { border-color: var(--ty-ink); transform: translateY(-2px); box-shadow: 0 4px 0 color-mix(in srgb, var(--ty-ink) 30%, transparent); }
+    .ty-key.ty-next.ty-quiet { border-color: transparent; transform: none; box-shadow: none; }
+    .ty-key.ty-new { outline: 2px dashed var(--ty-acc); outline-offset: 2px; }
+    .ty-f-l4, .ty-f-r4 { --ty-f: var(--ty-f-pinky); }
+    .ty-f-l3, .ty-f-r3 { --ty-f: var(--ty-f-ring); }
+    .ty-f-l2, .ty-f-r2 { --ty-f: var(--ty-f-middle); }
+    .ty-f-l1, .ty-f-r1 { --ty-f: var(--ty-f-index); }
+    .ty-f-t { --ty-f: var(--ty-f-thumb); }
+
+    /* the result of a round, in the card's place */
+    .ty-result { text-align: center; padding: 1.4rem 1rem; }
+    .ty-result[hidden] { display: none; }
+    .ty-stars { font-size: 2.6rem; letter-spacing: 0.3rem; color: color-mix(in srgb, var(--ty-ink) 18%, transparent); }
+    .ty-stars .ty-star-on { color: #f0a030; }
+    .ty-result h3 { margin: 0.4rem 0 0.8rem; }
+    .ty-numbers { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2.5rem; margin: 0.6rem 0 1rem; }
+    .ty-number b { display: block; font-size: 2rem; font-variant-numeric: tabular-nums; }
+    .ty-number span { color: var(--ty-muted); }
+    .ty-praise { font-weight: 700; color: var(--pv-ok, #2f8a46); min-height: 1.5em; }
+    .ty-practice { color: var(--ty-muted); min-height: 1.5em; }
+    .ty-levelup { margin: 1rem auto 0; max-width: 28rem; padding: 0.9rem 1.2rem; border-radius: 14px; background: var(--ty-acc-soft); color: var(--acc-text, var(--ty-acc)); font-size: 1.2rem; font-weight: 700; }
+    .ty-levelup[hidden] { display: none; }
+    .ty-next-button { margin-top: 1.2rem; }
+
+    @media (max-width: 900px) {
+        .ty-key { flex-basis: 2.45rem; height: 2.7rem; font-size: 1rem; }
+        .ty-key.ty-wide { flex-basis: 3.4rem; }
+        .ty-key.ty-space-key { flex-basis: 13rem; }
+        .ty-text { font-size: 1.6rem; }
+    }
+    @media (max-width: 600px) {
+        .ty-kb { display: none; }
+    }
 </style>
-<div class='container ty-page'>
-    <h2>Tastatur-Test</h2>
-    <p class='ty-lead'>Für den Tipptrainer: Kommt jede Taste so an, wie sie gedrückt wird? Bitte auf dem iPad mit der Tastatur-Hülle ausprobieren. Es wird nichts gespeichert.</p>
-
-    <div class='ty-section'>
-        <h4>1. Im Eingabefeld</h4>
-        <p class='ty-lead'>Tippe die Zeile genau so ab, auch die kleinen Anfangsbuchstaben. Für »é« erst ´ drücken, dann e; für »^« erst ^, dann die Leertaste.</p>
-        <div class='ty-target' id='ty_target_a'></div>
-        <textarea id='ti_ty_field' class='form-control ty-field' rows='2' autocomplete='off' autocorrect='off' autocapitalize='off' spellcheck='false' aria-label='Hier tippen'></textarea>
-        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_reset_a'>Von vorn</button></div>
+<div class='container ty-app' id='ty_app'>
+    <div class='ty-head'>
+        <h2>Tipptrainer</h2>
+        <div class='ty-facts'>
+            <span id='ty_today'></span>
+            <span id='ty_streak'></span>
+            <span id='ty_best'></span>
+        </div>
     </div>
-
-    <div class='ty-section'>
-        <h4>2. Ohne Eingabefeld</h4>
-        <p class='ty-lead'>Tippe auf das Feld unten und dann dieselbe Zeile. Hier liest die Seite die Tasten direkt, ohne Eingabefeld: So würde der Trainer keine Bildschirmtastatur und keine Autokorrektur auslösen.</p>
-        <div class='ty-target' id='ty_target_b'></div>
-        <div class='ty-pad' id='ty_pad' tabindex='0' role='textbox' aria-label='Hier tippen (ohne Eingabefeld)' data-hint='Hier tippen, dann lostippen'></div>
-        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_reset_b'>Von vorn</button></div>
+    <div class='ty-progress'>
+        <div class='ty-progress-line'><span id='ty_keys_label'></span><span class='ty-progress-sub' id='ty_target_label'></span></div>
+        <div class='ty-bar' role='progressbar' id='ty_bar' aria-valuemin='0'><span></span></div>
+        <div class='ty-dots' id='ty_dots'></div>
     </div>
-
-    <div class='ty-section'>
-        <h4>Ergebnis</h4>
-        <ul class='ty-results' id='ty_results'></ul>
-        <p class='ty-device' id='ty_device'></p>
-        <label for='ti_ty_summary'>Zum Weitergeben (kopieren und schicken):</label>
-        <textarea id='ti_ty_summary' class='form-control ty-summary' readonly></textarea>
-        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_copy'>Kopieren</button></div>
+    <div class='ty-card' id='ty_card'>
+        <div class='ty-kind' id='ty_kind'></div>
+        <div class='ty-text' id='ty_text' aria-live='off'></div>
+        <div class='ty-hint' id='ty_hint'></div>
+        <div class='ty-start' id='ty_start'>Leg die Finger auf die Grundreihe und tipp los.</div>
     </div>
-
-    <div class='ty-section'>
-        <h4>Was ankommt</h4>
-        <p class='ty-lead'>Jedes Ereignis der Tastatur, das neueste oben.</p>
-        <div class='ty-log' id='ty_log'></div>
+    <div class='ty-result' id='ty_result' hidden>
+        <div class='ty-stars' id='ty_stars' aria-hidden='true'></div>
+        <h3 id='ty_result_title'></h3>
+        <div class='ty-numbers'>
+            <div class='ty-number'><b id='ty_apm'></b><span>Anschläge pro Minute</span></div>
+            <div class='ty-number'><b id='ty_acc'></b><span>gleich richtig</span></div>
+        </div>
+        <div class='ty-praise' id='ty_praise'></div>
+        <div class='ty-practice' id='ty_practice'></div>
+        <div class='ty-levelup' id='ty_levelup' hidden></div>
+        <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_next'>Nächste Runde</button>
+        <div class='ty-hint'>oder Leertaste drücken</div>
     </div>
+    <div class='ty-kb' id='ty_kb' aria-hidden='true'></div>
+    <div class='api_messages' style='display: none;'></div>
 </div>
 <script>
-(function () {
-    // the line covers what the trainer needs: the home rows (the drill she
-    // does now), umlauts and ß, capitals, an accent and ^ (both dead keys on
-    // a German keyboard: a character only with the next key), punctuation
-    var TARGET = 'öjö jöj asdf jklö äüß Äpfel Übung Café ^ ja, so!';
-    var seen = { keydown: false, beforeinput: false, dead: false, shift: false, autocap: false, replaced: false,
-                 keyboard: false, pad_keys: 0, field_done: false, pad_done: false };
-    var field = document.getElementById('ti_ty_field');
-    var pad = document.getElementById('ty_pad');
-    var log_el = document.getElementById('ty_log');
-    var lines = [];
-
-    function log(where, e, extra) {
-        var parts = [where, e.type];
-        if (e.key !== undefined) parts.push('key=' + JSON.stringify(e.key));
-        if (e.code) parts.push('code=' + e.code);
-        if (e.inputType) parts.push('inputType=' + e.inputType);
-        if (e.data !== undefined && e.data !== null) parts.push('data=' + JSON.stringify(e.data));
-        if (e.isComposing) parts.push('composing');
-        if (e.shiftKey) parts.push('shift');
-        if (extra) parts.push(extra);
-        lines.unshift(parts.join('  '));
-        if (lines.length > 80) lines.pop();
-        log_el.textContent = lines.join('\n');
-    }
-
-    // the target line, character by character: done ones green or crossed
-    // out, the next one framed
-    function show_target(id, typed) {
-        var el = document.getElementById(id);
-        el.textContent = '';
-        for (var i = 0; i < TARGET.length; i++) {
-            var s = document.createElement('span');
-            s.textContent = TARGET[i] === ' ' ? ' ' : TARGET[i];
-            if (i < typed.length) s.className = typed[i] === TARGET[i] ? 'ty-ok' : 'ty-bad';
-            else if (i === typed.length) s.className = 'ty-next';
-            el.appendChild(s);
-        }
-    }
-
-    // ---------- 1. in a text field ----------
-    field.addEventListener('keydown', function (e) {
-        seen.keydown = true;
-        if (e.key === 'Dead') seen.dead = true;
-        if (e.shiftKey) seen.shift = true;
-        log('Feld', e);
-    });
-    field.addEventListener('beforeinput', function (e) {
-        seen.beforeinput = true;
-        // autocorrect replaces a word (insertReplacementText) or takes back
-        // what was typed without the backspace key
-        if (e.inputType === 'insertReplacementText') seen.replaced = true;
-        log('Feld', e);
-    });
-    field.addEventListener('input', function (e) {
-        log('Feld', e);
-        var v = field.value;
-        // a capital at the start nobody typed with shift: the iPad's own
-        if (v.length >= 1 && v[0] === 'Ö' && !seen.shift) seen.autocap = true;
-        show_target('ty_target_a', v);
-        if (v === TARGET) seen.field_done = true;
-        results();
-    });
-    ['compositionstart', 'compositionend'].forEach(function (t) {
-        field.addEventListener(t, function (e) { log('Feld', e); });
-    });
-    document.getElementById('bu_ty_reset_a').addEventListener('click', function () {
-        field.value = '';
-        seen.field_done = false;
-        seen.autocap = false;
-        seen.replaced = false;
-        show_target('ty_target_a', '');
-        results();
-        field.focus();
-    });
-
-    // the on-screen keyboard: the visible area shrinks noticeably
-    var base_height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', function () {
-            if (window.visualViewport.height < base_height * 0.8) {
-                seen.keyboard = true;
-                log('Seite', { type: 'Bildschirmtastatur' }, 'sichtbare Höhe ' + Math.round(window.visualViewport.height) + ' statt ' + Math.round(base_height));
-                results();
-            }
-        });
-    }
-
-    // ---------- 2. without a text field: keys read directly ----------
-    var pad_text = '';
-    var pad_dead = null;
-    var pad_active = false;
-    // a dead key (´ ^ `) waits for the next one: e + ´ is é, a space gives the accent itself
-    var COMBINE = {
-        '´': { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', A: 'Á', E: 'É', ' ': '´' },
-        '^': { a: 'â', e: 'ê', i: 'î', o: 'ô', u: 'û', ' ': '^' },
-        '`': { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù', ' ': '`' },
-    };
-    var DEAD_BY_CODE = { Equal: '´', Backquote: '^' };
-    function pad_set(active) {
-        pad_active = active;
-        pad.classList.toggle('ty-active', active);
-    }
-    pad.addEventListener('click', function () { pad_set(true); pad.focus(); });
-    pad.addEventListener('focus', function () { pad_set(true); });
-    pad.addEventListener('blur', function () { pad_set(false); });
-    document.addEventListener('keydown', function (e) {
-        if (document.activeElement === field || !pad_active) return;
-        seen.pad_keys += 1;
-        log('Ohne Feld', e);
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        var ch = null;
-        if (e.key === 'Dead') {
-            // which accent: from the key's position (German layout)
-            pad_dead = DEAD_BY_CODE[e.code] || '´';
-            seen.dead = true;
-            e.preventDefault();
-            return;
-        } else if (e.key === 'Backspace') {
-            pad_text = pad_text.slice(0, -1);
-        } else if (e.key && e.key.length === 1) {
-            ch = e.key;
-        } else {
-            return;
-        }
-        e.preventDefault();
-        if (ch !== null) {
-            if (pad_dead) {
-                var c = (COMBINE[pad_dead] || {})[ch];
-                ch = c !== undefined ? c : pad_dead + ch;
-                pad_dead = null;
-            }
-            pad_text += ch;
-        }
-        pad.textContent = pad_text;
-        show_target('ty_target_b', pad_text);
-        if (pad_text === TARGET) seen.pad_done = true;
-        results();
-    });
-    document.getElementById('bu_ty_reset_b').addEventListener('click', function () {
-        pad_text = '';
-        pad_dead = null;
-        seen.pad_done = false;
-        pad.textContent = '';
-        show_target('ty_target_b', '');
-        results();
-        pad.focus();
-    });
-
-    // ---------- the result in plain words ----------
-    function results() {
-        var a = field.value;
-        var list = [
-            [seen.field_done ? 'ok' : (a.length ? 'bad' : 'open'), 'Eingabefeld: die Zeile kommt genau so an',
-                seen.field_done ? 'ja' : (a.length ? 'noch nicht gleich (rote Zeichen oben)' : 'noch nicht getippt')],
-            [seen.autocap ? 'bad' : (a.length ? 'ok' : 'open'), 'Eingabefeld: keine automatische Großschreibung',
-                seen.autocap ? 'das iPad schreibt den Anfang groß' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
-            [seen.replaced ? 'bad' : (a.length ? 'ok' : 'open'), 'Eingabefeld: keine Autokorrektur',
-                seen.replaced ? 'das iPad hat Wörter ersetzt' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
-            [seen.keyboard ? 'bad' : (a.length ? 'ok' : 'open'), 'Keine Bildschirmtastatur über der Seite',
-                seen.keyboard ? 'sie erscheint (die sichtbare Fläche wird kleiner)' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
-            [seen.pad_done ? 'ok' : (seen.pad_keys ? 'bad' : 'open'), 'Ohne Eingabefeld: jede Taste kommt an',
-                seen.pad_done ? 'ja, die ganze Zeile' : (seen.pad_keys ? seen.pad_keys + ' Tasten angekommen, Zeile noch nicht gleich' : 'noch nicht getippt')],
-            [seen.dead ? 'ok' : 'open', 'Akzent-Tasten (´ und ^) werden erkannt', seen.dead ? 'ja' : 'noch nicht gedrückt'],
-        ];
-        var ul = document.getElementById('ty_results');
-        ul.textContent = '';
-        var summary = ['Tastatur-Test ' + new Date().toLocaleString('de-DE')];
-        list.forEach(function (r) {
-            var li = document.createElement('li');
-            var m = document.createElement('span');
-            m.className = 'ty-mark ty-mark-' + r[0];
-            m.textContent = r[0] === 'ok' ? '✓' : (r[0] === 'bad' ? '✗' : '–');
-            m.setAttribute('aria-label', r[0] === 'ok' ? 'in Ordnung' : (r[0] === 'bad' ? 'Problem' : 'offen'));
-            var t = document.createElement('span');
-            t.textContent = r[1] + ': ' + r[2];
-            li.appendChild(m);
-            li.appendChild(t);
-            ul.appendChild(li);
-            summary.push((r[0] === 'ok' ? '[ok] ' : (r[0] === 'bad' ? '[!!] ' : '[--] ')) + r[1] + ': ' + r[2]);
-        });
-        summary.push('Feld: ' + JSON.stringify(a));
-        summary.push('Ohne Feld: ' + JSON.stringify(pad_text));
-        summary.push('Gerät: ' + navigator.userAgent);
-        summary.push('Letzte Ereignisse:');
-        summary = summary.concat(lines.slice(0, 25));
-        document.getElementById('ti_ty_summary').value = summary.join('\n');
-    }
-
-    document.getElementById('bu_ty_copy').addEventListener('click', function (e) {
-        var b = e.currentTarget;
-        var text = document.getElementById('ti_ty_summary').value;
-        var done = function () { b.textContent = 'Kopiert'; setTimeout(function () { b.textContent = 'Kopieren'; }, 1600); };
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(text).then(done, function () { document.getElementById('ti_ty_summary').select(); });
-        } else {
-            document.getElementById('ti_ty_summary').select();
-        }
-    });
-
-    document.getElementById('ty_device').textContent = 'Gerät: ' + navigator.userAgent;
-    show_target('ty_target_a', '');
-    show_target('ty_target_b', '');
-    results();
-})();
+var typing_data = #{typing_page_data};
 </script>
+<script src='#{preview_asset('/typing_trainer.js')}'></script>

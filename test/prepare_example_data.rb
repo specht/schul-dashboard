@@ -110,6 +110,8 @@ append_lines(File.join(target, 'extra-dashboard-accounts.csv'), [
     'OTIUM' => ['otium.aufsicht@beispielschule.de'],
     # a student who runs polls without being in the SV (polls-student.spec.ts)
     'CAN_CREATE_POLLS' => ['anonymous.2342@mail.beispielschule.de'],
+    # the typing trainer (typing.spec.ts)
+    'CAN_USE_TYPING' => ['anonymous.2342@mail.beispielschule.de'],
 }.each_pair do |role, emails|
     append_lines(File.join(target, 'roles', 'roles.txt'), [">> #{role}"] + emails)
 end

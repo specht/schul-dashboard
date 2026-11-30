@@ -171,6 +171,8 @@ class Main < Sinatra::Base
                 end
                 io.puts "</tbody></table></div>"
             end
+            # the typing trainer (include/typing.rb), if she:he uses it
+            print_typing_for_student(io, email)
             io.string
         end
     end

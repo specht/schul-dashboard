@@ -161,6 +161,21 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await page.locator('#bu_ty_way').click();
   await expect(page.locator('#ty_way .ty-step[data-milestone="80"]')).toHaveClass(/ty-step-now/);
   await page.keyboard.press('Escape');
+  // the subject changes the text at once, also once typing has begun (a
+  // round on this step before, slow: no milestone)
+  await page.request.post('/api/typing/round', { data: { level: 22, mode: 'intro', chars: 80, ms: 600000, first_ok: 80, errors: {}, times: {} } });
+  await page.reload();
+  await expect(page.locator('#ty_kind')).toHaveText(/^Text/);
+  await page.locator('.ty-subject[data-subject="en"]').click();
+  await expect(page.locator('#ty_kind')).toHaveText('Text: Englisch');
+  const english = (await page.locator('#ty_text').textContent())!;
+  await page.keyboard.press(english[0]);
+  await expect(page.locator('#ty_text .ty-done')).toHaveCount(1);
+  await page.locator('.ty-subject[data-subject="de"]').click();
+  await expect(page.locator('#ty_kind')).toHaveText('Text: Deutsch');
+  await expect(page.locator('#ty_text .ty-done')).toHaveCount(0);
+  expect(await page.locator('#ty_text').textContent()).not.toBe(english);
+  await page.locator('.ty-subject[data-subject="mixed"]').click();
   // back to 30 for the next run
   await teacher.request.post('/api/typing/set_level', { data: { email: MALLORY, level: 5, goal: 30 } });
   await teacherContext.close();
@@ -222,6 +237,20 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   await page.reload();
   await expect(page.locator('.ty-kb .ty-row').first()).toBeHidden();
   await expect(page.locator('.ty-hand').first()).toBeVisible();
+  // hands off too: the rest stays in the middle (as much room above as below)
+  await page.locator('#bu_ty_settings').click();
+  await page.locator('label:has(#ti_ty_hands)').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ty-kb')).toBeHidden();
+  const gaps = await page.evaluate(() => {
+    const stage = document.querySelector('.ty-stage')!.getBoundingClientRect();
+    const shown = Array.from(document.querySelectorAll('.ty-stage > *')).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0);
+    return [shown[0].top - stage.top, stage.bottom - shown[shown.length - 1].bottom];
+  });
+  expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(40);
+  await page.locator('#bu_ty_settings').click();
+  await page.locator('label:has(#ti_ty_hands)').click();
+  await page.keyboard.press('Escape');
   await page.locator('#bu_ty_settings').click();
   await page.locator('label:has(#ti_ty_keyboard)').click();
   await page.keyboard.press('Escape');

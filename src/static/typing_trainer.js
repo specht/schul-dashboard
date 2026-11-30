@@ -2271,8 +2271,9 @@
             try { localStorage.setItem(STORE_SUBJECT, subject); } catch (err) {}
             // the keys go to the trainer, not to the button
             e.currentTarget.blur();
-            // nothing typed yet: a round from the new subject right away
-            if (activity === 'practice' && round && !round.started && !$id('ty_card').hidden && ['words', 'text', 'review'].indexOf(round.mode) >= 0) new_round();
+            // a round from the new subject right away (also when it has begun:
+            // the choice is meant now)
+            if (activity === 'practice' && round && !$id('ty_card').hidden && ['words', 'text', 'para', 'review'].indexOf(round.mode) >= 0) new_round();
             else if (activity === 'dictation' && !$id('ty_panel').hidden) show_dictation_panel();
             else render_subjects();
         });

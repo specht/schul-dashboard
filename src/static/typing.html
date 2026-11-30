@@ -119,12 +119,13 @@
 
     /* the middle: the text, then the keyboard */
     .ty-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 2.2vh; padding-block: 1.4vh 0; }
-    /* centred while it fits, from the top when taller (never under the bar) */
-    .ty-stage > :first-child { margin-top: auto; }
-    .ty-stage > :last-child { margin-bottom: auto; }
+    /* centred while it fits, from the top when taller (never under the bar):
+       two spacers that share the room – always there, whatever is hidden
+       (keyboard and hands switched off, a view not shown) */
+    .ty-stage::before, .ty-stage::after { content: ''; flex: 1 1 0; }
     /* upright (iPad in portrait): from the top, no gap above */
     @media (orientation: portrait) {
-        .ty-stage > :first-child { margin-top: 1vh; }
+        .ty-stage::before { flex: 0 0 0; }
     }
     /* narrow: back, name, today and the buttons in a row, the way below over
        the whole width */

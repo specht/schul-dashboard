@@ -90,6 +90,10 @@ class Main < Sinatra::Base
         "<i class='#{name}#{cls.empty? ? '' : ' ' + cls}' aria-hidden='true'></i>"
     end
 
+    # the turning icon: Tabler's »loader-2« as SVG – its centre is the box's
+    # centre, so it turns on the spot (the font's glyph sits off the middle)
+    PROBLEM_REPORT_SPINNER = "<svg class='pr-spin' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><path d='M12 3a9 9 0 1 0 9 9'/></svg>"
+
     # the entry in the navigation (next to the search)
     def problem_report_nav_item
         return '' unless problem_report_here?
@@ -129,7 +133,9 @@ class Main < Sinatra::Base
                 .pr-tool i { font-size: 1.05rem; }
                 .pr-tool.active { background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
                 .pr-tool:disabled { opacity: 0.45; cursor: default; }
-                .pr-shot-bar .pr-file { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
+                .pr-shot-button { display: inline-flex; align-items: center; gap: 0.35rem; }
+                .pr-shot-button[hidden], .pr-with-image[hidden], .pr-shot-note[hidden] { display: none; }
+                .pr-shot-note { color: var(--pv-ink, #212529); font-size: 0.9em; margin: 0.4em 0 0; }
                 .pr-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0 0.5rem; }
                 .pr-tools-label { font-weight: 600; font-size: 0.9rem; }
                 /* touch screens, no tool chosen: how to mark, on the picture */
@@ -147,9 +153,16 @@ class Main < Sinatra::Base
                 .pr-shot-preview.pr-off #pr_draw { pointer-events: none; }
                 /* the dialog lies outside the page's container: calm like the page's secondary buttons */
                 .ui-preview #problemReportModal .modal-body .btn-secondary { background-color: var(--pv-hover); border-color: var(--pv-line); color: var(--pv-ink); }
-                /* a square box, the glyph in its middle: it turns on the spot */
-                .pr-spin { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; font-size: 1.7rem; line-height: 1; transform-origin: 50% 50%; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
-                .pr-spin::before { display: block; line-height: 1; }
+                .pr-spin { display: block; flex: none; width: 1.8rem; height: 1.8rem; transform-origin: 50% 50%; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
+                /* while the picture is taken (before the dialog, the page held up for a
+                   moment): the page dimmed, a card that says so – the turning runs in
+                   the browser's compositor, also while the page is busy */
+                .pr-taking { position: fixed; inset: 0; z-index: 8060; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 18, 22, 0.35); }
+                .pr-taking[hidden] { display: none; }
+                .pr-taking-card { display: flex; align-items: center; gap: 0.9rem; max-width: 24rem; padding: 1rem 1.3rem; border-radius: 16px; background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.28); }
+                .pr-taking-card b { display: block; }
+                .pr-taking-card span { color: var(--pv-muted, #5f6368); font-size: 0.92em; }
+                .pr-taking .pr-spin { width: 2rem; height: 2rem; will-change: transform; }
                 @keyframes pr-spin { to { transform: rotate(360deg); } }
                 @media (prefers-reduced-motion: reduce) { .pr-spin { animation-duration: 2.5s; } }
                 .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin: 0.35em 0 0; }
@@ -179,23 +192,24 @@ class Main < Sinatra::Base
                                 <textarea class="form-control" id="ti_problem_text" rows="3" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
                                 <div class="pr-shot">
                                     <div class="pr-shot-bar">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ti_problem_shot" checked disabled>
-                                            <label class="form-check-label" for="ti_problem_shot">Bildschirmfoto mitschicken</label>
-                                        </div>
-                                        <button type="button" class="btn btn-secondary btn-sm pr-file" id="bu_problem_file">#{problem_report_icon('photo', 'picture-o')} Anderes Bild</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_shot">#{problem_report_icon('camera', 'camera')} Bildschirmfoto anhängen</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_file">#{problem_report_icon('photo', 'picture-o')} Anderes Bild</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_noshot" hidden>#{problem_report_icon('x', 'times')} Bild entfernen</button>
                                         <input type="file" id="ti_problem_file" accept="image/png,image/jpeg,image/*" hidden>
                                     </div>
-                                    <p class="pr-hint">Darauf ist zu sehen, was gerade auf der Seite steht. Nimm das Häkchen heraus, wenn etwas Privates darauf ist.</p>
-                                    <div class="pr-tools-row">
-                                        <span class="pr-tools-label">Markieren:</span>
-                                        <div class="pr-tools" role="group" aria-label="Auf dem Bild markieren">
-                                            <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil', 'pencil')}<span>Stift</span></button>
-                                            <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser', 'eraser')}<span>Radierer</span></button>
-                                            <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up', 'undo')}<span>Rückgängig</span></button>
+                                    <p class="pr-hint">Ein Bildschirmfoto zeigt, was gerade auf der Seite steht. Häng es nur an, wenn nichts Privates darauf ist.</p>
+                                    <p class="pr-shot-note" id="pr_shot_note" hidden></p>
+                                    <div class="pr-with-image" id="pr_with_image" hidden>
+                                        <div class="pr-tools-row">
+                                            <span class="pr-tools-label">Markieren:</span>
+                                            <div class="pr-tools" role="group" aria-label="Auf dem Bild markieren">
+                                                <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil', 'pencil')}<span>Stift</span></button>
+                                                <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser', 'eraser')}<span>Radierer</span></button>
+                                                <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up', 'undo')}<span>Rückgängig</span></button>
+                                            </div>
                                         </div>
+                                        <div class="pr-shot-preview pr-has-image" id="pr_shot_preview"></div>
                                     </div>
-                                    <div class="pr-shot-preview" id="pr_shot_preview" aria-live="polite">#{problem_report_icon('loader-2', 'spinner', 'pr-spin')}<span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
                                 </div>
                             </div>
                             <p class="pr-thanks" id="pr_thanks" hidden>Danke! Deine Meldung ist bei #{to} angekommen. Eine Antwort bekommst du per E-Mail an #{email}.</p>
@@ -208,6 +222,7 @@ class Main < Sinatra::Base
                     </div>
                 </div>
             </div>
+            <div class="pr-taking" id="pr_taking" role="status" aria-live="polite" hidden><div class="pr-taking-card">#{PROBLEM_REPORT_SPINNER}<div><b>Einen Moment …</b><span>Das Bildschirmfoto wird aufgenommen, gleich geht es weiter.</span></div></div></div>
             #{hint}
             <script>
                 window.addEventListener('load', function () {
@@ -220,35 +235,23 @@ class Main < Sinatra::Base
                     var COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
                     var base = null, draw = null, tool = COARSE ? null : 'pen', undo = [];
                     function set_undo() { document.getElementById('bu_pr_undo').disabled = !undo.length; }
-                    // busy: the picture is being taken (a turning icon above the text);
-                    // a picture: in full on a canvas, a second one above it to draw on
-                    function set_shot(data_url, text, busy) {
+                    // a picture: in full on a canvas, a second one above it to draw on;
+                    // none: the buttons to take or choose one (and why not, if it failed)
+                    function set_shot(data_url, note) {
                         shot = data_url;
                         base = draw = null;
                         undo = [];
                         set_undo();
                         var box = document.getElementById('pr_shot_preview');
                         box.textContent = '';
-                        box.setAttribute('aria-busy', busy ? 'true' : 'false');
-                        box.classList.toggle('pr-has-image', !!data_url);
-                        box.classList.remove('pr-off');
                         box.classList.toggle('pr-drawing', !!tool);
-                        var check = document.getElementById('ti_problem_shot');
-                        check.disabled = !data_url;
-                        check.checked = !!data_url;
-                        ['bu_pr_pen', 'bu_pr_eraser'].forEach(function (id) { document.getElementById(id).disabled = !data_url; });
-                        if (busy) {
-                            var spin = document.createElement('i');
-                            spin.className = #{(ui_preview? ? 'ti ti-loader-2 pr-spin' : 'fa fa-spinner pr-spin').to_json};
-                            spin.setAttribute('aria-hidden', 'true');
-                            box.appendChild(spin);
-                        }
-                        if (!data_url) {
-                            var s = document.createElement('span');
-                            s.textContent = text || 'Kein Bild';
-                            box.appendChild(s);
-                            return;
-                        }
+                        document.getElementById('pr_with_image').hidden = !data_url;
+                        document.getElementById('bu_problem_shot').hidden = !!data_url;
+                        document.getElementById('bu_problem_noshot').hidden = !data_url;
+                        var n = document.getElementById('pr_shot_note');
+                        n.textContent = note || '';
+                        n.hidden = !note;
+                        if (!data_url) return;
                         var img = new Image();
                         img.onload = function () {
                             if (shot !== data_url) return;
@@ -365,12 +368,12 @@ class Main < Sinatra::Base
                         var s = document.createElement('script');
                         s.src = '/include/modern-screenshot.min.js';
                         s.onload = done;
-                        s.onerror = function () { set_shot(null, 'Kein Bildschirmfoto möglich – du kannst ein Bild wählen.'); };
+                        s.onerror = function () { set_shot(null, 'Ein Bildschirmfoto ging hier nicht. Du kannst ein Bild wählen, zum Beispiel eines, das du selbst gemacht hast.'); if (window.pr_shot_done) window.pr_shot_done(); };
                         document.head.appendChild(s);
                     }
                     // what is on the screen, without this dialog
-                    function take_shot() {
-                        set_shot(null, 'Bildschirmfoto wird aufgenommen …', true);
+                    function take_shot(done) {
+                        done = done || function () {};
                         var w = window.innerWidth, h = window.innerHeight, y = window.scrollY || 0;
                         // with the page's fonts loaded (else lines measure differently and wrap)
                         var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
@@ -380,25 +383,37 @@ class Main < Sinatra::Base
                                 // shifted up by the scrolling; the page's box at least as high as
                                 // scrolling plus window, or it cuts off what lies below
                                 style: { marginTop: (-y) + 'px', minHeight: (y + h) + 'px' },
+                                // the copy measures text a hair differently: buttons keep to one line
+                                onCloneNode: function (clone) {
+                                    var st = document.createElement('style');
+                                    st.textContent = 'button, .btn, .nav-link, .badge { white-space: nowrap !important; }';
+                                    clone.appendChild(st);
+                                },
+                                // fetching and encoding images and fonts in a worker, not on the page
+                                workerUrl: '/include/modern-screenshot-worker.js', workerNumber: 1,
                                 filter: function (node) {
                                     // what the page hides stays hidden (the search's panel is »hidden«
                                     // and »show« at once – the copy would draw it)
                                     if (node.hidden) return false;
+                                    // only what is in the window: copying the rest (long lists, the
+                                    // week's other days) only holds the page up longer
+                                    if (node.nodeType === 1 && node !== document.body && node.getBoundingClientRect) {
+                                        var r = node.getBoundingClientRect();
+                                        if ((r.width || r.height) && (r.bottom < -40 || r.top > h + 40 || r.right < -40 || r.left > w + 40)) return false;
+                                    }
                                     if (without_menu && (node.id === 'navbarTogglerDemo02' || (node.classList && node.classList.contains('pv-menu-veil')))) return false;
-                                    return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-bubble')));
+                                    return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-bubble') || node.classList.contains('pr-taking')));
                                 },
                             }).then(function (canvas) {
                                 set_shot(as_jpeg(canvas, canvas.width, canvas.height));
+                                done();
                             }).catch(function () {
-                                set_shot(null, 'Kein Bildschirmfoto möglich – du kannst ein Bild wählen.');
+                                set_shot(null, 'Ein Bildschirmfoto ging hier nicht. Du kannst ein Bild wählen, zum Beispiel eines, das du selbst gemacht hast.');
+                                done();
                             });
                         }); });
                     }
                     function open_report() {
-                        // phones: from the open "Mehr" sheet – the picture shows the page, so
-                        // it is taken once the sheet has closed
-                        var menu_open = !!document.querySelector('#navbarTogglerDemo02.show');
-                        without_menu = menu_open && !(window.matchMedia && window.matchMedia('(min-width: 768px)').matches);
                         if (window.pv_menu_hide_now) window.pv_menu_hide_now();
                         document.getElementById('pr_form').hidden = false;
                         document.getElementById('pr_thanks').hidden = true;
@@ -406,23 +421,41 @@ class Main < Sinatra::Base
                         document.getElementById('bu_problem_close').textContent = 'Abbrechen';
                         tool = null;
                         pick_tool(COARSE ? null : 'pen');
+                        set_shot(null);
                         modal.modal('show');
-                        if (menu_open) {
-                            set_shot(null, 'Bildschirmfoto wird aufgenommen …', true);
-                            setTimeout(take_shot, 700);
-                        } else {
-                            take_shot();
-                        }
                     }
+                    // the screenshot, when asked for: copying the page holds it up for a
+                    // moment – a card says so, nobody types meanwhile; the dialog stays
+                    // out of the picture
+                    function screenshot() {
+                        if (taking) return;
+                        taking = true;
+                        var note = document.getElementById('pr_taking');
+                        note.hidden = false;
+                        var finished = false;
+                        var done = window.pr_shot_done = function () {
+                            if (finished) return;
+                            finished = true;
+                            taking = false;
+                            note.hidden = true;
+                        };
+                        // the card on the screen before the page is held up (two frames); never longer than 15 s
+                        requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(function () { take_shot(done); }, 0); }); });
+                        setTimeout(done, 15000);
+                    }
+                    document.getElementById('bu_problem_shot').addEventListener('click', function (e) { e.currentTarget.blur(); screenshot(); });
+                    document.getElementById('bu_problem_noshot').addEventListener('click', function (e) {
+                        e.currentTarget.blur();
+                        set_shot(null);
+                        document.getElementById('bu_problem_shot').focus();
+                    });
+                    var taking = false;
                     window.pv_open_problem_report = open_report;
                     $(document).on('click', '#bu_report_problem, .bu-report-problem', function (e) {
                         e.preventDefault();
                         open_report();
                     });
                     modal.on('shown.bs.modal', function () { document.getElementById('ti_problem_text').focus(); });
-                    document.getElementById('ti_problem_shot').addEventListener('change', function (e) {
-                        document.getElementById('pr_shot_preview').classList.toggle('pr-off', !e.currentTarget.checked);
-                    });
                     document.getElementById('bu_problem_file').addEventListener('click', function () {
                         document.getElementById('ti_problem_file').click();
                     });
@@ -448,7 +481,7 @@ class Main < Sinatra::Base
                             text: text,
                             page: location.pathname,
                             device: window.innerWidth + '×' + window.innerHeight + ', ' + navigator.userAgent.slice(0, 300),
-                            image: document.getElementById('ti_problem_shot').checked && shot ? picture() : '',
+                            image: shot ? picture() : '',
                         }, function (data) {
                             button.disabled = false;
                             if (!data.success) return;

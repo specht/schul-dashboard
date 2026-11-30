@@ -53,12 +53,20 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   // the entry at the bottom of the sidebar, above the search
   await expect(page.locator('.pv-nav-foot #bu_report_problem')).toBeVisible();
   await page.locator('#bu_report_problem').click();
+  // the dialog at once, ready to write in; no picture unless asked for
   const modal = page.locator('#problemReportModal');
   await expect(modal).toBeVisible();
+  await expect(modal.locator('#ti_problem_text')).toBeFocused();
   await expect(modal.locator('.pr-to')).toContainText('an Herrn Müller. Die Antwort kommt per E-Mail an ' + ACCOUNTS.admin);
-  // a screenshot of the page, to be sent unless taken out
+  await expect(modal.locator('#pr_with_image')).toBeHidden();
+  // asked for: a card says the page is held up a moment, then the picture
+  await modal.locator('#bu_problem_shot').click();
+  await expect(page.locator('#pr_taking')).toBeVisible();
+  await expect(page.locator('#pr_taking')).toContainText('Das Bildschirmfoto wird aufgenommen');
   await expect(modal.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
-  await expect(modal.locator('#ti_problem_shot')).toBeChecked();
+  await expect(page.locator('#pr_taking')).toBeHidden();
+  await expect(modal.locator('#bu_problem_shot')).toBeHidden();
+  await expect(modal.locator('#bu_problem_noshot')).toBeVisible();
   // the whole dialog in the window: the picture doesn't push »Senden« out
   await expect(modal.locator('#bu_send_problem')).toBeInViewport();
   // marked with the pen; undone; marked again
@@ -82,9 +90,6 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   await modal.locator('#bu_pr_undo').click();
   expect(await painted()).toBe(0);
   await draw();
-  // while it was taken a turning icon showed; with the picture it is gone
-  await expect(modal.locator('#pr_shot_preview .pr-spin')).toHaveCount(0);
-  await expect(modal.locator('#pr_shot_preview')).toHaveAttribute('aria-busy', 'false');
   // nothing without a note
   await modal.locator('#bu_send_problem').click();
   await expect(modal.locator('#ti_problem_text')).toBeFocused();
@@ -115,7 +120,7 @@ test('Problem melden: als Schüler, ein eigenes Bild, oder ganz ohne Bild', asyn
   await page.goto('/');
   await page.locator('#bu_report_problem').click();
   const modal = page.locator('#problemReportModal');
-  await expect(modal).toBeVisible();
+  await expect(modal).toBeVisible({ timeout: 20_000 });
   // a picture of one's own instead of the screenshot
   await modal.locator('#ti_problem_file').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: PNG });
   await expect(modal.locator('#pr_base')).toBeVisible();
@@ -128,8 +133,12 @@ test('Problem melden: als Schüler, ein eigenes Bild, oder ganz ohne Bild', asyn
   await expect(modal).toBeHidden();
   await page.locator('#bu_report_problem').click();
   await expect(modal.locator('#ti_problem_text')).toHaveValue('');
-  await expect(modal.locator('#ti_problem_shot')).toBeEnabled({ timeout: 20_000 });
-  await modal.locator('#ti_problem_shot').uncheck();
+  // a picture taken, then taken out again
+  await modal.locator('#bu_problem_shot').click();
+  await expect(modal.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
+  await modal.locator('#bu_problem_noshot').click();
+  await expect(modal.locator('#pr_with_image')).toBeHidden();
+  await expect(modal.locator('#bu_problem_shot')).toBeVisible();
   await modal.locator('#ti_problem_text').fill('Ohne Bild.');
   await modal.locator('#bu_send_problem').click();
   await expect(modal.locator('#pr_thanks')).toBeVisible();
@@ -165,6 +174,8 @@ test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag'
     await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
     await expect(page.locator('#problemReportModal')).toBeHidden();
     await page.evaluate(() => (window as any).pv_open_problem_report());
+    await expect(page.locator('#problemReportModal')).toBeVisible();
+    await page.locator('#bu_problem_shot').click();
     await expect(page.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
     const w = (await page.locator('#pr_base').boundingBox())!.width;
     const sheet = (await page.locator('#problemReportModal .modal-body').boundingBox())!.width;
@@ -189,7 +200,7 @@ test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag'
     await page.locator('.pv-more-report').click();
     // only the report, not the search too
     await expect(page.locator('#quick_search_panel')).toHaveCount(0);
-    await expect(page.locator('#problemReportModal')).toBeVisible();
+    await expect(page.locator('#problemReportModal')).toBeVisible({ timeout: 20_000 });
   } finally {
     await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }

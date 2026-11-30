@@ -22,6 +22,7 @@
 
 .ti-address-book:before { content: "\f021"; }
 .ti-adjustments:before { content: "\ea03"; }
+.ti-adjustments-horizontal:before { content: "\ec38"; }
 .ti-alert-circle:before { content: "\ea05"; }
 .ti-alert-triangle:before { content: "\ea06"; }
 .ti-align-left:before { content: "\ea09"; }
@@ -45,6 +46,7 @@
 .ti-arrows-vertical:before { content: "\eb5b"; }
 .ti-asterisk:before { content: "\efd5"; }
 .ti-at:before { content: "\ea2b"; }
+.ti-backspace:before { content: "\ea2d"; }
 .ti-ban:before { content: "\ea2e"; }
 .ti-barcode:before { content: "\ebc6"; }
 .ti-basket:before { content: "\ebe1"; }
@@ -118,6 +120,7 @@
 .ti-clock:before { content: "\ea70"; }
 .ti-cloud:before { content: "\ea76"; }
 .ti-cloud-download:before { content: "\ea71"; }
+.ti-cloud-rain:before { content: "\ea72"; }
 .ti-cloud-upload:before { content: "\ea75"; }
 .ti-code:before { content: "\ea77"; }
 .ti-coffee:before { content: "\ef0e"; }
@@ -136,6 +139,7 @@
 .ti-device-desktop:before { content: "\ea89"; }
 .ti-device-floppy:before { content: "\eb62"; }
 .ti-device-gamepad:before { content: "\eb63"; }
+.ti-device-gamepad-2:before { content: "\f1d2"; }
 .ti-device-laptop:before { content: "\eb64"; }
 .ti-device-mobile:before { content: "\ea8a"; }
 .ti-device-tablet:before { content: "\ea8c"; }
@@ -159,12 +163,14 @@
 .ti-filter:before { content: "\eaa5"; }
 .ti-first-aid-kit:before { content: "\ef5f"; }
 .ti-flag:before { content: "\eaa6"; }
+.ti-flag-3:before { content: "\ee8d"; }
 .ti-flame:before { content: "\ec2c"; }
 .ti-flask:before { content: "\ebd2"; }
 .ti-folder:before { content: "\eaad"; }
 .ti-folder-open:before { content: "\faf7"; }
 .ti-gavel:before { content: "\ef90"; }
 .ti-gender-female:before { content: "\f0e7"; }
+.ti-ghost-2:before { content: "\f57c"; }
 .ti-gift:before { content: "\eb68"; }
 .ti-hand-finger:before { content: "\ee94"; }
 .ti-hand-stop:before { content: "\ec2e"; }
@@ -268,6 +274,7 @@
 .ti-table:before { content: "\eba1"; }
 .ti-tag:before { content: "\10096"; }
 .ti-tags:before { content: "\ef86"; }
+.ti-target:before { content: "\eb35"; }
 .ti-terminal:before { content: "\ebdc"; }
 .ti-thumb-down:before { content: "\eb3b"; }
 .ti-thumb-up:before { content: "\eb3c"; }

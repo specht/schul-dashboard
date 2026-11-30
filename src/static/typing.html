@@ -23,7 +23,7 @@
         --ty-mono: 'Ty 0xProto', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
         /* one keycap: as large as the screen allows, 13 keys and a gap side by side */
         /* 15 key units and their gaps across the width (a real keyboard's row) */
-        --ty-k: min(5.5vw, 8vh, 4.4rem);
+        --ty-k: min(5.5vw, 7.5vh, 4.4rem);
         --ty-gap: calc(var(--ty-k) * 0.12);
         /* the fingers: the same colour left and right, mixed with the surface
            so that it reads light and dark */
@@ -96,7 +96,7 @@
     .ty-goal-done .ty-ring i { color: #e0a020; }
 
     /* the middle: the text, then the keyboard */
-    .ty-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 3vh; padding-block: 2vh; }
+    .ty-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 2.2vh; padding-block: 1.4vh 0; }
     /* centred while it fits, from the top when taller (never under the bar) */
     .ty-stage > :first-child { margin-top: auto; }
     .ty-stage > :last-child { margin-bottom: auto; }
@@ -237,6 +237,107 @@
     .ty-result[data-stars='3'] h3 { background: linear-gradient(90deg, #f0a030, #e5484d, #9b6dd6); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .ty-confetti { position: fixed; top: -2vh; width: 0.7rem; height: 1rem; border-radius: 2px; z-index: 5; pointer-events: none; animation: ty-fall 2.4s ease-in forwards; }
     @keyframes ty-fall { to { transform: translate(var(--ty-drift, 0), 105vh) rotate(var(--ty-spin, 360deg)); opacity: 0.9; } }
+
+    /* what she does: practice, games, the test, dictation */
+    .ty-modes { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--ty-ink) 7%, transparent); }
+    .ty-mode { display: inline-flex; align-items: center; gap: 0.4rem; border: 0; border-radius: 9px; padding: 0.35rem 0.85rem; background: transparent; color: var(--ty-muted); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
+    .ty-mode i { font-size: 1.05rem; }
+    .ty-mode.active { background: var(--ty-surface); color: var(--ty-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+    .ty-subjects[hidden], .ty-dots[hidden], .ty-clock[hidden], .ty-games[hidden], .ty-panel[hidden], .ty-play[hidden], .ty-race[hidden], .ty-settings[hidden], #bu_ty_say[hidden], #bu_ty_other[hidden] { display: none; }
+    .ty-subject-note:empty { display: none; }
+    .ty-kind-right { display: inline-flex; align-items: center; gap: 0.8rem; }
+    .ty-kind .btn { text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 0.35rem; }
+    .ty-clock { display: inline-flex; align-items: center; gap: 0.35rem; font: 700 1.1rem/1 var(--ty-mono); color: var(--ty-ink); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+    .ty-clock.ty-clock-end, .ty-play-side.ty-clock-end { color: var(--ty-bad); }
+    /* the test: a long text, three lines of it, the line being typed on top */
+    .ty-text.ty-scroll { position: relative; max-height: calc(1.65em * 3); overflow: hidden; scroll-behavior: smooth; }
+    /* corrections: the wrong keys until deleted */
+    .ty-text .ty-wrongs { color: var(--ty-bad); background: color-mix(in srgb, var(--ty-bad) 14%, transparent); text-decoration: line-through; }
+    /* dictation: letters hidden until typed, shown after two tries */
+    .ty-text .ty-hidden { color: transparent; box-shadow: inset 0 -0.07em 0 color-mix(in srgb, var(--ty-ink) 28%, transparent); }
+    .ty-text .ty-hidden.ty-space { box-shadow: none; }
+    .ty-text .ty-reveal { color: color-mix(in srgb, var(--ty-acc) 75%, var(--ty-ink)); }
+    .ty-text .ty-now.ty-hidden { color: transparent; background: var(--ty-acc-soft); box-shadow: inset 0 -0.14em 0 var(--ty-acc); }
+    .ty-text .ty-now.ty-reveal { color: var(--ty-acc-ink); }
+    /* the race: two lanes, the ghost in the text */
+    .ty-race { display: grid; gap: 0.45rem; margin-bottom: 1rem; }
+    .ty-lane { display: flex; align-items: center; gap: 0.7rem; }
+    .ty-lane-name { flex: none; width: 3.2rem; font-weight: 700; font-size: 0.85rem; color: var(--ty-muted); }
+    .ty-lane-track { position: relative; flex: 1 1 auto; height: 2rem; border-radius: 999px; background: color-mix(in srgb, var(--ty-ink) 6%, transparent); }
+    .ty-runner { position: absolute; top: 0; left: 0; width: 2rem; height: 2rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; transition: left 0.15s linear; }
+    .ty-runner-me { background: var(--ty-acc); color: var(--ty-acc-ink); }
+    .ty-runner-ghost { background: color-mix(in srgb, #9b6dd6 40%, var(--ty-surface)); color: color-mix(in srgb, #6b3fb0 80%, var(--ty-ink)); }
+    .ty-finish { flex: none; font-size: 1.3rem; color: var(--ty-muted); }
+    .ty-text .ty-ghost { box-shadow: inset 0 -0.16em 0 #9b6dd6; }
+    /* the games to choose */
+    .ty-games { width: min(100%, calc(var(--ty-k) * 15.5)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .ty-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.55rem; text-align: left; padding: 1.2rem 1.2rem 1rem; border-radius: 18px; border: 1px solid var(--ty-line); background: var(--ty-surface); color: var(--ty-ink); cursor: pointer; box-shadow: 0 4px 18px color-mix(in srgb, var(--ty-ink) 7%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
+    .ty-game:hover, .ty-game:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 28px color-mix(in srgb, var(--ty-ink) 13%, transparent); }
+    .ty-game-icon { width: 3.2rem; height: 3.2rem; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; background: var(--ty-f); color: var(--ty-ink); }
+    .ty-game-title { font: 700 1.25rem/1.2 var(--ty-mono); }
+    .ty-game-text { color: var(--ty-muted); font-size: 0.95rem; }
+    .ty-game-best { margin-top: auto; padding-top: 0.2rem; font-weight: 700; font-size: 0.9rem; color: var(--ty-ok); min-height: 1.4em; }
+    @media (max-width: 800px) { .ty-games { grid-template-columns: minmax(0, 1fr); } }
+    /* before the test and dictation */
+    .ty-panel { width: min(100%, 38rem); text-align: center; }
+    .ty-panel-icon { font-size: calc(var(--ty-k) * 0.9); line-height: 1; color: var(--ty-acc); }
+    .ty-panel h3 { margin: 0.4rem 0 0.7rem; font-family: var(--ty-mono); font-weight: 700; }
+    .ty-panel p { color: var(--ty-muted); font-size: 1.05rem; }
+    .ty-panel .ty-panel-facts { color: var(--ty-ink); font-weight: 600; }
+    .ty-panel-facts:empty { display: none; }
+    .ty-result-buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 0.8rem; }
+    /* the games' field */
+    .ty-play { width: min(100%, calc(var(--ty-k) * 15.5)); }
+    .ty-play-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+    .ty-play-title { color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .ty-play-score { font: 700 1.8rem/1 var(--ty-mono); font-variant-numeric: tabular-nums; }
+    .ty-play-side { display: inline-flex; align-items: center; gap: 0.3rem; font: 700 1.1rem/1 var(--ty-mono); font-variant-numeric: tabular-nums; }
+    .ty-life { font-size: 1.5rem; color: #e5484d; transition: color 0.3s, transform 0.3s; }
+    .ty-life.ty-lost { color: color-mix(in srgb, var(--ty-ink) 15%, transparent); transform: scale(0.8); }
+    .ty-field { position: relative; height: clamp(9rem, 26vh, 20rem); border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--ty-acc) 8%, var(--ty-surface)), var(--ty-surface)); box-shadow: inset 0 0 0 1px var(--ty-line); }
+    .ty-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #e5484d, #f0a030); opacity: 0.55; }
+    .ty-drop { position: absolute; padding: 0.15em 0.5em; border-radius: 0.45em; font: 700 calc(var(--ty-k) * 0.5)/1.25 var(--ty-mono); white-space: nowrap; color: var(--ty-ink); background: var(--ty-surface); box-shadow: 0 2px 8px color-mix(in srgb, var(--ty-ink) 14%, transparent), inset 0 0 0 1.5px var(--ty-line); }
+    .ty-drop-done { color: var(--ty-ok); }
+    .ty-drop.ty-drop-target { box-shadow: 0 0 0 3px var(--ty-acc), 0 4px 14px color-mix(in srgb, var(--ty-acc) 35%, transparent); z-index: 1; }
+    .ty-drop.ty-drop-pop { animation: ty-drop-pop 0.4s forwards; }
+    @keyframes ty-drop-pop { to { transform: scale(1.5); opacity: 0; } }
+    .ty-drop.ty-drop-lost { background: var(--ty-bad); color: #fff; animation: ty-drop-lost 0.5s forwards; }
+    @keyframes ty-drop-lost { to { transform: translateY(0.4em); opacity: 0; } }
+    .ty-shake { animation: ty-shake 0.25s; }
+    .ty-target-key { position: absolute; inset: 0; margin: auto; width: calc(var(--ty-k) * 2.2); height: calc(var(--ty-k) * 2.2); display: flex; align-items: center; justify-content: center; gap: 0.15em; border-radius: calc(var(--ty-k) * 0.42); font: 700 calc(var(--ty-k) * 1.1)/1 var(--ty-mono); color: var(--ty-ink); background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, var(--ty-f)), var(--ty-f)); box-shadow: inset 0 calc(var(--ty-k) * -0.13) 0 color-mix(in srgb, #000 14%, transparent), 0 10px 28px color-mix(in srgb, var(--ty-ink) 16%, transparent); }
+    .ty-target-shift { font-size: 0.45em; opacity: 0.7; }
+    .ty-target-key.ty-target-in { animation: ty-pop 0.3s; }
+    .ty-target-key.ty-shake { box-shadow: 0 0 0 5px var(--ty-bad); }
+    .ty-plus { position: absolute; z-index: 2; font: 700 1.3rem/1 var(--ty-mono); color: var(--ty-ok); white-space: nowrap; pointer-events: none; animation: ty-plus 0.8s forwards; }
+    @keyframes ty-plus { to { transform: translateY(-2.5rem); opacity: 0; } }
+    /* in a game: a smaller keyboard, so that field and keys fit */
+    .ty-app.ty-playing { --ty-k: min(4.6vw, 6.2vh, 3.6rem); }
+    .ty-games:not([hidden]) ~ .ty-kb, .ty-panel:not([hidden]) ~ .ty-kb { opacity: 0.35; }
+    /* the hands beside the space bar */
+    .ty-row:last-child { align-items: flex-start; }
+    .ty-hand { flex: 1 1 0; display: flex; min-width: 0; }
+    .ty-hand-l { justify-content: flex-end; }
+    .ty-hand svg { height: calc(var(--ty-k) * 1.25); width: auto; overflow: visible; }
+    .ty-palm { fill: color-mix(in srgb, var(--ty-ink) 7%, var(--ty-surface)); stroke: color-mix(in srgb, var(--ty-ink) 22%, transparent); stroke-width: 1.5; }
+    .ty-hf { fill: color-mix(in srgb, var(--ty-f) 55%, var(--ty-surface)); stroke: color-mix(in srgb, var(--ty-ink) 22%, transparent); stroke-width: 1.5; transition: fill 0.15s, transform 0.15s; }
+    .ty-hf.ty-hf-on { fill: color-mix(in srgb, var(--ty-f) 88%, var(--ty-ink)); stroke: var(--ty-acc); stroke-width: 3.5; transform: translateY(-5px); }
+    .ty-app.ty-no-hands .ty-hand { visibility: hidden; }
+    .ty-app.ty-no-kb .ty-kb .ty-row:not(:last-child), .ty-app.ty-no-kb .ty-kb .ty-key { visibility: hidden; }
+    .ty-app.ty-no-kb .ty-kb .ty-row:not(:last-child) { display: none; }
+    .ty-app.ty-no-kb.ty-no-hands .ty-kb { display: none; }
+    /* settings: a panel below its button; on phones a sheet */
+    .ty-settings { position: fixed; z-index: 4; width: min(23rem, 92vw); padding: 0.4rem; border-radius: 16px; background: var(--ty-surface); box-shadow: 0 14px 44px color-mix(in srgb, #000 24%, transparent), 0 0 0 1px var(--ty-line); }
+    .ty-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.65rem 0.75rem; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .ty-switch:hover { background: color-mix(in srgb, var(--ty-ink) 5%, transparent); }
+    .ty-switch small { display: block; margin-top: 0.1rem; font-weight: 400; font-size: 0.85rem; color: var(--ty-muted); }
+    .ty-switch input { flex: none; -webkit-appearance: none; appearance: none; position: relative; width: 2.6rem; height: 1.5rem; margin: 0.1rem 0 0; border-radius: 999px; background: color-mix(in srgb, var(--ty-ink) 20%, transparent); cursor: pointer; transition: background-color 0.2s; }
+    .ty-switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: calc(1.5rem - 6px); height: calc(1.5rem - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.2s; }
+    .ty-switch input:checked { background: var(--ty-acc); }
+    .ty-switch input:checked::after { transform: translateX(1.1rem); }
+    .ty-switch input:focus-visible { outline: 2px solid var(--ty-acc); outline-offset: 2px; }
+    @media (max-width: 600px) {
+        .ty-settings { top: auto !important; right: 0 !important; left: 0; bottom: 0; width: auto; padding-bottom: max(0.8rem, env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; }
+    }
     @media (prefers-reduced-motion: reduce) {
         .ty-app *, .ty-app *::before { animation: none !important; transition: none !important; }
     }
@@ -259,11 +360,18 @@
             <div class='ty-stat ty-stat-streak' id='ty_streak' hidden></div>
             <div class='ty-stat ty-stat-best' id='ty_best' hidden></div>
         </div>
+        <button type='button' class='btn btn-secondary ty-btn-icon' id='bu_ty_settings' title='Einstellungen' aria-label='Einstellungen' aria-haspopup='dialog' aria-controls='ty_settings'><i class='ti ti-adjustments-horizontal' aria-hidden='true'></i></button>
         <button type='button' class='btn btn-secondary' id='bu_ty_way' aria-haspopup='dialog' aria-controls='ty_way'><i class='ti ti-list' aria-hidden='true'></i><span>Lernweg</span></button>
         <button type='button' class='btn btn-secondary ty-btn-icon' id='bu_ty_fullscreen'><i class='ti ti-arrows-maximize' aria-hidden='true'></i></button>
     </div>
     <div class='ty-stage'>
         <div class='ty-subject-row'>
+            <div class='ty-modes' id='ty_modes' role='radiogroup' aria-label='Was du machst'>
+                <button type='button' class='ty-mode' role='radio' data-activity='practice' id='bu_ty_mode_practice'><i class='ti ti-keyboard' aria-hidden='true'></i><span>Üben</span></button>
+                <button type='button' class='ty-mode' role='radio' data-activity='games' id='bu_ty_mode_games'><i class='ti ti-device-gamepad-2' aria-hidden='true'></i><span>Spiele</span></button>
+                <button type='button' class='ty-mode' role='radio' data-activity='test' id='bu_ty_mode_test'><i class='ti ti-clock' aria-hidden='true'></i><span>Test</span></button>
+                <button type='button' class='ty-mode' role='radio' data-activity='dictation' id='bu_ty_mode_dictation'><i class='ti ti-headphones' aria-hidden='true'></i><span>Diktat</span></button>
+            </div>
             <div class='ty-subjects' id='ty_subjects' role='radiogroup' aria-label='Wörter und Sätze aus'>
                 <button type='button' class='ty-subject' role='radio' data-subject='mixed'>Gemischt</button>
                 <button type='button' class='ty-subject' role='radio' data-subject='de'>Deutsch</button>
@@ -274,7 +382,11 @@
             <span class='ty-subject-note' id='ty_subject_note'></span>
         </div>
         <div class='ty-card' id='ty_card'>
-            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-dots' id='ty_dots'></span></div>
+            <div class='ty-race' id='ty_race' hidden>
+                <div class='ty-lane'><span class='ty-lane-name'>Du</span><span class='ty-lane-track'><span class='ty-runner ty-runner-me' id='ty_runner_me'><i class='ti ti-keyboard' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
+                <div class='ty-lane'><span class='ty-lane-name'>Geist</span><span class='ty-lane-track'><span class='ty-runner ty-runner-ghost' id='ty_runner_ghost'><i class='ti ti-ghost-2' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
+            </div>
+            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-kind-right'><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
             <div class='ty-text' id='ty_text' aria-live='off'></div>
             <div class='ty-roundbar' id='ty_roundbar' aria-hidden='true'><span></span></div>
             <div class='ty-hint' id='ty_hint'></div>
@@ -283,13 +395,48 @@
             <div class='ty-stars' id='ty_stars' aria-hidden='true'></div>
             <h3 id='ty_result_title'></h3>
             <div class='ty-numbers'>
-                <div class='ty-number'><b id='ty_apm'></b><span>Anschläge pro Minute</span></div>
-                <div class='ty-number'><b id='ty_acc'></b><span>gleich richtig</span></div>
+                <div class='ty-number'><b id='ty_apm'></b><span id='ty_apm_label'>Anschläge pro Minute</span></div>
+                <div class='ty-number'><b id='ty_acc'></b><span id='ty_acc_label'>gleich richtig</span></div>
             </div>
             <div class='ty-praise' id='ty_praise'></div>
             <div class='ty-practice' id='ty_practice'></div>
             <div class='ty-levelup' id='ty_levelup' hidden></div>
-            <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_next'>Nächste Runde <i class='ti ti-arrow-right' aria-hidden='true'></i></button>
+            <div class='ty-result-buttons'>
+                <button type='button' class='btn btn-secondary btn-lg ty-next-button' id='bu_ty_other' hidden></button>
+                <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_next'><span id='ty_next_label'>Nächste Runde</span> <i class='ti ti-arrow-right' aria-hidden='true'></i></button>
+            </div>
+        </div>
+        <div class='ty-games' id='ty_games' hidden>
+            <button type='button' class='ty-game' data-game='g_keys' id='bu_ty_game_keys'>
+                <span class='ty-game-icon ty-f-l1'><i class='ti ti-target' aria-hidden='true'></i></span>
+                <span class='ty-game-title'>Tastenjagd</span>
+                <span class='ty-game-text'>Eine Taste leuchtet – drück sie! Wie viele schaffst du in 60 Sekunden?</span>
+                <span class='ty-game-best' id='ty_best_g_keys'></span>
+            </button>
+            <button type='button' class='ty-game' data-game='g_rain' id='bu_ty_game_rain'>
+                <span class='ty-game-icon ty-f-l3'><i class='ti ti-cloud-rain' aria-hidden='true'></i></span>
+                <span class='ty-game-title'>Wörterregen</span>
+                <span class='ty-game-text'>Wörter fallen herunter. Tipp sie weg, bevor sie unten ankommen – du hast drei Leben.</span>
+                <span class='ty-game-best' id='ty_best_g_rain'></span>
+            </button>
+            <button type='button' class='ty-game' data-game='g_race' id='bu_ty_game_race'>
+                <span class='ty-game-icon ty-f-l4'><i class='ti ti-ghost-2' aria-hidden='true'></i></span>
+                <span class='ty-game-title'>Wettrennen</span>
+                <span class='ty-game-text'>Schreib um die Wette mit deinem Geist – er ist so schnell wie du in den letzten Runden.</span>
+                <span class='ty-game-best' id='ty_best_g_race'></span>
+            </button>
+        </div>
+        <div class='ty-panel' id='ty_panel' hidden>
+            <div class='ty-panel-icon' id='ty_panel_icon' aria-hidden='true'></div>
+            <h3 id='ty_panel_title'></h3>
+            <p id='ty_panel_text'></p>
+            <p class='ty-panel-facts' id='ty_panel_facts'></p>
+            <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_start'><span id='ty_start_label'></span> <i class='ti ti-player-play' aria-hidden='true'></i></button>
+        </div>
+        <div class='ty-play' id='ty_play' hidden>
+            <div class='ty-play-head'><span class='ty-play-title' id='ty_play_title'></span><span class='ty-play-score' id='ty_play_score'></span><span class='ty-play-side' id='ty_play_side'></span></div>
+            <div class='ty-field' id='ty_field'></div>
+            <div class='ty-hint' id='ty_play_hint'></div>
         </div>
         <div class='ty-kb' id='ty_kb' aria-hidden='true'></div>
     </div>
@@ -302,6 +449,12 @@
             </div>
             <div id='ty_way_list'></div>
         </div>
+    </div>
+    <div class='ty-settings' id='ty_settings' role='dialog' aria-label='Einstellungen' hidden>
+        <label class='ty-switch'><span>Tastatur zeigen<small>Ohne sie lernst du, nicht hinzuschauen.</small></span><input type='checkbox' id='ti_ty_keyboard'></label>
+        <label class='ty-switch'><span>Hände zeigen<small>Welcher Finger die nächste Taste tippt.</small></span><input type='checkbox' id='ti_ty_hands'></label>
+        <label class='ty-switch'><span>Fehler selbst löschen<small>Mit der Rücktaste, wie beim echten Schreiben.</small></span><input type='checkbox' id='ti_ty_backspace'></label>
+        <label class='ty-switch'><span>Töne<small>Ein leises Klicken, ein Ton bei Fehlern.</small></span><input type='checkbox' id='ti_ty_sound'></label>
     </div>
     <div class='api_messages' style='display: none;'></div>
 </div>

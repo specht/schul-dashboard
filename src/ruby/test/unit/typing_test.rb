@@ -8,9 +8,9 @@ class TypingTest < Minitest::Test
         require_app 'typing_rules'
     end
 
-    def round(level, chars: 80, ms: 60_000, first_ok: 80, days_ago: 0, errors: {}, times: {})
+    def round(level, chars: 80, ms: 60_000, first_ok: 80, days_ago: 0, errors: {}, times: {}, mode: 'drill')
         ts = (Date.today - days_ago).to_time.to_i + 12 * 3600
-        { :ts => ts, :date => (Date.today - days_ago).strftime('%Y-%m-%d'), :level => level, :mode => 'drill',
+        { :ts => ts, :date => (Date.today - days_ago).strftime('%Y-%m-%d'), :level => level, :mode => mode,
           :chars => chars, :ms => ms, :first_ok => first_ok, :errors => errors, :times => times }
     end
 
@@ -66,5 +66,36 @@ class TypingTest < Minitest::Test
         assert_equal [80, 100], TypingRules.milestones([fast, sloppy, earlier])
         assert_equal [], TypingRules.milestones([sloppy, earlier])
         refute TypingRules.level_up?([fast] * 3, last)
+    end
+
+    # games, dictation and the test: practice time, but not the next keys;
+    # speed only from rounds typed straight from the text
+    def test_games_dictation_and_test_count_as_time_only
+        target = TypingRules.target(2)
+        fast = (80 * 60_000.0 / target).floor - 100
+        good = round(2, ms: fast)
+        game = round(2, chars: 300, ms: 60_000, mode: 'g_keys')
+        dictation = round(2, ms: 600_000, first_ok: 40, mode: 'dictation')
+        test = round(2, chars: 400, ms: TypingRules::TEST_MS, first_ok: 390, mode: 'test')
+        # they neither open the next keys nor break a streak of good rounds
+        refute TypingRules.level_up?([game, game, game], 2)
+        assert TypingRules.level_up?([good, game, dictation, good, test, good], 2)
+        s = TypingRules.summary([game, dictation, test, good], 2)
+        assert_equal 1, s[:rounds_on_level]
+        assert_equal 1, s[:good_in_a_row]
+        assert_equal 4, s[:rounds]
+        # time: all of them
+        assert_in_delta (60_000 + 600_000 + TypingRules::TEST_MS + fast) / 60_000.0, s[:today_minutes], 0.1
+        # speed: not the key hunt (300 a minute) nor dictation
+        assert_equal [TypingRules.apm(good), TypingRules.apm(test)].max.round, s[:best_apm]
+        assert_equal [{ :date => test[:date], :level => 2, :apm => 133, :accuracy => 0.975 }], s[:tests]
+        assert_equal 1, s[:games]['g_keys'][:rounds]
+        assert_equal 300, s[:games]['g_keys'][:best_chars]
+        assert_equal 0, s[:games]['g_rain'][:rounds]
+        assert_equal({ :rounds => 1, :accuracy => 0.5 }, s[:dictations])
+        # the day: all rounds, its speed from the measured ones
+        assert_equal 4, s[:days].first[:rounds]
+        assert_equal ((test[:chars] + good[:chars]) * 60_000.0 / (TypingRules::TEST_MS + fast)).round, s[:days].first[:apm]
+        assert TypingRules::MODES.include?('g_race') && TypingRules::MODES.all? { |m| m.size <= 10 }
     end
 end

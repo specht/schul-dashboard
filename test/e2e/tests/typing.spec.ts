@@ -144,6 +144,159 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await teacherContext.close();
 });
 
+test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'a physical keyboard; one account for everybody');
+  test.setTimeout(180_000);
+  const teacherContext = await browser.newContext();
+  const teacher = await teacherContext.newPage();
+  await login(teacher, ACCOUNTS.admin);
+  const setLevel = async (level: number) =>
+    expect((await teacher.request.post('/api/typing/set_level', { data: { email: MALLORY, level, goal: 30 } })).status()).toBe(200);
+  await setLevel(5);
+  // what is read aloud (dictation)
+  await page.addInitScript(() => {
+    (window as any).__said = [];
+    if (window.speechSynthesis) window.speechSynthesis.speak = (u: SpeechSynthesisUtterance) => { (window as any).__said.push(u.text); };
+  });
+  await login(page, MALLORY);
+  await page.clock.install();
+  await page.goto('/typing');
+  // umlauts and ß aren't on Playwright's (US) keyboard: their key event directly
+  const press = (ch: string) => ch === ' ' ? page.keyboard.press('Space')
+    : /^[\x21-\x7e]$/.test(ch) ? page.keyboard.press(ch)
+    : page.evaluate((c: string) => { document.dispatchEvent(new KeyboardEvent('keydown', { key: c, bubbles: true, cancelable: true })); }, ch);
+
+  // corrections: a wrong key stays until deleted with the backspace
+  await page.locator('#bu_ty_settings').click();
+  await expect(page.locator('#ty_settings')).toBeVisible();
+  await page.locator('label:has(#ti_ty_backspace)').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#ty_settings')).toBeHidden();
+  const text = (await page.locator('#ty_text').textContent())!;
+  const bad = text[0] === 'f' ? 'j' : 'f';
+  await press(bad);
+  await expect(page.locator('#ty_text .ty-wrongs')).toHaveText(bad);
+  await press(text[0]);
+  await expect(page.locator('#ty_text .ty-wrongs')).toHaveText(bad + text[0]);
+  await expect(page.locator('#ty_hint')).toContainText('Erst den Fehler löschen');
+  await expect(page.locator('.ty-key.ty-next')).toHaveCount(1);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('#ty_text .ty-wrongs')).toHaveCount(0);
+  await press(text[0]);
+  await expect(page.locator('#ty_text .ty-done')).toHaveCount(1);
+  // the hands: the finger for the next key lights up
+  await expect(page.locator('.ty-hand')).toHaveCount(2);
+  await expect(page.locator('.ty-hf.ty-hf-on')).not.toHaveCount(0);
+  // without the keyboard (kept on this device)
+  await page.locator('#bu_ty_settings').click();
+  await page.locator('label:has(#ti_ty_keyboard)').click();
+  await page.locator('label:has(#ti_ty_backspace)').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ty-kb .ty-row').first()).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.ty-kb .ty-row').first()).toBeHidden();
+  await expect(page.locator('.ty-hand').first()).toBeVisible();
+  await page.locator('#bu_ty_settings').click();
+  await page.locator('label:has(#ti_ty_keyboard)').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ty-kb .ty-row').first()).toBeVisible();
+
+  // Tastenjagd: the key that lights up, 60 seconds from the first key
+  await page.locator('#bu_ty_mode_games').click();
+  await expect(page.locator('.ty-game')).toHaveCount(3);
+  await page.locator('#bu_ty_game_keys').click();
+  await expect(page.locator('#ty_subjects')).toBeHidden();
+  for (let i = 0; i < 5; i++) {
+    await press((await page.locator('#ty_target_key').getAttribute('data-char'))!);
+    await expect(page.locator('#ty_play_score')).toHaveText(String(i + 1));
+  }
+  let saved = page.waitForResponse('**/api/typing/round');
+  await page.clock.fastForward(61_000);
+  let body = (await saved).request().postDataJSON();
+  expect([body.mode, body.chars, body.ms, body.first_ok]).toEqual(['g_keys', 5, 60000, 5]);
+  await expect(page.locator('#ty_result')).toBeVisible();
+  await expect(page.locator('#ty_apm_label')).toHaveText('Tasten in 60 Sekunden');
+  // keys don't skip the result
+  await page.keyboard.press('Space');
+  await expect(page.locator('#ty_result')).toBeVisible();
+  await page.locator('#bu_ty_other').click();
+  await expect(page.locator('#ty_best_g_keys')).toContainText('Rekord: ');
+
+  // Wörterregen: a word typed away; then they land, three lives
+  await page.locator('#bu_ty_game_rain').click();
+  const drop = page.locator('.ty-drop').first();
+  await expect(drop).toBeVisible();
+  const word = (await drop.textContent())!;
+  for (const c of word) await press(c);
+  await expect(page.locator('#ty_play_score')).toHaveText('1');
+  saved = page.waitForResponse('**/api/typing/round');
+  await page.clock.runFor(60_000);
+  body = (await saved).request().postDataJSON();
+  expect([body.mode, body.chars]).toEqual(['g_rain', word.length]);
+  await expect(page.locator('#ty_apm_label')).toHaveText('Wort gefangen');
+  await page.locator('#bu_ty_other').click();
+
+  // the race against the ghost
+  await page.locator('#bu_ty_game_race').click();
+  await expect(page.locator('#ty_race')).toBeVisible();
+  await typeRound(page);
+  await expect(page.locator('#ty_acc_label')).toHaveText(/(vor|hinter) deinem Geist/);
+
+  // the test: three minutes from the first key
+  await page.locator('#bu_ty_mode_test').click();
+  await expect(page.locator('#ty_panel_title')).toHaveText('Tipptest: 3 Minuten');
+  await page.locator('#bu_ty_start').click();
+  await expect(page.locator('#ty_clock')).toHaveText('3:00');
+  await expect(page.locator('#ty_subjects')).toBeHidden();
+  const t = (await page.locator('#ty_text').textContent())!;
+  for (let i = 0; i < 12; i++) await press(t[i]);
+  saved = page.waitForResponse('**/api/typing/round');
+  await page.clock.fastForward(181_000);
+  body = (await saved).request().postDataJSON();
+  expect([body.mode, body.chars, body.ms]).toEqual(['test', 12, 180000]);
+  await expect(page.locator('#ty_result_title')).toHaveText('Test geschafft!');
+  await page.locator('#bu_ty_next').click();
+  await expect(page.locator('#ty_card')).toBeVisible();
+  await page.locator('#bu_ty_mode_test').click();
+  await expect(page.locator('#ty_panel_facts')).toContainText('Dein letzter Test am');
+
+  // dictation: read aloud, the letters hidden until typed
+  await setLevel(22);
+  await page.reload();
+  await page.locator('#bu_ty_mode_dictation').click();
+  await page.locator('.ty-subject[data-subject="de"]').click();
+  await page.locator('#bu_ty_start').click();
+  await expect(page.locator('#ty_text .ty-hidden').first()).toBeAttached();
+  expect((await page.evaluate(() => (window as any).__said)).length).toBeGreaterThan(0);
+  const d = (await page.locator('#ty_text').textContent())!;
+  // two wrong tries: the letter shows
+  const wrong = d[0] === 'x' ? 'y' : 'x';
+  await press(wrong);
+  await press(wrong);
+  await expect(page.locator('#ty_text .ty-reveal')).toHaveCount(1);
+  // Enter reads the piece again, it types nothing
+  const before = (await page.evaluate(() => (window as any).__said)).length;
+  await page.keyboard.press('Enter');
+  expect((await page.evaluate(() => (window as any).__said)).length).toBe(before + 1);
+  saved = page.waitForResponse('**/api/typing/round');
+  for (const c of d) await press(c);
+  body = (await saved).request().postDataJSON();
+  expect([body.mode, body.chars]).toEqual(['dictation', d.length]);
+  await expect(page.locator('#ty_apm_label')).toHaveText('gleich richtig');
+
+  // the teacher: the tests, the games and dictations besides
+  await teacher.goto('/');
+  await teacher.locator('#bu_quick_search').click();
+  await teacher.locator('#ti_quick_search').fill('mallo');
+  await teacher.locator('.quick-search-row', { hasText: 'Mallory' }).locator('.quick-search-main').click();
+  const section = teacher.locator('.sp-typing');
+  await expect(section.locator('.sp-typing-tests tbody tr').first()).toContainText('%');
+  await expect(section).toContainText(/Außerdem: \d+ Spiele, \d+ Diktate?/);
+  await setLevel(5);
+  await teacherContext.close();
+});
+
 test('Tipptrainer: nur mit der Rolle (oder als Lehrkraft), der Tastatur-Test für alle', async ({ page }) => {
   await login(page, ACCOUNTS.schueler);
   await page.goto('/');

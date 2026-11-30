@@ -13,8 +13,16 @@
 // most. Ordered alternations only on the first steps (no vowel yet),
 // pronounceable syllables only while there are too few words. Three good
 // rounds in a row (accuracy first, then speed) open the next step.
-// A wrong key is marked, the right one has to follow. Sent after a round:
-// numbers only, never the text.
+// A wrong key is marked, the right one has to follow (or, with corrections
+// on, deleted with the backspace first). Sent after a round: numbers only,
+// never the text.
+//
+// Besides the rounds of the curriculum: games (Tastenjagd, Wörterregen, a
+// race against her own ghost), a typing test of three minutes (comparable
+// over the year, on her student page) and dictation (the browser reads
+// aloud). They count as practice time, never for the next keys
+// (typing_rules.rb). Settings on this device: keyboard, hands, corrections,
+// sounds.
 (function () {
     'use strict';
     var D = window.typing_data;
@@ -52,8 +60,10 @@
     var LEFT = { l4: 1, l3: 1, l2: 1, l1: 1 };
 
     // the key a character is on, and whether it needs shift
+    var BACK = '\b';
     function key_of(ch) {
         if (ch === ' ') return { key: ' ', shift: false };
+        if (ch === BACK) return { key: '~back', shift: false };
         if (SHIFTED[ch]) return { key: SHIFTED[ch], shift: true };
         var low = ch.toLowerCase();
         if (low !== ch && FINGER[low]) return { key: low, shift: true };
@@ -88,13 +98,123 @@
     function $id(id) { return document.getElementById(id); }
     // Tabler in the new design, Fork Awesome in today's
     var FA = { bolt: 'fa-bolt', check: 'fa-check', list: 'fa-list', x: 'fa-times', star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy', 'arrow-up': 'fa-arrow-up',
-        'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress' };
+        'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress', 'arrow-left': 'fa-arrow-left', lock: 'fa-lock',
+        target: 'fa-bullseye', 'cloud-rain': 'fa-tint', 'ghost-2': 'fa-snapchat-ghost', clock: 'fa-clock-o', headphones: 'fa-headphones',
+        heart: 'fa-heart', 'player-play': 'fa-play', refresh: 'fa-refresh', backspace: 'fa-long-arrow-left', 'flag-3': 'fa-flag-checkered',
+        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad' };
     function icon(name) {
         var preview = document.body.classList.contains('ui-preview');
         var i = el('i', preview ? 'ti ti-' + name : 'fa ' + (FA[name] || ''));
         i.setAttribute('aria-hidden', 'true');
         return i;
     }
+
+    // ---------- settings (this device): keyboard, hands, corrections, sounds ----------
+    var STORE_SETTINGS = 'pv_typing_settings';
+    var settings = { keyboard: true, hands: true, backspace: false, sound: false };
+    try {
+        var saved = JSON.parse(localStorage.getItem(STORE_SETTINGS) || '{}');
+        Object.keys(settings).forEach(function (k) { if (typeof saved[k] === 'boolean') settings[k] = saved[k]; });
+    } catch (e) {}
+    function save_settings() {
+        try { localStorage.setItem(STORE_SETTINGS, JSON.stringify(settings)); } catch (e) {}
+    }
+    function apply_settings() {
+        var app = $id('ty_app');
+        app.classList.toggle('ty-no-kb', !settings.keyboard);
+        app.classList.toggle('ty-no-hands', !settings.hands);
+        Object.keys(settings).forEach(function (k) { $id('ti_ty_' + k).checked = settings[k]; });
+    }
+
+    // ---------- sounds (off unless switched on) ----------
+    var audio = null;
+    function tone(freq, start, dur, type, gain, to_freq) {
+        var t0 = audio.currentTime + start;
+        var o = audio.createOscillator();
+        var g = audio.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, t0);
+        if (to_freq) o.frequency.exponentialRampToValueAtTime(to_freq, t0 + dur);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(gain || 0.05, t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g);
+        g.connect(audio.destination);
+        o.start(t0);
+        o.stop(t0 + dur + 0.02);
+    }
+    function sound(kind) {
+        if (!settings.sound) return;
+        try {
+            if (!audio) {
+                var AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                audio = new AC();
+            }
+            if (audio.state === 'suspended') audio.resume();
+            if (kind === 'key') tone(1500, 0, 0.03, 'triangle', 0.03);
+            else if (kind === 'error') tone(170, 0, 0.14, 'square', 0.025);
+            else if (kind === 'word') { tone(660, 0, 0.07, 'sine', 0.05); tone(990, 0.06, 0.1, 'sine', 0.05); }
+            else if (kind === 'win') [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.09, 0.18, 'triangle', 0.05); });
+            else if (kind === 'lose') tone(392, 0, 0.35, 'sine', 0.05, 196);
+        } catch (e) {}
+    }
+
+    // ---------- reading aloud (dictation): the browser's own voices ----------
+    var LANG = { de: 'de-DE', gewi: 'de-DE', en: 'en-GB' };
+    function can_speak() { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+    function voice_for(lang) {
+        var voices = [];
+        try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+        var norm = function (v) { return (v.lang || '').replace('_', '-').toLowerCase(); };
+        var exact = voices.filter(function (v) { return norm(v) === lang.toLowerCase(); });
+        var near = voices.filter(function (v) { return norm(v).indexOf(lang.slice(0, 2).toLowerCase()) === 0; });
+        var list = exact.length ? exact : near;
+        return list.filter(function (v) { return v.localService; })[0] || list[0] || null;
+    }
+    // several pieces one after the other (the whole sentence, then a part)
+    function say(texts, lang) {
+        if (!can_speak()) return;
+        var s = window.speechSynthesis;
+        try {
+            s.cancel();
+            texts.forEach(function (t, i) {
+                var u = new SpeechSynthesisUtterance(t);
+                u.lang = lang;
+                var v = voice_for(lang);
+                if (v) u.voice = v;
+                u.rate = texts.length > 1 && i === 0 ? 0.9 : 0.8;
+                s.speak(u);
+            });
+        } catch (e) {}
+    }
+    if (can_speak()) { try { window.speechSynthesis.getVoices(); } catch (e) {} }
+
+    // ---------- what is on screen: practice, the games, the test, dictation ----------
+    var activity = 'practice';
+    var play = null;       // a game without a text: {mode, next(), typed(ch), …}
+    var timers = [];
+    function every(fn, ms) { timers.push(setInterval(fn, ms)); }
+    var VIEWS = ['ty_card', 'ty_result', 'ty_games', 'ty_panel', 'ty_play'];
+    function show_only(id) { VIEWS.forEach(function (v) { $id(v).hidden = v !== id; }); }
+    // whatever runs stops (a round not finished is not stored)
+    function stop_all() {
+        timers.forEach(function (t) { clearInterval(t); });
+        timers = [];
+        if (play) {
+            play.over = true;
+            if (play.raf) cancelAnimationFrame(play.raf);
+        }
+        play = null;
+        round = null;
+        $id('ty_app').classList.remove('ty-playing');
+        if (can_speak()) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        $id('ty_race').hidden = true;
+        $id('ty_clock').hidden = true;
+        $id('bu_ty_say').hidden = true;
+        $id('ty_text').classList.remove('ty-scroll');
+    }
+    function fmt_date(d) { return d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; }
 
     // the open keys (letters and signs; '⇧' means capitals)
     function open_keys() {
@@ -356,13 +476,14 @@
         return out.join(' ');
     }
     function render_subjects() {
+        $id('ty_subjects').hidden = activity === 'test' || !!(play && play.mode === 'g_keys');
         Array.prototype.forEach.call(document.querySelectorAll('.ty-subject'), function (b) {
             var on = b.dataset.subject === subject;
             b.classList.toggle('active', on);
             b.setAttribute('aria-checked', on ? 'true' : 'false');
         });
         var note = $id('ty_subject_note');
-        note.textContent = (subject !== 'mixed' && !subject_words())
+        note.textContent = (subject !== 'mixed' && !subject_words() && !$id('ty_subjects').hidden)
             ? 'Für ' + TEXTS[subject].label + ' fehlen noch Tasten – bis dahin gemischte Wörter.'
             : '';
     }
@@ -451,22 +572,44 @@
         if (mode === 'intro' && fluent && r > 0) mode = 'para';
         var text = { intro: intro_text, practice: practice_text, syllables: syllables_text, words: words_text,
             text: sentences_text, para: paragraph_text, review: review_text }[mode]();
-        round = {
-            text: text, pos: 0, mode: mode, combo: 0, best_combo: 0,
-            missed: {}, errors: {}, times: {}, first_ok: 0, ms: 0, last: null, started: false,
-        };
         var from = subject !== 'mixed' && (mode === 'text' || ((mode === 'words' || mode === 'review') && subject_words())) ? ': ' + TEXTS[subject].label : '';
         var fresh = newest_keys().map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ');
-        $id('ty_kind').textContent = {
+        begin_round(text, mode, {
             intro: 'Neue Tasten: ' + fresh, practice: 'Grundübung', syllables: 'Silben',
             words: 'Wörter' + from, text: 'Sätze' + from, para: 'Text' + (subject !== 'mixed' ? ': ' + TEXTS[subject].label : ''),
             review: 'Wiederholung: ' + weak_keys().join(', '),
-        }[mode];
+        }[mode]);
+    }
+
+    // a text to type: the curriculum's rounds, the test, the race, dictation
+    // (extra: hide – the letters hidden until typed; scroll – a long text in
+    // three lines; on_start, on_finish)
+    function begin_round(text, mode, label, extra) {
+        stop_all();
+        round = {
+            text: text, pos: 0, mode: mode, combo: 0, best_combo: 0,
+            missed: {}, errors: {}, times: {}, first_ok: 0, ms: 0, last: null, started: false,
+            wrong: [], wrong_el: null, hide: false, shown: {}, revealed: {}, tries: {}, ghost: -1,
+        };
+        Object.keys(extra || {}).forEach(function (k) { round[k] = extra[k]; });
+        $id('ty_kind').textContent = label;
+        $id('ty_dots').hidden = activity !== 'practice';
+        $id('ty_text').classList.toggle('ty-scroll', !!round.scroll);
+        $id('ty_text').scrollTop = 0;
         render_subjects();
-        $id('ty_card').hidden = false;
-        $id('ty_result').hidden = true;
+        show_only('ty_card');
         render_text();
         render_keyboard();
+    }
+
+    // the next character to type – or the backspace (a wrong key to delete),
+    // or nothing to show (dictation: what she hears)
+    function current_next() {
+        if (play) return play.next ? play.next() : undefined;
+        if (!round || $id('ty_card').hidden) return undefined;
+        if (round.wrong.length) return BACK;
+        if (round.hide && !round.shown[round.pos] && !round.revealed[round.pos]) return undefined;
+        return round.text[round.pos];
     }
 
     function reduced_motion() {
@@ -484,21 +627,65 @@
             var sp = el('span', null, ch);
             round.spans.push(sp);
             box.appendChild(sp);
+            paint(i);
         }
-        mark_now();
         render_hint();
         render_round_progress();
         render_combo(false);
     }
-    function mark_now() {
+    // a character's look: done (red if missed), now, hidden (dictation),
+    // shown after two tries, where the ghost is (race)
+    function paint(i) {
+        var sp = round.spans[i];
+        if (!sp) return;
+        var c = [];
+        if (i < round.pos) {
+            c.push('ty-done');
+            if (round.missed[i]) c.push('ty-missed');
+        } else {
+            if (i === round.pos) c.push('ty-now');
+            if (round.text[i] === ' ') c.push('ty-space');
+            if (round.hide && !round.shown[i]) c.push(round.revealed[i] ? 'ty-reveal' : 'ty-hidden');
+        }
+        if (i === round.ghost) c.push('ty-ghost');
+        sp.className = c.join(' ');
+    }
+    // a long text (the test): three lines, the line being typed on top
+    function keep_in_view() {
+        var box = $id('ty_text');
+        if (!box.classList.contains('ty-scroll')) return;
         var sp = round.spans[round.pos];
-        if (sp) sp.className = 'ty-now' + (round.text[round.pos] === ' ' ? ' ty-space' : '');
+        if (!sp) return;
+        var lh = sp.offsetHeight || 1;
+        var top = Math.max(0, sp.offsetTop - lh * 0.2);
+        if (Math.abs(box.scrollTop - top) > lh * 0.5) box.scrollTop = top;
+    }
+    // with corrections on: the wrong keys stay until deleted
+    function render_wrong() {
+        if (!round.wrong.length) {
+            if (round.wrong_el) round.wrong_el.remove();
+            round.wrong_el = null;
+            return;
+        }
+        if (!round.wrong_el) {
+            round.wrong_el = el('span', 'ty-wrongs');
+            $id('ty_text').insertBefore(round.wrong_el, round.spans[round.pos]);
+        }
+        round.wrong_el.textContent = round.wrong.join('');
+    }
+    function backspace() {
+        if (!round || !round.wrong.length) return;
+        round.wrong.pop();
+        render_wrong();
+        render_hint();
+        render_keyboard();
     }
     // a character done: quiet (red if it was missed), the next one marked;
     // a word typed without a mistake lights up for a moment
     function update_text(prev) {
-        round.spans[prev].className = 'ty-done' + (round.missed[prev] ? ' ty-missed' : '');
-        mark_now();
+        paint(prev);
+        paint(round.pos);
+        keep_in_view();
         if (round.text[prev] === ' ' || prev === round.text.length - 1) {
             var end = round.text[prev] === ' ' ? prev - 1 : prev;
             var start = end;
@@ -529,13 +716,31 @@
         else hint.appendChild(el('span', 'ty-mini-key ty-f-' + (FINGER[key_of(next).key] || 't'), cap_label(next)));
     }
     function render_hint() {
-        var next = round.text[round.pos];
-        var hint = $id('ty_hint');
+        var hint = $id(play ? 'ty_play_hint' : 'ty_hint');
         hint.textContent = '';
         var text = function (t) { hint.appendChild(document.createTextNode(t)); };
-        if (next === undefined) return;
+        var next = current_next();
+        if (next === BACK) {
+            hint.classList.remove('ty-hint-start');
+            text('Erst den Fehler löschen: ');
+            var back = el('span', 'ty-mini-key ty-mini-space ty-f-r4');
+            back.appendChild(icon('backspace'));
+            hint.appendChild(back);
+            text(' mit dem rechten kleinen Finger');
+            return;
+        }
+        if (next === undefined) {
+            hint.classList.remove('ty-hint-start');
+            if (play && play.hint) text(play.hint);
+            if (!play && round && round.mode === 'dictation') {
+                text('Hör zu und schreib, was du hörst. ');
+                hint.appendChild(el('span', 'ty-mini-key ty-mini-space ty-f-r4', 'Enter'));
+                text(' nochmal hören');
+            }
+            return;
+        }
         var k = key_of(next);
-        if (!round.started && round.pos === 0) {
+        if (!play && !round.started && round.pos === 0 && !round.hide) {
             hint.classList.add('ty-hint-start');
             text('Leg die Finger auf ');
             hint_caps(hint, ['a', 's', 'd', 'f']);
@@ -557,6 +762,7 @@
     }
     function render_round_progress() {
         $id('ty_roundbar').firstChild.style.width = Math.round(round.pos / round.text.length * 100) + '%';
+        if (round.mode === 'g_race') runner('ty_runner_me', round.pos / round.text.length);
     }
     // right at the first try in a row: from 5 on, in colours that rise with it
     function render_combo(bump) {
@@ -590,11 +796,57 @@
     function cap_label(k) {
         return k.length === 1 && k !== 'ß' && k.toUpperCase() !== k ? k.toUpperCase() : k;
     }
+    // two hands beside the space bar: the finger for the next key lights up
+    var hand_fingers = [];
+    function build_hand(side) {
+        var NS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 112 104');
+        svg.setAttribute('aria-hidden', 'true');
+        var g = document.createElementNS(NS, 'g');
+        // drawn as the left hand; the right one mirrored
+        if (side === 'r') g.setAttribute('transform', 'translate(112 0) scale(-1 1)');
+        function rect(x, y, w, h, rx, cls, finger, rot) {
+            var r = document.createElementNS(NS, 'rect');
+            r.setAttribute('x', x); r.setAttribute('y', y);
+            r.setAttribute('width', w); r.setAttribute('height', h);
+            r.setAttribute('rx', rx);
+            r.setAttribute('class', cls);
+            if (finger) {
+                r.setAttribute('data-finger', finger);
+                hand_fingers.push(r);
+            }
+            // turned in a group of its own: the rect's own transform is CSS's
+            if (rot) {
+                var turned = document.createElementNS(NS, 'g');
+                turned.setAttribute('transform', rot);
+                turned.appendChild(r);
+                g.appendChild(turned);
+            } else {
+                g.appendChild(r);
+            }
+        }
+        // the fingers come out of the palm (drawn over them): pinky, ring,
+        // middle, index finger; the thumb towards the space bar
+        var f = side === 'l' ? ['l4', 'l3', 'l2', 'l1'] : ['r4', 'r3', 'r2', 'r1'];
+        rect(8, 30, 16, 44, 8, 'ty-hf ty-f-' + f[0], f[0]);
+        rect(26, 12, 17, 60, 8.5, 'ty-hf ty-f-' + f[1], f[1]);
+        rect(45, 4, 17, 66, 8.5, 'ty-hf ty-f-' + f[2], f[2]);
+        rect(64, 12, 17, 60, 8.5, 'ty-hf ty-f-' + f[3], f[3]);
+        rect(76, 52, 17, 42, 8.5, 'ty-hf ty-f-t', 't', 'rotate(48 84 94)');
+        rect(6, 56, 78, 46, 14, 'ty-palm');
+        svg.appendChild(g);
+        var box = el('div', 'ty-hand ty-hand-' + side);
+        box.appendChild(svg);
+        return box;
+    }
     function build_keyboard() {
         var kb = $id('ty_kb');
         kb.textContent = '';
-        ROWS.forEach(function (row) {
+        hand_fingers = [];
+        ROWS.forEach(function (row, ri) {
             var r = el('div', 'ty-row');
+            if (ri === ROWS.length - 1) r.appendChild(build_hand('l'));
             row.forEach(function (k) {
                 var name = k[0];
                 var key = el('div', 'ty-key ty-f-' + k[1] + (name.charAt(0) === '~' ? ' ty-mod' : ''));
@@ -614,6 +866,7 @@
                 key_els[name] = key;
                 r.appendChild(key);
             });
+            if (ri === ROWS.length - 1) r.appendChild(build_hand('r'));
             kb.appendChild(r);
         });
     }
@@ -621,12 +874,13 @@
     function render_keyboard() {
         var open = open_keys();
         var fresh = newest_keys();
-        var next = round ? round.text[round.pos] : undefined;
-        var nk = next !== undefined && !$id('ty_card').hidden ? key_of(next) : null;
+        var next = current_next();
+        var nk = next !== undefined ? key_of(next) : null;
         Object.keys(key_els).forEach(function (name) {
             var key = key_els[name];
             var is_shift = name === '⇧L' || name === '⇧R';
             var is_open = name === ' ' || open.indexOf(name) >= 0 || (is_shift && open.indexOf(SHIFT) >= 0) ||
+                (name === '~back' && settings.backspace) ||
                 Object.keys(SHIFTED).some(function (s) { return SHIFTED[s] === name && open.indexOf(s) >= 0; });
             key.classList.toggle('ty-locked', !is_open);
             key.classList.toggle('ty-new', fresh.indexOf(name) >= 0 || (is_shift && fresh.indexOf(SHIFT) >= 0));
@@ -634,7 +888,16 @@
             key.classList.toggle('ty-next', is_next);
             key.classList.toggle('ty-quiet', is_next && name !== ' ' && mastered(name));
             // before the first key: where the fingers rest
-            key.classList.toggle('ty-rest', !!(round && !round.started && REST[name]));
+            key.classList.toggle('ty-rest', !!(round && !round.started && !round.hide && activity === 'practice' && REST[name]));
+        });
+        // the hands: the finger for the next key (and the one for shift)
+        var fingers = {};
+        if (nk) {
+            fingers[nk.key === ' ' ? 't' : FINGER[nk.key]] = true;
+            if (nk.shift) fingers[FINGER[shift_for(nk.key)]] = true;
+        }
+        hand_fingers.forEach(function (f) {
+            f.classList.toggle('ty-hf-on', !!fingers[f.getAttribute('data-finger')]);
         });
     }
 
@@ -656,8 +919,16 @@
         if (!round.started) {
             round.started = true;
             round.last = now;
+            if (round.on_start) round.on_start();
         }
         var key = expected === ' ' ? ' ' : expected;
+        // a wrong key not deleted yet: whatever comes is wrong too
+        if (round.wrong.length) {
+            if (round.wrong.length < 8) round.wrong.push(ch);
+            render_wrong();
+            sound('error');
+            return;
+        }
         if (ch === expected) {
             var dt = Math.min(PAUSE_CAP_MS, now - round.last);
             // the first key has no time before it
@@ -675,9 +946,11 @@
                 round.best_combo = Math.max(round.best_combo || 0, round.combo);
             }
             round.pos += 1;
+            sound('key');
             update_text(round.pos - 1);
             render_combo(true);
-            if (round.pos >= round.text.length) { finish_round(); return; }
+            if (round.pos >= round.text.length) { (round.on_finish || finish_round)(); return; }
+            if (round.on_move) round.on_move();
             render_keyboard();
         } else {
             if (!round.missed[round.pos]) round.errors[key] = (round.errors[key] || 0) + 1;
@@ -685,12 +958,27 @@
             // the streak starts again, quietly
             round.combo = 0;
             render_combo(false);
-            var now_span = $id('ty_text').querySelector('.ty-now');
-            if (now_span) {
+            sound('error');
+            // dictation: the letter shows after two tries (at once when only
+            // its case was wrong)
+            if (round.hide && !round.shown[round.pos]) {
+                round.tries[round.pos] = (round.tries[round.pos] || 0) + 1;
+                if (round.tries[round.pos] >= 2 || ch.toLowerCase() === expected.toLowerCase()) {
+                    round.revealed[round.pos] = true;
+                    paint(round.pos);
+                }
+            }
+            if (settings.backspace) {
+                round.wrong.push(ch);
+                render_wrong();
+            } else {
+                var now_span = round.spans[round.pos];
                 now_span.classList.remove('ty-wrong');
                 void now_span.offsetWidth;
                 now_span.classList.add('ty-wrong');
             }
+            render_hint();
+            render_keyboard();
         }
     }
 
@@ -765,8 +1053,10 @@
     }
 
     function show_result(apm, acc, best_before, recent, level_up, goal_reached, new_milestones) {
-        $id('ty_card').hidden = true;
-        $id('ty_result').hidden = false;
+        show_only('ty_result');
+        result_buttons('Nächste Runde', new_round);
+        $id('ty_apm_label').textContent = 'Anschläge pro Minute';
+        $id('ty_acc_label').textContent = 'gleich richtig';
         var n = stars(apm, acc, recent);
         var sbox = $id('ty_stars');
         sbox.textContent = '';
@@ -802,6 +1092,628 @@
         }
         if (level_up || goal_reached || (new_milestones && new_milestones.length)) confetti();
         render_keyboard();
+    }
+
+
+    // ---------- the result of a test, a game, a dictation ----------
+    var result_next = null, result_other = null;
+    function result_buttons(next_label, on_next, other_label, on_other) {
+        $id('ty_next_label').textContent = next_label;
+        result_next = on_next;
+        result_other = on_other || null;
+        $id('bu_ty_other').hidden = !other_label;
+        $id('bu_ty_other').textContent = other_label || '';
+    }
+    // o: {stars, title, a: [number, label, suffix], b: [...], praise: [], note,
+    //     next: [label, fn], other: [label, fn], before (the state before), win}
+    function show_custom(o) {
+        show_only('ty_result');
+        var sbox = $id('ty_stars');
+        sbox.textContent = '';
+        for (var i = 0; i < 3; i++) {
+            var st = icon('star');
+            if (i < o.stars) st.classList.add('ty-star-on');
+            sbox.appendChild(st);
+        }
+        $id('ty_result').dataset.stars = String(o.stars);
+        $id('ty_result_title').textContent = o.title;
+        [['ty_apm', o.a], ['ty_acc', o.b]].forEach(function (x) {
+            var b = $id(x[0]);
+            if (typeof x[1][0] === 'number') count_up(b, x[1][0], x[1][2]); else b.textContent = x[1][0];
+            $id(x[0] + '_label').textContent = x[1][1];
+        });
+        var praise = (o.praise || []).slice();
+        var goal = D.goal || 30;
+        var goal_reached = o.before && o.before.today_minutes < goal && state.today_minutes >= goal;
+        if (goal_reached) praise.push('Tagesziel geschafft!');
+        $id('ty_praise').textContent = praise.join(' ');
+        $id('ty_practice').textContent = o.note || '';
+        $id('ty_levelup').hidden = true;
+        result_buttons(o.next[0], o.next[1], o.other && o.other[0], o.other && o.other[1]);
+        if (o.stars === 3 || goal_reached) confetti();
+        sound(o.win === false ? 'lose' : 'win');
+        render_keyboard();
+    }
+    // a round stored (numbers only); done(state before, stored)
+    function save(mode, chars, ms, first_ok, errors, times, done) {
+        var before = state;
+        if (chars < 1) { done(before, false); return; }
+        busy = true;
+        api_call('/api/typing/round', {
+            level: level, mode: mode, chars: Math.min(2000, chars),
+            ms: Math.max(500, Math.min(30 * 60000, Math.round(ms))),
+            first_ok: Math.max(0, Math.min(first_ok, chars)), errors: errors, times: times,
+        }, function (data) {
+            busy = false;
+            if (!data.success || !data.ok) { done(before, false); return; }
+            state = data.state;
+            level = state.level;
+            render_head();
+            done(before, true);
+        });
+    }
+    function record_note(best, now, unit) {
+        if (best > 0 && now > best) return 'Neuer Rekord! Vorher: ' + best + ' ' + unit + '.';
+        if (best > 0) return 'Dein Rekord: ' + best + ' ' + unit + '.';
+        return '';
+    }
+    // the curriculum's kind of text for the keys open (without introduction)
+    function plain_text() {
+        if (words_available().length >= 12) return sentences_available().length >= 3 && Math.random() < 0.5 ? sentences_text() : words_text();
+        return letters_open().some(function (k) { return VOWELS.indexOf(k) >= 0; }) ? syllables_text() : practice_text();
+    }
+
+    // ---------- the panels before the test and dictation ----------
+    var panel_start = null;
+    function show_panel(o) {
+        show_only('ty_panel');
+        var ic = $id('ty_panel_icon');
+        ic.textContent = '';
+        ic.appendChild(icon(o.icon));
+        $id('ty_panel_title').textContent = o.title;
+        $id('ty_panel_text').textContent = o.text;
+        $id('ty_panel_facts').textContent = o.facts || '';
+        $id('ty_start_label').textContent = o.start;
+        $id('bu_ty_start').disabled = !!o.disabled;
+        panel_start = o.on_start;
+        render_subjects();
+        render_keyboard();
+    }
+
+    // ---------- the test: three minutes, always mixed words ----------
+    function show_test_panel() {
+        var t = state.tests || [];
+        var facts;
+        if (t.length) {
+            var best = Math.max.apply(null, t.map(function (x) { return x.apm; }));
+            facts = 'Dein letzter Test am ' + fmt_date(t[0].date) + ': ' + t[0].apm + ' Anschläge pro Minute, ' + Math.round(t[0].accuracy * 100) + ' % gleich richtig.' +
+                (t.length > 1 ? ' Dein bester: ' + best + ' Anschläge pro Minute.' : '');
+        } else {
+            facts = 'Noch kein Test – der erste zeigt, wo du gerade stehst.';
+        }
+        show_panel({
+            icon: 'clock', title: 'Tipptest: 3 Minuten',
+            text: 'Schreib drei Minuten lang, so viel du schaffst – ruhig und genau, Fehler zählen mit. Die Zeit läuft ab der ersten Taste. Einmal in der Woche reicht: dann siehst du, wie du besser wirst.',
+            facts: facts, start: 'Test starten', on_start: start_test,
+        });
+    }
+    function test_text() {
+        var keep = subject;
+        subject = 'mixed';
+        var parts = [], len = 0, guard = 0;
+        while (len < 1600 && guard++ < 80) {
+            var t = plain_text();
+            parts.push(t);
+            len += t.length + 1;
+        }
+        subject = keep;
+        return parts.join(' ');
+    }
+    function start_test() {
+        begin_round(test_text(), 'test', 'Tipptest', { scroll: true, on_start: test_clock, on_finish: finish_test });
+        $id('ty_clock').hidden = false;
+        render_clock(D.test_ms);
+    }
+    function render_clock(left) {
+        var c = $id('ty_clock');
+        var s = Math.max(0, Math.ceil(left / 1000));
+        c.textContent = '';
+        c.appendChild(icon('clock'));
+        c.appendChild(document.createTextNode(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2)));
+        c.classList.toggle('ty-clock-end', s <= 10);
+    }
+    function test_clock() {
+        round.t0 = performance.now();
+        every(function () {
+            if (!round || round.mode !== 'test') return;
+            var left = D.test_ms - (performance.now() - round.t0);
+            render_clock(left);
+            if (left <= 0) finish_test();
+        }, 250);
+    }
+    function finish_test() {
+        var r = round;
+        if (!r || r.done) return;
+        r.done = true;
+        timers.forEach(function (t) { clearInterval(t); });
+        timers = [];
+        var chars = r.pos;
+        // the whole text typed before the time is up (hardly): its own time
+        var ms = r.pos >= r.text.length ? Math.max(500, performance.now() - r.t0) : D.test_ms;
+        var apm = chars ? Math.round(chars * 60000 / ms) : 0;
+        var acc = chars ? r.first_ok / chars : 0;
+        save('test', chars, ms, r.first_ok, r.errors, r.times, function (before) {
+            var last = (before.tests || [])[0];
+            var praise = [];
+            if (last && apm > last.apm) praise.push((apm - last.apm) + ' Anschläge pro Minute mehr als beim letzten Test!');
+            if (acc >= 0.97) praise.push('Sehr genau!');
+            show_custom({
+                stars: stars(apm, acc, last ? last.apm : 0), title: 'Test geschafft!',
+                a: [apm, 'Anschläge pro Minute'], b: [Math.round(acc * 100), 'gleich richtig', ' %'],
+                praise: praise, note: last ? 'Beim letzten Test am ' + fmt_date(last.date) + ': ' + last.apm + ' Anschläge pro Minute.' : 'Dein erster Test – der nächste zeigt, was du dazugelernt hast.',
+                next: ['Weiter üben', function () { set_activity('practice'); }], before: before,
+            });
+        });
+    }
+
+    // ---------- the race: a text against her ghost (her own speed of late) ----------
+    function runner(id, p) {
+        $id(id).style.left = 'calc((100% - 2rem) * ' + Math.max(0, Math.min(1, p)).toFixed(4) + ')';
+    }
+    function start_race() {
+        var ghost_apm = Math.max(15, Math.round(state.recent_apm || state.target || 25));
+        begin_round(plain_text(), 'g_race', 'Wettrennen: dein Geist schreibt ' + ghost_apm + ' Anschläge pro Minute',
+            { ghost_apm: ghost_apm, on_start: start_ghost, on_finish: finish_race });
+        $id('ty_race').hidden = false;
+        runner('ty_runner_me', 0);
+        runner('ty_runner_ghost', 0);
+    }
+    function start_ghost() {
+        round.t0 = performance.now();
+        every(function () {
+            if (!round || round.mode !== 'g_race') return;
+            var g = Math.min(round.text.length, Math.floor((performance.now() - round.t0) * round.ghost_apm / 60000));
+            if (g !== round.ghost) {
+                var old = round.ghost;
+                round.ghost = g;
+                paint(old);
+                paint(g);
+            }
+            runner('ty_runner_ghost', g / round.text.length);
+        }, 100);
+    }
+    function finish_race() {
+        var r = round;
+        timers.forEach(function (t) { clearInterval(t); });
+        timers = [];
+        var her = performance.now() - r.t0;
+        var ghost = r.text.length * 60000 / r.ghost_apm;
+        var diff = (ghost - her) / 1000;
+        var win = diff > 0;
+        runner('ty_runner_ghost', Math.min(1, her / ghost));
+        var chars = r.text.length;
+        var ms = Math.max(500, Math.round(r.ms));
+        var apm = Math.round(chars * 60000 / ms);
+        var acc = r.first_ok / chars;
+        save('g_race', chars, ms, r.first_ok, r.errors, r.times, function (before) {
+            show_custom({
+                stars: win && acc >= D.good_accuracy ? 3 : (win || acc >= D.good_accuracy ? 2 : 1),
+                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : 'Dein Geist war schneller'),
+                a: [apm, 'Anschläge pro Minute'],
+                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', win ? 'vor deinem Geist' : 'hinter deinem Geist'],
+                praise: win ? ['Dein Geist lernt mit: beim nächsten Mal ist er so schnell wie du jetzt.'] : [],
+                note: win ? '' : 'Mit wenig Fehlern bist du am schnellsten – nochmal?',
+                next: ['Nochmal', start_race], other: ['Andere Spiele', function () { set_activity('games'); }],
+                before: before, win: win,
+            });
+        });
+    }
+
+    // ---------- dictation: read aloud, the letters hidden until typed ----------
+    // sentences from the subject (Latin: German ones, the browser can't read
+    // Latin), single words while there are no sentences yet
+    function dictation_items() {
+        var keys = subject === 'mixed' ? ['de', 'gewi', 'en'] : (LANG[subject] ? [subject] : ['de']);
+        var items = [];
+        keys.forEach(function (k) {
+            (TEXTS[k].sentences || []).forEach(function (t) { if (sentence_ok(t)) items.push({ text: t, lang: LANG[k], sentence: true }); });
+        });
+        if (items.length >= 3) return shuffle(items);
+        var sw = LANG[subject] ? subject_words() : null;
+        var lang = sw ? LANG[subject] : 'de-DE';
+        var words = words_available(sw);
+        if (words.length < 12) return [];
+        return shuffle(words).map(function (w) { return { text: w, lang: lang, sentence: false }; });
+    }
+    function show_dictation_panel() {
+        var items = dictation_items();
+        var facts = '';
+        if (!can_speak()) facts = 'Dieser Browser kann leider nicht vorlesen.';
+        else if (!items.length) facts = 'Fürs Diktat fehlen noch Tasten – es geht los, sobald es genug Wörter gibt.';
+        else if (!items[0].sentence) facts = 'Noch keine Sätze: erst einmal einzelne Wörter.';
+        else if (subject === 'la') facts = 'Latein kann der Browser nicht vorlesen – das Diktat nimmt deutsche Sätze.';
+        var d = state.dictations || {};
+        if (d.rounds) facts += (facts ? ' ' : '') + 'Bisher ' + d.rounds + (d.rounds === 1 ? ' Diktat' : ' Diktate') + ', zuletzt ' + Math.round(d.accuracy * 100) + ' % gleich richtig.';
+        show_panel({
+            icon: 'headphones', title: 'Diktat',
+            text: 'Der Tipptrainer liest dir vor – erst den ganzen Satz, dann in kurzen Stücken. Schreib, was du hörst. Die Satzzeichen stehen schon da; wenn du nicht weiterweißt, zeigt sich der Buchstabe nach zwei Versuchen. Mit Enter hörst du es nochmal.',
+            facts: facts, start: 'Diktat starten', on_start: start_dictation, disabled: !can_speak() || !items.length,
+        });
+    }
+    function start_dictation() {
+        var items = dictation_items();
+        if (!items.length) return;
+        var chosen = [], len = 0;
+        var limit = items[0].sentence ? 90 : 60;
+        while (len < limit && items.length) {
+            var it = items.shift();
+            chosen.push(it);
+            len += it.text.length + 1;
+        }
+        // the pieces read aloud: about three words, up to a comma
+        var text = '', chunks = [];
+        chosen.forEach(function (it) {
+            var words = it.text.split(' ');
+            var piece = [], first = true;
+            words.forEach(function (w, i) {
+                piece.push(w);
+                if (piece.length >= 3 || /[,;:]$/.test(w) || i === words.length - 1) {
+                    if (text.length) text += ' ';
+                    var start = text.length;
+                    text += piece.join(' ');
+                    // a piece ends after the space behind it
+                    chunks.push({ start: start, end: text.length + 1, say: piece.join(' '), lang: it.lang, sentence: first ? it.text : null });
+                    first = false;
+                    piece = [];
+                }
+            });
+        });
+        begin_round(text, 'dictation', 'Diktat', { hide: true, chunks: chunks, chunk: null, on_move: dictation_move, on_finish: finish_dictation });
+        // punctuation and digits stand there from the start
+        for (var i = 0; i < text.length; i++) {
+            var c = text[i];
+            if (c !== ' ' && c.toLowerCase() === c.toUpperCase()) round.shown[i] = true;
+            paint(i);
+        }
+        $id('bu_ty_say').hidden = false;
+        render_hint();
+        render_keyboard();
+        dictation_move();
+    }
+    // a new piece reached: read it (a new sentence: the whole one first)
+    function dictation_move() {
+        var c = round.chunks.filter(function (x) { return round.pos >= x.start && round.pos < x.end; })[0];
+        if (!c || c === round.chunk) return;
+        round.chunk = c;
+        say(c.sentence && c.sentence !== c.say ? [c.sentence, c.say] : [c.say], c.lang);
+    }
+    function say_again() {
+        if (round && round.chunk) say([round.chunk.say], round.chunk.lang);
+    }
+    function finish_dictation() {
+        var r = round;
+        var chars = r.text.length;
+        var acc = r.first_ok / chars;
+        var words = r.text.split(' ').length;
+        save('dictation', chars, Math.max(500, Math.round(r.ms)), r.first_ok, r.errors, r.times, function (before) {
+            show_custom({
+                stars: acc >= 0.97 ? 3 : (acc >= 0.88 ? 2 : 1),
+                title: acc >= 0.97 ? 'Super zugehört!' : (acc >= 0.88 ? 'Gut gemacht!' : 'Geschafft!'),
+                a: [Math.round(acc * 100), 'gleich richtig', ' %'], b: [words, words === 1 ? 'Wort' : 'Wörter'],
+                praise: acc >= 0.99 ? ['Fast ohne Fehler!'] : [],
+                next: ['Nächstes Diktat', start_dictation], other: ['Weiter üben', function () { set_activity('practice'); }],
+                before: before,
+            });
+        });
+    }
+
+    // ---------- the games ----------
+    function show_games() {
+        show_only('ty_games');
+        var g = state.games || {};
+        var best = function (id, text) { $id(id).textContent = text; };
+        best('ty_best_g_keys', g.g_keys && g.g_keys.rounds ? 'Rekord: ' + g.g_keys.best_chars + ' Tasten' : '');
+        best('ty_best_g_rain', g.g_rain && g.g_rain.rounds ? 'Rekord: ' + g.g_rain.best_chars + ' Buchstaben' : '');
+        best('ty_best_g_race', g.g_race && g.g_race.rounds ? 'Bestes Rennen: ' + g.g_race.best_apm + ' Anschläge/Min.' : '');
+        render_subjects();
+        render_keyboard();
+    }
+    function begin_play(p, title) {
+        stop_all();
+        play = p;
+        $id('ty_app').classList.add('ty-playing');
+        p.errors = {};
+        p.times = {};
+        show_only('ty_play');
+        $id('ty_play_title').textContent = title;
+        $id('ty_field').textContent = '';
+        render_subjects();
+    }
+    function plus(text, x, y) {
+        if (reduced_motion()) return;
+        var e = el('span', 'ty-plus', text);
+        e.style.left = x + 'px';
+        e.style.top = y + 'px';
+        $id('ty_field').appendChild(e);
+        setTimeout(function () { e.remove(); }, 800);
+    }
+    function shake(e) {
+        e.classList.remove('ty-shake');
+        void e.offsetWidth;
+        e.classList.add('ty-shake');
+    }
+    function count_time(p, key, now) {
+        var dt = Math.min(PAUSE_CAP_MS, now - p.last);
+        p.last = now;
+        var t = (p.times[key] = p.times[key] || [0, 0]);
+        t[0] += Math.round(dt);
+        t[1] += 1;
+    }
+
+    // Tastenjagd: a key lights up – hit it; as many as you can in 60 seconds
+    var KEYS_MS = 60000;
+    function start_keys() {
+        begin_play({ mode: 'g_keys', target: null, hits: 0, first_ok: 0, missed: false, combo: 0, best_combo: 0, started: false,
+            hint: 'Drück die Taste, die leuchtet. Die Zeit läuft ab der ersten Taste.',
+            next: function () { return play.target; }, typed: keys_typed }, 'Tastenjagd');
+        var t = el('div', 'ty-target-key');
+        t.id = 'ty_target_key';
+        $id('ty_field').appendChild(t);
+        $id('ty_play_score').textContent = '0';
+        keys_side(KEYS_MS);
+        keys_next();
+    }
+    function keys_side(left) {
+        var side = $id('ty_play_side');
+        side.textContent = '';
+        side.appendChild(icon('clock'));
+        var s = Math.max(0, Math.ceil(left / 1000));
+        side.appendChild(document.createTextNode(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2)));
+        side.classList.toggle('ty-clock-end', s <= 10);
+    }
+    function keys_next() {
+        var w = weights();
+        delete w[play.target && play.target.toLowerCase()];
+        delete w[' '];
+        var k = pick(w);
+        if (capitals_open() && /[a-zäöü]/.test(k) && Math.random() < 0.2) k = k.toUpperCase();
+        play.target = k;
+        play.missed = false;
+        var t = $id('ty_target_key');
+        t.className = 'ty-target-key ty-f-' + (FINGER[key_of(k).key] || 't');
+        t.dataset.char = k;
+        t.textContent = cap_label(k);
+        if (key_of(k).shift) {
+            var sh = el('span', 'ty-target-shift');
+            sh.appendChild(icon('arrow-up'));
+            t.insertBefore(sh, t.firstChild);
+        }
+        if (!reduced_motion()) { void t.offsetWidth; t.classList.add('ty-target-in'); }
+        render_hint();
+        render_keyboard();
+    }
+    function keys_typed(ch) {
+        var p = play;
+        var now = performance.now();
+        if (!p.started) {
+            p.started = true;
+            p.t0 = now;
+            p.last = now;
+            every(function () {
+                if (play !== p) return;
+                var left = KEYS_MS - (performance.now() - p.t0);
+                keys_side(left);
+                if (left <= 0) keys_end();
+            }, 200);
+        }
+        if (ch === p.target) {
+            count_time(p, p.target, now);
+            p.hits += 1;
+            if (!p.missed) {
+                p.first_ok += 1;
+                p.combo += 1;
+                p.best_combo = Math.max(p.best_combo, p.combo);
+            }
+            press(ch);
+            sound(p.combo > 0 && p.combo % 10 === 0 ? 'word' : 'key');
+            $id('ty_play_score').textContent = String(p.hits);
+            var t = $id('ty_target_key');
+            plus(p.combo >= 10 && p.combo % 10 === 0 ? p.combo + ' in Folge!' : '+1', t.offsetLeft + t.offsetWidth * 0.8, t.offsetTop);
+            keys_next();
+        } else {
+            if (!p.missed) p.errors[p.target] = (p.errors[p.target] || 0) + 1;
+            p.missed = true;
+            p.combo = 0;
+            sound('error');
+            shake($id('ty_target_key'));
+        }
+    }
+    function keys_end() {
+        var p = play;
+        stop_all();
+        var acc = p.hits ? p.first_ok / p.hits : 0;
+        save('g_keys', p.hits, KEYS_MS, p.first_ok, p.errors, p.times, function (before) {
+            var best = ((before.games || {}).g_keys || {}).best_chars || 0;
+            show_custom({
+                stars: best === 0 ? (acc >= 0.9 ? 3 : 2) : (p.hits > best ? 3 : (p.hits >= best * 0.8 ? 2 : 1)),
+                title: best > 0 && p.hits > best ? 'Neuer Rekord!' : one_of(['Stark gejagt!', 'Zeit um!', 'Gut getroffen!']),
+                a: [p.hits, 'Tasten in 60 Sekunden'], b: [Math.round(acc * 100), 'gleich richtig', ' %'],
+                praise: p.best_combo >= 10 ? ['Längste Serie: ' + p.best_combo + ' in Folge.'] : [],
+                note: record_note(best, p.hits, 'Tasten'),
+                next: ['Nochmal', start_keys], other: ['Andere Spiele', function () { set_activity('games'); }],
+                before: before,
+            });
+        });
+    }
+
+    // Wörterregen: words fall – type them away before they land; three lives
+    function rain_words() {
+        var list = words_available(subject_words());
+        if (list.length >= 8) return list;
+        // too few words yet: the drills' groups (fjf, jkj …)
+        var vowel = letters_open().some(function (k) { return VOWELS.indexOf(k) >= 0; });
+        var groups = (vowel ? syllables_text() : practice_text()).split(' ').filter(function (g) { return g.length > 1; });
+        return list.concat(groups);
+    }
+    function start_rain() {
+        var now = performance.now();
+        begin_play({ mode: 'g_rain', words: rain_words(), drops: [], target: null, lives: 3, caught: 0, letters: 0, err: 0,
+            t0: now, last: now, spawn_in: 400, ft: 0, started: true,
+            hint: 'Tipp die Wörter, bevor sie unten ankommen.',
+            next: function () { var t = play.target; return t ? t.word[t.done] : undefined; }, typed: rain_typed }, 'Wörterregen');
+        $id('ty_field').appendChild(el('div', 'ty-ground'));
+        $id('ty_play_score').textContent = '0';
+        rain_lives();
+        render_hint();
+        render_keyboard();
+        play.raf = requestAnimationFrame(rain_frame);
+    }
+    function rain_lives() {
+        var side = $id('ty_play_side');
+        side.textContent = '';
+        side.classList.remove('ty-clock-end');
+        for (var i = 0; i < 3; i++) {
+            var h = icon('heart');
+            h.classList.add('ty-life');
+            if (i >= play.lives) h.classList.add('ty-lost');
+            side.appendChild(h);
+        }
+    }
+    function rain_spawn() {
+        var p = play;
+        var field = $id('ty_field');
+        var falling = p.drops.map(function (d) { return d.word; });
+        var choices = p.words.filter(function (w) { return falling.indexOf(w) < 0; });
+        if (!choices.length) return;
+        var word = choices[Math.floor(Math.random() * choices.length)];
+        var e = el('span', 'ty-drop');
+        e.appendChild(el('span', 'ty-drop-done', ''));
+        e.appendChild(el('span', null, word));
+        field.appendChild(e);
+        var W = field.clientWidth, w = e.offsetWidth;
+        // where there is room: away from the words near the top
+        var best_x = 0, best_d = -1;
+        for (var i = 0; i < 8; i++) {
+            var x = Math.random() * Math.max(1, W - w);
+            var d = p.drops.filter(function (o) { return o.y < o.h * 3; }).reduce(function (m, o) { return Math.min(m, Math.abs(o.x - x)); }, W);
+            if (d > best_d) { best_d = d; best_x = x; }
+        }
+        var drop = { word: word, done: 0, el: e, x: best_x, y: -e.offsetHeight, h: e.offsetHeight };
+        e.style.left = best_x + 'px';
+        e.style.top = drop.y + 'px';
+        p.drops.push(drop);
+    }
+    function rain_frame(t) {
+        var p = play;
+        if (!p || p.mode !== 'g_rain' || p.over) return;
+        var dt = p.ft ? Math.min(100, t - p.ft) : 16;
+        p.ft = t;
+        var H = $id('ty_field').clientHeight;
+        // faster with every word caught
+        var fall_ms = Math.max(4500, 11000 - p.caught * 250);
+        var every_ms = Math.max(1300, 3200 - p.caught * 80);
+        p.spawn_in -= dt;
+        if (p.spawn_in <= 0 && p.drops.length < 6) {
+            rain_spawn();
+            p.spawn_in = every_ms;
+        }
+        p.drops.slice().forEach(function (d) {
+            if (p.over) return;
+            d.y += dt / fall_ms * H;
+            d.el.style.top = d.y + 'px';
+            if (d.y + d.h >= H - 4) rain_lost(d);
+        });
+        if (play === p && !p.over) p.raf = requestAnimationFrame(rain_frame);
+    }
+    function rain_drop_render(d) {
+        d.el.firstChild.textContent = d.word.slice(0, d.done);
+        d.el.lastChild.textContent = d.word.slice(d.done);
+    }
+    function rain_typed(ch) {
+        var p = play;
+        var now = performance.now();
+        if (!p.target) {
+            var cands = p.drops.filter(function (d) { return d.word[0] === ch; }).sort(function (a, b) { return b.y - a.y; });
+            if (!cands.length) {
+                p.err += 1;
+                sound('error');
+                shake($id('ty_field'));
+                return;
+            }
+            p.target = cands[0];
+            p.target.el.classList.add('ty-drop-target');
+        }
+        var d = p.target;
+        var expected = d.word[d.done];
+        if (ch === expected) {
+            count_time(p, expected, now);
+            d.done += 1;
+            p.letters += 1;
+            press(ch);
+            rain_drop_render(d);
+            if (d.done >= d.word.length) rain_caught(d); else sound('key');
+        } else {
+            p.errors[expected] = (p.errors[expected] || 0) + 1;
+            p.err += 1;
+            sound('error');
+            shake(d.el);
+        }
+        render_hint();
+        render_keyboard();
+    }
+    function rain_remove(d, cls) {
+        play.drops.splice(play.drops.indexOf(d), 1);
+        if (play.target === d) play.target = null;
+        d.el.classList.add(cls);
+        setTimeout(function () { d.el.remove(); }, 500);
+    }
+    function rain_caught(d) {
+        var p = play;
+        rain_remove(d, 'ty-drop-pop');
+        p.caught += 1;
+        $id('ty_play_score').textContent = String(p.caught);
+        plus('+' + d.word.length, d.x + d.el.offsetWidth / 2, d.y);
+        sound('word');
+    }
+    function rain_lost(d) {
+        var p = play;
+        rain_remove(d, 'ty-drop-lost');
+        p.lives -= 1;
+        rain_lives();
+        sound('lose');
+        if (p.lives <= 0) rain_end();
+        else render_keyboard();
+    }
+    function rain_end() {
+        var p = play;
+        var ms = performance.now() - p.t0;
+        stop_all();
+        save('g_rain', p.letters, ms, p.letters - p.err, p.errors, p.times, function (before) {
+            var best = ((before.games || {}).g_rain || {}).best_chars || 0;
+            show_custom({
+                stars: best === 0 ? (p.caught >= 5 ? 3 : 2) : (p.letters > best ? 3 : (p.letters >= best * 0.7 ? 2 : 1)),
+                title: best > 0 && p.letters > best ? 'Neuer Rekord!' : one_of(['Gut gefangen!', 'Der Regen ist vorbei!', 'Stark!']),
+                a: [p.caught, p.caught === 1 ? 'Wort gefangen' : 'Wörter gefangen'], b: [p.letters, 'Buchstaben'],
+                note: record_note(best, p.letters, 'Buchstaben'),
+                next: ['Nochmal', start_rain], other: ['Andere Spiele', function () { set_activity('games'); }],
+                before: before,
+            });
+        });
+    }
+
+    // ---------- switching: practice, games, test, dictation ----------
+    function set_activity(a) {
+        stop_all();
+        activity = a;
+        Array.prototype.forEach.call(document.querySelectorAll('.ty-mode'), function (b) {
+            var on = b.dataset.activity === a;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+        if (a === 'practice') new_round();
+        else if (a === 'games') show_games();
+        else if (a === 'test') show_test_panel();
+        else show_dictation_panel();
     }
 
     // ---------- the head: today, days in a row, best, the way to the next keys ----------
@@ -915,10 +1827,26 @@
             if (e.key === 'Escape') { e.preventDefault(); close_way(); }
             return;
         }
+        if (settings_open()) {
+            if (e.key === 'Escape') { e.preventDefault(); close_settings(); }
+            return;
+        }
         // after a round: only a tap on »Nächste Runde« goes on (space is part
         // of the exercise – a key typed on must not skip the result)
         if (!$id('ty_result').hidden) {
             e.preventDefault();
+            return;
+        }
+        // the list of games and the panels: nothing to type
+        if (!play && $id('ty_card').hidden) return;
+        if (e.key === 'Backspace') {
+            e.preventDefault();
+            if (!play) backspace();
+            return;
+        }
+        if (e.key === 'Enter' && !play && round && round.mode === 'dictation') {
+            e.preventDefault();
+            say_again();
             return;
         }
         if (e.key === 'Dead') {
@@ -934,9 +1862,75 @@
             ch = c !== undefined ? c : dead + ch;
             dead = null;
         }
-        typed(ch);
+        if (play) { if (!busy && !play.over) play.typed(ch); }
+        else typed(ch);
     });
-    $id('bu_ty_next').addEventListener('click', function () { if (!busy) new_round(); });
+    $id('bu_ty_next').addEventListener('click', function (e) {
+        e.currentTarget.blur();
+        if (!busy) (result_next || new_round)();
+    });
+    $id('bu_ty_other').addEventListener('click', function (e) {
+        e.currentTarget.blur();
+        if (!busy && result_other) result_other();
+    });
+    $id('bu_ty_start').addEventListener('click', function (e) {
+        e.currentTarget.blur();
+        if (panel_start) panel_start();
+    });
+    $id('bu_ty_say').addEventListener('click', function (e) {
+        e.currentTarget.blur();
+        say_again();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ty-mode'), function (b) {
+        b.addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            set_activity(e.currentTarget.dataset.activity);
+        });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ty-game'), function (b) {
+        b.addEventListener('click', function (e) {
+            e.currentTarget.blur();
+            ({ g_keys: start_keys, g_rain: start_rain, g_race: start_race })[e.currentTarget.dataset.game]();
+        });
+    });
+
+    // ---------- settings: a small panel below its button (phones: a sheet) ----------
+    function settings_open() { return !$id('ty_settings').hidden; }
+    function open_settings() {
+        var box = $id('ty_settings');
+        box.hidden = false;
+        if (!(window.matchMedia && window.matchMedia('(max-width: 600px)').matches)) {
+            var r = $id('bu_ty_settings').getBoundingClientRect();
+            box.style.top = (r.bottom + 8) + 'px';
+            box.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+        }
+        $id('ti_ty_keyboard').focus();
+    }
+    function close_settings() {
+        $id('ty_settings').hidden = true;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+    $id('bu_ty_settings').addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (settings_open()) close_settings(); else open_settings();
+    });
+    document.addEventListener('click', function (e) {
+        if (settings_open() && !$id('ty_settings').contains(e.target) && !$id('bu_ty_settings').contains(e.target)) close_settings();
+    });
+    Object.keys(settings).forEach(function (k) {
+        $id('ti_ty_' + k).addEventListener('change', function (e) {
+            settings[k] = e.currentTarget.checked;
+            save_settings();
+            apply_settings();
+            if (k === 'backspace' && !settings.backspace && round) {
+                round.wrong = [];
+                render_wrong();
+            }
+            if (k === 'sound' && settings.sound) sound('word');
+            if (round || play) render_hint();
+            render_keyboard();
+        });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('.ty-subject'), function (b) {
         b.addEventListener('click', function (e) {
             subject = e.currentTarget.dataset.subject;
@@ -944,7 +1938,8 @@
             // the keys go to the trainer, not to the button
             e.currentTarget.blur();
             // nothing typed yet: a round from the new subject right away
-            if (round && !round.started && !$id('ty_card').hidden && ['words', 'text', 'review'].indexOf(round.mode) >= 0) new_round();
+            if (activity === 'practice' && round && !round.started && !$id('ty_card').hidden && ['words', 'text', 'review'].indexOf(round.mode) >= 0) new_round();
+            else if (activity === 'dictation' && !$id('ty_panel').hidden) show_dictation_panel();
             else render_subjects();
         });
     });
@@ -1063,7 +2058,8 @@
         fullscreen_label();
     }
 
+    apply_settings();
     build_keyboard();
     render_head();
-    new_round();
+    set_activity('practice');
 })();

@@ -87,6 +87,7 @@ class Main < Sinatra::Base
             :targets => (1..TYPING_LEVELS.size).map { |l| TypingRules.target(l) },
             :good_rounds => TYPING_GOOD_ROUNDS,
             :good_accuracy => TYPING_GOOD_ACCURACY,
+            :test_ms => TypingRules::TEST_MS,
             :first_name => @session_user[:first_name],
             :goal => typing_goal(@session_user[:email]),
             :state => typing_state(@session_user[:email]),
@@ -102,7 +103,7 @@ class Main < Sinatra::Base
                                   :max_value_lengths => { :mode => 10 })
         level, since = typing_level_since(@session_user[:email])
         assert(data[:level] == level, 'level changed')
-        assert(%w(intro practice syllables words text para review drill).include?(data[:mode]))
+        assert(TypingRules::MODES.include?(data[:mode]))
         assert(data[:chars].between?(1, 2000) && data[:ms].between?(500, 30 * 60_000) && data[:first_ok].between?(0, data[:chars]))
         # per key: a character (or ' '), small numbers only
         errors = data[:errors].select { |k, v| k.to_s.size.between?(1, 2) && v.is_a?(Integer) && v.between?(0, 2000) }
@@ -177,6 +178,23 @@ class Main < Sinatra::Base
                 io.puts "<tr><td>#{%w(So Mo Di Mi Do Fr Sa)[day.wday]}, #{day.strftime('%d.%m.')}</td><td class='sp-num'>#{d[:minutes].to_s.sub('.', ',')}</td><td class='sp-num'>#{d[:rounds]}</td><td class='sp-num'>#{d[:apm]}</td><td class='sp-num'>#{(d[:accuracy] * 100).round} %</td></tr>"
             end
             io.puts "</tbody></table></div>"
+            # the typing test: three minutes, mixed words – comparable over the year
+            unless s[:tests].empty?
+                io.puts "<p class='sp-typing-facts'>Tipptests (je 3 Minuten, gemischte Wörter):</p>"
+                io.puts "<div class='sp-scroll'><table class='table table-sm sp-typing-tests'>"
+                io.puts "<thead><tr><th>Tag</th><th class='sp-num'>Stufe</th><th class='sp-num'>Anschläge/Min.</th><th class='sp-num'>Richtig</th></tr></thead><tbody>"
+                s[:tests].first(12).each do |t|
+                    io.puts "<tr><td>#{Date.parse(t[:date]).strftime('%d.%m.')}</td><td class='sp-num'>#{t[:level]}</td><td class='sp-num'>#{t[:apm]}</td><td class='sp-num'>#{(t[:accuracy] * 100).round} %</td></tr>"
+                end
+                io.puts "</tbody></table></div>"
+            end
+            extra = []
+            games = s[:games].values.sum { |g| g[:rounds] }
+            extra << "#{games} #{games == 1 ? 'Spiel' : 'Spiele'}" if games > 0
+            if s[:dictations][:rounds] > 0
+                extra << "#{s[:dictations][:rounds]} #{s[:dictations][:rounds] == 1 ? 'Diktat' : 'Diktate'} (zuletzt #{(s[:dictations][:accuracy] * 100).round} % gleich richtig)"
+            end
+            io.puts "<p class='sp-typing-facts'>Außerdem: #{extra.join(', ')}. Sie zählen zur Übungszeit, nicht für die nächsten Tasten.</p>" unless extra.empty?
         end
         # the way: every step with its keys, where she is, how it went
         io.puts "<p class='sp-typing-facts'>Lernweg#{has_role ? '' : ' (ohne die Rolle »Tipptrainer« lässt sich der Trainer nicht öffnen)'}:</p>"

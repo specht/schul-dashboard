@@ -35,6 +35,29 @@ module TypingRules
     GOOD_ROUNDS = 3
     GOOD_ACCURACY = 0.93
 
+    # the kinds of rounds: the curriculum's rounds open the next keys; besides
+    # them a typing test (always mixed words, the same length – comparable over
+    # the year), dictation and games. All of them count as practice time; the
+    # speed (best, of late, milestones) only from rounds where the text is
+    # seen and typed straight on (curriculum, test, the race against the
+    # ghost) – not from dictation (listening takes time) or the key hunt and
+    # the falling words (looking for keys and words)
+    PRACTICE_MODES = %w(intro practice syllables words text para review drill).freeze
+    TEST_MODE = 'test'
+    GAME_MODES = %w(g_keys g_rain g_race).freeze
+    DICTATION_MODE = 'dictation'
+    MODES = (PRACTICE_MODES + [TEST_MODE, DICTATION_MODE] + GAME_MODES).freeze
+    MEASURED_MODES = (PRACTICE_MODES + [TEST_MODE, 'g_race']).freeze
+    TEST_MS = 180_000
+
+    def self.practice?(round)
+        PRACTICE_MODES.include?(round[:mode])
+    end
+
+    def self.measured?(round)
+        MEASURED_MODES.include?(round[:mode])
+    end
+
     # characters per minute a round needs to count as good on a level: low
     # and rising slowly – accuracy comes first, speed follows (a slow but
     # steady typist moves on)
@@ -46,7 +69,7 @@ module TypingRules
     # the milestones reached: a round on the last step, few mistakes, that fast
     def self.milestones(rounds)
         MILESTONES.select do |m|
-            rounds.any? { |r| r[:level] == LEVELS.size && accuracy(r) >= GOOD_ACCURACY && apm(r) >= m }
+            rounds.any? { |r| measured?(r) && r[:level] == LEVELS.size && accuracy(r) >= GOOD_ACCURACY && apm(r) >= m }
         end
     end
 
@@ -79,13 +102,16 @@ module TypingRules
     # current level since it was set (rounds newest first; since: unix time)
     def self.level_up?(rounds, level, since = 0)
         return false if level >= LEVELS.size
-        on_level = rounds.select { |r| r[:level] == level && r[:ts] >= since }.first(GOOD_ROUNDS)
+        on_level = rounds.select { |r| practice?(r) && r[:level] == level && r[:ts] >= since }.first(GOOD_ROUNDS)
         on_level.size == GOOD_ROUNDS && on_level.all? { |r| good?(r, level) }
     end
 
     # everything the page and the teacher's view need, from the rounds
     # (newest first): per key the error rate and time, per day the practice
     def self.summary(rounds, level, today = Date.today, since = 0)
+        all_rounds = rounds
+        # speed, keys, steps: from the measured rounds; time: from all
+        rounds = all_rounds.select { |r| measured?(r) }
         keys = {}
         rounds.first(40).each do |r|
             r[:times].each_pair do |k, (ms, n)|
@@ -102,15 +128,19 @@ module TypingRules
             [k, { :n => e[:n], :error_rate => (e[:errors].to_f / (typed + e[:errors])).round(3), :ms => (e[:ms].to_f / typed).round }]
         end
         days = {}
-        rounds.each do |r|
-            d = (days[r[:date]] ||= { :date => r[:date], :rounds => 0, :ms => 0, :chars => 0, :first_ok => 0 })
+        all_rounds.each do |r|
+            d = (days[r[:date]] ||= { :date => r[:date], :rounds => 0, :ms => 0, :all_ms => 0, :chars => 0, :first_ok => 0, :extra => 0 })
             d[:rounds] += 1
-            d[:ms] += r[:ms]
-            d[:chars] += r[:chars]
-            d[:first_ok] += r[:first_ok]
+            d[:all_ms] += r[:ms]
+            if measured?(r)
+                d[:ms] += r[:ms]
+                d[:chars] += r[:chars]
+                d[:first_ok] += r[:first_ok]
+            end
+            d[:extra] += 1 unless practice?(r)
         end
         day_list = days.values.sort_by { |d| d[:date] }.reverse.map do |d|
-            d.merge(:minutes => (d[:ms] / 60_000.0).round(1),
+            d.merge(:minutes => (d[:all_ms] / 60_000.0).round(1),
                     :apm => d[:ms] > 0 ? (d[:chars] * 60_000.0 / d[:ms]).round : 0,
                     :accuracy => d[:chars] > 0 ? (d[:first_ok].to_f / d[:chars]).round(3) : 0)
         end
@@ -131,11 +161,20 @@ module TypingRules
             l[:first_ok] += r[:first_ok]
             l[:best_apm] = [l[:best_apm], apm(r).round].max
         end
+        # the tests, newest first; per game the rounds and the best
+        tests = all_rounds.select { |r| r[:mode] == TEST_MODE }.first(30).map do |r|
+            { :date => r[:date], :level => r[:level], :apm => apm(r).round, :accuracy => accuracy(r).round(3) }
+        end
+        games = GAME_MODES.to_h do |m|
+            list = all_rounds.select { |r| r[:mode] == m }
+            [m, { :rounds => list.size, :best_chars => list.map { |r| r[:chars] }.max.to_i, :best_apm => list.map { |r| apm(r).round }.max.to_i }]
+        end
+        dictations = all_rounds.select { |r| r[:mode] == DICTATION_MODE }
         level_stats = levels.to_h do |lv, l|
             [lv, { :rounds => l[:rounds], :minutes => (l[:ms] / 60_000.0).round(1), :best_apm => l[:best_apm],
                    :accuracy => l[:chars] > 0 ? (l[:first_ok].to_f / l[:chars]).round(3) : 0 }]
         end
-        on_level = rounds.select { |r| r[:level] == level && r[:ts] >= since }
+        on_level = rounds.select { |r| practice?(r) && r[:level] == level && r[:ts] >= since }
         good_in_a_row = on_level.take_while { |r| good?(r, level) }.size
         {
             :level => level,
@@ -147,13 +186,17 @@ module TypingRules
             # »schneller als dein Schnitt« measure against it
             :recent_apm => rounds.first(10).empty? ? 0 : (rounds.first(10).sum { |r| apm(r) } / rounds.first(10).size).round,
             :best_apm => rounds.map { |r| apm(r) }.max.to_i,
-            :rounds => rounds.size,
-            :today_minutes => ((days[today.strftime('%Y-%m-%d')] || { :ms => 0 })[:ms] / 60_000.0).round(1),
+            :rounds => all_rounds.size,
+            :today_minutes => ((days[today.strftime('%Y-%m-%d')] || { :all_ms => 0 })[:all_ms] / 60_000.0).round(1),
             :streak => streak,
             :keys => key_stats,
             :days => day_list,
             :levels => level_stats,
             :milestones => milestones(rounds),
+            :tests => tests,
+            :games => games,
+            :dictations => { :rounds => dictations.size,
+                             :accuracy => dictations.empty? ? 0 : (dictations.first(10).sum { |r| accuracy(r) } / dictations.first(10).size).round(3) },
         }
     end
 end

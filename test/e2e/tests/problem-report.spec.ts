@@ -55,7 +55,7 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   await page.locator('#bu_report_problem').click();
   const modal = page.locator('#problemReportModal');
   await expect(modal).toBeVisible();
-  await expect(modal).toContainText('Deine Meldung geht an Herrn Müller. Er kann dir per E-Mail antworten.');
+  await expect(modal).toContainText('Deine Meldung geht an Herrn Müller, die Antwort kommt per E-Mail.');
   await expect(modal.locator('.pr-from')).toContainText(ACCOUNTS.admin);
   // a screenshot of the page, to be sent unless taken out
   await expect(modal.locator('#pr_shot_preview img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/, { timeout: 20_000 });

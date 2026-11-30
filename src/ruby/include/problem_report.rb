@@ -68,6 +68,14 @@ class Main < Sinatra::Base
         [bytes, m[1] == 'png' ? 'png' : 'jpg']
     end
 
+    # the maintainer as the dashboard names them officially, in the dative
+    # (»an Herrn Dr. …«); the configured name where the address has no account
+    def problem_report_to
+        info = @@user_info[WEBSITE_MAINTAINER_EMAIL] || {}
+        name = info[:display_name_official_dativ].to_s.strip
+        name.empty? ? WEBSITE_MAINTAINER_NAME_AKKUSATIV : name
+    end
+
     # the entry in the navigation (next to the search)
     def problem_report_nav_item
         return '' unless user_logged_in?
@@ -79,7 +87,7 @@ class Main < Sinatra::Base
     def problem_report_html
         return '' unless user_logged_in?
         h = ->(x) { CGI.escapeHTML(x.to_s) }
-        to = h.(WEBSITE_MAINTAINER_NAME_AKKUSATIV)
+        to = h.(problem_report_to)
         name = h.(@session_user[:display_name] || @session_user[:email])
         email = h.(@session_user[:email])
         # the new design: once, from the day of the switch on, a bubble that
@@ -92,7 +100,7 @@ class Main < Sinatra::Base
                     <button type="button" class="btn btn-sm pr-bubble-button" id="bu_pr_hint_ok">Verstanden</button>
                 </div>
             </div>
-            <script>window.PR_HINT_AUTO = #{Main.new_design_for_all? ? 'true' : 'false'}; window.PR_TO = #{WEBSITE_MAINTAINER_NAME_AKKUSATIV.to_json.gsub('</', '<\\/')};</script>
+            <script>window.PR_HINT_AUTO = #{Main.new_design_for_all? ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
         END_OF_HTML
         <<~END_OF_HTML
             <style>
@@ -127,7 +135,7 @@ class Main < Sinatra::Base
                         <div class="modal-header"><h5 class="modal-title" id="problemReportTitle">Problem melden</h5></div>
                         <div class="modal-body">
                             <div class="pr-form" id="pr_form">
-                                <p class="pr-to">Deine Meldung geht an #{to}. Er kann dir per E-Mail antworten.</p>
+                                <p class="pr-to">Deine Meldung geht an #{to}, die Antwort kommt per E-Mail.</p>
                                 <p class="pr-from">Von: #{name}, #{email}</p>
                                 <label class="pr-label" for="ti_problem_text">Was ist passiert?</label>
                                 <textarea class="form-control" id="ti_problem_text" rows="4" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
@@ -207,7 +215,9 @@ class Main < Sinatra::Base
                         load_library(function () {
                             window.modernScreenshot.domToCanvas(document.body, {
                                 width: w, height: h, backgroundColor: getComputedStyle(document.body).backgroundColor || '#fff',
-                                style: { marginTop: (-y) + 'px' },
+                                // shifted up by the scrolling; the page's box at least as high as
+                                // scrolling plus window, or it cuts off what lies below
+                                style: { marginTop: (-y) + 'px', minHeight: (y + h) + 'px' },
                                 filter: function (node) {
                                     return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-bubble')));
                                 },

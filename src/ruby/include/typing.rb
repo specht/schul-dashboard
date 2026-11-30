@@ -88,6 +88,8 @@ class Main < Sinatra::Base
             :good_rounds => TYPING_GOOD_ROUNDS,
             :good_accuracy => TYPING_GOOD_ACCURACY,
             :test_ms => TypingRules::TEST_MS,
+            # admins may jump to any step of their own (to try the later ones)
+            :admin => admin_logged_in?,
             :first_name => @session_user[:first_name],
             :goal => typing_goal(@session_user[:email]),
             :state => typing_state(@session_user[:email]),
@@ -144,6 +146,15 @@ class Main < Sinatra::Base
             since = Time.now.to_i
         end
         respond(:ok => true, :level_up => up, :state => TypingRules.summary(rounds, level, Date.today, since))
+    end
+
+    # admins try the later steps: their own step, from the trainer's settings
+    post '/api/typing/set_own_level' do
+        require_admin!
+        data = parse_request_data(:required_keys => [:level], :types => { :level => Integer })
+        assert(data[:level].between?(1, TYPING_LEVELS.size))
+        set_typing_level(@session_user[:email], data[:level])
+        respond(:ok => true)
     end
 
     # a teacher sets a student's level and daily goal (the student's page);

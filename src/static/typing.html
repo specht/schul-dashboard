@@ -54,6 +54,25 @@
         --ty-surface: #14181d; --ty-acc-soft: #1d3557;
     }
 
+    /* buttons on the trainer's tinted ground: a veil of the ink instead of a
+       grey surface, so that they sit on any colour and stay easy to read */
+    .ty-app .btn-secondary,
+    .ui-preview #main_container .ty-app .btn-secondary {
+        background-color: color-mix(in srgb, var(--ty-ink) 6%, transparent);
+        border-color: color-mix(in srgb, var(--ty-ink) 16%, transparent);
+        color: var(--ty-ink);
+        font-weight: 600;
+    }
+    .ty-app .btn-secondary:hover,
+    .ui-preview #main_container .ty-app .btn-secondary:hover {
+        background-color: color-mix(in srgb, var(--ty-ink) 11%, transparent);
+        color: var(--ty-ink);
+    }
+    .ty-app .btn-secondary:active,
+    .ui-preview #main_container .ty-app .btn-secondary:active {
+        background-color: color-mix(in srgb, var(--ty-ink) 16%, transparent);
+    }
+
     /* the bar at the top: back and the name with the stage; the way through
        the steps as segments (done, now, to come) with the next keys; today
        against the daily goal as a ring, days in a row, the best speed; the
@@ -113,7 +132,7 @@
         .ty-brand { flex: 1 1 auto; }
         .ty-path { order: 10; flex: 1 1 100%; }
     }
-    .ty-card { position: relative; width: min(100%, calc(var(--ty-k) * 15.5)); }
+    .ty-card { position: relative; width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
     .ty-kind { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.6rem; }
     .ty-dots { display: inline-flex; gap: 5px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 500; }
     .ty-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: color-mix(in srgb, var(--ty-ink) 15%, transparent); }
@@ -160,7 +179,7 @@
     .ty-subjects { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--ty-ink) 7%, transparent); }
     .ty-subject { border: 0; border-radius: 9px; padding: 0.35rem 0.85rem; background: transparent; color: var(--ty-muted); font-weight: 600; font-size: 0.92rem; cursor: pointer; }
     .ty-subject.active { background: var(--ty-surface); color: var(--ty-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
-    .ty-subject-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: min(100%, calc(var(--ty-k) * 15.5)); }
+    .ty-subject-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
     .ty-subject-note { color: var(--ty-muted); font-size: 0.9rem; }
     /* before the first key: where the fingers rest (a s d f, j k l ö) */
     .ty-key.ty-rest { outline: 2px solid color-mix(in srgb, var(--ty-acc) 55%, transparent); outline-offset: 3px; }
@@ -290,7 +309,7 @@
     .ty-finish { flex: none; font-size: 1.3rem; color: var(--ty-muted); }
     .ty-text .ty-ghost { box-shadow: inset 0 -0.16em 0 #9b6dd6; }
     /* the race's rivals: their speed against hers */
-    .ty-rivals { width: min(100%, calc(var(--ty-k) * 15.5)); text-align: center; }
+    .ty-rivals { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); text-align: center; }
     .ty-rivals[hidden] { display: none; }
     .ty-rivals h3 { margin: 0 0 0.4rem; font-family: var(--ty-mono); font-weight: 700; }
     .ty-rivals > p { color: var(--ty-muted); margin-bottom: 1rem; }
@@ -305,7 +324,7 @@
     .ty-rival-speed { font-weight: 700; font-size: 0.9rem; }
     @media (max-width: 800px) { .ty-rival-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* the games to choose */
-    .ty-games { width: min(100%, calc(var(--ty-k) * 15.5)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .ty-games { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
     .ty-game { display: flex; flex-direction: column; align-items: flex-start; gap: 0.55rem; text-align: left; padding: 1.2rem 1.2rem 1rem; border-radius: 18px; border: 1px solid var(--ty-line); background: var(--ty-surface); color: var(--ty-ink); cursor: pointer; box-shadow: 0 4px 18px color-mix(in srgb, var(--ty-ink) 7%, transparent); transition: transform 0.15s, box-shadow 0.15s; }
     .ty-game:hover, .ty-game:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 28px color-mix(in srgb, var(--ty-ink) 13%, transparent); }
     .ty-game-icon { width: 3.2rem; height: 3.2rem; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; background: var(--ty-f); color: var(--ty-ink); }
@@ -322,7 +341,7 @@
     .ty-panel-facts:empty { display: none; }
     .ty-result-buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 0.8rem; }
     /* the games' field */
-    .ty-play { width: min(100%, calc(var(--ty-k) * 15.5)); }
+    .ty-play { width: min(100%, max(calc(var(--ty-k) * 15.5), 44rem)); }
     .ty-play-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
     .ty-play-title { color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
     .ty-play-score { font: 700 1.8rem/1 var(--ty-mono); font-variant-numeric: tabular-nums; }
@@ -383,6 +402,10 @@
     .ty-app.ty-no-kb.ty-no-hands .ty-kb { display: none; }
     /* settings: a panel below its button; on phones a sheet */
     .ty-settings { position: fixed; z-index: 4; width: min(23rem, 92vw); padding: 0.4rem; border-radius: 16px; background: var(--ty-surface); box-shadow: 0 14px 44px color-mix(in srgb, #000 24%, transparent), 0 0 0 1px var(--ty-line); }
+    .ty-admin-level { margin: 0.3rem 0.75rem 0.5rem; padding-top: 0.7rem; border-top: 1px solid var(--ty-line); }
+    .ty-admin-level[hidden] { display: none; }
+    .ty-admin-level label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+    .ty-admin-level small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ty-muted); }
     .ty-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin: 0; padding: 0.65rem 0.75rem; border-radius: 10px; cursor: pointer; font-weight: 600; }
     .ty-switch:hover { background: color-mix(in srgb, var(--ty-ink) 5%, transparent); }
     .ty-switch small { display: block; margin-top: 0.1rem; font-weight: 400; font-size: 0.85rem; color: var(--ty-muted); }
@@ -398,9 +421,22 @@
         .ty-app *, .ty-app *::before { animation: none !important; transition: none !important; }
     }
 
+    /* phones: no keyboard on screen (a real one is needed anyway), a compact
+       bar; the text follows --ty-k, so that the page fits like elsewhere */
     @media (max-width: 600px) {
+        .ty-app { --ty-k: min(9.5vw, 6vh); padding-inline: 3vw; }
         .ty-kb { display: none; }
-        .ty-text { font-size: 1.5rem; }
+        .ty-top { gap: 0.5rem 0.6rem; padding: 0.55rem 0.65rem; }
+        .ty-top .btn.ty-btn-icon { width: 2.2rem; height: 2.2rem; }
+        #bu_ty_way { width: 2.2rem; height: 2.2rem; padding: 0; }
+        #bu_ty_way span, .ty-stat-text span, .ty-stage-chip { display: none; }
+        .ty-title { font-size: 1.05rem; }
+        .ty-stat { padding: 0.25rem 0.55rem 0.25rem 0.35rem; }
+        .ty-ring { width: 1.9rem; height: 1.9rem; }
+        .ty-path-line { font-size: 0.8rem; margin-bottom: 0.3rem; }
+        .ty-kind { font-size: 0.72rem; }
+        .ty-hint { font-size: 0.95rem; line-height: 2; }
+        .ty-stage { gap: 1.4vh; }
     }
 </style>
 <div class='ty-app' id='ty_app'>
@@ -417,7 +453,7 @@
             <div class='ty-stat ty-stat-best' id='ty_best' hidden></div>
         </div>
         <button type='button' class='btn btn-secondary ty-btn-icon' id='bu_ty_settings' title='Einstellungen' aria-label='Einstellungen' aria-haspopup='dialog' aria-controls='ty_settings'><i class='ti ti-adjustments-horizontal' aria-hidden='true'></i></button>
-        <button type='button' class='btn btn-secondary' id='bu_ty_way' aria-haspopup='dialog' aria-controls='ty_way'><i class='ti ti-list' aria-hidden='true'></i><span>Lernweg</span></button>
+        <button type='button' class='btn btn-secondary' id='bu_ty_way' aria-haspopup='dialog' aria-controls='ty_way' aria-label='Lernweg' title='Lernweg'><i class='ti ti-list' aria-hidden='true'></i><span>Lernweg</span></button>
         <button type='button' class='btn btn-secondary ty-btn-icon' id='bu_ty_fullscreen'><i class='ti ti-arrows-maximize' aria-hidden='true'></i></button>
     </div>
     <div class='ty-stage'>
@@ -526,6 +562,10 @@
         <label class='ty-switch'><span>Hände zeigen<small>Welcher Finger die nächste Taste tippt.</small></span><input type='checkbox' id='ti_ty_hands'></label>
         <label class='ty-switch'><span>Fehler selbst löschen<small>Mit der Rücktaste, wie beim echten Schreiben.</small></span><input type='checkbox' id='ti_ty_backspace'></label>
         <label class='ty-switch'><span>Töne<small>Ein leises Klicken, ein Ton bei Fehlern.</small></span><input type='checkbox' id='ti_ty_sound'></label>
+        <div class='ty-admin-level' id='ty_admin_level' hidden>
+            <label for='ti_ty_admin_level'>Stufe<small>Nur für Admins, zum Ausprobieren: deine eigene Stufe.</small></label>
+            <select class='form-control' id='ti_ty_admin_level'></select>
+        </div>
     </div>
     <div class='api_messages' style='display: none;'></div>
 </div>

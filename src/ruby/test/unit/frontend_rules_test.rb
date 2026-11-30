@@ -1,4 +1,5 @@
 require_relative 'test_helper'
+require 'digest'
 
 # Static checks for rules from AGENTS.md that are easy to break unnoticed.
 class FrontendRulesTest < Minitest::Test
@@ -22,6 +23,16 @@ class FrontendRulesTest < Minitest::Test
             end
         end
         assert_empty offenders, "Use dashboardAlert()/dashboardConfirm() instead of native dialogs:\n" + offenders.join("\n")
+    end
+
+    # The icon font is cached for a year: its URL in the stylesheet carries the
+    # file's checksum, so that browsers fetch a changed subset (new icons were
+    # missing until the cache ran out)
+    def test_icon_font_url_follows_its_content
+        font = File.join(STATIC_DIR, 'include', 'tabler', 'tabler-icons-subset.woff2')
+        css = File.read(File.join(STATIC_DIR, 'include', 'tabler', 'tabler-icons.css'), encoding: 'utf-8')
+        sha = Digest::SHA1.file(font).hexdigest[0, 10]
+        assert_includes css, "tabler-icons-subset.woff2?v=#{sha}", 'after changing the icon subset: set ?v= in tabler-icons.css to the first 10 hex digits of its SHA-1'
     end
 
     # A block left open (a missing "}" after an @media) silently moves every

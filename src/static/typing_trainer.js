@@ -219,7 +219,36 @@
     var timers = [];
     function every(fn, ms) { timers.push(setInterval(fn, ms)); }
     var VIEWS = ['ty_card', 'ty_result', 'ty_games', 'ty_panel', 'ty_play', 'ty_rivals'];
-    function show_only(id) { VIEWS.forEach(function (v) { $id(v).hidden = v !== id; }); }
+    function show_only(id) {
+        VIEWS.forEach(function (v) { $id(v).hidden = v !== id; });
+        fit_soon();
+    }
+
+    // ---------- the page fits the screen, never scrolls ----------
+    // the keycap size (--ty-k: text, keyboard, hands follow it) as large as
+    // there is room for – after every change of view, size, full screen
+    function fit() {
+        var app = $id('ty_app');
+        app.style.removeProperty('--ty-k');
+        if (app.scrollHeight <= app.clientHeight) return;
+        var k0 = parseFloat(getComputedStyle($id('ty_text')).fontSize) / 0.62;
+        var lo = 16, hi = Math.max(lo, k0), best = lo;
+        for (var i = 0; i < 8; i++) {
+            var mid = (lo + hi) / 2;
+            app.style.setProperty('--ty-k', mid.toFixed(1) + 'px');
+            if (app.scrollHeight <= app.clientHeight) { best = mid; lo = mid; } else hi = mid;
+        }
+        app.style.setProperty('--ty-k', best.toFixed(1) + 'px');
+    }
+    var fit_pending = false;
+    function fit_soon() {
+        if (fit_pending) return;
+        fit_pending = true;
+        requestAnimationFrame(function () { fit_pending = false; fit(); });
+    }
+    window.addEventListener('resize', fit_soon);
+    window.addEventListener('orientationchange', fit_soon);
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (t) { document.addEventListener(t, fit_soon); });
     // whatever runs stops (a round not finished is not stored)
     function stop_all() {
         timers.forEach(function (t) { clearInterval(t); });
@@ -663,6 +692,7 @@
         render_round_progress();
         render_combo(false);
         render_budget();
+        fit_soon();
     }
     // a character's look: done (red if missed), now, hidden (dictation),
     // shown after two tries, where the ghost is (race)
@@ -1583,6 +1613,21 @@
         else if (!items.length) facts = 'Fürs Diktat fehlen noch Tasten – es geht los, sobald es genug Wörter gibt.';
         else if (!items[0].sentence) facts = 'Noch keine Sätze: erst einmal einzelne Wörter.';
         else if (subject === 'la') facts = 'Latein kann der Browser nicht vorlesen – das Diktat nimmt deutsche Sätze.';
+        // no voice in this browser (Firefox on Linux often): say so; the
+        // voices may also still be loading – then the panel comes again
+        if (can_speak()) {
+            var voices = [];
+            try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+            if (!voices.length) {
+                facts += (facts ? ' ' : '') + 'Hinweis: Dieser Browser bietet gerade keine Stimme zum Vorlesen an. Wenn nichts zu hören ist, probier Safari, Chrome oder Edge.';
+                try {
+                    window.speechSynthesis.onvoiceschanged = function () {
+                        window.speechSynthesis.onvoiceschanged = null;
+                        if (activity === 'dictation' && !$id('ty_panel').hidden) show_dictation_panel();
+                    };
+                } catch (e) {}
+            }
+        }
         var d = state.dictations || {};
         if (d.rounds) facts += (facts ? ' ' : '') + 'Bisher ' + d.rounds + (d.rounds === 1 ? ' Diktat' : ' Diktate') + ', zuletzt ' + Math.round(d.accuracy * 100) + ' % gleich richtig.';
         show_panel({
@@ -2168,6 +2213,22 @@
         $id('ty_settings').hidden = true;
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     }
+    // admins: their own step, to try the later ones
+    if (D.admin) {
+        var sel = $id('ti_ty_admin_level');
+        D.levels.forEach(function (keys, i) {
+            var o = el('option', null, (i + 1) + ': ' + keys.map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' '));
+            o.value = String(i + 1);
+            if (i + 1 === level) o.selected = true;
+            sel.appendChild(o);
+        });
+        $id('ty_admin_level').hidden = false;
+        sel.addEventListener('change', function (e) {
+            api_call('/api/typing/set_own_level', { level: parseInt(e.currentTarget.value, 10) }, function (data) {
+                if (data.success) location.reload();
+            });
+        });
+    }
     $id('bu_ty_settings').addEventListener('click', function (e) {
         e.stopPropagation();
         if (settings_open()) close_settings(); else open_settings();
@@ -2185,6 +2246,7 @@
                 render_wrong();
             }
             if (k === 'sound' && settings.sound) sound('word');
+            fit_soon();
             if (round || play) render_hint();
             render_keyboard();
         });

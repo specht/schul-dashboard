@@ -2266,7 +2266,9 @@ class Timetable
 
         @@user_info.each_pair do |email, user|
             next if only_this_email && only_this_email != email
-            next unless user_has_role(email, :can_write_messages) || user_has_role(email, :gev)
+            # who may write messages or run polls (CAN_CREATE_POLLS also for
+            # students who aren't in the SV: polls choose their participants here)
+            next unless user_has_role(email, :can_write_messages) || user_has_role(email, :gev) || user_has_role(email, :can_create_polls)
             path = "/gen/w/#{user[:id]}/recipients.json.gz"
             FileUtils.mkpath(File.dirname(path))
             write_gz(path) do |f|

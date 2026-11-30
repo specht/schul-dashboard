@@ -1,7 +1,9 @@
 // Tipptrainer (/typing): words and sentences for the subjects, for a sixth
 // grade (typing_trainer.js takes what the open keys allow). Fixed texts –
 // students don't bring their own. Nouns keep their capital (German nouns come
-// once capitals are open); no apostrophes (the trainer has no such key).
+// once capitals are open); digits, quotes, brackets and apostrophes only in
+// what the last steps allow (typing_trainer.js checks every character).
+// The subjects in the order of the trainer's row: Deutsch, Gewi, Englisch, Latein.
 window.TYPING_TEXTS = {
     de: {
         label: 'Deutsch',
@@ -20,7 +22,7 @@ window.TYPING_TEXTS = {
             'Am Satzende steht ein Punkt.',
             'Gestern lasen wir eine spannende Geschichte.',
             'Die Prinzessin wohnt in einem hohen Turm.',
-            'Der Rabe saß mit einem Käse auf dem Ast.',
+            'Der Rabe saß mit einem Stück Käse auf dem Ast.',
             'Der Riese schläft, der Zwerg schleicht leise vorbei.',
             'Adjektive beschreiben, wie etwas ist.',
             'Wer hat den Brief geschrieben?',
@@ -65,50 +67,15 @@ window.TYPING_TEXTS = {
             'Auf einer Karte ist oben meistens Norden.',
             'Rom wurde der Sage nach 753 v. Chr. gegründet.',
             'Die Cheopspyramide ist etwa 4500 Jahre alt.',
-            'Berlin hat rund 3,8 Millionen Einwohner.',
+            'Berlin hat rund 3,9 Millionen Einwohner.',
             'Im Jahr 1492 erreichte Kolumbus Amerika.',
             'Der Nil (etwa 6650 km) ist einer der längsten Flüsse der Welt.',
         ],
         paragraphs: [
             'In der Steinzeit lebten die Menschen als Jäger und Sammler. Sie zogen den Tieren hinterher und wohnten in Höhlen oder Zelten. Werkzeuge stellten sie aus Stein, Holz und Knochen her. Erst später wurden sie sesshaft und bauten Häuser.',
             'Das alte Ägypten lag am Nil. Jedes Jahr trat der Fluss über die Ufer und brachte fruchtbaren Schlamm. So konnten die Bauern Getreide anbauen. An der Spitze des Staates stand der Pharao.',
-            'Die Erde hat sieben Kontinente und fünf Ozeane. Der größte Kontinent ist Asien, der kleinste Australien. Auf einer Karte zeigt die Legende, was die Farben und Zeichen bedeuten.',
+            'Die Erde hat sieben Kontinente. Der größte Kontinent ist Asien, der kleinste Australien. Der größte Ozean ist der Pazifik. Auf einer Karte zeigt die Legende, was die Farben und Zeichen bedeuten.',
             'In einer Demokratie bestimmen die Bürger mit. Sie wählen Vertreter, die für sie Entscheidungen treffen. Auch in der Schule gibt es Wahlen, zum Beispiel für die Klassensprecher.',
-        ],
-    },
-    la: {
-        label: 'Latein',
-        words: ('amicus amica servus serva dominus domina villa via aqua terra porta puella puer filius filia ' +
-            'pater mater frater soror rex regina deus dea forum templum populus homo vir femina equus canis ' +
-            'cibus silva insula patria nauta agricola et sed non nunc iam semper saepe hodie cras ubi cur quis ' +
-            'quid est sunt esse laborat vocat amat videt audit venit ridet clamat debet sedet stat currit dicit ' +
-            'legit scribit salve salvete vale valete bene male magnus parvus bonus laetus multi ' +
-            'Marcus Cornelia Quintus Iulia Roma Gaius Lucius Claudia').split(' '),
-        sentences: [
-            'Salve, Marce!',
-            'Servus in villa laborat.',
-            'Puella amicam vocat.',
-            'Marcus et Cornelia in foro sunt.',
-            'Dominus servum videt.',
-            'Puellae rident.',
-            'Ubi est Quintus?',
-            'Equus in via stat.',
-            'Nauta in insula est.',
-            'Agricola aquam portat.',
-            'Filia patrem et matrem audit.',
-            'Amici clamant: Vale, Gai!',
-            'Roma magna est.',
-            'Hodie in templo sumus.',
-            'Servi saepe laborant.',
-            'Marcus clamat: "Salve, amice!"',
-            'Quintus duos equos et tres canes habet.',
-            'Lectio 5: Servus in foro est.',
-            'Roma (urbs magna) in Italia est.',
-        ],
-        paragraphs: [
-            'Marcus et Cornelia in villa sunt. Pater in horto laborat. Mater in atrio sedet et legit. Subito servus intrat et clamat: Venite, amici adsunt!',
-            'Hodie Quintus in forum properat. Ibi multi homines sunt. Mercatores clamant, pueri rident. Quintus amicum videt et salutat: Salve, Gai!',
-            'Puella aquam portat. Via longa est, sed puella laeta est. Nam in villa mater et soror exspectant. Tandem puella domum venit.',
         ],
     },
     en: {
@@ -145,6 +112,41 @@ window.TYPING_TEXTS = {
             "My name is Emma and I'm eleven years old. I live in Berlin with my parents and my little brother. We have got a cat called Mia. On Saturdays I play football for a club.",
             'School starts at 8 o\'clock. First we have English, then Maths. At break we play in the playground. After school I do my homework and meet my friends.',
             "London is the capital of England. It's a very big city with many old buildings. You can see Big Ben and the Tower of London. Many tourists take a boat trip on the Thames.",
+        ],
+    },
+    la: {
+        label: 'Latein',
+        words: ('amicus amica servus serva dominus domina villa via aqua terra porta puella puer filius filia ' +
+            'pater mater frater soror rex regina deus dea forum templum populus homo vir femina equus canis ' +
+            'cibus silva insula patria nauta agricola et sed non nunc iam semper saepe hodie cras ubi cur quis ' +
+            'quid est sunt esse laborat vocat amat videt audit venit ridet clamat debet sedet stat currit dicit ' +
+            'legit scribit salve salvete vale valete bene male magnus parvus bonus laetus multi ' +
+            'Marcus Cornelia Quintus Iulia Roma Gaius Lucius Claudia').split(' '),
+        sentences: [
+            'Salve, Marce!',
+            'Servus in villa laborat.',
+            'Puella amicam vocat.',
+            'Marcus et Cornelia in foro sunt.',
+            'Dominus servum videt.',
+            'Puellae rident.',
+            'Ubi est Quintus?',
+            'Equus in via stat.',
+            'Nauta in insula est.',
+            'Agricola aquam portat.',
+            'Filia patrem et matrem audit.',
+            'Amici clamant: Vale, Gai!',
+            'Roma magna est.',
+            'Hodie in templo sumus.',
+            'Servi saepe laborant.',
+            'Marcus clamat: "Salve, amice!"',
+            'Quintus duos equos et tres canes habet.',
+            'Lectio 5: Servus in foro est.',
+            'Roma (urbs magna) in Italia est.',
+        ],
+        paragraphs: [
+            'Marcus et Cornelia in villa sunt. Pater in horto laborat. Mater in atrio sedet et legit. Subito servus intrat et clamat: Venite! Amici adsunt!',
+            'Hodie Quintus in forum properat. Ibi multi homines sunt. Mercatores clamant, pueri rident. Quintus amicum videt et salutat: Salve, Gai!',
+            'Puella aquam portat. Via longa est, sed puella laeta est. Nam in villa mater et soror exspectant. Tandem puella domum venit.',
         ],
     },
 };

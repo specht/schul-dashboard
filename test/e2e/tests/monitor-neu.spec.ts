@@ -42,11 +42,12 @@ function eintrag(klasse: string, i: number) {
 }
 
 // a school day as /vplan/monitor/monitor.json has it (timetable.rb)
-function schultag(heute: string, anzahl: Record<string, number>, uhr = '07:12') {
+function schultag(heute: string, anzahl: Record<string, number>, uhr = '07:12', extra: Record<string, unknown[]> = {}) {
   const klassen: Record<string, unknown[]> = {};
   for (const [k, n] of Object.entries(anzahl)) {
     if (n > 0) klassen[k] = Array.from({ length: n }, (_, i) => eintrag(k, i));
   }
+  for (const [k, list] of Object.entries(extra)) klassen[k] = (klassen[k] || []).concat(list);
   const stand = `${heute}T${uhr}:00`;
   return {
     today: heute, tomorrow: heute, timestamp: stand, vplan_timestamp: stand,
@@ -70,7 +71,7 @@ async function ganzeSchule(page: Page) {
 }
 
 async function monitorMitTag(page: Page, url: string, anzahl: Record<string, number>,
-  nachrichten: string[] = ['Elternsprechtag am Mittwoch ab 16 Uhr']) {
+  nachrichten: string[] = ['Elternsprechtag am Mittwoch ab 16 Uhr'], extra: Record<string, unknown[]> = {}) {
   // 11:05 and today's date in the browser's time zone (Europe/Berlin)
   const [zeit, heute] = await page.evaluate(() => {
     const d = new Date();
@@ -86,7 +87,7 @@ async function monitorMitTag(page: Page, url: string, anzahl: Record<string, num
     ws.onMessage(() => {});
     ws.send(JSON.stringify({ command: 'update_time', time: Math.floor(jetzt.getTime() / 1000) }));
     ws.send(JSON.stringify({ command: 'update_monitor_messages', data: { messages: nachrichten, images: [] } }));
-    ws.send(JSON.stringify({ command: 'update_vplan', data: schultag(heute, anzahl) }));
+    ws.send(JSON.stringify({ command: 'update_vplan', data: schultag(heute, anzahl, '07:12', extra) }));
   });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(url);
@@ -146,6 +147,17 @@ async function nichtsAbgeschnitten(page: Page) {
   }).map((k) => (k as HTMLElement).dataset.klasse));
   expect(cut, 'abgeschnittene Kacheln').toEqual([]);
 }
+
+test('Monitor, neues Design: Untis sagt »Entfall« manchmal ohne Wort – nur alte Werte, nichts Neues', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  // as Untis sends a cancelled team meeting: the subject, the old class,
+  // teachers and room, nothing new, no text
+  const team = { stunde: 6, stunde_label: '6.', fach_neu: 'Team5', klassen_alt: ['5b'], lehrer_alt: ['Se', 'Pe', 'Kw'], raum_alt: 'Aula', vertretungs_text: '' };
+  await monitorMitTag(page, '/monitor?design=neu', { '5a': 1 }, undefined, { '5b': [team] });
+  const zeile = page.locator('.mn-kachel[data-klasse="5b"] .mn-zeile').first();
+  await expect(zeile.locator('.mn-fach')).toHaveText('Team5');
+  await expect(zeile.locator('.mn-marke')).toHaveText('Entfall');
+});
 
 test('Flurmonitor, neues Design: Uhr, laufende Stunde, Kästen und Marken', async ({ page }) => {
   await login(page, ACCOUNTS.admin);

@@ -101,11 +101,17 @@
     function marke(e) {
         const text = e.vertretungs_text || '';
         if (/entf[äa]ll|f[äa]llt aus/i.test(text)) return 'Entfall';
+        // Untis also cancels without a word: only the old teachers, room
+        // and classes, nothing new (a team meeting, say)
+        const nurAlt = (neu, alt) => liste([].concat(neu || [])).length === 0 && liste([].concat(alt || [])).length > 0;
+        if (nurAlt(e.lehrer_neu, e.lehrer_alt) && liste([].concat(e.raum_neu || [])).length === 0 &&
+            liste([].concat(e.klassen_neu || [])).length === 0) return 'Entfall';
         if ((e.fach_neu || '').substring(0, 5) === 'Test-') return 'Testung';
         return null;
     }
 
-    // the new value in full, the old one struck through behind it
+    // the new value in full, the old one struck through behind it; an old
+    // value with nothing new is gone: struck through (as on the old monitor)
     function wert(klasse, neu, alt) {
         const z = h('span', klasse);
         neu = neu || '';
@@ -113,6 +119,8 @@
         if (neu && alt && neu !== alt) {
             z.appendChild(h('b', null, neu));
             z.appendChild(document.createTextNode(' '));
+            z.appendChild(h('s', 'mn-alt', alt));
+        } else if (!neu && alt) {
             z.appendChild(h('s', 'mn-alt', alt));
         } else {
             z.appendChild(document.createTextNode(neu || alt));

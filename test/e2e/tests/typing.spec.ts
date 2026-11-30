@@ -261,9 +261,12 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   expect(await speed('bu_ty_rival_snail')).toBeLessThan(await speed('bu_ty_rival_rocket'));
   await page.locator('#bu_ty_rival_cat').click();
   await expect(page.locator('#ty_race')).toBeVisible();
-  await expect(page.locator('#ty_rival_name')).toHaveText('Katze');
+  await expect(page.locator('#ty_rival_name')).toHaveText('Kiki');
+  await expect(page.locator('#ty_runner_rival svg')).toHaveCount(1);
   await typeRound(page);
-  await expect(page.locator('#ty_acc_label')).toHaveText(/^(vor|hinter) der Katze$/);
+  await expect(page.locator('#ty_acc_label')).toHaveText(/^(vor|hinter) Kiki$/);
+  // and says something afterwards
+  await expect(page.locator('#ty_result_face .ty-face-say')).not.toBeEmpty();
   await expect(page.locator('#bu_ty_other')).toHaveText('Anderer Gegner');
 
   // the test: three minutes from the first key

@@ -101,7 +101,7 @@
         'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress', 'arrow-left': 'fa-arrow-left', lock: 'fa-lock',
         target: 'fa-bullseye', 'cloud-rain': 'fa-tint', 'ghost-2': 'fa-snapchat-ghost', clock: 'fa-clock-o', headphones: 'fa-headphones',
         heart: 'fa-heart', 'player-play': 'fa-play', refresh: 'fa-refresh', backspace: 'fa-long-arrow-left', 'flag-3': 'fa-flag-checkered',
-        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad', cat: 'fa-paw', snail: 'fa-bug', horse: 'fa-paw', rocket: 'fa-rocket' };
+        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad' };
     function icon(name) {
         var preview = document.body.classList.contains('ui-preview');
         var i = el('i', preview ? 'ti ti-' + name : 'fa ' + (FA[name] || ''));
@@ -1119,6 +1119,7 @@
 
     function show_result(apm, acc, best_before, recent, level_up, goal_reached, new_milestones) {
         show_only('ty_result');
+        $id('ty_result_face').hidden = true;
         result_buttons('Nächste Runde', new_round);
         $id('ty_apm_label').textContent = 'Anschläge pro Minute';
         $id('ty_acc_label').textContent = 'gleich richtig';
@@ -1213,6 +1214,13 @@
     //     next: [label, fn], other: [label, fn], before (the state before), win}
     function show_custom(o) {
         show_only('ty_result');
+        var face = $id('ty_result_face');
+        face.textContent = '';
+        face.hidden = !o.face;
+        if (o.face) {
+            face.appendChild(rival_art(o.face[0]));
+            face.appendChild(el('span', 'ty-face-say', o.face[1]));
+        }
         var sbox = $id('ty_stars');
         sbox.textContent = '';
         for (var i = 0; i < 3; i++) {
@@ -1364,19 +1372,78 @@
     }
 
     // ---------- the race: a text against a rival at her own speed of late ----------
-    // the rival she picks sets how hard it is: slower than her, as fast, faster
+    // the rival she picks sets how hard it is: slower than her, as fast,
+    // faster – four drawn characters with a name and a few things to say
+    var INK = 'stroke="#3b2f2a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"';
     var RIVALS = {
-        snail: { icon: 'snail', name: 'Schnecke', the: 'die', dat: 'der', factor: 0.85 },
-        cat: { icon: 'cat', name: 'Katze', the: 'die', dat: 'der', factor: 1 },
-        horse: { icon: 'horse', name: 'Pferd', the: 'das', dat: 'dem', factor: 1.1 },
-        rocket: { icon: 'rocket', name: 'Rakete', the: 'die', dat: 'der', factor: 1.25 },
+        snail: {
+            name: 'Susi', full: 'Susi Schnecke', factor: 0.85, finger: 'l2',
+            art: '<path d="M71 50 L67 32 M85 50 L89 32" stroke="#7cc46a" stroke-width="4.5" stroke-linecap="round"/>' +
+                '<rect x="6" y="68" width="82" height="18" rx="9" fill="#9ad67f" ' + INK + '/>' +
+                '<circle cx="78" cy="60" r="14" fill="#9ad67f" ' + INK + '/>' +
+                '<circle cx="40" cy="52" r="26" fill="#f6a44c" ' + INK + '/>' +
+                '<path d="M40 52 m-3 0 a3 3 0 1 1 6 0 a7 7 0 1 1 -14 0 a11 11 0 1 1 22 0 a15 15 0 1 1 -30 0" fill="none" stroke="#c8661d" stroke-width="3" stroke-linecap="round"/>' +
+                '<circle cx="67" cy="30" r="6.5" fill="#fff" ' + INK + '/><circle cx="68.5" cy="30.5" r="3" fill="#3b2f2a"/>' +
+                '<circle cx="89" cy="30" r="6.5" fill="#fff" ' + INK + '/><circle cx="90.5" cy="30.5" r="3" fill="#3b2f2a"/>' +
+                '<path d="M73 64 Q79 69 85 64" fill="none" stroke="#3b2f2a" stroke-width="2.2" stroke-linecap="round"/>' +
+                '<circle cx="87" cy="59" r="3.2" fill="#ff9fb0" opacity="0.85"/>',
+            say: { start: 'Los geht\'s – ganz gemütlich!', ahead: 'Schneckentempo? Von wegen!', behind: 'Huch, du bist ja schnell!',
+                lost: 'Du warst schneller als ich. Gut gemacht!', won: 'Langsam, aber gewonnen!' },
+        },
+        cat: {
+            name: 'Kiki', full: 'Kiki Katze', factor: 1, finger: 'l1',
+            art: '<path d="M20 44 L24 8 L46 28 Z" fill="#f5a24b" ' + INK + '/><path d="M80 44 L76 8 L54 28 Z" fill="#f5a24b" ' + INK + '/>' +
+                '<path d="M26 34 L28 17 L39 28 Z M74 34 L72 17 L61 28 Z" fill="#ffb3c1"/>' +
+                '<ellipse cx="50" cy="56" rx="35" ry="31" fill="#f5a24b" ' + INK + '/>' +
+                '<path d="M50 28 V37 M41 30 L43 37 M59 30 L57 37" stroke="#c8701d" stroke-width="3.2" stroke-linecap="round"/>' +
+                '<ellipse cx="50" cy="69" rx="15" ry="11" fill="#fff3e0"/>' +
+                '<ellipse cx="37" cy="54" rx="5.5" ry="7.5" fill="#3b2f2a"/><circle cx="38.8" cy="51" r="2" fill="#fff"/>' +
+                '<ellipse cx="63" cy="54" rx="5.5" ry="7.5" fill="#3b2f2a"/><circle cx="64.8" cy="51" r="2" fill="#fff"/>' +
+                '<path d="M46.5 63.5 H53.5 L50 67.5 Z" fill="#ff7b93" stroke="#3b2f2a" stroke-width="1.5" stroke-linejoin="round"/>' +
+                '<path d="M50 67.5 Q46.5 73 42.5 70 M50 67.5 Q53.5 73 57.5 70" fill="none" stroke="#3b2f2a" stroke-width="2" stroke-linecap="round"/>' +
+                '<path d="M30 66 H13 M31 71 L15 76 M70 66 H87 M69 71 L85 76" stroke="#3b2f2a" stroke-width="1.6" stroke-linecap="round"/>' +
+                '<circle cx="27" cy="61" r="4" fill="#ff9fb0" opacity="0.75"/><circle cx="73" cy="61" r="4" fill="#ff9fb0" opacity="0.75"/>',
+            say: { start: 'Miau! Fang mich doch!', ahead: 'Hihi, ich bin vorne!', behind: 'Miau?! Warte auf mich!',
+                lost: 'Schnurr … du warst schneller!', won: 'Miau! Diesmal war ich schneller.' },
+        },
+        fox: {
+            name: 'Fritz', full: 'Fritz Fuchs', factor: 1.1, finger: 'l3',
+            art: '<path d="M18 46 L16 6 L44 30 Z" fill="#ee7a2e" ' + INK + '/><path d="M82 46 L84 6 L56 30 Z" fill="#ee7a2e" ' + INK + '/>' +
+                '<path d="M21 36 L20 15 L35 29 Z M79 36 L80 15 L65 29 Z" fill="#5a3020"/>' +
+                '<path d="M50 93 Q28 88 16 62 Q12 40 30 29 H70 Q88 40 84 62 Q72 88 50 93 Z" fill="#ee7a2e" ' + INK + '/>' +
+                '<path d="M50 93 Q35 89 24 70 Q38 76 50 66 Q62 76 76 70 Q65 89 50 93 Z" fill="#fff" ' + INK + '/>' +
+                '<ellipse cx="37" cy="53" rx="5" ry="6.5" fill="#3b2f2a"/><circle cx="38.6" cy="50.5" r="1.9" fill="#fff"/>' +
+                '<ellipse cx="63" cy="53" rx="5" ry="6.5" fill="#3b2f2a"/><circle cx="64.6" cy="50.5" r="1.9" fill="#fff"/>' +
+                '<path d="M30 44 L41 42 M70 44 L59 42" stroke="#3b2f2a" stroke-width="2.4" stroke-linecap="round"/>' +
+                '<ellipse cx="50" cy="83" rx="5.5" ry="4.2" fill="#3b2f2a"/>' +
+                '<circle cx="28" cy="63" r="3.6" fill="#ff9fb0" opacity="0.7"/><circle cx="72" cy="63" r="3.6" fill="#ff9fb0" opacity="0.7"/>',
+            say: { start: 'Ich bin schlau UND schnell!', ahead: 'Na, kommst du hinterher?', behind: 'Nicht schlecht, gar nicht schlecht!',
+                lost: 'Respekt! Revanche?', won: 'Fuchsschlau gewonnen!' },
+        },
+        rocket: {
+            name: 'Rudi', full: 'Rudi Rakete', factor: 1.25, finger: 'l4',
+            art: '<g class="ty-c-flame"><path d="M26 39 C12 40 3 50 3 50 C3 50 12 60 26 61 Z" fill="#ff7a1a"/>' +
+                '<path d="M26 44 C18 45 11 50 11 50 C11 50 18 55 26 56 Z" fill="#ffd23f"/></g>' +
+                '<path d="M32 38 L22 20 L50 34 Z M32 62 L22 80 L50 66 Z" fill="#e5484d" ' + INK + '/>' +
+                '<path d="M24 37 H62 Q86 37 97 50 Q86 63 62 63 H24 Q19 50 24 37 Z" fill="#eef2f8" ' + INK + '/>' +
+                '<path d="M36 37.5 V62.5" stroke="#e5484d" stroke-width="5"/>' +
+                '<circle cx="64" cy="50" r="10.5" fill="#7cc4ff" ' + INK + '/>' +
+                '<circle cx="60.8" cy="48" r="1.9" fill="#3b2f2a"/><circle cx="67.2" cy="48" r="1.9" fill="#3b2f2a"/>' +
+                '<path d="M60 52.5 Q64 56 68 52.5" fill="none" stroke="#3b2f2a" stroke-width="1.7" stroke-linecap="round"/>',
+            say: { start: '3, 2, 1 … Start!', ahead: 'Wuuusch!', behind: 'Mehr Schub! Mehr Schub!',
+                lost: 'Schneller als eine Rakete – wow!', won: 'Raketentempo! Nochmal?' },
+        },
     };
-    var RIVAL_ORDER = ['snail', 'cat', 'horse', 'rocket'];
+    function rival_art(key) {
+        var box = el('span', 'ty-char ty-char-' + key);
+        box.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' + RIVALS[key].art + '</svg>';
+        return box;
+    }
+    var RIVAL_ORDER = ['snail', 'cat', 'fox', 'rocket'];
     var STORE_RIVAL = 'pv_typing_rival';
     var rival = 'cat';
     try { rival = localStorage.getItem(STORE_RIVAL) || 'cat'; } catch (e) {}
     if (!RIVALS[rival]) rival = 'cat';
-    function cap_first(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
     function base_apm() { return Math.round(state.recent_apm || state.target || 25); }
     function rival_apm(key) { return Math.max(10, Math.round(base_apm() * RIVALS[key].factor)); }
     function runner(id, p) {
@@ -1386,8 +1453,11 @@
         stop_all();
         show_only('ty_rivals');
         Array.prototype.forEach.call(document.querySelectorAll('.ty-rival'), function (b) {
-            b.classList.toggle('active', b.dataset.rival === rival);
-            b.querySelector('.ty-rival-speed').textContent = rival_apm(b.dataset.rival) + ' Anschläge pro Minute';
+            var key = b.dataset.rival;
+            b.classList.toggle('active', key === rival);
+            var pic = b.querySelector('.ty-rival-icon');
+            if (!pic.firstChild) pic.appendChild(rival_art(key));
+            b.querySelector('.ty-rival-speed').textContent = rival_apm(key) + ' Anschläge pro Minute';
         });
         render_subjects();
         render_keyboard();
@@ -1397,22 +1467,45 @@
         try { localStorage.setItem(STORE_RIVAL, rival); } catch (e) {}
         var r = RIVALS[rival];
         var apm = rival_apm(rival);
-        begin_round(plain_text(), 'g_race', 'Wettrennen: ' + cap_first(r.the) + ' ' + r.name + ' tippt ' + apm + ' Anschläge pro Minute',
-            { ghost_apm: apm, rival: rival, on_start: start_ghost, on_finish: finish_race });
+        begin_round(plain_text(), 'g_race', 'Wettrennen gegen ' + r.full + ': ' + apm + ' Anschläge pro Minute',
+            { ghost_apm: apm, rival: rival, on_start: start_ghost, on_finish: finish_race, leader: null, said_at: -1e9 });
         $id('ty_race').hidden = false;
+        $id('ty_race').classList.remove('ty-racing');
         $id('ty_rival_name').textContent = r.name;
         var run = $id('ty_runner_rival');
         run.textContent = '';
-        run.className = 'ty-runner ty-runner-rival ty-f-' + ({ snail: 'l2', cat: 'l1', horse: 'l3', rocket: 'l4' })[rival];
-        run.appendChild(icon(r.icon));
+        run.className = 'ty-runner ty-runner-rival';
+        run.appendChild(rival_art(rival));
+        $id('ty_bubble').hidden = true;
         runner('ty_runner_me', 0);
         runner('ty_runner_rival', 0);
+        $id('ty_bubble').style.left = '3.2rem';
+    }
+    // the rival talks now and then: at the start, when it takes the lead,
+    // when she overtakes it (not more than every six seconds, a moment each)
+    function bubble(text) {
+        var b = $id('ty_bubble');
+        var p = round ? Math.max(0, round.ghost) / round.text.length : 0;
+        b.textContent = text;
+        b.hidden = false;
+        b.classList.toggle('ty-bubble-left', p > 0.55);
+        b.style.left = p > 0.55 ? 'auto' : 'calc((100% - 2.8rem) * ' + p.toFixed(4) + ' + 3.2rem)';
+        b.style.right = p > 0.55 ? 'calc((100% - 2.8rem) * ' + (1 - p).toFixed(4) + ' + 3.2rem)' : 'auto';
+        b.classList.remove('ty-bubble-in');
+        void b.offsetWidth;
+        b.classList.add('ty-bubble-in');
+        clearTimeout(bubble.t);
+        bubble.t = setTimeout(function () { b.hidden = true; }, 2600);
     }
     function start_ghost() {
         round.t0 = performance.now();
+        $id('ty_race').classList.add('ty-racing');
+        bubble(RIVALS[round.rival].say.start);
+        round.said_at = round.t0;
         every(function () {
             if (!round || round.mode !== 'g_race') return;
-            var g = Math.min(round.text.length, Math.floor((performance.now() - round.t0) * round.ghost_apm / 60000));
+            var now = performance.now();
+            var g = Math.min(round.text.length, Math.floor((now - round.t0) * round.ghost_apm / 60000));
             if (g !== round.ghost) {
                 var old = round.ghost;
                 round.ghost = g;
@@ -1420,6 +1513,15 @@
                 paint(g);
             }
             runner('ty_runner_rival', g / round.text.length);
+            var lead = g - round.pos;
+            var leader = lead > 4 ? 'rival' : (lead < -4 ? 'her' : round.leader);
+            if (leader !== round.leader) {
+                if (round.leader !== null && now - round.said_at > 6000) {
+                    bubble(RIVALS[round.rival].say[leader === 'rival' ? 'ahead' : 'behind']);
+                    round.said_at = now;
+                }
+                round.leader = leader;
+            }
         }, 100);
     }
     function finish_race() {
@@ -1427,6 +1529,8 @@
         var who = RIVALS[r.rival];
         timers.forEach(function (t) { clearInterval(t); });
         timers = [];
+        $id('ty_race').classList.remove('ty-racing');
+        $id('ty_bubble').hidden = true;
         var her = performance.now() - r.t0;
         var other = r.text.length * 60000 / r.ghost_apm;
         var diff = (other - her) / 1000;
@@ -1439,13 +1543,13 @@
         var harder = RIVAL_ORDER[RIVAL_ORDER.indexOf(r.rival) + 1];
         save('g_race', chars, ms, r.first_ok, r.errors, r.times, function (before) {
             var praise = [];
-            if (win && harder) praise.push('Traust du dich an ' + (RIVALS[harder].the === 'das' ? 'das' : 'die') + ' ' + RIVALS[harder].name + '?');
-            if (win && !harder) praise.push('Schneller als eine Rakete!');
+            if (win && harder) praise.push('Traust du dich an ' + RIVALS[harder].full + '?');
             show_custom({
                 stars: win && acc >= D.good_accuracy ? 3 : (win || acc >= D.good_accuracy ? 2 : 1),
-                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : cap_first(who.the) + ' ' + who.name + ' war schneller'),
+                title: win ? 'Gewonnen!' : (diff > -3 ? 'Knapp verloren!' : who.name + ' war schneller'),
+                face: [r.rival, win ? who.say.lost : who.say.won],
                 a: [apm, 'Anschläge pro Minute'],
-                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', (win ? 'vor ' : 'hinter ') + who.dat + ' ' + who.name],
+                b: [Math.abs(diff).toFixed(1).replace('.', ',') + ' s', (win ? 'vor ' : 'hinter ') + who.name],
                 praise: praise,
                 note: win ? '' : 'Mit wenig Fehlern bist du am schnellsten – nochmal?',
                 next: ['Nochmal', function () { start_race(r.rival); }], other: ['Anderer Gegner', show_rivals],

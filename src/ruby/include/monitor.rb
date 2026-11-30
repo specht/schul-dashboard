@@ -346,6 +346,16 @@ class Main < Sinatra::Base
         MonitorEffekte.pausen_pruefen(liste) || MonitorEffekte::STORY_PAUSEN
     end
 
+    # Wie viele Storys außerhalb der Pausen (Monitore verwalten); ohne Eintrag keine
+    def monitor_storys_ausserhalb
+        rows = neo4j_query(<<~END_OF_QUERY)
+            MATCH (m:MonitorEinstellung {key: 'storys_ausserhalb'})
+            RETURN m.value AS wert;
+        END_OF_QUERY
+        n = rows.first && rows.first['wert'].to_i
+        [[n || 0, 0].max, MonitorEffekte::AUSSERHALB_MAX].min
+    end
+
     # Einzeln ausgeschaltete Storys (Monitore verwalten); ohne Eintrag sind alle an
     def monitor_storys_aus
         rows = neo4j_query(<<~END_OF_QUERY)
@@ -365,6 +375,44 @@ class Main < Sinatra::Base
             RETURN t.id AS id, t.datum AS datum, t.bis AS bis, t.motiv AS motiv, t.titel AS titel
             ORDER BY t.datum;
         END_OF_QUERY
+    end
+
+    # Einstellungen je Fest (Monitore verwalten): automatisch (ohne Eintrag), eigener Tag/Zeitraum oder aus
+    def monitor_fest_einstellungen
+        rows = neo4j_query(<<~END_OF_QUERY)
+            MATCH (f:MonitorFestEinstellung)
+            RETURN f.fest AS fest, f.modus AS modus, f.von AS von, f.bis AS bis;
+        END_OF_QUERY
+        h = {}
+        rows.each { |r| h[r['fest']] = {:modus => r['modus'], :von => r['von'] || '', :bis => r['bis'] || ''} }
+        h
+    end
+
+    post '/api/set_monitor_fest' do
+        require_user_who_can_manage_monitors!
+        data = parse_request_data(:required_keys => [:fest, :modus], :optional_keys => [:von, :bis], :max_string_length => 20)
+        assert(MonitorEffekte::FESTE_UEBERSICHT.map(&:first).include?(data[:fest]), 'unbekanntes_fest')
+        assert(MonitorEffekte::FEST_MODI.include?(data[:modus]), 'unbekannter_modus')
+        if data[:modus] == 'auto'
+            neo4j_query(<<~END_OF_QUERY, :fest => data[:fest])
+                MATCH (f:MonitorFestEinstellung {fest: $fest})
+                DETACH DELETE f;
+            END_OF_QUERY
+        else
+            von = bis = nil
+            if data[:modus] == 'eigen'
+                von = Date.parse(data[:von].to_s) rescue nil
+                assert(!von.nil?, 'datum_fehlt')
+                bis = data[:bis].to_s.strip.empty? ? nil : (Date.parse(data[:bis].to_s) rescue nil)
+                assert(data[:bis].to_s.strip.empty? || (!bis.nil? && bis >= von && bis - von <= MonitorEffekte::FEST_EIGEN_MAX_TAGE), 'ungueltiger_zeitraum')
+            end
+            neo4j_query(<<~END_OF_QUERY, :fest => data[:fest], :modus => data[:modus], :von => von ? von.to_s : '', :bis => bis ? bis.to_s : '')
+                MERGE (f:MonitorFestEinstellung {fest: $fest})
+                SET f.modus = $modus, f.von = $von, f.bis = $bis;
+            END_OF_QUERY
+        end
+        monitor_effekte_neu_melden
+        respond(:ok => true)
     end
 
     # Die Monitore fragen sofort neu ab (ohne die Seite neu zu laden): ein Tages-Design erscheint oder
@@ -476,13 +524,15 @@ class Main < Sinatra::Base
         # Wetter und Fest zugleich: Einzeltage (Valentinstag, Fasching, letzter Schultag)
         # gehen vor, bei Advent und Ostern hat das Wetter Vorrang
         termine = monitor_schultermine()
-        heute = MonitorEffekte.schultermin(Date.today, termine) || MonitorEffekte.fest(Date.today, @@ferien_feiertage, Time.now)
+        fest_einstellungen = monitor_fest_einstellungen
+        heute = MonitorEffekte.schultermin(Date.today, termine) || MonitorEffekte.fest(Date.today, @@ferien_feiertage, Time.now, fest_einstellungen)
         wetter, fest, ruht = MonitorEffekte.vorrang(MonitorEffekte.wetter(daten, MONITOR_DWD_WARNCELL, Time.now, regeln), heute)
         antwort = {:an => monitor_effekte_an?,
                    :storys => monitor_storys_an?,
                    :wetter => wetter,
                    :fest => fest,
-                   :look => MonitorEffekte.look_heute(Date.today, monitor_look_termine),
+                   # Tages-Design (Jonas, 24.11./29.11.): Wetter und besondere Tage gehen vor und schalten das Design ab
+                   :look => (monitor_effekte_an? && (wetter || fest)) ? nil : MonitorEffekte.look_heute(Date.today, monitor_look_termine),
                    :ruht => ruht,
                    :bereit => !daten.nil? || !MONITOR_DWD_WARNCELL,
                    :vorschau => @@monitor_effekte_vorschau,
@@ -491,12 +541,13 @@ class Main < Sinatra::Base
         # solange ein Wettereffekt oder ein besonderer Tag zu sehen ist (Wunsch Jonas)
         pausen = monitor_story_pausen()
         storys_aus = monitor_storys_aus()
-        antwort[:storys_ruhen] = !!(antwort[:an] && (wetter || fest))
+        # an Design-Tagen kommen nur das Design und keine Storys; Wetter und Feste lassen sie ebenfalls ruhen
+        antwort[:storys_ruhen] = !!((antwort[:an] && (wetter || fest)) || antwort[:look])
         if antwort[:storys] && !antwort[:storys_ruhen]
             heute = Date.today
             mitternacht = Time.local(heute.year, heute.month, heute.day)
             # einzeln ausgeschaltete Storys kommen nicht in den Tagesplan
-            antwort[:storyplan] = MonitorEffekte.story_plan(heute, MonitorEffekte::STORYS - storys_aus, pausen).map { |e| {:ms => ((mitternacht + e[:sekunde]).to_f * 1000).to_i, :story => e[:story]} }
+            antwort[:storyplan] = MonitorEffekte.story_plan(heute, MonitorEffekte::STORYS - storys_aus, pausen, monitor_storys_ausserhalb).map { |e| {:ms => ((mitternacht + e[:sekunde]).to_f * 1000).to_i, :story => e[:story]} }
         else
             antwort[:storyplan] = []
         end
@@ -505,7 +556,9 @@ class Main < Sinatra::Base
         if test
             antwort[:an] = true
             antwort[:wetter], antwort[:fest], antwort[:story] = MonitorEffekte.test_soll(test[:effekt])
-            antwort[:look] = MonitorEffekte::LOOKS.include?(test[:effekt]) ? test[:effekt] : nil     # ein Design lässt sich im Schulhaus ebenfalls einmal zeigen
+            # ein Design lässt sich im Schulhaus ebenfalls einmal zeigen; bei einem Effekt-Test bleibt das Design des Tages
+            antwort[:look] = nil if antwort[:wetter] || antwort[:fest]     # ein Wetter- oder Fest-Test geht vor dem Design des Tages
+            antwort[:look] = test[:effekt] if MonitorEffekte::LOOKS.include?(test[:effekt])
             antwort[:ruht] = nil
             antwort[:test] = {:effekt => test[:effekt], :rest_ms => ((test[:bis] - Time.now) * 1000).to_i, :bis => (test[:bis].to_f * 1000).to_i}
         end
@@ -514,7 +567,9 @@ class Main < Sinatra::Base
             antwort[:regeln] = regeln
             antwort[:schultermine] = termine.select { |t| (t[:bis].to_s.empty? ? t[:datum] : t[:bis]) >= Date.today.to_s }
             antwort[:schultermin_motive] = MonitorEffekte::SCHULTERMIN_MOTIVE
+            antwort[:feste] = MonitorEffekte.feste_uebersicht(Date.today, @@ferien_feiertage, fest_einstellungen)
             antwort[:story_pausen] = pausen
+            antwort[:storys_ausserhalb] = monitor_storys_ausserhalb
             antwort[:looks] = MonitorEffekte::LOOKS
             antwort[:look_termine] = monitor_look_termine.select { |t| (t[:bis].to_s.empty? ? t[:datum] : t[:bis]) >= Date.today.to_s }
             antwort[:storys_aus] = storys_aus
@@ -597,6 +652,23 @@ class Main < Sinatra::Base
             info[:ws].send({:command => 'monitor_effekte_neu'}.to_json)
         end
         respond(:story_pausen => monitor_story_pausen)
+    end
+
+    post '/api/set_monitor_storys_ausserhalb' do
+        require_user_who_can_manage_monitors!
+        data = parse_request_data(:required_keys => [:anzahl], :types => {:anzahl => Integer})
+        anzahl = data[:anzahl]
+        assert(anzahl >= 0 && anzahl <= MonitorEffekte::AUSSERHALB_MAX, 'ungueltige_anzahl')
+        neo4j_query_expect_one(<<~END_OF_QUERY, {:wert => anzahl})
+            MERGE (m:MonitorEinstellung {key: 'storys_ausserhalb'})
+            SET m.value = $wert
+            RETURN m.value AS wert;
+        END_OF_QUERY
+        # die Monitore holen sich den neuen Tagesplan
+        (@@ws_clients[:monitor] || {}).each_pair do |client_id, info|
+            info[:ws].send({:command => 'monitor_effekte_neu'}.to_json)
+        end
+        respond(:storys_ausserhalb => monitor_storys_ausserhalb)
     end
 
     # Vorschau auf „Monitore verwalten“: Fenster im Folgen-Modus (/monitor…?effekt=folgen)

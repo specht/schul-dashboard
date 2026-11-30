@@ -109,7 +109,9 @@ class MonitorEffekteTest < Minitest::Test
     end
 
     def test_valentine_carnival_and_last_school_day
-        assert_equal 'valentinstag', MonitorEffekte.fest(Date.new(2027, 2, 14))[:fest]
+        assert_equal 'valentinstag', MonitorEffekte.fest(Date.new(2028, 2, 14))[:fest]          # ein Montag
+        assert_equal 'valentinstag', MonitorEffekte.fest(Date.new(2027, 2, 12))[:fest]          # der 14.2.2027 ist ein Sonntag: Freitag davor
+        assert_nil MonitorEffekte.fest(Date.new(2027, 2, 14))
         # Ostern 2027: 28.3. → Rosenmontag 8.2., Faschingsdienstag 9.2.
         assert_equal 'fasching', MonitorEffekte.fest(Date.new(2027, 2, 8))[:fest]
         assert_equal 'fasching', MonitorEffekte.fest(Date.new(2027, 2, 9))[:fest]
@@ -143,8 +145,8 @@ class MonitorEffekteTest < Minitest::Test
         assert_equal Date.new(2025, 12, 5), MonitorEffekte.nikolaustag(2025)   # Samstag → Freitag
         assert_equal Date.new(2026, 12, 7), MonitorEffekte.nikolaustag(2026)   # Sonntag → Montag
         assert_equal({:fest => 'nikolaus', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 7)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 6)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 8)))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 6))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 8))
         assert_equal [nil, {:fest => 'nikolaus', :nah => true}, 'wetter'],
                      MonitorEffekte.vorrang({:effekt => 'schnee', :staerke => 1}, {:fest => 'nikolaus', :nah => true})
     end
@@ -204,6 +206,25 @@ class MonitorEffekteTest < Minitest::Test
         assert_equal MonitorEffekte.story_dauer('abflug') + 10, MonitorEffekte.test_dauer('abflug')
         assert MonitorEffekte.test_dauer('gewitter') <= 60
         assert MonitorEffekte.test_dauer('nikolaus') <= 60
+    end
+
+    def test_story_plan_outside_breaks
+        montag = Date.new(2026, 11, 16)
+        sek = lambda { |z| h, m = z.split(':').map(&:to_i); (h * 60 + m) * 60 }
+        pausen = MonitorEffekte::STORY_PAUSEN
+        plan = MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 10)
+        assert_equal 27, plan.size, '17 in den Pausen + 10 außerhalb'
+        assert_equal plan, MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 10), 'gleicher Plan für dasselbe Datum'
+        plan.each { |e| assert e[:sekunde] >= sek.call('07:30') && e[:sekunde] <= sek.call('15:00') }
+        # keine zwei überschneiden sich
+        plan.each_cons(2) { |x, y| assert y[:sekunde] - x[:sekunde] >= MonitorEffekte.story_dauer(x[:story]), "#{x} / #{y}" }
+        assert_equal 17, MonitorEffekte.story_plan(montag, MonitorEffekte::STORYS, pausen, 0).size
+    end
+
+    def test_overlapping_breaks_are_merged
+        p = MonitorEffekte.pausen_pruefen([['10:20', '10:30', 2], ['10:25', '10:40', 1], ['12:00', '12:05', 1]])
+        assert_equal [['10:20', '10:40', 3], ['12:00', '12:05', 1]], p
+        assert_equal [['10:00', '10:10', 9]], MonitorEffekte.pausen_pruefen([['10:00', '10:10', 6], ['10:05', '10:08', 5]])
     end
 
     def test_story_plan_only_in_breaks
@@ -347,8 +368,8 @@ class MonitorEffekteTest < Minitest::Test
 
     def test_feasts
         assert_nil MonitorEffekte.fest(Date.new(2026, 11, 30))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 1)))
-        assert_equal({:fest => 'weihnachten', :nah => false}, MonitorEffekte.fest(Date.new(2026, 12, 15)))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 1))
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 15))
         assert_equal({:fest => 'weihnachten', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 16)))
         assert_equal({:fest => 'weihnachten', :nah => true}, MonitorEffekte.fest(Date.new(2026, 12, 18)))
         assert_nil MonitorEffekte.fest(Date.new(2026, 12, 27))
@@ -357,5 +378,36 @@ class MonitorEffekteTest < Minitest::Test
         assert_equal({:fest => 'ostern', :nah => true}, MonitorEffekte.fest(Date.new(2027, 3, 26)))
         assert_equal 'ostern', MonitorEffekte.fest(Date.new(2027, 3, 29))[:fest]
         assert_nil MonitorEffekte.fest(Date.new(2027, 3, 30))
+    end
+
+    # Feste und besondere Tage: eigener Termin statt Automatik, aus, Übersicht
+    def test_feast_settings
+        nik = Date.new(2026, 12, 7)     # der 6.12.2026 ist ein Sonntag
+        assert_equal 'nikolaus', MonitorEffekte.fest(nik)[:fest]
+        aus = {'nikolaus' => {:modus => 'aus', :von => '', :bis => ''}}
+        assert_nil MonitorEffekte.fest(nik, [], nil, aus)
+        eigen = {'nikolaus' => {:modus => 'eigen', :von => '2026-12-04', :bis => ''}}
+        assert_equal 'nikolaus', MonitorEffekte.fest(Date.new(2026, 12, 4), [], nil, eigen)[:fest]
+        assert_nil MonitorEffekte.fest(nik, [], nil, eigen)                        # der automatische Termin entfällt in diesem Jahr
+        assert_equal 'nikolaus', MonitorEffekte.fest(Date.new(2027, 12, 6), [], nil, eigen)[:fest]   # im nächsten Jahr wieder automatisch
+        weih = {'weihnachten' => {:modus => 'eigen', :von => '2026-12-18', :bis => '2026-12-23'}}
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 16), [], nil, weih)
+        assert_equal 'weihnachten', MonitorEffekte.fest(Date.new(2026, 12, 18), [], nil, weih)[:fest]
+        assert_nil MonitorEffekte.fest(Date.new(2026, 12, 24), [], nil, weih)
+    end
+
+    def test_feast_overview
+        u = MonitorEffekte.feste_uebersicht(Date.new(2026, 11, 29), [])
+        assert_equal MonitorEffekte::FESTE_UEBERSICHT.map(&:first), u.map { |f| f[:fest] }
+        n = u.find { |f| f[:fest] == 'nikolaus' }
+        assert_equal ['2026-12-07', '2026-12-07', 'auto', false], [n[:von], n[:bis], n[:modus], n[:heute]]
+        w = u.find { |f| f[:fest] == 'weihnachten' }
+        assert_equal ['2026-12-16', '2026-12-26'], [w[:von], w[:bis]]
+        assert_equal '2027-02-12', u.find { |f| f[:fest] == 'valentinstag' }[:von]
+        assert_nil u.find { |f| f[:fest] == 'sommerferien' }[:von]               # ohne Ferienkalender kein Termin
+        u2 = MonitorEffekte.feste_uebersicht(Date.new(2026, 12, 7), [], {'weihnachten' => {:modus => 'aus', :von => '', :bis => ''}})
+        assert u2.find { |f| f[:fest] == 'nikolaus' }[:heute]
+        w2 = u2.find { |f| f[:fest] == 'weihnachten' }
+        assert_equal ['aus', nil], [w2[:modus], w2[:von]]                       # ausgeschaltet: kein Termin
     end
 end

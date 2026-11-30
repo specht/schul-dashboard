@@ -18,7 +18,7 @@
 
     const NS = 'http://www.w3.org/2000/svg';
     const WETTER = ['schnee', 'regen', 'gewitter', 'hitze', 'sturm', 'glatteis', 'frost'];
-    const STORYS = ['roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti'];
+    const STORYS = ['roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'nixe', 'handys', 'flieger', 'foto', 'elster', 'tausch', 'kaugummi', 'flurrennen', 'horde', 'schwaenzen', 'naschen', 'sechssieben'];
     const FESTE = ['weihnachten', 'nikolaus', 'ostern', 'valentinstag', 'fasching', 'sommerferien', 'schulanfang', 'adventskonzert', 'forschertag'];
     const ABFRAGE_ALLE_MS = 10 * 60 * 1000;
     const RUNDGANG_MS = 40 * 1000;
@@ -38,6 +38,8 @@
     let fest = null;              // laufender Festeffekt
     let zustand = {wetter: '', fest: ''};
     let vorschau = false;
+    // nur zum Vorführen: ?sechs=oben (unten keine Kachel frei) oder ?sechs=teil (nur teilweise freie Kachel)
+    try { const q = new URLSearchParams(window.location.search).get('sechs'); if (q) window.__fxSechsTest = q; } catch (e) { /* egal */ }
     let testLauf = false;          // Test im Schulhaus: alles kommt gleich, wie in der Vorschau
     let storyEinmal = false;       // Test im Schulhaus: die Story läuft genau einmal
     let laeuft = false;
@@ -446,8 +448,8 @@
     // Die Gestaltung steht in monitor_looks.css (Klasse look-<name> am body); hier kommen nur die
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
-    const LOOKS = ['klotzchen'];
-    let lookName = '', lookDeko = null, lookFest = false;
+    const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen', 'adventskonzert'];
+    let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
     function lookSetzen(name) {
@@ -456,10 +458,13 @@
         if (name === lookName) return;
         for (const c of Array.from(document.body.classList)) if (c.indexOf('look-') === 0 && c !== 'look-stein') document.body.classList.remove(c);
         if (lookDeko) { lookDeko.remove(); lookDeko = null; }
-        for (const k of document.querySelectorAll(opt.kaesten)) k.classList.remove('look-stein');
+        if (lookAnim) { lookAnim.stop(); lookAnim = null; }
+        for (const k of document.querySelectorAll(opt.kaesten)) k.classList.remove('look-stein', 'kt-v2', 'kt-v3');
         lookName = name;
         if (!name) return;
         document.body.classList.add('look-' + name);
+        if (name === 'kreide') { kreideStarten(); return; }
+        if (name === 'bahnhof' || name === 'flughafen' || name === 'adventskonzert') { bahnhofStarten(); return; }
         const el = document.createElement('div');
         el.className = 'fx-look-deko';
         const teile = ['<div class="lk-wolke lk-w1"></div>', '<div class="lk-wolke lk-w2"></div>', '<div class="lk-sonne"></div>', '<div class="lk-mond"></div>', '<div class="lk-boden"></div>'];
@@ -472,6 +477,1255 @@
         // Stein und Holz im Wechsel
         Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => k.classList.toggle('look-stein', i % 2 === 0));
         lookDeko = el;
+    }
+
+    // Bahnhofs-Tag (Jonas, 29.11.): jede Kachel eine Anzeigetafel, darüber ein Laufband mit Bahnansagen zu den echten
+    // Änderungen der Klasse; unten fahren Züge ein und aus, Leute steigen ein und aus, rechts eine Bahnhofsuhr.
+    // Das Laufband nimmt seine Fakten nur aus den Zeilen der Kachel (alt durchgestrichen, neu fett) und erfindet nie
+    // Uhrzeiten oder Verspätungen; Spaß gibt es nur in den Gründen. Kacheln ohne Änderung machen Werbung.
+    const BH_GRUENDE = ['Verzögerungen im Betriebsablauf', 'verspätete Bereitstellung des Zuges', 'eine Signalstörung',
+        'eine Weichenstörung', 'Bauarbeiten am Gleis', 'eine technische Störung am Zug', 'Warten auf Anschlussreisende'];
+    // Kacheln ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas: spart Rechenleistung)
+    const BH_WERBUNG = ['Besuchen Sie unser Bordrestaurant (Cafeteria) in der zweiten Pause.',
+        'Wir freuen uns, Sie in unserer Bahnlounge (Mensa) begrüßen zu dürfen.'];
+    function bhHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+    // die Einträge einer Kachel aus ihrer Tabelle lesen: je Feld alt (<s>) und neu (<b>), wie im Vertretungsplan
+    function bhEintraege(k) {
+        const out = [];
+        for (const tr of k.querySelectorAll('.content table tr')) {
+            const vt = tr.querySelector('td.vertretungs_text');
+            if (vt) { if (out.length) out[out.length - 1].text = vt.textContent.trim(); continue; }
+            const td = tr.children;
+            if (td.length < 5) continue;
+            // steht derselbe Wert alt und neu da, hat sich nichts geändert (dann auch nicht gelb)
+            const teil = (c) => {
+                const alt = ((c.querySelector('s') || {}).textContent || '').trim(), neu = ((c.querySelector('b') || {}).textContent || '').trim();
+                c.classList.toggle('fx-bh-gleich', !!alt && alt === neu);
+                return alt && alt === neu ? {alt: '', neu} : {alt, neu};
+            };
+            teil(td[1]);                                          // Klassen: nur fürs Gelb
+            const e = {std: td[0].textContent.trim(), fach: teil(td[2]), lehrer: teil(td[3]), raum: teil(td[4]), text: ''};
+            if (e.fach.neu === 'Testung' || !e.std) continue;
+            out.push(e);
+        }
+        return out;
+    }
+    // Flughafen-Tag (Jonas, 29.11.): dieselben sicheren Fälle, nur mit Flughafen-Durchsagen
+    const FH_GRUENDE = ['Nebel über dem Schulhof', 'verspätete Ankunft des Flugzeugs', 'die Enteisung der Tragflächen',
+        'ein Vogelschwarm über der Mensa', 'ein technisches Problem am Fahrwerk', 'starker Rückenwind im Treppenhaus',
+        'starker Seitenwind am Schultor', 'Überbuchung des Fluges', 'Personalmangel im Cockpit'];
+    // Jonas, 29.11.: Glatteis nur im Winter, das Unwetter nur, wenn Sport ausfällt
+    function fhGruende(fach) {
+        if (/^sp(ort)?([ _-]?[jmw]|\d)?$/i.test(fach || '')) return ['ein Unwetter über dem Sportplatz'];
+        const monat = new Date().getMonth();
+        return [0, 1, 11].indexOf(monat) >= 0 ? FH_GRUENDE.concat(['Glatteis auf dem Rollfeld']) : FH_GRUENDE;
+    }
+    const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
+        'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
+    // Adventskonzert (Jonas, 29.11.; andere Konzerte bekommen eigene Bildschirme): Programmansagen; die Gründe sind ganze Sätze
+    const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
+        'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
+    // leere Kacheln: keine Hinweise auf Mensa und Cafeteria (Jonas)
+    const KZ_WERBUNG = ['Heute ist Adventskonzert – wir freuen uns auf euch!', 'Programm wie geplant.'];
+    function kzSpruch(e) {
+        const st = `in der ${e.std} Stunde`, f = e.fach.neu ? e.fach.neu + ' ' : '';
+        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) return `Entfällt: ${e.fach.alt} ${st}. ${KZ_GRUENDE[bhHash(e.std + e.fach.alt) % KZ_GRUENDE.length]}`;
+        if (e.fach.alt && e.fach.neu) return `Programmänderung ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
+        if (e.lehrer.alt && e.lehrer.neu) return `Umbesetzung ${st}: ${f}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
+        if (e.raum.alt && e.raum.neu) return `Saalwechsel! ${f}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
+        return `Bitte beachten Sie die Änderung ${st}.`;
+    }
+    function bhSpruch(e) {
+        if (lookName === 'adventskonzert') {
+            const k = kzSpruch(e);
+            return e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text) ? `${k} Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}` : k;
+        }
+        const st = `in der ${e.std} Stunde`, flug = lookName === 'flughafen';
+        const gr = flug ? fhGruende(e.fach.alt) : BH_GRUENDE;
+        const grund = gr[bhHash(e.std + e.fach.alt + e.fach.neu) % gr.length];
+        const f = e.fach.neu ? e.fach.neu + ' ' : '';
+        let s;
+        if (e.fach.alt && !e.fach.neu && !e.lehrer.neu) s = `${flug ? 'Annulliert' : 'Fällt aus'}: ${e.fach.alt} ${st}. Grund: ${grund}.`;
+        else if (e.fach.alt && e.fach.neu) s = flug ? `Zielflughafen geändert ${st}: ${e.fach.neu} statt ${e.fach.alt}.` : `Zugtausch ${st}: ${e.fach.neu} statt ${e.fach.alt}.`;
+        else if (e.lehrer.alt && e.lehrer.neu) s = `${flug ? 'Crew-Wechsel' : 'Ersatzverkehr'} ${st}: ${f}mit ${e.lehrer.neu} statt ${e.lehrer.alt}.`;
+        else if (e.raum.alt && e.raum.neu) s = flug ? `Gatewechsel! ${f}${st} heute an Gate ${e.raum.neu} statt ${e.raum.alt}.` : `Gleiswechsel! ${f}${st} heute in Raum ${e.raum.neu} statt ${e.raum.alt}.`;
+        else s = `Bitte beachten Sie die Änderung ${st}.`;
+        // „Entfall“ als Hinweis wiederholt nur, was schon dasteht
+        if (e.text && !/^(entfall|entfällt|fällt aus|ausfall)[.!]?$/i.test(e.text)) s += ` Hinweis: ${e.text}${/[.!?]$/.test(e.text) ? '' : '.'}`;
+        return s;
+    }
+    function bhBaender() {
+        Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => {
+            const ein = bhEintraege(k);
+            let band = k.querySelector(':scope > .fx-bh-band'), ruhe = k.querySelector(':scope > .fx-bh-ruhe');
+            if (!ein.length) {
+                // keine Änderung: fester Hinweis, nichts bewegt sich
+                if (band) band.remove();
+                if (!ruhe) {
+                    ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
+                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
+                    ruhe.textContent = wb[i % wb.length];
+                    k.appendChild(ruhe);
+                }
+                return;
+            }
+            if (ruhe) ruhe.remove();
+            // Adventskonzert: keine Laufbänder (Jonas: die passen nur zu Bahnhof und Flughafen)
+            if (lookName === 'adventskonzert') { if (band) band.remove(); return; }
+            if (!band) { band = document.createElement('div'); band.className = 'fx-bh-band'; band.appendChild(document.createElement('span')); k.appendChild(band); }
+            const text = ein.map(bhSpruch).join('   +++   ');
+            if (band.dataset.text === text) return;
+            band.dataset.text = text;
+            const sp = band.firstChild;
+            sp.textContent = text;
+            sp.style.setProperty('--fx-bh-d', `${(8 + text.length * 0.11).toFixed(1)}s`);
+            sp.style.setProperty('--fx-bh-v', `-${(bhHash(text) % 80) / 10}s`);
+        });
+    }
+    // Kommt der Plan (oder eine Änderung) an, sofort anpassen – nicht erst beim nächsten 5-Sekunden-Blick
+    // (Jonas, 29.11.: sonst steht nach dem Laden ein paar Sekunden der Werbetext über den Zeilen)
+    let bhBeobachter = null, bhUhr = null;
+    function bhBeobachten() {
+        if (bhBeobachter || !window.MutationObserver) return;
+        bhBeobachter = new MutationObserver((liste) => {
+            if (!liste.some((m) => !(m.target.closest && m.target.closest('.fx-bh-band, .fx-bh-ruhe')))) return;
+            clearTimeout(bhUhr);
+            bhUhr = setTimeout(bhBaender, 30);
+        });
+        bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
+    }
+    function bahnhofStarten() {
+        document.body.classList.toggle('fx-reduziert', reduziert);
+        bhBaender();
+        bhBeobachten();
+        // eigene Leinwand nur für den Streifen unter den Kacheln (die Effekt-Ebenen enden an der Laufschrift);
+        // klein und nur dort gezeichnet, das schont auch ältere Monitor-Rechner
+        if (!reduziert && buehne) {
+            const el = document.createElement('div');
+            el.className = 'fx-look-deko fx-bh';
+            el.appendChild(document.createElement('canvas'));
+            buehne.insertBefore(el, cvH || buehne.firstChild);
+            lookDeko = el;
+        }
+        lookAnim = (lookName === 'flughafen' ? FlughafenTag : lookName === 'adventskonzert' ? KonzertTag : BahnhofTag)(lookDeko && lookDeko.firstChild);
+        if (lookDeko) schleifeStarten();
+    }
+    // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
+    // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
+    function FlughafenTag(cv) {
+        const BODEN = 34, ZYKLUS = 60, ROLLEN = 24, STARTEN = 12;
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
+        function flugzeug(px, py, sk, farbe, heck) {
+            x.save(); x.translate(px, py); x.scale(-sk, sk);
+            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
+            x.beginPath(); x.moveTo(38, -7); x.quadraticCurveTo(48, -4, 44, 3); x.lineTo(36, 3); x.fill();
+            x.fillStyle = heck; x.beginPath(); x.moveTo(-40, -6); x.lineTo(-48, -20); x.lineTo(-38, -20); x.lineTo(-28, -6); x.fill();
+            x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(-8, 0); x.lineTo(-20, 6); x.lineTo(4, 6); x.lineTo(10, 0); x.fill();
+            x.fillStyle = '#5b6670'; x.fillRect(-4, 4, 8, 3);
+            x.fillStyle = '#2a3440'; for (let i = 0; i < 10; i++) x.fillRect(-30 + i * 6, -4, 3, 3);
+            x.fillRect(38, -5, 5, 3);
+            x.fillStyle = '#22272d'; x.fillRect(28, 3, 2, 4); x.fillRect(-6, 3, 2, 4); x.fillRect(-2, 3, 2, 4);
+            x.restore();
+        }
+        function sitzreihe(sx) {
+            x.fillStyle = '#4a525a'; x.fillRect(sx, 52, 40, 2); x.fillRect(sx + 4, 54, 2, 6); x.fillRect(sx + 34, 54, 2, 6);
+            x.fillStyle = '#2e86ab'; for (let i = 0; i < 5; i++) { x.fillRect(sx + 1 + i * 8, 44, 6, 8); x.fillRect(sx + 1 + i * 8, 40, 6, 3); }
+        }
+        function weltuhr(cx, stadt, zone) {
+            // Ortszeit über die Zeitzone des Browsers (Sommer- und Winterzeit stimmen so von selbst)
+            let zeit = '';
+            try { zeit = new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', timeZone: zone}); } catch (e) { zeit = '--:--'; }
+            x.fillStyle = '#11161b'; x.fillRect(cx, 3, 46, 20);
+            x.fillStyle = '#ffb000'; x.font = "700 11px 'Barlow Semi Condensed', sans-serif"; x.fillText(zeit, cx + 8, 15);
+            x.fillStyle = '#cfd5db'; x.font = "600 6px 'Barlow Semi Condensed', sans-serif"; x.fillText(stadt, cx + 4, 21);
+        }
+        return {
+            ohneEbenen: true,
+            stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x) return;
+                const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;
+                if (t < naechstesBild) return;
+                naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                // Himmel und Vorfeld hinter der Glasfront
+                x.fillStyle = '#b4dbf2'; x.fillRect(0, 0, BW, BODEN);
+                x.fillStyle = '#d6ecf8'; x.fillRect(0, BODEN - 10, BW, 10);
+                x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
+                x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
+                flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
+                if (z < ROLLEN) flugzeug(BW + 60 - (BW * 0.95) * (z / ROLLEN), BODEN + 2, 1, '#f4f6f8', '#1f6fb5');
+                else if (z < ROLLEN + STARTEN) {
+                    const p = (z - ROLLEN) / STARTEN;
+                    flugzeug(BW * 0.05 + 60 - BW * 0.6 * p * p, BODEN + 2 - Math.max(0, p - 0.4) * 70, 1 - 0.3 * p, '#f4f6f8', '#1f6fb5');
+                }
+                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren
+                x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
+                x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
+                for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
+                weltuhr(BW - 205, 'BERLIN', 'Europe/Berlin');
+                weltuhr(BW - 155, 'NEW YORK', 'America/New_York');
+                weltuhr(BW - 105, 'TOKIO', 'Asia/Tokyo');
+            },
+        };
+    }
+
+    // Adventskonzert: Bühne mit Rampenlicht, zwei Chorgruppen, Dirigentin, Weihnachtsbäume, aufsteigende Noten und ein Schild
+    // „Heute Adventskonzert“. Alles einfache Flächen; 10 Bilder pro Sekunde reichen für Taktstock und Münder.
+    function KonzertTag(cv) {
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
+        function saenger(px, f, mund) {
+            x.fillStyle = f; x.beginPath(); x.moveTo(px - 6, 34); x.lineTo(px + 6, 34); x.lineTo(px + 5, 16); x.lineTo(px - 5, 16); x.fill();
+            x.fillStyle = '#fff'; x.fillRect(px - 5, 16, 10, 2.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, 11, 4, 0, 7); x.fill();
+            x.fillStyle = '#3b2a1a'; x.beginPath(); x.arc(px, 9.5, 4, Math.PI, 0); x.fill();
+            x.fillStyle = '#5a1020'; x.beginPath(); x.ellipse(px, 12.5, 1.2, mund, 0, 0, 7); x.fill();
+            x.fillStyle = '#1f2a44'; x.fillRect(px - 4, 20, 8, 6);
+        }
+        function dirigentin(px, t) {
+            x.fillStyle = '#111'; x.fillRect(px - 4, 18, 8, 16);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, 13, 4, 0, 7); x.fill();
+            x.fillStyle = '#6b4a2a'; x.beginPath(); x.arc(px, 11.5, 4, Math.PI, 0); x.fill();
+            const w = Math.sin(t * 4) * 0.6, ax = px + 3 + Math.cos(-0.9 + w) * 10, ay = 20 + Math.sin(-0.9 + w) * 10;
+            x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 3, 20); x.lineTo(ax, ay); x.stroke();
+            x.strokeStyle = '#f4f0e0'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + Math.cos(-1.2 + w) * 8, ay + Math.sin(-1.2 + w) * 8); x.stroke();
+        }
+        function baum(px) {
+            x.fillStyle = '#1e5b2e';
+            for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(px, 4 + i * 9); x.lineTo(px - 9 - i * 3, 16 + i * 9); x.lineTo(px + 9 + i * 3, 16 + i * 9); x.fill(); }
+            x.fillStyle = '#5a3b22'; x.fillRect(px - 2, 34, 4, 2);
+            x.fillStyle = '#f3d77a'; x.beginPath(); x.arc(px, 4, 2, 0, 7); x.fill();
+            ['#e4572e', '#f3d77a', '#2e86ab'].forEach((f, i) => { x.fillStyle = f; x.beginPath(); x.arc(px - 5 + i * 5, 14 + i * 7, 1.6, 0, 7); x.fill(); });
+        }
+        function schild(cx) {
+            // „Heute Adventskonzert“ auf einer Tafel mit Goldrand, an zwei Schnüren
+            // auf einem Ständer links neben dem Chor
+            x.font = "700 12px 'Alegreya Sans', sans-serif";
+            const tx = 'Heute Adventskonzert', w = x.measureText(tx).width + 18;
+            x.fillStyle = '#4a2f1a'; x.fillRect(cx - 1, 20, 2, 14); x.fillRect(cx - 8, 33, 16, 1.5);
+            x.fillStyle = '#6d0f1f'; x.fillRect(cx - w / 2, 2, w, 19);
+            x.strokeStyle = '#c9a227'; x.lineWidth = 1.4; x.strokeRect(cx - w / 2 + 1.5, 3.5, w - 3, 16);
+            x.fillStyle = '#f3d77a'; x.textAlign = 'center'; x.fillText(tx, cx, 15.5); x.textAlign = 'start';
+        }
+        return {
+            ohneEbenen: true,
+            stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x || t < naechstesBild) return;
+                naechstesBild = t + 1 / 10;
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64, tt = t - t0;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                x.fillStyle = '#3a2414'; x.fillRect(0, 0, BW, 36);
+                x.fillStyle = '#6b4423'; x.fillRect(0, 34, BW, 8);
+                x.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < BW; i += 22) x.fillRect(i, 34, 1, 8);
+                const farben = ['#7a1020', '#1f3b73', '#7a1020', '#1f3b73', '#7a1020'], mitte = BW / 2;
+                for (let gr = 0; gr < 2; gr++) for (let i = 0; i < 5; i++) saenger(mitte - 260 + gr * 360 + i * 16, farben[i], 1 + Math.abs(Math.sin(tt * 4 + i + gr)) * 1.4);
+                dirigentin(mitte, tt);
+                schild(mitte - 360);
+                baum(150); baum(BW - 200);
+                x.fillStyle = 'rgba(243,215,122,.9)'; x.font = "12px serif";
+                for (let i = 0; i < 4; i++) { const p = (tt * 0.25 + i * 0.25) % 1; x.globalAlpha = 1 - p; x.fillText(i % 2 ? '♪' : '♫', mitte - 220 + i * 170, 32 - p * 28); }
+                x.globalAlpha = 1;
+                x.fillStyle = '#2a1a10'; x.fillRect(0, 42, BW, 22);
+                // Rampenlicht: einfache helle Flecken statt Verläufen (schont ältere Rechner)
+                for (let i = 20; i < BW; i += 80) {
+                    x.fillStyle = 'rgba(255,220,140,.10)'; x.beginPath(); x.ellipse(i, 40, 26, 14, 0, Math.PI, 0); x.fill();
+                    x.fillStyle = 'rgba(255,220,140,.14)'; x.beginPath(); x.ellipse(i, 40, 14, 8, 0, Math.PI, 0); x.fill();
+                    x.fillStyle = '#f3d77a'; x.fillRect(i - 3, 41, 6, 2);
+                }
+            },
+        };
+    }
+
+    function BahnhofTag(cv) {
+        // Maße in Einheiten eines 64 hohen Streifens (u = Streifenhöhe / 64)
+        const GLEIS = 33, BAHNSTEIG = 35;
+        // Züge (Jonas, 29.11.: mit Lok, Steuerwagen und richtigen Köpfen). Vorne ist links, sie fahren nach links.
+        //   Schnellzug: spitze Köpfe an beiden Enden; Regionalexpress: Lok, Doppelstockwagen, Steuerwagen;
+        //   S-Bahn: abgerundete Köpfe mit Frontscheibe an beiden Enden. Fantasienamen, kein echtes Aussehen.
+        const ARTEN = {
+            schnell: {name: 'SX 67', teile: ['kopf', 'wagen', 'wagen', 'wagen', 'wagen', 'wagen', 'kopf'], wl: 118, h: 27, farbe: '#f2f3f5', streifen: '#1f6fb5', fenster: '#2a3440', spitz: true},
+            re: {name: 'RE 6', teile: ['lok', 'dd', 'dd', 'dd', 'steuer'], wl: 104, lok: 74, h: 31, farbe: '#c8202f', streifen: '#e8e8e8', fenster: '#2a2f36'},
+            s: {name: 'S 7', teile: ['kopf', 'wagen', 'kopf'], wl: 88, h: 26, farbe: '#b3262e', streifen: '#e2b33c', fenster: '#2a2f36'},
+        };
+        // nur Züge, die halten (Jonas: keine Durchfahrten), dazwischen ein leeres Gleis – dann ruht der Streifen fast ganz
+        const PLAN = [['s', 1], ['re', 1], ['schnell', 1]];
+        const EIN = 6, HALT = 14, AUS = 6, PAUSE = 15, DURCH = 5;
+        const KLEID = ['#e4572e', '#2e86ab', '#f2a541', '#5fad56', '#9c6ade', '#ef476f', '#118ab2', '#7a5c3e'];
+        let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', ziffern = null, naechstesBild = 0;
+        // Wagen eines Zuges mit Lage (ab Zuganfang)
+        function segmente(a) {
+            let p = a.spitz ? 18 : 0;
+            return a.teile.map((typ, i) => { const w = typ === 'lok' ? a.lok : a.wl, s = {typ, x0: p, w, vorne: i === 0, hinten: i === a.teile.length - 1}; p += w; return s; });
+        }
+        const laenge = (a) => { const sg = segmente(a), l = sg[sg.length - 1]; return l.x0 + l.w + (a.spitz ? 18 : 0); };
+        function zustand(t) {
+            const dauern = PLAN.map(([, h]) => h ? EIN + HALT + AUS + PAUSE : DURCH + PAUSE), ges = dauern.reduce((p, q) => p + q);
+            let u = t % ges, i = 0;
+            while (u >= dauern[i]) { u -= dauern[i]; i++; }
+            const [art, halt] = PLAN[i], a = ARTEN[art], L = laenge(a), stop = (BW - L) / 2;
+            if (!halt) return {a, x: BW + 40 - (BW + L + 80) * (u / DURCH), i, phase: 'durch'};
+            if (u < EIN) { const p = u / EIN; return {a, x: stop + (BW + 40 - stop) * (1 - p) * (1 - p), i, phase: 'ein'}; }
+            if (u < EIN + HALT) return {a, x: stop, i, phase: 'halt', h: u - EIN};
+            if (u < EIN + HALT + AUS) { const p = (u - EIN - HALT) / AUS; return {a, x: stop - (stop + L + 40) * p * p, i, phase: 'aus'}; }
+            return null;
+        }
+        // feste Zufallszahlen je Zug, Wagen und Platz (sonst flackern die Fahrgäste)
+        const zz = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+        // Türen eines Wagens (Lage im Wagen)
+        function tueren(a, sg) {
+            if (sg.typ === 'lok') return [];
+            if (sg.typ === 'kopf' && !a.spitz) return sg.vorne ? [Math.round(sg.w * 0.55)] : [Math.round(sg.w * 0.35)];
+            if (sg.typ === 'kopf') return [sg.vorne ? sg.w - 14 : 6];
+            if (sg.typ === 'steuer') return [6];
+            return [6, sg.w - 14];
+        }
+        function zug(z) {
+            const a = z.a, y = GLEIS - a.h, unten = GLEIS - 2, offen = z.phase === 'halt' && z.h > 1 && z.h < HALT - 1.5;
+            for (const [k, sg] of segmente(a).entries()) {
+                const wx = z.x + sg.x0, w = sg.w;
+                if (wx > BW + 20 || wx + w < -20) continue;
+                const rundL = !a.spitz && sg.typ === 'kopf' && sg.vorne, rundR = (!a.spitz && sg.typ === 'kopf' && sg.hinten) || sg.typ === 'steuer';
+                // Wagenkasten
+                x.fillStyle = a.farbe; x.beginPath();
+                x.roundRect(wx + 1, y, w - 2, unten - y, [rundL ? 9 : 2, rundR ? 9 : 2, rundR ? 3 : 1, rundL ? 3 : 1]);
+                x.fill();
+                x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(wx + 3, y, w - 6, 1.2);              // Dachkante
+                x.fillStyle = a.streifen; x.fillRect(wx + (rundL ? 5 : 1), unten - 6, w - 2 - (rundL ? 4 : 0) - (rundR ? 4 : 0), 2.5);
+                // Drehgestelle
+                x.fillStyle = '#22272d'; x.fillRect(wx + 10, unten, 12, 2.5); x.fillRect(wx + w - 22, unten, 12, 2.5);
+                if (sg.typ === 'lok') {
+                    // Lok: Führerstände an beiden Enden, Lüftungsgitter, Stromabnehmer
+                    x.fillStyle = a.fenster; x.fillRect(wx + 4, y + 4, 9, 8); x.fillRect(wx + w - 13, y + 4, 9, 8);
+                    x.fillStyle = 'rgba(0,0,0,.25)'; for (let g = 0; g < 7; g++) x.fillRect(wx + 22 + g * 4.5, y + 6, 2, 12);
+                    x.fillStyle = '#7d858e'; x.fillRect(wx + 15, y + 6, 4, unten - y - 9); x.fillRect(wx + w - 19, y + 6, 4, unten - y - 9);
+                    x.strokeStyle = '#2b3138'; x.lineWidth = 1; x.beginPath();
+                    x.moveTo(wx + w * 0.3, y); x.lineTo(wx + w * 0.38, y - 6); x.lineTo(wx + w * 0.48, y - 6); x.moveTo(wx + w * 0.38, y - 6); x.lineTo(wx + w * 0.44, y);
+                    x.stroke();
+                    x.fillStyle = '#fff6c2'; x.fillRect(wx + 2, unten - 4, 2.5, 2);                // Spitzenlicht
+                    continue;
+                }
+                // Fenster mit Fahrgästen
+                const zwei = sg.typ === 'dd' || sg.typ === 'steuer';
+                const reihen = zwei ? [y + 4, y + 14] : [y + 5];
+                const zu = tueren(a, sg);
+                for (const [r, fy] of reihen.entries()) {
+                    for (let fx = wx + 6; fx < wx + w - 14; fx += 15) {
+                        if (zu.some((d) => fx + 12 > wx + d - 1 && fx < wx + d + 9)) continue;
+                        if ((rundL && fx < wx + 14) || (rundR && fx > wx + w - 24)) continue;
+                        x.fillStyle = a.fenster; x.fillRect(fx, fy, 11, zwei ? 7 : 8);
+                        if (zz(z.i * 131 + k * 17 + r * 7 + fx - wx) < 0.45) {
+                            x.fillStyle = KLEID[Math.floor(zz(k * 31 + fx - wx) * 8)]; x.fillRect(fx + 3, fy + (zwei ? 5 : 6), 5, 2);
+                            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(fx + 5.5, fy + (zwei ? 3.6 : 4.4), 1.8, 0, 7); x.fill();
+                        }
+                    }
+                }
+                // Köpfe: Frontscheibe und Licht (vorne weiß, hinten rot)
+                if (rundL) { x.fillStyle = a.fenster; x.beginPath(); x.moveTo(wx + 3, y + 12); x.quadraticCurveTo(wx + 3, y + 4, wx + 11, y + 4); x.lineTo(wx + 11, y + 12); x.fill(); x.fillStyle = '#fff6c2'; x.fillRect(wx + 2.5, unten - 5, 2.5, 2); }
+                if (rundR) { const ry = sg.typ === 'steuer' ? y + 3 : y + 4; x.fillStyle = a.fenster; x.beginPath(); x.moveTo(wx + w - 3, ry + 8); x.quadraticCurveTo(wx + w - 3, ry, wx + w - 11, ry); x.lineTo(wx + w - 11, ry + 8); x.fill(); x.fillStyle = '#d6303a'; x.fillRect(wx + w - 5, unten - 5, 2.5, 2); }
+                // Türen
+                for (const d of zu) { x.fillStyle = offen ? '#11161b' : '#7d858e'; x.fillRect(wx + d, y + (zwei ? 12 : 8), 8, unten - y - (zwei ? 12 : 8)); }
+                // Stromabnehmer auf dem mittleren S-Bahn-Wagen
+                if (!a.spitz && sg.typ === 'wagen') { x.strokeStyle = '#2b3138'; x.lineWidth = 1; x.beginPath(); x.moveTo(wx + w * 0.4, y); x.lineTo(wx + w * 0.47, y - 5); x.lineTo(wx + w * 0.57, y - 5); x.stroke(); }
+            }
+            if (a.spitz) {
+                // spitze Köpfe vorne und hinten
+                const L = laenge(a);
+                for (const [ex, s1] of [[z.x, 1], [z.x + L, -1]]) {
+                    x.fillStyle = a.farbe; x.beginPath(); x.moveTo(ex + s1 * 18, y); x.quadraticCurveTo(ex - s1 * 6, y + 4, ex, unten); x.lineTo(ex + s1 * 18, unten); x.fill();
+                    x.fillStyle = a.streifen; x.fillRect(Math.min(ex + s1 * 3, ex + s1 * 18), unten - 6, 15, 2.5);
+                    x.fillStyle = a.fenster; x.beginPath(); x.moveTo(ex + s1 * 16, y + 3); x.quadraticCurveTo(ex + s1 * 2, y + 6, ex + s1 * 3, y + 12); x.lineTo(ex + s1 * 16, y + 12); x.fill();
+                    x.fillStyle = s1 > 0 ? '#fff6c2' : '#d6303a'; x.fillRect(ex + (s1 > 0 ? 2 : -4.5), unten - 5, 2.5, 2);
+                }
+            }
+            // Zuglaufschild (Leuchtanzeige) am ersten Wagen mit Fahrgästen
+            const sg1 = segmente(a).find((q) => q.typ !== 'lok'), ax = z.x + sg1.x0 + (a.spitz ? 30 : 16), ay = y + 1.5;
+            x.fillStyle = '#111'; x.fillRect(ax, ay, 26, 7);
+            x.fillStyle = '#ffb000'; x.font = "600 6px 'Barlow Semi Condensed', sans-serif"; x.fillText(a.name, ax + 2, ay + 5.6);
+        }
+        function mensch(px, f, alpha, gehen, t) {
+            if (alpha <= 0) return;
+            x.globalAlpha = Math.min(1, alpha);
+            const py = BAHNSTEIG, sw = gehen ? Math.sin(t * 12) * 1.5 : 0;
+            x.strokeStyle = '#283038'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(px, py - 6); x.lineTo(px - 1.2 + sw, py); x.moveTo(px, py - 6); x.lineTo(px + 1.2 - sw, py); x.stroke();
+            x.fillStyle = f; x.fillRect(px - 2.6, py - 13, 5.2, 7.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, py - 15.5, 2.5, 0, 7); x.fill();
+            x.globalAlpha = 1;
+        }
+        // Leute nur an offenen Türen: erst steigen welche aus (ein paar Schritte, dann verschwinden sie in der Menge),
+        // dann kommen welche zur Tür und steigen ein. Niemand steht vor dem fahrenden Zug.
+        function leute(z) {
+            if (z.phase !== 'halt') return;
+            const a = z.a, h = z.h;
+            for (const [k, sg] of segmente(a).entries()) {
+                tueren(a, sg).forEach((d, j) => {
+                    const tx = z.x + sg.x0 + d + 4, n = z.i * 211 + k * 13 + j * 5;
+                    if (zz(n) < 0.55) {
+                        const p = (h - 1.6 - zz(n + 1) * 1.2) / 3.4, dir = zz(n + 2) < 0.5 ? -1 : 1;
+                        if (p > 0 && p < 1) mensch(tx + dir * Math.max(0, p - 0.2) * 22, KLEID[Math.floor(zz(n + 3) * 8)], p < 0.7 ? 1 : (1 - p) / 0.3, p > 0.2, h);
+                    }
+                    if (zz(n + 4) < 0.6) {
+                        const p = (h - 6.5 - zz(n + 5) * 1.5) / 3.6, dir = zz(n + 6) < 0.5 ? -1 : 1;
+                        if (p > 0 && p < 1) mensch(tx + dir * (1 - Math.min(1, p / 0.8)) * 22, KLEID[Math.floor(zz(n + 7) * 8)], p < 0.25 ? p / 0.25 : p > 0.85 ? (1 - p) / 0.15 : 1, p < 0.8, h);
+                    }
+                });
+            }
+        }
+        // Bahnsteig-Einrichtung vorn (Jonas, 29.11.): die Züge fahren dahinter. Ein festes Muster, das sich über
+        // die Breite wiederholt; rechts bleibt Platz für die Uhr. Alles einfache Flächen (schont ältere Rechner).
+        const MOEBEL = ['automat', 'bank', 'eimer', 'laterne', 'vitrine', 'bank', 'getraenke', 'laterne', 'bank', 'eimer'];
+        function moebel() {
+            const fuss = BAHNSTEIG + 5;
+            let i = 0;
+            for (let mx = 30; mx < BW - 70; mx += 64, i++) {
+                const art = MOEBEL[i % MOEBEL.length];
+                if (art === 'automat') {
+                    // Fahrkartenautomat: Gehäuse, Bildschirm, Tasten, Ausgabefach
+                    x.fillStyle = '#3d4650'; x.fillRect(mx, fuss - 19, 10, 19);
+                    x.fillStyle = '#c8202f'; x.fillRect(mx, fuss - 19, 10, 3);
+                    x.fillStyle = '#9fd3f0'; x.fillRect(mx + 2, fuss - 15, 6, 5);
+                    x.fillStyle = '#cfd5db'; x.fillRect(mx + 2, fuss - 9, 6, 2);
+                    x.fillStyle = '#11161b'; x.fillRect(mx + 3, fuss - 5, 4, 1.5);
+                } else if (art === 'bank') {
+                    // Sitzbank mit Lehne
+                    x.fillStyle = '#5a636c'; x.fillRect(mx + 1, fuss - 6, 1.5, 6); x.fillRect(mx + 15.5, fuss - 6, 1.5, 6);
+                    x.fillStyle = '#8a5a2b'; x.fillRect(mx, fuss - 7, 18, 2); x.fillRect(mx, fuss - 12, 18, 2);
+                    x.fillStyle = '#5a636c'; x.fillRect(mx + 1, fuss - 12, 1.2, 5); x.fillRect(mx + 15.8, fuss - 12, 1.2, 5);
+                } else if (art === 'eimer') {
+                    // Mülleimer (getrennt: zwei Klappen)
+                    x.fillStyle = '#6b7580'; x.fillRect(mx, fuss - 9, 7, 9);
+                    x.fillStyle = '#f2b705'; x.fillRect(mx + 0.5, fuss - 8, 3, 2); x.fillStyle = '#2e86ab'; x.fillRect(mx + 3.5, fuss - 8, 3, 2);
+                } else if (art === 'laterne') {
+                    // Mast mit Lampe und Gleisschild
+                    x.fillStyle = '#4a525a'; x.fillRect(mx + 3, 3, 1.6, fuss - 3);
+                    x.fillStyle = '#4a525a'; x.fillRect(mx - 1, 3, 9, 2);
+                    x.fillStyle = '#fff4c2'; x.fillRect(mx, 5, 7, 1.2);
+                    x.fillStyle = '#f4f6fa'; x.fillRect(mx - 2, 9, 12, 8);
+                    x.fillStyle = '#0d2a5c'; x.font = "700 7px 'Barlow Semi Condensed', sans-serif"; x.fillText('1', mx + 2, 15.6);
+                } else if (art === 'vitrine') {
+                    // Fahrplanaushang auf zwei Stützen
+                    x.fillStyle = '#4a525a'; x.fillRect(mx + 1, fuss - 8, 1.2, 8); x.fillRect(mx + 11.8, fuss - 8, 1.2, 8);
+                    x.fillStyle = '#e9ecef'; x.fillRect(mx, fuss - 19, 14, 11);
+                    x.fillStyle = '#f2b705'; x.fillRect(mx + 1, fuss - 18, 12, 2.5);
+                    x.fillStyle = '#9aa3ad'; for (let z = 0; z < 3; z++) x.fillRect(mx + 1.5, fuss - 14.5 + z * 2, 11 - z * 2, 0.8);
+                } else if (art === 'getraenke') {
+                    // Getränke- und Snackautomat mit beleuchteter Front
+                    x.fillStyle = '#2e86ab'; x.fillRect(mx, fuss - 20, 11, 20);
+                    x.fillStyle = '#d8eef8'; x.fillRect(mx + 1.5, fuss - 18, 6, 13);
+                    x.fillStyle = '#e4572e'; for (let z = 0; z < 4; z++) x.fillRect(mx + 2.2, fuss - 17 + z * 3, 4.5, 1.2);
+                    x.fillStyle = '#11161b'; x.fillRect(mx + 8.5, fuss - 15, 1.5, 3); x.fillRect(mx + 1.5, fuss - 3.5, 6, 2);
+                }
+            }
+        }
+        function uhr(cx, cy, r) {
+            const d = new Date(), sek = d.getSeconds() + d.getMilliseconds() / 1000;
+            x.fillStyle = "#3a4048"; x.fillRect(cx - 1.5, Math.max(0, cy - r - 8), 3, 8);
+            if (!ziffern) {
+                // das Zifferblatt einmal vorzeichnen und danach nur noch als Bild kopieren
+                const f = Math.max(1, cv.height / 64);          // Bildpunkte je Einheit
+                ziffern = document.createElement('canvas'); ziffern.width = ziffern.height = Math.ceil(2.3 * r * f);
+                const z = ziffern.getContext('2d'); z.scale(f, f); z.translate(1.15 * r, 1.15 * r);
+                z.fillStyle = '#fff'; z.strokeStyle = '#30363d'; z.lineWidth = r * 0.12; z.beginPath(); z.arc(0, 0, r, 0, 7); z.fill(); z.stroke();
+                z.fillStyle = '#111';
+                for (let i = 0; i < 60; i++) { const l = i % 5 ? r * 0.08 : r * 0.2, b = i % 5 ? r * 0.04 : r * 0.09; z.save(); z.rotate(i * Math.PI / 30); z.fillRect(-b / 2, -r * 0.88, b, l); z.restore(); }
+            }
+            x.drawImage(ziffern, cx - 1.15 * r, cy - 1.15 * r, 2.3 * r, 2.3 * r);
+            const zeiger = (w, l, b, f) => { x.save(); x.translate(cx, cy); x.rotate(w); x.fillStyle = f; x.fillRect(-b / 2, -l, b, l + r * 0.16); x.restore(); };
+            zeiger((d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, r * 0.52, r * 0.12, '#111');
+            zeiger(d.getMinutes() * Math.PI / 30, r * 0.76, r * 0.1, '#111');
+            // Sekundenzeiger: in 58,5 s herum, wartet oben, dann springt die Minute
+            x.save(); x.translate(cx, cy); x.rotate(Math.min(1, sek / 58.5) * 2 * Math.PI); x.fillStyle = '#c4161c';
+            x.fillRect(-r * 0.025, -r * 0.6, r * 0.05, r * 0.76); x.beginPath(); x.arc(0, -r * 0.6, r * 0.1, 0, 7); x.fill(); x.restore();
+        }
+        return {
+            ohneEbenen: true,                 // zeichnet nur auf die eigene Leinwand
+            stop() {
+                if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
+                clearTimeout(bhUhr);
+                for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                document.body.classList.remove('fx-reduziert');
+            },
+            schritt(dt, t) {
+                if (t0 === null) t0 = t;
+                if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
+                if (!x) return;
+                // nur 15 Bilder pro Sekunde, bei leerem Gleis nur 2 (für die Uhr): schont ältere Monitor-Rechner
+                if (t < naechstesBild) return;
+                naechstesBild = t + (t0 !== null && !zustand(t - t0) && BW ? 1 / 2 : 1 / 15);
+                // der Streifen unter den Kacheln bis zum sichtbaren Rand
+                let oben = 0;
+                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+                const hoch = SICHTBAR_UNTEN - oben;
+                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
+                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
+                if (g !== groesse) {
+                    groesse = g; ziffern = null;
+                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
+                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
+                }
+                const u = hoch / 64;
+                BW = W / u;
+                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                const tt = t - t0;
+                x.fillStyle = '#4b5157'; x.fillRect(0, 0, BW, GLEIS + 2);
+                x.fillStyle = '#3a3530'; x.fillRect(0, GLEIS, BW, 2);
+                x.fillStyle = '#8d9196'; x.fillRect(0, GLEIS - 1, BW, 1.5);
+                const z = zustand(tt);
+                if (z) zug(z);
+                x.fillStyle = '#bdb8ad'; x.fillRect(0, BAHNSTEIG, BW, 64 - BAHNSTEIG);
+                x.fillStyle = '#fafafa'; x.fillRect(0, BAHNSTEIG, BW, 2);
+                x.fillStyle = '#e6e1d4'; for (let i = 0; i < BW; i += 8) x.fillRect(i, BAHNSTEIG + 3, 6, 4);
+                moebel();
+                if (z) leute(z);
+                uhr(BW - 24, 17, 15.5);          // über der Laufschrift (Jonas: sonst verdeckt)
+            },
+        };
+    }
+
+    // Kreidetafel-Tag (Jonas, 28.11.): Immer wieder fährt ein Kind auf einer Hebebühne zu einer Tafel, wischt sie mit dem
+    // Tafelwischer ab und schreibt den Plan Buchstabe für Buchstabe mit Kreide neu. Die Kacheln selbst
+    // bleiben unverändert: Abwischen ist eine Fläche in Tafelfarbe über der Schrift, das Schreiben gibt sie wieder frei.
+    function kreideStarten() {
+        // jede Tafel anders verschmiert
+        Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => { if (i % 3) k.classList.add(i % 3 === 1 ? 'kt-v2' : 'kt-v3'); });
+        if (reduziert || !buehne || !domV) return;
+        lookAnim = KreideTag();
+        schleifeStarten();
+    }
+    function KreideTag() {
+        // am Kreidetafel-Tag ist die Laufschrift eine undurchsichtige Holzleiste: alle stehen auf ihrer Oberkante (UNTEN),
+        // sonst verschwinden Füße, Räder und Bühne dahinter (Jonas, 28.11.)
+        // Alle 2–3 Minuten kommt ein Kind (jedes Mal ein anderes) auf der Hebebühne (Jonas, 28.11.). Bei jedem Besuch
+        // passiert eins von drei Dingen: eine Plan-Tafel wischen und neu schreiben, ein Tafelbild auf einer leeren Tafel
+        // wegwischen und ein neues malen, oder einen Zug im Tic-Tac-Toe machen. Dazu manchmal: die Kreide ist alle
+        // (Kind holt neue), die Kreide quietscht (Kinder unten halten sich die Ohren zu), Schwamm auswaschen, Niesen.
+        const GR = 1, LH = 7.2 * VW, REICH = 2.2 * VW * GR, SCH = 3.45 * VW * GR, BUEHNE_D = 0.6 * VW;
+        const KREIDE = 'rgba(244,241,232,.88)';
+        let le = null;
+        const L = {e: null, armL: null, armR: null, r: 1, arm: null, frei: false, fx: 0, geht: false, hopp: 0, schachtel: false};
+        function kindNeu() {
+            if (le) le.remove();
+            le = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+            domV.appendChild(le);
+            L.e = le; L.armL = le.querySelector('.fx-tragarm-l'); L.armR = le.querySelector('.fx-tragarm-r');
+        }
+        kindNeu();
+        const lift = {x: -8 * VW, h: 0};                          // Mitte der Bühne, Höhe der Plattform über dem Boden
+        const fuss = () => UNTEN - 1.6 * VW - lift.h - BUEHNE_D;
+        let phase = 'waehlen', pstart = null, T = null, decke = null, dg = null, letzter = null, zeilen = [], zeile = 0, zuletzt = null;
+        // die Kreide bricht nur bei jedem 3. bis 4. Schreiben ab (Jonas, 28.11.)
+        let besuch = null, besuchNr = 0, planNr = 0, bruchBei = 3 + Math.floor(Math.random() * 2);                                        // {art: 'plan'|'bild'|'ttt', ...}
+        const staub = [], tropfen = [], passanten = [];
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        const ort = (el) => { const r = el.getBoundingClientRect(), o = b0(); return {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height}; };
+        function zielen(p) {
+            const sx = lift.x + 0.2 * VW * L.r, sy = fuss() - SCH;
+            const dx = p[0] - sx, dy = p[1] - sy;
+            if (Math.abs(dx) > 0.3 * VW) L.r = Math.sign(dx);
+            L.arm = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI));
+        }
+        function hand() {
+            const w = (L.arm === null ? -155 : L.arm) * Math.PI / 180;
+            if (L.frei) return [L.fx + Math.sin(w) * (L.r > 0 ? -1 : 1) * REICH, UNTEN - SCH - L.hopp - Math.cos(w) * REICH];
+            return [lift.x + Math.sin(w) * (L.r > 0 ? -1 : 1) * REICH, fuss() - SCH - Math.cos(w) * REICH];
+        }
+        function hinZu(zx, zh, dt, vx, vh) {
+            const dx = zx - lift.x, dh = zh - lift.h;
+            const sx = Math.sign(dx) * Math.min(Math.abs(dx), vx * VW * dt);
+            lift.x += sx; lift.fahrt = (lift.fahrt || 0) + sx;
+            lift.h += Math.sign(dh) * Math.min(Math.abs(dh), vh * VW * dt);
+            return Math.abs(dx) < 0.1 * VW && Math.abs(dh) < 0.1 * VW;
+        }
+        // die Schulter etwas über der Arbeitsstelle (Jonas: etwas höher), dann arbeitet die Hand bequem nach vorn
+        const hoeheFuer = (y) => Math.max(0, Math.min(UNTEN - 12 * VW, UNTEN - 1.6 * VW - BUEHNE_D - (y + SCH) + 1 * VW));
+        const eimerOrt = () => [lift.x + 2.1 * VW, fuss() - 0.05 * VW];
+
+        // ---------------- Tafelbilder auf leeren Tafeln
+        const leer = (el) => !el.querySelector('table tr');
+        const KREIS = (cx, cy, r, n) => { const p = []; for (let i = 0; i <= (n || 24); i++) { const a = i / (n || 24) * 6.283; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; };
+        const BILDER = {
+            smiley: () => [KREIS(0.5, 0.5, 0.42), KREIS(0.35, 0.38, 0.05, 10), KREIS(0.65, 0.38, 0.05, 10),
+                Array.from({length: 13}, (_, i) => { const a = 0.5 + i / 12 * 2.1; return [0.5 + Math.cos(a) * 0.25, 0.48 + Math.sin(a) * 0.22]; })],
+            haus: () => [[[0.12, 0.95], [0.12, 0.5], [0.58, 0.5], [0.58, 0.95], [0.12, 0.95]], [[0.06, 0.52], [0.35, 0.18], [0.64, 0.52]],
+                [[0.3, 0.95], [0.3, 0.72], [0.4, 0.72], [0.4, 0.95]], KREIS(0.84, 0.22, 0.09, 16),
+                [[0.84, 0.03], [0.84, 0.08]], [[0.98, 0.22], [0.93, 0.22]], [[0.7, 0.22], [0.75, 0.22]], [[0.84, 0.41], [0.84, 0.36]]],
+            ttt: () => [[[0.36, 0.05], [0.36, 0.95]], [[0.64, 0.05], [0.64, 0.95]], [[0.05, 0.36], [0.95, 0.36]], [[0.05, 0.64], [0.95, 0.64]]],
+            // weitere Kreidebilder (Jonas, 29.11.: mehr Möglichkeiten)
+            herz: () => [Array.from({length: 33}, (_, i) => { const w = i / 32 * 6.283; return [0.5 + 0.026 * 16 * Math.pow(Math.sin(w), 3), 0.46 - 0.026 * (13 * Math.cos(w) - 5 * Math.cos(2 * w) - 2 * Math.cos(3 * w) - Math.cos(4 * w))]; })],
+            stern: () => [Array.from({length: 11}, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.2 : 0.46; return [0.5 + Math.cos(a) * r, 0.54 + Math.sin(a) * r]; })],
+            blume: () => [[[0.5, 0.95], [0.5, 0.48]], [[0.5, 0.75], [0.36, 0.64], [0.5, 0.7]], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i / 6 * 6.283; return KREIS(0.5 + Math.cos(a) * 0.17, 0.3 + Math.sin(a) * 0.17, 0.1, 14); }), KREIS(0.5, 0.3, 0.08, 12)],
+            baum: () => [[[0.44, 0.95], [0.44, 0.6], [0.56, 0.6], [0.56, 0.95]], KREIS(0.5, 0.34, 0.26, 26), KREIS(0.4, 0.3, 0.05, 8), KREIS(0.6, 0.4, 0.05, 8), [[0.2, 0.95], [0.8, 0.95]]],
+            fisch: () => [Array.from({length: 25}, (_, i) => { const a = i / 24 * 6.283; return [0.45 + Math.cos(a) * 0.32, 0.5 + Math.sin(a) * 0.2]; }), [[0.76, 0.5], [0.97, 0.32], [0.97, 0.68], [0.76, 0.5]], KREIS(0.27, 0.45, 0.04, 8), [[0.2, 0.58], [0.28, 0.56]], KREIS(0.1, 0.25, 0.04, 8), KREIS(0.05, 0.12, 0.03, 8)],
+            rakete: () => [[[0.4, 0.75], [0.4, 0.3], [0.5, 0.06], [0.6, 0.3], [0.6, 0.75], [0.4, 0.75]], KREIS(0.5, 0.36, 0.06, 12), [[0.4, 0.58], [0.28, 0.78], [0.4, 0.72]], [[0.6, 0.58], [0.72, 0.78], [0.6, 0.72]], [[0.44, 0.78], [0.47, 0.95], [0.5, 0.82], [0.53, 0.97], [0.56, 0.78]]],
+            katze: () => [KREIS(0.5, 0.56, 0.3, 26), [[0.26, 0.4], [0.28, 0.12], [0.42, 0.28]], [[0.74, 0.4], [0.72, 0.12], [0.58, 0.28]], KREIS(0.4, 0.5, 0.04, 8), KREIS(0.6, 0.5, 0.04, 8), [[0.47, 0.62], [0.5, 0.65], [0.53, 0.62]], [[0.42, 0.66], [0.12, 0.6]], [[0.42, 0.69], [0.12, 0.72]], [[0.58, 0.66], [0.88, 0.6]], [[0.58, 0.69], [0.88, 0.72]]],
+            strichmann: () => [KREIS(0.5, 0.18, 0.1, 16), [[0.5, 0.28], [0.5, 0.62]], [[0.5, 0.4], [0.28, 0.24]], [[0.5, 0.4], [0.74, 0.5]], [[0.5, 0.62], [0.34, 0.95]], [[0.5, 0.62], [0.66, 0.95]], [[0.45, 0.2], [0.5, 0.23], [0.55, 0.2]]],
+            auto: () => [[[0.05, 0.7], [0.05, 0.5], [0.25, 0.48], [0.35, 0.3], [0.68, 0.3], [0.8, 0.48], [0.95, 0.52], [0.95, 0.7], [0.05, 0.7]], [[0.38, 0.34], [0.38, 0.48], [0.64, 0.48], [0.64, 0.34]], KREIS(0.25, 0.72, 0.09, 14), KREIS(0.75, 0.72, 0.09, 14)],
+            schiff: () => [[[0.12, 0.6], [0.88, 0.6], [0.74, 0.78], [0.26, 0.78], [0.12, 0.6]], [[0.5, 0.6], [0.5, 0.08]], [[0.5, 0.12], [0.8, 0.52], [0.5, 0.52]], Array.from({length: 13}, (_, i) => [0.05 + i * 0.075, 0.88 + Math.sin(i * 1.6) * 0.03])],
+            sonne: () => [KREIS(0.5, 0.5, 0.2, 22), ...Array.from({length: 8}, (_, i) => { const a = i / 8 * 6.283; return [[0.5 + Math.cos(a) * 0.28, 0.5 + Math.sin(a) * 0.28], [0.5 + Math.cos(a) * 0.44, 0.5 + Math.sin(a) * 0.44]]; }), [[0.42, 0.56], [0.5, 0.6], [0.58, 0.56]], KREIS(0.43, 0.45, 0.025, 6), KREIS(0.57, 0.45, 0.025, 6)],
+            schneemann: () => [KREIS(0.5, 0.76, 0.2, 22), KREIS(0.5, 0.44, 0.14, 18), KREIS(0.5, 0.2, 0.1, 16), [[0.4, 0.11], [0.6, 0.11]], [[0.43, 0.11], [0.43, 0.0], [0.57, 0.0], [0.57, 0.11]], [[0.5, 0.21], [0.58, 0.23]], [[0.36, 0.44], [0.16, 0.34]], [[0.64, 0.44], [0.84, 0.34]]],
+        };
+        // Rechenaufgaben sind immer falsch, aber verschieden dumm (Jonas, 29.11.): knapp daneben, weit daneben, völlig sinnlos
+        // eindeutig falsch, nie aus Versehen richtig (Jonas: „100 % = 1000“ kann auch stimmen – kreativer)
+        const TEXTE = [
+            // knapp daneben
+            '2 + 2 = 5', '9 · 9 = 80', '15 − 6 = 8', '6 · 7 = 43', '25 + 25 = 51', '20 : 4 = 6',
+            // weit daneben
+            '5 · 5 = 67', '7 · 8 = 87', '3 + 3 = 33', '8 − 8 = 88', '2 · 3 = 23', '4² = 42', '9 : 3 = 93', '12 + 12 = 1212',
+            '1000 : 10 = 1', '0 + 0 = 8', '11 · 11 = 2', '13 − 3 = 13', '½ + ½ = ¼', '√16 = 8', '9 + 10 = 21',
+            // völlig sinnlos
+            '1 + 1 = Fenster', '3 + 4 = blau', '7 · 6 = Mittwoch', '2 + 2 = Fisch', '1 + 2 + 3 = viel',
+            '5 − 7 = geht nicht', 'a² + b² = Pizza', '8 : 2 = Kuchen', '10 − 1 = Hausaufgabe', '3 · 3 = Nein'];
+        let textBeutel = [];
+        function naechsterText() {
+            // ein gemischter Beutel: jede Rechnung kommt erst wieder, wenn alle anderen dran waren, nie zwei gleiche gleichzeitig
+            const jetzt = new Set(bilder.filter((x) => x.art === 'text').map((x) => x.text));
+            if (!textBeutel.length) textBeutel = TEXTE.slice().sort(() => Math.random() - 0.5);
+            let i = textBeutel.findIndex((x) => !jetzt.has(x));
+            if (i < 0) i = 0;
+            return textBeutel.splice(i, 1)[0];
+        }
+        // jede Art von Zeichnung höchstens einmal gleichzeitig auf den Tafeln (Jonas, 29.11.); das Tic-Tac-Toe hat seine eigene Regel
+        const ARTEN = Object.keys(BILDER).filter((a) => a !== 'ttt').concat(['text']);
+        function freieArt(ohne) {
+            const belegt = new Set(bilder.filter((x) => x !== ohne).map((x) => x.art));
+            // fehlt gerade eine Rechnung, kommt als Nächstes eine (Jonas: die falschen Matheaufgaben sollen immer zu sehen sein)
+            if (!belegt.has('text') && (!ohne || ohne.art !== 'text')) return 'text';
+            const frei = ARTEN.filter((a) => !belegt.has(a) && (!ohne || a !== ohne.art));
+            return frei.length ? auswahl(frei) : auswahl(ARTEN.filter((a) => !belegt.has(a))) || 'smiley';
+        }
+        const bilder = [];
+        function bildNeu(el, art) {
+            const b = {el, art: art || freieArt(null), p: 1, marken: []};
+            if (b.art === 'text') b.text = naechsterText();
+            else b.striche = BILDER[b.art]();
+            if (b.art === 'ttt') { const f = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5); b.frei = f; for (let i = 0; i < 2; i++) b.marken.push({feld: b.frei.pop(), x: i % 2 === 0, p: 1}); }
+            return b;
+        }
+        function box(b) {
+            const o = ort(b.el), s = Math.min(o.w * 0.5, o.h * 0.72);
+            // „6 7“ steht groß in der oberen Hälfte, damit die Kinder davor es nicht verdecken
+            if (b.art === 'sechssieben') return {x: o.x + o.w * 0.06, y: o.y + b.dy0, w: o.w * 0.42, h: b.dy1 - b.dy0};
+            return b.art === 'text' ? {x: o.x + o.w * 0.12, y: o.y + o.h * 0.25, w: o.w * 0.76, h: o.h * 0.5} : {x: o.x + o.w / 2 - s / 2, y: o.y + o.h / 2 - s / 2, w: s, h: s};
+        }
+        // Kreide-Look für Tafelbilder und Rechnungen (Jonas, 29.11.: sahen nicht nach Kreide aus): erst auf eine eigene Fläche
+        // malen, dann mit einem festen Muster aus Körnern und Schrägstreifen stellenweise ausstanzen – wie Kreide auf rauer Tafel
+        const kc = document.createElement('canvas'), kg = kc.getContext('2d');
+        let kcW = 0, kcH = 0;
+        const korn = (() => {
+            const c = document.createElement('canvas'); c.width = c.height = 180;
+            const g = c.getContext('2d');
+            for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${(0.35 + Math.random() * 0.6).toFixed(2)})`; const r = 0.4 + Math.random() * 1.1; g.fillRect(Math.random() * 180, Math.random() * 180, r, r); }
+            g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.8;
+            for (let i = 0; i < 70; i++) { const x = Math.random() * 180, y = Math.random() * 180, l = 3 + Math.random() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y - l * 0.35); g.stroke(); }
+            return c;
+        })();
+        let kornMuster = null;
+        function kreideBeginn() {
+            const bw = Math.round(W * DPR), bh = Math.round(H * DPR);
+            if (bw !== kcW || bh !== kcH) { kc.width = kcW = bw; kc.height = kcH = bh; }
+            kg.setTransform(DPR, 0, 0, DPR, 0, 0); kg.clearRect(0, 0, W, H);
+        }
+        function kreideEnde() {
+            if (!kornMuster) kornMuster = kg.createPattern(korn, 'repeat');
+            kg.save(); kg.globalCompositeOperation = 'destination-out'; kg.fillStyle = kornMuster; kg.fillRect(0, 0, W, H); kg.restore();
+            cxV.drawImage(kc, 0, 0, W, H);
+        }
+        function striche(st, bx, p) {
+            // zeichnet die Striche bis zum Anteil p der Gesamtlänge; gibt die Kreidespitze zurück
+            let ges = 0; const lang = st.map((pl) => { let l = 0; for (let i = 1; i < pl.length; i++) l += Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1]); ges += l; return l; });
+            let rest = p * ges, spitze = null;
+            kg.strokeStyle = KREIDE; kg.lineWidth = 0.3 * VW; kg.lineCap = 'round'; kg.lineJoin = 'round';
+            kg.beginPath();
+            st.forEach((pl, k) => {
+                if (rest <= 0) return;
+                const P = (q) => [bx.x + q[0] * bx.w, bx.y + q[1] * bx.h];
+                kg.moveTo(...P(pl[0])); spitze = P(pl[0]);
+                for (let i = 1; i < pl.length && rest > 0; i++) {
+                    const d = Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1]);
+                    const f = Math.min(1, rest / d), q = [pl[i - 1][0] + (pl[i][0] - pl[i - 1][0]) * f, pl[i - 1][1] + (pl[i][1] - pl[i - 1][1]) * f];
+                    kg.lineTo(...P(q)); spitze = P(q); rest -= d;
+                }
+                void lang[k];
+            });
+            kg.stroke();
+            return spitze;
+        }
+        function feldBox(bx, f) { const c = f % 3, r = Math.floor(f / 3); return {x: bx.x + bx.w * (c / 3 + 0.06), y: bx.y + bx.h * (r / 3 + 0.06), w: bx.w * 0.21, h: bx.h * 0.21}; }
+        function markeStriche(m) { return m.x ? [[[0, 0], [1, 1]], [[1, 0], [0, 1]]] : [KREIS(0.5, 0.5, 0.5, 20)]; }
+        function bildMalen(b) {
+            const bx = box(b);
+            let spitze = null;
+            // die Putzkolonne wischt von links nach rechts: was schon gewischt ist, ist weg
+            if (b.wisch) { kg.save(); kg.beginPath(); kg.rect(bx.x - VW + (bx.w + 2 * VW) * b.wisch, bx.y - 2 * VW, bx.w + 4 * VW, bx.h + 4 * VW); kg.clip(); }
+            if (b.art === 'text' || b.art === 'sechssieben') {
+                const fs = b.art === 'sechssieben' ? bx.h * 1.05 : Math.min(bx.h * 0.8, 3.2 * VW);
+                kg.save(); kg.font = `${fs.toFixed(1)}px 'Alegreya Sans', sans-serif`; kg.textBaseline = 'middle';
+                const tw = kg.measureText(b.text).width, x0 = bx.x + (bx.w - tw) / 2;
+                kg.beginPath(); kg.rect(x0 - VW, bx.y - VW, tw * b.p + VW, bx.h + 2 * VW); kg.clip();
+                kg.fillStyle = KREIDE; kg.shadowColor = 'rgba(255,255,255,.3)'; kg.shadowBlur = 0.15 * VW;
+                // wie von Hand: jedes Zeichen leicht schief und versetzt (fest je Zeichen, flackert nicht)
+                let cx0 = x0;
+                for (let i = 0; i < b.text.length; i++) {
+                    const ch = b.text[i], cw = kg.measureText(ch).width;
+                    kg.save(); kg.translate(cx0 + cw / 2, bx.y + bx.h / 2 + Math.sin(i * 2.7) * fs * 0.06); kg.rotate(Math.sin(i * 1.9 + 0.5) * 0.09);
+                    kg.fillText(ch, -cw / 2, 0); kg.restore();
+                    cx0 += cw;
+                }
+                kg.restore();
+                spitze = [x0 + tw * b.p, bx.y + bx.h * (0.35 + 0.3 * Math.abs(Math.sin(b.p * 60)))];
+            } else spitze = striche(b.striche, bx, b.p);
+            for (const m of b.marken) { const s = striche(markeStriche(m), feldBox(bx, m.feld), m.p); if (m.p < 1) spitze = s; }
+            if (b.wisch) kg.restore();
+            return spitze;
+        }
+
+        // ---------------- „6 7“ (Jonas, 29.11.): alle 2 Stunden kommt eine Kindergruppe, eins schreibt „6 7“ auf eine leere Tafel,
+        // alle machen die 6-7-Handbewegung (beide Handflächen nach oben, abwechselnd hoch und runter wie eine Waage).
+        // 3 Minuten später kommt die Putzkolonne mit Stangenwischern und wischt es weg. Vorschau: gleich und kurz hintereinander.
+        const G = {naechste: null, phase: 'aus', kinder: [], putzer: [], bild: null, putzAb: null};
+        function gruppeWeg() { for (const k of G.kinder.concat(G.putzer)) k.e.remove(); G.kinder = []; G.putzer = []; }
+        function figurNeu(farbe, gr) {
+            const e = schuelerSvg(farbe, false, true);
+            if (gr) e.style.width = `${3.6 * gr}vw`;
+            domV.appendChild(e);
+            return {e, gr: gr || 1, x: 0, r: 1, gehen: false, hopp: 0, aL: null, aR: null, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
+        }
+        function figurSetzen(o, t) {
+            const y = UNTEN - LH * o.gr * 0.97 - o.hopp - (G.kinder[1] === o ? G.steig || 0 : 0) + (o.gehen ? Math.abs(Math.sin(t * 9 + o.x)) * -0.13 * VW : 0);
+            o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+            o.e.classList.toggle('fx-geht', o.gehen);
+            for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) {
+                if (!arm) continue;
+                if (w !== null && w !== undefined) { arm.style.transition = 'none'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; }
+            }
+        }
+        function geheHin(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
+        function gruppeSchritt(dt, t) {
+            if (G.naechste === null) G.naechste = t + (vorschau ? 1 : zufall(600, 7200));
+            // Putzkolonne fällig?
+            if (G.putzAb !== null && t >= G.putzAb && G.phase === 'aus' && T === null && (phase === 'warten' || phase === 'waehlen')) {
+                G.putzAb = null;
+                if (G.bild && bilder.indexOf(G.bild) >= 0) {
+                    const o = ort(G.bild.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    G.putzer = [0, 1].map((i) => { const f = figurNeu('#5a6e8c', 1.18); f.x = von < 0 ? -5 * VW - i * 4 * VW : W + 5 * VW + i * 4 * VW; return f; });
+                    G.ziel = [o.x + o.w * 0.25, o.x + o.w * 0.75]; G.von = von; G.phase = 'putzen-kommen';
+                }
+            }
+            if (G.phase === 'aus' && t >= G.naechste && T === null && (phase === 'warten' || phase === 'waehlen')) {
+                // eine Tafel mit genug freier Fläche in Reichweite der Kinder: leer oder fast leer (Platz unter den Zeilen),
+                // und sichtbar (nicht unter dem Fensterrand) – Jonas, 29.11.
+                const bo = opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect();
+                const frei = [], obenFrei = [];
+                for (const k of kaesten) {
+                    if (k.el.dataset.fxStory || bilder.some((b) => b.el === k.el) || k.w < 8 * VW) continue;
+                    const rows = k.el.querySelectorAll('table tr');
+                    let oben = k.y + 0.3 * VW;
+                    if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); oben = r.bottom - bo.top + 0.3 * VW; }
+                    const y0 = Math.max(oben, UNTEN - 5.6 * VW), y1 = Math.min(k.y + k.h - 0.4 * VW, UNTEN - 1.2 * VW);
+                    if (y1 - y0 >= 2.6 * VW && window.__fxSechsTest !== 'oben') frei.push({k, dy0: y0 - k.y, dy1: y1 - k.y, leer: !rows.length});
+                    // weiter oben (nur wenn unten nichts frei ist): mit Leiter
+                    const y1o = Math.min(k.y + k.h - 0.4 * VW, UNTEN - 8 * VW), y0o = Math.max(oben, y1o - 4 * VW);
+                    if (y1o - y0o >= 2.6 * VW && k.y > 0) obenFrei.push({k, dy0: y0o - k.y, dy1: y1o - k.y, leer: !rows.length, leiter: true, y1: y1o});
+                }
+                if (!frei.length && obenFrei.length) { obenFrei.sort((a, b) => b.y1 - a.y1); frei.push(...obenFrei.slice(0, 3)); }
+                if (window.__fxSechsTest === 'teil') { const tl = frei.filter((f) => !f.leer); if (tl.length) frei.splice(0, frei.length, tl[0]); }
+                G.naechste = t + (vorschau ? 70 : 7200);
+                if (frei.length) {
+                    const wahl = auswahl(frei.filter((f) => f.leer).length ? frei.filter((f) => f.leer) : frei), k = wahl.k, o = ort(k.el), von = o.x + o.w / 2 < W / 2 ? -1 : 1;
+                    G.dy0 = wahl.dy0; G.dy1 = wahl.dy1;
+                    G.tafel = k; G.mitte = o.x + o.w / 2;
+                    // mit Leiter: sie lehnt rechts neben der Schrift, das Kind steht darauf und schreibt nach links
+                    G.leiter = !!wahl.leiter; G.steig = 0; G.LK = null;
+                    // mit Leiter: kleinere Schrift (in Reichweite von der Leiter aus), die Leiter lehnt an der Schriftmitte
+                    if (G.leiter) { G.dy0 = Math.max(wahl.dy0, wahl.dy1 - 2.6 * VW); G.leiterX = o.x + o.w * 0.27 + 2.5 * VW; }
+                    const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+                    G.kinder = [0, 1, 2, 3].map((i) => { const f = figurNeu(farben[i]); f.x = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW; f.platz = i === 1 ? (G.leiter ? G.leiterX : o.x + o.w * 0.06 - 1.4 * VW) : (G.leiter ? G.leiterX + 3.4 * VW : o.x + o.w * 0.62) + (i === 0 ? 0 : i - 1) * 4 * VW; return f; });
+                    G.von = von; G.phase = 'kommen'; G.ps = t;
+                    if (G.leiter) {
+                        G.LK = kleinesLeiterKind([o.x + o.w * 0.27, o.y + (G.dy0 + G.dy1) / 2], farben[1], G.kinder[1].x);
+                        G.kinder[1].e.style.display = 'none';
+                    }
+                }
+            }
+            const ps = t - (G.ps || t);
+            const weiter = (ph) => { G.phase = ph; G.ps = t; };
+            if (G.phase === 'kommen') {
+                let alle = true;
+                for (const k of G.kinder) if (!(G.LK && k === G.kinder[1]) && !geheHin(k, k.platz, 6, dt)) alle = false;
+                if (G.LK) { G.LK.schritt(dt, t); if (!G.LK.oben) alle = false; }
+                if (alle) { for (const k of G.kinder) k.r = 1; weiter('schreiben'); }
+            } else if (G.phase === 'runter') {
+                // wie bei Spinne und Rohrbruch: hinunterrutschen, Leiter einfahren
+                G.LK.schritt(dt, t);
+                if (G.LK.fertig) { const sch = G.kinder[1]; sch.x = G.LK.x; sch.e.style.display = ''; G.LK.entfernen(); G.LK = null; weiter('beiseite'); }
+            } else if (G.phase === 'schreiben') {
+                // das zweite Kind schreibt groß „6 7“ an die Tafel, die anderen schauen zu
+                const sch = G.kinder[1];
+                if (!G.bild) { G.bild = {el: G.tafel.el, art: 'sechssieben', text: '6 7', p: 0, marken: [], dy0: G.dy0, dy1: G.dy1}; bilder.push(G.bild); }
+                G.bild.p = Math.min(1, ps / 2.6);
+                // das Kind schreibt wirklich: es geht mit, die Hand ist an der Kreidespitze
+                const bx = box(G.bild), sp = [bx.x + bx.w * (0.15 + 0.7 * G.bild.p), bx.y + bx.h * (0.3 + 0.4 * Math.abs(Math.sin(t * 9)))];
+                if (G.LK) { G.LK.tr.handZiel = sp; G.LK.schritt(dt, t); G.kreide = G.LK.hand() || sp; }
+                else {
+                    geheHin(sch, sp[0] - 1.9 * VW, 3, dt); sch.r = 1;
+                    const dx = sp[0] - sch.x, dy = sp[1] - (UNTEN - 3.45 * VW);
+                    sch.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI));
+                    G.kreide = sp;
+                }
+                for (let i = 0; i < 4; i++) if (i !== 1) G.kinder[i].r = Math.sign(sp[0] - G.kinder[i].x) || -1;
+                if (ps > 3) { sch.aL = null; G.kreide = null; if (G.LK) { G.LK.tr.handZiel = null; G.LK.runter(); } weiter(G.LK ? 'runter' : 'beiseite'); }
+            } else if (G.phase === 'beiseite') {
+                // das schreibende Kind tritt zur Seite, damit man das „6 7“ sieht
+                const sch = G.kinder[1], o = ort(G.tafel.el);
+                if (geheHin(sch, G.leiter ? G.leiterX + 1.6 * VW : o.x + o.w * 0.5, 6, dt)) weiter('handbewegung');
+            } else if (G.phase === 'handbewegung') {
+                // alle zur Mitte gedreht, beide Handflächen nach oben, abwechselnd hoch und runter
+                G.kinder.forEach((k, i) => {
+                    k.r = k.x < (G.kinder.reduce((a, b) => a + b.x, 0) / G.kinder.length) ? 1 : -1;
+                    const w = Math.sin(t * 7 + i * 0.4) * 28;
+                    // ein Arm hoch, der andere runter, im Wechsel
+                    k.aL = -100 + w; k.aR = 256 - w;
+                    k.hopp = Math.abs(Math.sin(t * 9 + i * 0.4)) * 0.15 * VW;
+                });
+                if (ps > 15) { G.kinder.forEach((k, i) => { k.aL = null; k.aR = null; k.hopp = 0; k.raus = G.von < 0 ? -5 * VW - i * 3 * VW : W + 5 * VW + i * 3 * VW; }); weiter('gehen'); }
+            } else if (G.phase === 'gehen') {
+                let weg = true;
+                for (const k of G.kinder) if (!geheHin(k, k.raus, 7, dt)) weg = false;
+                if (weg) { for (const k of G.kinder) k.e.remove(); G.kinder = []; G.einmal = true; G.putzAb = t + (vorschau ? 20 : 180); weiter('aus'); }
+            } else if (G.phase === 'putzen-kommen') {
+                let da = true;
+                G.putzer.forEach((f, i) => { if (!geheHin(f, G.ziel[i], 5, dt)) da = false; });
+                if (da) { G.putzer.forEach((f) => { f.r = 1; }); weiter('putzen'); }
+            } else if (G.phase === 'putzen') {
+                // Stangenwischer hoch an die Tafel, im Zickzack von links nach rechts
+                G.bild.wisch = Math.min(1, ps / 3.2);
+                G.putzer.forEach((f, i) => { f.aL = -150 + Math.sin(t * 6 + i) * 12; });
+                if (ps > 3.4) {
+                    const i = bilder.indexOf(G.bild); if (i >= 0) bilder.splice(i, 1);
+                    G.bild = null;
+                    G.putzer.forEach((f, i) => { f.aL = null; f.raus = G.von < 0 ? -6 * VW - i * 4 * VW : W + 6 * VW + i * 4 * VW; });
+                    weiter('putzen-gehen');
+                }
+            } else if (G.phase === 'putzen-gehen') {
+                let weg = true;
+                for (const f of G.putzer) if (!geheHin(f, f.raus, 6, dt)) weg = false;
+                if (weg) { for (const f of G.putzer) f.e.remove(); G.putzer = []; weiter('aus'); }
+            }
+            for (const k of G.kinder) figurSetzen(k, t);
+            if (G.kreide) { cxV.fillStyle = '#fbfaf5'; cxV.fillRect(G.kreide[0] - 0.12 * VW, G.kreide[1] - 0.4 * VW, 0.24 * VW, 0.55 * VW); }
+            // bei der 6-7-Bewegung: offene Handflächen nach oben an den Händen (wie eine Waage, abwechselnd hoch und runter)
+            if (G.phase === 'handbewegung') for (const k of G.kinder) {
+                const w = (k.aL || -100) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
+                const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
+                cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
+                cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+            }
+            for (const f of G.putzer) figurSetzen(f, t);
+            // Stangenwischer der Putzkolonne
+            if (G.phase === 'putzen' || G.phase === 'putzen-kommen' || G.phase === 'putzen-gehen') {
+                for (const f of G.putzer) {
+                    const d = f.r > 0 ? 1 : -1, hx = f.x + d * 0.6 * VW, hy = UNTEN - 4.2 * VW;
+                    const oben = G.phase === 'putzen' && G.tafel ? [ort(G.tafel.el).x + ort(G.tafel.el).w * ((G.bild ? G.bild.wisch : 1) * 0.9 + 0.05), ort(G.tafel.el).y + ort(G.tafel.el).h * (0.35 + 0.3 * Math.sin(t * 7))] : [hx + d * 0.5 * VW, hy - 4.5 * VW];
+                    cxV.strokeStyle = '#8a8f96'; cxV.lineWidth = 0.22 * VW; cxV.lineCap = 'round';
+                    cxV.beginPath(); cxV.moveTo(hx, hy + 1.5 * VW); cxV.lineTo(oben[0], oben[1]); cxV.stroke();
+                    cxV.fillStyle = '#3f7fbf'; cxV.fillRect(oben[0] - 1 * VW, oben[1] - 0.35 * VW, 2 * VW, 0.7 * VW);
+                }
+            }
+        }
+        // zu Beginn: bis zu drei leere Tafeln bekommen ein Bild
+        let bilderDa = false;
+        function bilderAnlegen() {
+            // erst wenn die Kacheln gemessen sind
+            const leere = kaesten.filter((k) => leer(k.el) && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW).sort(() => Math.random() - 0.5).slice(0, 4);
+            if (!kaesten.length) return;
+            bilderDa = true;
+            // immer ein Tic-Tac-Toe und eine falsche Rechnung (Jonas, 29.11.), dazu andere Bilder
+            leere.forEach((k, i) => bilder.push(bildNeu(k.el, i === 0 ? 'ttt' : i === 1 ? 'text' : freieArt(null))));
+        }
+
+        // ---------------- Zeichnen
+        function liftMalen() {
+            const x = lift.x, boden = UNTEN, py = boden - 1.6 * VW - lift.h;
+            cxV.fillStyle = '#e0a526'; cxV.fillRect(x - 3.2 * VW, boden - 1.6 * VW, 6.4 * VW, 1 * VW);
+            cxV.fillStyle = '#2b2b2b';
+            for (const dx of [-2.3, 2.3]) { cxV.beginPath(); cxV.arc(x + dx * VW, boden - 0.45 * VW, 0.45 * VW, 0, 6.283); cxV.fill(); }
+            const n = Math.max(1, Math.round(lift.h / (2.4 * VW))), hs = lift.h / n;
+            // dünn und halb durchsichtig, damit der Plan dahinter lesbar bleibt
+            cxV.strokeStyle = 'rgba(125,135,144,.6)'; cxV.lineWidth = 0.2 * VW; cxV.lineCap = 'round';
+            cxV.beginPath();
+            for (let i = 0; i < n; i++) { const y0 = boden - 1.6 * VW - i * hs, y1 = y0 - hs; cxV.moveTo(x - 2.4 * VW, y0); cxV.lineTo(x + 2.4 * VW, y1); cxV.moveTo(x + 2.4 * VW, y0); cxV.lineTo(x - 2.4 * VW, y1); }
+            cxV.stroke();
+            cxV.fillStyle = '#e0a526'; cxV.fillRect(x - 3 * VW, py - BUEHNE_D, 6 * VW, BUEHNE_D);
+            cxV.strokeStyle = '#c48b16'; cxV.lineWidth = 0.22 * VW;
+            cxV.beginPath(); cxV.moveTo(x - 3 * VW, py - BUEHNE_D); cxV.lineTo(x - 3 * VW, py - 4 * VW); cxV.lineTo(x + 3 * VW, py - 4 * VW); cxV.lineTo(x + 3 * VW, py - BUEHNE_D); cxV.stroke();
+            // Eimer auf der Plattform
+            const [ex, ey] = eimerOrt();
+            cxV.fillStyle = '#5b8fd6'; cxV.beginPath(); cxV.moveTo(ex - 0.6 * VW, ey - 1.1 * VW); cxV.lineTo(ex + 0.6 * VW, ey - 1.1 * VW); cxV.lineTo(ex + 0.45 * VW, ey); cxV.lineTo(ex - 0.45 * VW, ey); cxV.closePath(); cxV.fill();
+            cxV.fillStyle = '#bfe3f5'; cxV.beginPath(); cxV.ellipse(ex, ey - 1.1 * VW, 0.6 * VW, 0.15 * VW, 0, 0, 6.283); cxV.fill();
+        }
+        function wischerMalen(h, k) {
+            cxV.strokeStyle = '#8a5a2b'; cxV.lineWidth = 0.22 * VW; cxV.lineCap = 'round';
+            cxV.beginPath(); cxV.moveTo(h[0], h[1]); cxV.lineTo(k[0], k[1]); cxV.stroke();
+            cxV.save(); cxV.translate(k[0], k[1]);
+            cxV.fillStyle = '#a0703f'; cxV.fillRect(-1.1 * VW, -0.45 * VW, 2.2 * VW, 0.55 * VW);
+            cxV.fillStyle = '#4a4f55'; cxV.fillRect(-1.1 * VW, 0.1 * VW, 2.2 * VW, 0.35 * VW);
+            cxV.restore();
+        }
+        function kreideMalen(h, kurz) {
+            cxV.save(); cxV.translate(h[0], h[1]); cxV.rotate(-0.6 * L.r);
+            cxV.fillStyle = '#fbfaf5'; cxV.fillRect(-0.12 * VW, -(kurz ? 0.2 : 0.55) * VW, 0.24 * VW, (kurz ? 0.3 : 0.7) * VW);
+            cxV.restore();
+        }
+        function quietschMalen(p, t) {
+            cxV.strokeStyle = 'rgba(255,235,90,.95)'; cxV.lineWidth = 0.22 * VW; cxV.lineCap = 'round';
+            for (let i = 0; i < 3; i++) {
+                const a = -1.2 + i * 0.6, r0 = 1 * VW, r1 = (3.4 + 0.5 * Math.sin(t * 30 + i)) * VW;
+                cxV.beginPath();
+                for (let j = 0; j <= 4; j++) { const r = r0 + (r1 - r0) * j / 4, z = (j % 2 ? 0.25 : -0.25) * VW; cxV.lineTo(p[0] + Math.cos(a) * r - Math.sin(a) * z, p[1] + Math.sin(a) * r + Math.cos(a) * z); }
+                cxV.stroke();
+            }
+        }
+        function deckeNeu(el) {
+            const o = ort(el);
+            decke = document.createElement('canvas');
+            decke.width = Math.max(1, Math.round(o.w * DPR)); decke.height = Math.max(1, Math.round(o.h * DPR));
+            dg = decke.getContext('2d'); dg.scale(DPR, DPR); dg.lineCap = 'round'; dg.lineJoin = 'round';
+            letzter = null;
+        }
+        function fertigMitTafel() {
+            if (T) delete T.el.dataset.fxStory;
+            zuletzt = T ? T.el : null; T = null; decke = null; dg = null;
+        }
+        function niesen() {
+            // Kreidestaub in der Nase: das Kind zuckt, eine Staubwolke weht über die Nachbartafeln
+            L.niest = performance.now() / 1000;
+            const h = hand(), d = L.r;
+            // gut sichtbar (Jonas): große, dichte Wolke vom Gesicht aus quer über die Nachbartafeln
+            const kopf = [lift.x + d * 0.6 * VW, fuss() - LH * 0.85];
+            for (let i = 0; i < 40; i++) staub.push({x: kopf[0], y: kopf[1] + zufall(-0.6, 0.6) * VW, vx: d * zufall(8, 22) * VW, vy: zufall(-1.5, 1) * VW, r: zufall(0.5, 1.1) * VW, a: 0.6, wolke: true});
+        }
+
+        return {
+            stop() { gruppeWeg(); if (G.LK) G.LK.entfernen(); if (le) le.remove(); if (L.blase) L.blase.remove(); for (const p of passanten) { p.e.remove(); if (p.blase) p.blase.remove(); } if (T) delete T.el.dataset.fxStory; },
+            schritt(dt, t) {
+                if (pstart === null) pstart = t;
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                L.arm = null; L.armR2 = null;
+                if (!bilderDa) bilderAnlegen();
+                // Bilder verschwinden, sobald auf der Tafel ein Plan steht
+                // (das „6 7“ der Gruppe darf auch auf einer teilweise belegten Tafel stehen)
+                for (let i = bilder.length - 1; i >= 0; i--) if (!bilder[i].el.isConnected || (bilder[i].art !== 'sechssieben' && !leer(bilder[i].el))) bilder.splice(i, 1);
+                if (phase === 'waehlen') {
+                    if (!story && ps > 0.5 && G.phase === 'aus' && (!vorschau || G.einmal)) {
+                        // Tic-Tac-Toe (Jonas, 28.11.): eine Partie zieht sich über 2 Stunden, dann bleibt sie 2 Stunden stehen;
+                        // nur auf leeren Kacheln. Vorschau: Zug bei jedem Besuch, 20 s stehen lassen.
+                        const STEHT = vorschau ? 20 : 7200;
+                        const ttt = bilder.find((b) => b.art === 'ttt' && b.p >= 1 && b.frei.length && t >= (b.naechster || 0));
+                        const weg = bilder.filter((b) => b.art !== 'sechssieben' && (b.art !== 'ttt' || (b.fertig && t - b.fertig > STEHT)));
+                        // in der Vorschau reihum alles, ohne Zufall (Jonas: alle Effekte ohne Wartezeit zeigen)
+                        const r = vorschau ? [0.9, 0.4, 0.1][besuchNr % 3] : Math.random();
+                        const alles = vorschau;
+                        const plan = kaesten.filter((x) => x.el !== zuletzt && !x.el.dataset.fxStory && !leer(x.el) && x.w > 8 * VW);
+                        // es läuft immer ein Tic-Tac-Toe, solange es eine leere Tafel gibt (Jonas, 28.11.)
+                        const tttLeer = !bilder.some((b) => b.art === 'ttt');
+                        const freieTafel = tttLeer ? kaesten.find((k) => leer(k.el) && !k.el.dataset.fxStory && k.w > 8 * VW && k.y + k.h < UNTEN - 1 * VW && !bilder.some((b) => b.el === k.el)) : null;
+                        const tauschBild = tttLeer && !freieTafel ? bilder.find((b) => !b.el.dataset.fxStory && b.art !== 'sechssieben') : null;
+                        if (freieTafel || tauschBild) {
+                            let b = tauschBild;
+                            if (freieTafel) { b = bildNeu(freieTafel.el, 'ttt'); b.p = 0; b.marken = []; b.frei = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5); bilder.push(b); }
+                            besuch = {art: 'bild', bild: b, neu: !!freieTafel, zuTtt: true}; T = {el: b.el};
+                        } else if (ttt && (vorschau ? r < 0.25 : true)) {
+                            // ein Zug ist fällig: der hat Vorrang
+                            const m = {feld: ttt.frei.pop(), x: ttt.marken.length % 2 === 0, p: 0};
+                            besuch = {art: 'ttt', bild: ttt, marke: m}; T = {el: ttt.el}; ttt.marken.push(m);
+                            // die restlichen Züge gleichmäßig auf die 2 Stunden ab Spielbeginn verteilen
+                            if (ttt.start === undefined) ttt.start = t;
+                            ttt.naechster = t + (vorschau ? 0 : Math.max(60, (ttt.start + 7200 - t) / Math.max(1, ttt.frei.length)));
+                            if (!ttt.frei.length) ttt.fertig = t;
+                        } else if (weg.length && r < 0.5) {
+                            // ein Bild wegwischen (ein ausgestandenes Tic-Tac-Toe zuerst) und ein neues malen
+                            const b = weg.find((x) => x.art === 'ttt') || auswahl(weg);
+                            besuch = {art: 'bild', bild: b}; T = {el: b.el};
+                        } else if (plan.length) {
+                            planNr += 1; const bricht = planNr >= bruchBei; if (bricht) { planNr = 0; bruchBei = 3 + Math.floor(Math.random() * 2); }
+                            besuch = {art: 'plan', kreideAlle: bricht, quietschen: alles || Math.random() < 0.5, niesen: alles || Math.random() < 0.35, waschen: alles || Math.random() < 0.5};
+                            T = {el: auswahl(plan).el};
+                        }
+                        if (T) {
+                            T.el.dataset.fxStory = 'kreide';
+                            T.farbe = getComputedStyle(T.el).backgroundColor || '#2f4c3c';
+                            if (besuch.art !== 'ttt') deckeNeu(T.el);
+                            if (besuch.art === 'bild') besuch.waschen = alles || Math.random() < 0.5;
+                            // die Bühne kommt vom Rand, der dem Ziel näher ist (Jonas, 29.11.: links, wenn sie links etwas will)
+                            if (lift.x < 0 || lift.x > W) { const zo = ort(T.el); lift.x = zo.x + zo.w / 2 < W / 2 ? -8 * VW : W + 8 * VW; lift.h = 0; }
+                            besuchNr += 1;
+                            weiter('fahren');
+                        }
+                    }
+                } else if (phase === 'fahren') {
+                    const o = ort(T.el);
+                    if (besuch.art === 'ttt') {
+                        const fb = feldBox(box(besuch.bild), besuch.marke.feld);
+                        if (hinZu(fb.x - REICH * 0.95, hoeheFuer(fb.y + fb.h / 2), dt, 4.5, 3)) weiter('malen');
+                    } else if (hinZu(o.x + 1.6 * VW - 3 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 4.5, 3)) weiter('wischen');
+                } else if (phase === 'wischen') {
+                    const o = ort(T.el), dauer = Math.max(3, o.w / VW * 0.22), u = Math.min(1, ps / dauer);
+                    const zuege = Math.max(3, Math.round(o.w / (3.2 * VW)));
+                    const kx = 1.2 * VW + (o.w - 2.4 * VW) * u, ky = o.h * 0.5 + Math.sin(u * Math.PI * 2 * zuege) * (o.h * 0.5 - 0.9 * VW);
+                    dg.strokeStyle = T.farbe; dg.lineWidth = 3.2 * VW;
+                    if (letzter) { dg.beginPath(); dg.moveTo(letzter[0], letzter[1]); dg.lineTo(kx, ky); dg.stroke(); }
+                    letzter = [kx, ky];
+                    const kopf = [o.x + kx, o.y + ky];
+                    hinZu(kopf[0] - 4.2 * VW, hoeheFuer(o.y + o.h * 0.45), dt, 5, 2.5);
+                    zielen(kopf); T.kopf = kopf;
+                    if (Math.random() < dt * 12) staub.push({x: kopf[0] + zufall(-1, 1) * VW, y: kopf[1] + 0.3 * VW, vy: zufall(0.5, 1.5) * VW, r: zufall(0.3, 0.7) * VW, a: 0.35});
+                    if (besuch.niesen && u > 0.55 && !besuch.genies) { besuch.genies = true; niesen(); }
+                    if (u >= 1) {
+                        dg.fillStyle = T.farbe; dg.fillRect(0, 0, o.w, o.h);
+                        dg.strokeStyle = 'rgba(255,255,255,.05)'; dg.lineWidth = 2.2 * VW;
+                        for (let i = 0; i < 3; i++) { dg.beginPath(); dg.moveTo(0, o.h * (0.25 + i * 0.25)); dg.quadraticCurveTo(o.w / 2, o.h * (0.05 + i * 0.3), o.w, o.h * (0.3 + i * 0.2)); dg.stroke(); }
+                        T.kopf = null; letzter = null;
+                        if (besuch.art === 'bild') {
+                            // das alte Bild ist weg, ein neues (anderes) kommt
+                            const alt = besuch.bild, i = bilder.indexOf(alt);
+                            // auf eine ausgespielte Partie folgt gleich die nächste; sonst ein anderes Bild
+                            const neu = besuch.neu ? alt : bildNeu(alt.el, besuch.zuTtt || alt.art === 'ttt' ? 'ttt' : freieArt(alt));
+                            neu.p = 0; neu.marken = []; if (neu.art === 'ttt') neu.frei = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+                            if (i >= 0) bilder[i] = neu; besuch.bild = neu;
+                        } else {
+                            const or = T.el.getBoundingClientRect();
+                            zeilen = [...T.el.querySelectorAll('table tr')].map((tr) => {
+                                const r = tr.getBoundingClientRect(), zeichen = [];
+                                const gang = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT);
+                                for (let n = gang.nextNode(); n; n = gang.nextNode()) {
+                                    for (let i = 0; i < n.length; i++) {
+                                        if (!n.data[i].trim()) continue;
+                                        const rg = document.createRange(); rg.setStart(n, i); rg.setEnd(n, i + 1);
+                                        const c = rg.getBoundingClientRect();
+                                        if (c.width > 0) zeichen.push({x: c.left - or.left, y: c.top - or.top, w: c.width, h: c.height});
+                                    }
+                                }
+                                zeichen.sort((p, q) => p.x - q.x);
+                                return {x0: r.left - or.left + 0.3 * VW, x1: r.right - or.left - 0.2 * VW, y: r.top - or.top, h: r.height, zeichen};
+                            }).filter((z) => z.h > 0.3 * VW && z.y + z.h > 0 && z.y < o.h && z.zeichen.length);
+                            zeile = 0;
+                        }
+                        weiter(besuch.waschen ? 'waschen' : besuch.art === 'bild' ? 'malen' : (zeilen.length ? 'zurZeile' : 'aufdecken'));
+                    }
+                } else if (phase === 'waschen') {
+                    // den Wischer im Eimer auswaschen: eintauchen, schwenken, es spritzt
+                    const [ex, ey] = eimerOrt();
+                    const kopf = [ex + Math.sin(ps * 9) * 0.3 * VW, ey - 1 * VW - Math.max(0, 0.4 - ps) * 3 * VW];
+                    zielen(kopf); T.kopf = kopf;
+                    if (Math.random() < dt * 14) tropfen.push({x: ex + zufall(-0.5, 0.5) * VW, y: ey - 1.1 * VW, vx: zufall(-4, 4) * VW, vy: -zufall(3, 7) * VW, r: zufall(0.08, 0.18) * VW});
+                    if (ps > 1.6) { T.kopf = null; weiter(besuch.art === 'bild' ? 'malen' : (zeilen.length ? 'zurZeile' : 'aufdecken')); }
+                } else if (phase === 'zurZeile') {
+                    const o = ort(T.el), z = zeilen[zeile];
+                    const tip = [o.x + z.zeichen[0].x, o.y + z.y + z.h * 0.6];
+                    const da = hinZu(tip[0] - REICH * 0.95, hoeheFuer(tip[1]), dt, 4.5, 3);
+                    zielen(tip);
+                    // Passanten unten, die die quietschende Kreide hören werden
+                    if (besuch.quietschen && !besuch.passanten && zeile === 0) {
+                        besuch.passanten = true;
+                        const von = lift.x < W / 2 ? -1 : 1;     // vom näheren Rand, damit sie rechtzeitig da sind
+                        for (let i = 0; i < 2; i++) {
+                            const e = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true); domV.appendChild(e);
+                            passanten.push({e, x: von > 0 ? W + 4 * VW + i * 3 * VW : -4 * VW - i * 3 * VW, r: -von, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r'), ohren: 0});
+                        }
+                    }
+                    if (da) weiter(besuch.kreideAlle && zeile === Math.min(1, zeilen.length - 1) && !besuch.geholt ? 'kreideAlle' : 'schreiben');
+                } else if (phase === 'schreiben') {
+                    const o = ort(T.el), z = zeilen[zeile], PRO = 0.2;
+                    // beim Quietschen stockt die Kreide kurz
+                    const stockt = besuch.quietscht && t - besuch.quietscht < 1.4;
+                    if (stockt) pstart += dt;
+                    const pz = t - pstart;
+                    const n = Math.min(z.zeichen.length, Math.floor(pz / PRO)), u = (pz % PRO) / PRO;
+                    dg.save(); dg.globalCompositeOperation = 'destination-out';
+                    for (let k = z.fertig || 0; k < n; k++) { const c = z.zeichen[k]; dg.fillRect(c.x - 0.06 * VW, c.y - 0.05 * VW, c.w + 0.12 * VW, c.h + 0.1 * VW); }
+                    dg.restore();
+                    z.fertig = n;
+                    const c = z.zeichen[Math.min(n, z.zeichen.length - 1)];
+                    const lx = c.x + c.w * u, ly = c.y + c.h * (0.15 + 0.7 * Math.abs(Math.sin(u * Math.PI * 2.5)));
+                    if (n < z.zeichen.length && !stockt) {
+                        dg.save(); dg.globalCompositeOperation = 'destination-out'; dg.globalAlpha = 0.75;
+                        dg.beginPath(); dg.arc(lx, ly, c.h * 0.3, 0, 6.283); dg.fill(); dg.restore();
+                    }
+                    const tip = [o.x + lx, o.y + ly];
+                    hinZu(tip[0] - REICH * 0.95, hoeheFuer(o.y + z.y + z.h * 0.6), dt, 5, 3);
+                    zielen(tip); T.tip = tip;
+                    // Quietschen, sobald die Passanten unter der Bühne sind
+                    if (besuch.quietschen && !besuch.quietscht && (passanten.length && passanten.every((p) => p.da) || (zeile >= 1 && pz > 2))) { besuch.quietscht = t; for (const p of passanten) p.ohren = t;
+                        // ein Kind unten ruft laut „Aua!“ (Jonas, 28.11.)
+                        if (passanten.length) { const bl = document.createElement('div'); bl.className = 'fx-sprechblase'; bl.textContent = 'Aua!'; domV.appendChild(bl); passanten[0].blase = bl; passanten[0].blaseAb = t; }
+                    }
+                    if (Math.random() < dt * 10) staub.push({x: tip[0], y: tip[1], vy: zufall(1, 2.5) * VW, r: zufall(0.07, 0.14) * VW, a: 0.8, fein: true});
+                    if (n >= z.zeichen.length) {
+                        dg.save(); dg.globalCompositeOperation = 'destination-out'; dg.fillRect(z.x0 - 1 * VW, z.y - 0.25 * VW, z.x1 - z.x0 + 2 * VW, 0.5 * VW); dg.restore();
+                        zeile += 1; T.tip = null; weiter(zeile < zeilen.length ? 'zurZeile' : 'aufdecken');
+                    }
+                } else if (phase === 'kreideAlle') {
+                    // die Kreide ist nur noch ein Stummel: ansehen, Schultern hoch – runter und neue holen
+                    // die Kreide bricht ab: das Stück fällt, das Kind flucht in einer Sprechblase (Jonas, 28.11.)
+                    L.arm = -60; L.stummel = true;
+                    if (ps < 0.05 && !L.blase) {
+                        const h = hand();
+                        tropfen.push({x: h[0], y: h[1], vx: L.r * 2 * VW, vy: -2 * VW, r: 0.14 * VW, kreide: true});
+                        const bl = document.createElement('div');
+                        bl.className = 'fx-sprechblase'; bl.textContent = '#@%&! Abgebrochen!';
+                        domV.appendChild(bl); L.blase = bl;
+                    }
+                    if (L.blase) {
+                        const w = L.blase.offsetWidth, hh = L.blase.offsetHeight;
+                        const bx = Math.max(0.5 * VW, Math.min(W - 0.5 * VW - w, lift.x - w / 2));
+                        L.blase.style.transform = `translate(${bx.toFixed(1)}px, ${(fuss() - LH - 0.6 * VW - hh).toFixed(1)}px)`;
+                        L.blase.style.opacity = ps > 2.1 ? Math.max(0, 1 - (ps - 2.1) / 0.3).toFixed(2) : '1';
+                    }
+                    if (ps > 2.4) { if (L.blase) { L.blase.remove(); L.blase = null; } weiter('runterfahren'); }
+                } else if (phase === 'runterfahren') {
+                    if (hinZu(lift.x, 0, dt, 0, 4)) { L.frei = true; L.fx = lift.x; L.raus = lift.x < W / 2 ? -5 * VW : W + 5 * VW; weiter('holen'); }
+                } else if (phase === 'holen') {
+                    L.geht = true; L.r = Math.sign(L.raus - L.fx);
+                    L.fx += L.r * 5 * VW * dt;
+                    if ((L.r < 0 && L.fx <= L.raus) || (L.r > 0 && L.fx >= L.raus)) { L.schachtel = true; L.stummel = false; weiter('zurueck'); }
+                } else if (phase === 'zurueck') {
+                    if (ps < 1.5) { L.geht = false; } else {
+                        L.geht = true; L.r = Math.sign(lift.x - L.fx);
+                        L.fx += L.r * 5 * VW * dt;
+                        if (Math.abs(lift.x - L.fx) < 0.3 * VW) { L.frei = false; L.geht = false; L.schachtel = false; besuch.geholt = true; weiter('zurZeile'); }
+                    }
+                } else if (phase === 'malen') {
+                    // ein Bild bzw. einen Tic-Tac-Toe-Zug mit Kreide malen
+                    const b = besuch.bild, m = besuch.marke;
+                    const dauer = m ? 1.6 : (b.art === 'text' ? 4 : 6);
+                    if (m) m.p = Math.min(1, ps / dauer); else b.p = Math.min(1, ps / dauer);
+                    T.malt = true;
+                    if (ps >= dauer + 0.4) { T.malt = false; weiter('aufdecken'); }
+                } else if (phase === 'aufdecken') {
+                    T.blass = Math.max(0, 1 - ps / 0.8);
+                    if (ps > 0.9) { fertigMitTafel(); besuch = null; weiter('raus'); }
+                } else if (phase === 'raus') {
+                    if (T === null && L.rand === undefined) L.rand = lift.x < W / 2 ? -9 * VW : W + 9 * VW;
+                    if (hinZu(lift.x, 0, dt, 0, 4) && hinZu(L.rand, 0, dt, 5, 4)) { L.rand = undefined; L.pause = vorschau ? 1.5 : zufall(120, 180); weiter('warten'); }
+                } else if (phase === 'warten') {
+                    if (ps > L.pause) { kindNeu(); weiter('waehlen'); }
+                }
+                // --- Tafelbilder (unter der Abdeckung), Abdeckung, das gerade gemalte Bild darüber
+                let malSpitze = null;
+                kreideBeginn();
+                for (const b of bilder) if (!(T && T.el === b.el && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen')) { const s = bildMalen(b); if (T && besuch && besuch.art === 'ttt' && b === besuch.bild) malSpitze = s; }
+                kreideEnde();
+                if (T && decke) {
+                    const o = ort(T.el), rb = T.rand || (T.rand = parseFloat(getComputedStyle(T.el).borderLeftWidth) || 0.38 * VW);
+                    cxV.save(); cxV.globalAlpha = T.blass === undefined ? 1 : T.blass;
+                    cxV.beginPath(); cxV.rect(o.x + rb, o.y + rb, o.w - 2 * rb, o.h - 2 * rb); cxV.clip();
+                    // das Klassenschild bleibt immer ganz sichtbar (Jonas): zweiter Ausschnitt = alles außer dem Schild
+                    const sch = T.el.querySelector(':scope > ' + (opt.kiesel || 'h3'));
+                    if (sch) {
+                        const r = sch.getBoundingClientRect(), bo = b0(), cx = r.left - bo.left + r.width / 2, cy = r.top - bo.top + r.height / 2, rr = Math.max(r.width, r.height) / 2 + 0.3 * VW;
+                        cxV.beginPath(); cxV.rect(0, 0, W, H); cxV.moveTo(cx + rr, cy); cxV.arc(cx, cy, rr, 0, 2 * Math.PI); cxV.clip('evenodd');
+                    }
+                    cxV.drawImage(decke, o.x, o.y, o.w, o.h); cxV.restore();
+                }
+                if (T && besuch && besuch.art === 'bild' && phase !== 'fahren' && phase !== 'wischen') { kreideBeginn(); malSpitze = bildMalen(besuch.bild); kreideEnde(); }
+                if (phase === 'malen' && malSpitze) {
+                    // die Bühne fährt mit, damit die Kreide in der Hand genau an der Linie ist (Jonas)
+                    hinZu(malSpitze[0] - REICH * 0.9 * (lift.x < malSpitze[0] ? 1 : -1), hoeheFuer(malSpitze[1] - 0.6 * VW), dt, 5, 3);
+                    zielen(malSpitze);
+                }
+                // --- Passanten unten
+                for (let i = passanten.length - 1; i >= 0; i--) {
+                    const p = passanten[i], halt = p.ohren && t - p.ohren < 2.2;
+                    // vor dem Quietschen bleiben sie unter der Bühne stehen und schauen hinauf
+                    if (besuch && besuch.quietschen && !besuch.quietscht && !p.da && (p.x - (lift.x - p.r * (1.5 + i * 3) * VW)) * p.r >= 0) p.da = true;
+                    const wartet = p.da && besuch && besuch.quietschen && !besuch.quietscht;
+                    if (!halt && !wartet) p.x += p.r * 7 * VW * dt;
+                    if (p.blase) {
+                        const bw = p.blase.offsetWidth, bh = p.blase.offsetHeight;
+                        p.blase.style.transform = `translate(${Math.max(0.5 * VW, Math.min(W - 0.5 * VW - bw, p.x - bw / 2)).toFixed(1)}px, ${(UNTEN - LH - 0.5 * VW - bh).toFixed(1)}px)`;
+                        if (t - p.blaseAb > 1.8) { p.blase.remove(); p.blase = null; }
+                    }
+                    if (p.x < -6 * VW || p.x > W + 6 * VW) { if (p.blase) p.blase.remove(); p.e.remove(); passanten.splice(i, 1); continue; }
+                    p.e.style.transform = `translate(${(p.x - 1.8 * VW).toFixed(1)}px, ${(UNTEN - LH * 0.97 + (halt ? 0 : Math.abs(Math.sin(t * 7 + i)) * -0.13 * VW)).toFixed(1)}px)${p.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    p.e.classList.toggle('fx-geht', !halt);
+                    // Ohren zuhalten
+                    for (const [arm, w] of [[p.armL, halt ? -25 : null], [p.armR, halt ? 205 : null]]) {
+                        if (w !== null) { arm.style.transition = 'transform .12s'; arm.style.transform = `rotate(${w}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; }
+                    }
+                }
+                gruppeSchritt(dt, t);
+                // --- Hebebühne, Kind, Werkzeug, Staub, Tropfen
+                if (phase === 'warten') { le.style.transform = 'translate(-20vw, 0)'; return; }
+                // wer auf der Bühne fährt, schaut in Fahrtrichtung (Jonas, 29.11.)
+                if (!L.frei && Math.abs(lift.fahrt || 0) > 0.05 * VW * dt * 60 && ['fahren', 'raus', 'runterfahren'].indexOf(phase) >= 0) L.r = Math.sign(lift.fahrt);
+                lift.fahrt = 0;
+                liftMalen();
+                const niest = L.niest && t - L.niest < 0.4 ? Math.sin((t - L.niest) / 0.4 * Math.PI) : 0;
+                if (L.frei) {
+                    le.style.transform = `translate(${(L.fx - 1.8 * VW).toFixed(1)}px, ${(UNTEN - LH * 0.97 + (L.geht ? Math.abs(Math.sin(t * 11)) * -0.13 * VW : 0)).toFixed(1)}px)${L.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    le.classList.toggle('fx-geht', L.geht);
+                } else {
+                    le.classList.remove('fx-geht');
+                    le.style.transform = `translate(${(lift.x - 1.8 * VW * GR).toFixed(1)}px, ${(fuss() - LH * GR * 0.97 - niest * 0.5 * VW).toFixed(1)}px)${L.r > 0 ? ' scale(-1, 1)' : ''} rotate(${(niest * -8 * L.r).toFixed(1)}deg)`;
+                }
+                if (L.schachtel) L.arm = -100;
+                if (L.arm !== null) { L.armL.style.transition = 'none'; L.armL.style.transform = `rotate(${L.arm.toFixed(1)}deg)`; }
+                else { L.armL.style.transition = ''; L.armL.style.transform = ''; }
+                if ((phase === 'wischen' || phase === 'waschen') && T && T.kopf) wischerMalen(hand(), T.kopf);
+                else if ((phase === 'schreiben' || phase === 'zurZeile' || phase === 'malen' || phase === 'kreideAlle') && T) kreideMalen(hand(), L.stummel);
+                if (L.schachtel) { const h = hand(); cxV.fillStyle = '#e8e2d2'; cxV.fillRect(h[0] - 0.6 * VW, h[1] - 0.5 * VW, 1.2 * VW, 0.8 * VW); cxV.fillStyle = '#c0392b'; cxV.fillRect(h[0] - 0.6 * VW, h[1] - 0.5 * VW, 1.2 * VW, 0.22 * VW); }
+                if (besuch && besuch.quietscht && t - besuch.quietscht < 1.6) quietschMalen(T && T.tip ? T.tip : hand(), t);
+                for (let i = staub.length - 1; i >= 0; i--) {
+                    const s = staub[i]; s.y += s.vy * dt; s.x += (s.vx || 0) * dt; if (s.vx) s.vx *= 1 - dt * 1.2;
+                    s.a -= dt * (s.fein ? 0.9 : s.wolke ? 0.28 : 0.5); if (s.wolke) s.r += dt * 0.4 * VW; s.r += dt * (s.fein ? 0 : 0.4) * VW;
+                    if (s.a <= 0 || s.y > UNTEN) { staub.splice(i, 1); continue; }
+                    cxV.fillStyle = `rgba(245,245,240,${s.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(s.x, s.y, s.r, 0, 6.283); cxV.fill();
+                }
+                for (let i = tropfen.length - 1; i >= 0; i--) {
+                    const d = tropfen[i]; d.vy += 30 * VW * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+                    if (d.y > UNTEN) { tropfen.splice(i, 1); continue; }
+                    if (d.kreide) { cxV.fillStyle = '#fbfaf5'; cxV.fillRect(d.x - 0.12 * VW, d.y - 0.25 * VW, 0.24 * VW, 0.5 * VW); } else { cxV.fillStyle = 'rgba(170,215,245,.9)'; cxV.beginPath(); cxV.arc(d.x, d.y, d.r, 0, 6.283); cxV.fill(); }
+                }
+            },
+        };
     }
 
     // ------------------------------------------------------------------
@@ -3974,7 +5228,7 @@
         let naechster = (vorschau || testLauf) ? 1.5 : zufall(10, 60);
         // der Weihnachtsmann fliegt erst ab dem 16. Dezember („nah“), davor nur die
         // Lichterkette; dann alle 60–90 Sekunden
-        const abstand = () => dauer(zufall(60, 90), 26);   // alle 60–90 Sekunden (Wunsch Jonas)
+        const abstand = () => dauer(zufall(90, 120), 26);  // alle 90–120 Sekunden (Jonas, 29.11.)
         // Geschenke, die er im Vorbeifliegen verteilt: vor den Kacheln, wo keine Schrift
         // ist (Wunsch Jonas), sonst halb hinter den Kacheln; sie verschwinden nach und
         // nach innerhalb von etwa einer halben Stunde
@@ -12835,11 +14089,2299 @@
         };
     }
 
+    // Meerjungfrau (Wunsch der Schüler, Jonas 28.11.): Am unteren Rand steigt ein Streifen Wasser auf. Eine
+    // Meerjungfrau (eigene Figur: violettes Haar, perlmuttfarbener Schwanz) springt im Bogen heraus, landet auf
+    // einem Felsen, singt (Noten steigen auf), wirft eine leuchtende Perle auf eine Kachel der untersten Reihe
+    // und taucht mit Schwung wieder ab; das Wasser sinkt. Ohne Sprechblasen. Das Wasser füllt keine Kachel.
+    let nixeZuletzt = [];
+    function nixeMalen(x, y, winkel, schw, spiegel, arme, groesse) {
+        // Figur aufrecht in vw-Einheiten, Ursprung an der Hüfte; Schwanz nach unten
+        const u = VW * groesse;
+        cxV.save();
+        cxV.translate(x, y); cxV.rotate(winkel); cxV.scale(spiegel, 1);
+        cxV.lineCap = 'round'; cxV.lineJoin = 'round';
+        // Haar hinten
+        cxV.fillStyle = '#7b3fbf';
+        cxV.beginPath(); cxV.moveTo(-.5 * u, -3.1 * u);
+        cxV.bezierCurveTo(-1.9 * u, -2.7 * u, -1.8 * u, -.8 * u, -1.1 * u, .1 * u + Math.sin(schw * 1.3) * .25 * u);
+        cxV.bezierCurveTo(-.7 * u, -.9 * u, -.2 * u, -1.6 * u, .6 * u, -2.2 * u); cxV.closePath(); cxV.fill();
+        // Schwanz: Segmente mit Verlauf, schwingt
+        const N = 16, L = 4.6 * u, pts = [];
+        for (let i = 0; i <= N; i++) {
+            const t = i / N;
+            pts.push([Math.sin(schw + t * 2.4) * .95 * u * t, .15 * u + t * L]);
+        }
+        for (let i = 0; i < N; i++) {
+            const t = i / N, br = (.62 - .42 * t) * u;
+            cxV.strokeStyle = i % 2 ? '#c9b6f2' : (i % 4 === 0 ? '#9fe6dc' : '#f0cdee');
+            cxV.lineWidth = br * 2;
+            cxV.beginPath(); cxV.moveTo(pts[i][0], pts[i][1]); cxV.lineTo(pts[i + 1][0], pts[i + 1][1]); cxV.stroke();
+        }
+        // Schuppen-Glanz
+        cxV.strokeStyle = 'rgba(255,255,255,.55)'; cxV.lineWidth = .1 * u;
+        for (let i = 1; i < N - 2; i += 2) { cxV.beginPath(); cxV.arc(pts[i][0], pts[i][1], (.3 - .15 * i / N) * u, .2, 2.9); cxV.stroke(); }
+        // Flosse
+        const e = pts[N], d = Math.atan2(pts[N][1] - pts[N - 1][1], pts[N][0] - pts[N - 1][0]);
+        cxV.save(); cxV.translate(e[0], e[1]); cxV.rotate(d - Math.PI / 2);
+        const gr = cxV.createLinearGradient(0, 0, 0, 1.9 * u);
+        gr.addColorStop(0, '#d6c1f6'); gr.addColorStop(1, '#8fe0d6');
+        cxV.fillStyle = gr;
+        cxV.beginPath(); cxV.moveTo(0, 0);
+        cxV.bezierCurveTo(-.4 * u, .5 * u, -1.5 * u, 1.1 * u, -1.5 * u, 2.1 * u);
+        cxV.bezierCurveTo(-.9 * u, 1.8 * u, -.3 * u, 1.5 * u, 0, 1.1 * u);
+        cxV.bezierCurveTo(.3 * u, 1.5 * u, .9 * u, 1.8 * u, 1.5 * u, 2.1 * u);
+        cxV.bezierCurveTo(1.5 * u, 1.1 * u, .4 * u, .5 * u, 0, 0); cxV.fill();
+        cxV.restore();
+        // Oberkörper
+        cxV.fillStyle = '#f3cfb4';
+        cxV.beginPath(); cxV.moveTo(-.75 * u, -1.9 * u); cxV.lineTo(.75 * u, -1.9 * u); cxV.lineTo(.6 * u, .1 * u); cxV.lineTo(-.6 * u, .1 * u); cxV.closePath(); cxV.fill();
+        // Top aus Stoff (kein Muscheloberteil)
+        cxV.fillStyle = '#2fb5b0';
+        cxV.beginPath(); cxV.moveTo(-.78 * u, -1.9 * u); cxV.lineTo(.78 * u, -1.9 * u); cxV.lineTo(.68 * u, -.75 * u); cxV.lineTo(-.68 * u, -.75 * u); cxV.closePath(); cxV.fill();
+        cxV.strokeStyle = '#1f8f8a'; cxV.lineWidth = .08 * u; cxV.beginPath(); cxV.moveTo(-.7 * u, -1.3 * u); cxV.lineTo(.7 * u, -1.3 * u); cxV.stroke();
+        // Arme (Winkel: 0 = nach unten, positiv nach außen)
+        cxV.strokeStyle = '#f3cfb4'; cxV.lineWidth = .36 * u;
+        for (const [seite, a] of [[-1, arme[0]], [1, arme[1]]]) {
+            const sx = seite * .72 * u, sy = -1.65 * u, ex = sx + Math.sin(a) * seite * 1.7 * u, ey = sy + Math.cos(a) * 1.7 * u;
+            cxV.beginPath(); cxV.moveTo(sx, sy); cxV.lineTo(ex, ey); cxV.stroke();
+            cxV.fillStyle = '#f3cfb4'; cxV.beginPath(); cxV.arc(ex, ey, .22 * u, 0, 6.283); cxV.fill();
+        }
+        // Kopf
+        cxV.fillStyle = '#f3cfb4';
+        cxV.beginPath(); cxV.arc(0, -2.75 * u, .85 * u, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#7b3fbf';
+        cxV.beginPath(); cxV.arc(0, -2.95 * u, .9 * u, Math.PI * 1.03, Math.PI * 1.97); cxV.lineTo(.5 * u, -2.9 * u); cxV.quadraticCurveTo(0, -3.15 * u, -.6 * u, -2.7 * u); cxV.closePath(); cxV.fill();
+        cxV.fillStyle = '#2a1a14'; cxV.beginPath(); cxV.arc(.28 * u, -2.7 * u, .09 * u, 0, 6.283); cxV.arc(-.28 * u, -2.7 * u, .09 * u, 0, 6.283); cxV.fill();
+        cxV.strokeStyle = '#c0605a'; cxV.lineWidth = .07 * u; cxV.beginPath(); cxV.arc(0, -2.5 * u, .22 * u, .2, 2.9); cxV.stroke();
+        cxV.restore();
+    }
+    function Meerjungfrau() {
+        const tiefste = Math.max(...kaesten.map((k) => k.y + k.h));
+        const unten = kaesten.filter((k) => k.y + k.h >= tiefste - 3 * VW && k.y + k.h <= UNTEN + 2 * VW && k.w >= 8 * VW);
+        if (!unten.length) return null;
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'nixe'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const boden = () => LAUF_BODEN - 0.2 * VW;
+        const PEGEL = 6.2 * VW;                                   // so hoch steht das Wasser
+        // Felsen und Zielkachel
+        let rx = W * zufall(0.28, 0.72);
+        let frisch = unten.filter((k) => nixeZuletzt.indexOf(kachelName(k.el)) < 0);
+        if (!frisch.length) { nixeZuletzt = []; frisch = unten; }
+        const ziel = frisch.reduce((a, k) => (Math.abs(k.x + k.w / 2 - rx) < Math.abs(a.x + a.w / 2 - rx) ? k : a), frisch[0]);
+        nixeZuletzt.push(kachelName(ziel.el));
+        rx = Math.max(8 * VW, Math.min(W - 8 * VW, ziel.x + ziel.w / 2 + (Math.random() < 0.5 ? -1 : 1) * 7 * VW));
+        const startX = rx < W / 2 ? W * 0.12 : W * 0.88;          // aus dieser Richtung kommt der Sprung
+        const richtung = rx > startX ? 1 : -1;
+        let pegel = 0, wellen = 0, blasen = [], noten = [], fische = [], tropfen = [], perle = null, schimmer = 0, schimmerOrt = null;
+        const stand = () => boden() - pegel;
+        const figur = {x: startX, y: boden() + 3 * VW, w: 0, sw: 0, arme: [0.5, 0.5], flip: richtung, sichtbar: false};
+        let t0 = null, pstart = 0, phase = 'steigen', fertig = false, notenUhr = 0;
+        for (let i = 0; i < 4; i++) fische.push({x: zufall(0, W), tiefe: zufall(.35, .85), v: zufall(2.2, 4.4) * VW * (Math.random() < 0.5 ? -1 : 1), p: zufall(0, 6), c: auswahl(['#ff8a3c', '#ffd23f', '#6ec6ff', '#ff6f91'])});
+        function platsch(x, y, n, st) {
+            for (let i = 0; i < n; i++) tropfen.push({x: x + zufall(-1, 1) * VW, y: y, vx: zufall(-4, 4) * VW, vy: -zufall(3, 9) * VW * st, r: zufall(.12, .3) * VW});
+        }
+        function bogen(a, b, h, u) { return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * h * u * (1 - u)]; }
+        const fels = () => [rx, stand() - 0.4 * VW];              // Sitzplatz knapp über dem Wasser
+        function wasserFlaeche(t) {
+            // Wasser hinter den Kacheln (nur dort sichtbar, wo keine Kachel liegt) und Wellenlinie davor
+            cxH.save();
+            const g = cxH.createLinearGradient(0, stand(), 0, boden() + 2 * VW);
+            g.addColorStop(0, 'rgba(64,190,235,.85)'); g.addColorStop(1, 'rgba(18,90,170,.95)');
+            cxH.fillStyle = g; cxH.beginPath(); cxH.moveTo(0, boden() + 3 * VW);
+            for (let x = 0; x <= W + 1; x += 1.2 * VW) cxH.lineTo(x, stand() + Math.sin(x / (2.6 * VW) + t * 2.2) * .28 * VW * wellen);
+            cxH.lineTo(W, boden() + 3 * VW); cxH.closePath(); cxH.fill();
+            cxH.restore();
+            cxV.save();
+            cxV.strokeStyle = 'rgba(255,255,255,.85)'; cxV.lineWidth = .16 * VW; cxV.beginPath();
+            for (let x = 0; x <= W + 1; x += 1.2 * VW) { const y = stand() + Math.sin(x / (2.6 * VW) + t * 2.2) * .28 * VW * wellen; if (x === 0) cxV.moveTo(x, y); else cxV.lineTo(x, y); }
+            cxV.stroke();
+            // dünner Wasserschleier über den Feldern (Schrift bleibt gut lesbar)
+            cxV.fillStyle = `rgba(90,200,240,${(0.16 * Math.min(1, pegel / PEGEL)).toFixed(3)})`;
+            cxV.fillRect(0, stand(), W, pegel + 3 * VW);
+            cxV.restore();
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { marke.remove(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                figur.sw += dt * 5;
+                if (phase === 'steigen') {
+                    pegel = PEGEL * glatt(Math.min(1, ps / 3.2)); wellen = Math.min(1, ps / 1.5);
+                    if (ps > 3.6) weiter('sprung');
+                } else if (phase === 'sprung') {
+                    // im Bogen aus dem Wasser, eine Drehung, Landung auf dem Felsen
+                    const a = [startX, stand() + 2 * VW], b0 = fels(), b = [b0[0], b0[1] - 0.5 * VW], u = Math.min(1, ps / 2.2);
+                    const [px, py] = bogen(a, b, 13 * VW, u);
+                    const [qx, qy] = bogen(a, b, 11 * VW, Math.min(1, u + .02));
+                    figur.sichtbar = true; figur.x = px; figur.y = py;
+                    figur.w = Math.atan2(qx - px, -(qy - py)) * 0.8 + (richtung > 0 ? 1 : -1) * 0;
+                    figur.flip = richtung; figur.arme = [2.3 - 1.6 * glatt((u - 0.75) / 0.25), 2.3 - 1.7 * glatt((u - 0.75) / 0.25)];
+                    // eine ganze Drehung, die genau aufrecht endet; die Landung bremst weich ab (kein Ruck mehr)
+                    figur.w = richtung * 6.283 * glatt(Math.min(1, u * 1.08));
+                    if (ps < 0.1) platsch(startX, stand(), 14, 1.2);
+                    if (u >= 1) { platsch(rx, stand(), 12, .9); figur.w = 0; figur.flip = richtung; weiter('singen'); }
+                } else if (phase === 'singen') {
+                    const b = fels();
+                    figur.x = b[0]; figur.y = b[1] - 0.5 * VW; figur.w = Math.sin(t * 1.2) * .05 * Math.min(1, ps / 0.8); figur.flip = richtung;
+                    figur.arme = [0.6 + Math.sin(t * 2.4) * .25, 1.9 + Math.sin(t * 3) * .4];
+                    notenUhr -= dt;
+                    while (notenUhr <= 0) { noten.push({x: b[0] + zufall(-.5, .5) * VW, y: b[1] - 8 * VW, vx: zufall(-1.2, 1.2) * VW, vy: -zufall(1.8, 3) * VW, a: 1, c: auswahl(['#7b3fbf', '#e84393', '#1f8f8a']), g: zufall(1.4, 2.2)}); notenUhr += .55; }
+                    if (ps > 6) weiter('perle');
+                } else if (phase === 'perle') {
+                    const b = fels(), v = [figur.x, figur.y - 8 * VW], z = [ziel.x + ziel.w / 2, ziel.y + ziel.h * 0.5];
+                    figur.arme = [0.6, 2.7]; figur.w = Math.sin(t * 1.2) * .05;
+                    if (ps < 0.8) perle = {x: v[0], y: v[1] + 1.6 * VW, g: 0.5 + ps};
+                    else {
+                        const u = Math.min(1, (ps - 0.8) / 1.5);
+                        const [px, py] = bogen([figur.x, figur.y - 6 * VW], z, 13 * VW, u);
+                        perle = {x: px, y: py, g: 1};
+                        if (u >= 1) { perle = null; schimmer = 1; schimmerOrt = ziel; funkenStreuen(z[0], z[1], 14, 'weiss'); funkenStreuen(z[0], z[1], 10, 'gold'); weiter('abschied'); }
+                    }
+                } else if (phase === 'abschied') {
+                    schimmer = Math.max(0, 1 - ps / 2.4);
+                    const b = fels(), ab = ps - 1.2;
+                    figur.arme = [0.6, 2.4 + Math.sin(t * 8) * .35];       // winkt
+                    if (ab > 0) {
+                        // Tauchen: Bogen ins Wasser, kopfüber
+                        const u = Math.min(1, ab / 1.4), z = [rx + richtung * 8 * VW, stand() + 3 * VW];
+                        const [px, py] = bogen([b[0], b[1] - 1.2 * VW], z, 6 * VW, u);
+                        figur.x = px; figur.y = py; figur.w = richtung * (3.14 + u * 2.4) * -1; figur.flip = richtung;
+                        if (u >= 1) { platsch(z[0], stand(), 16, 1.3); figur.sichtbar = false; weiter('sinken'); }
+                    }
+                } else if (phase === 'sinken') {
+                    pegel = PEGEL * (1 - glatt(Math.min(1, ps / 3)));
+                    if (pegel <= 0.01 && !noten.length && !tropfen.length && !blasen.length) { fertig = true; return; }
+                }
+                // Luftblasen steigen im Wasser auf
+                if (pegel > .5 * VW && phase !== 'sinken' && Math.random() < dt * 5) blasen.push({x: Math.random() * W, y: boden(), r: zufall(.1, .28) * VW, v: zufall(2, 4.5) * VW, p: zufall(0, 6)});
+                // Wasser
+                if (pegel > .05) wasserFlaeche(t);
+                // Fische im Wasser
+                if (pegel > 3 * VW) for (const f of fische) {
+                    f.x += f.v * dt; if (f.x > W + 4 * VW) f.x = -4 * VW; if (f.x < -4 * VW) f.x = W + 4 * VW;
+                    const fy = stand() + (pegel * f.tiefe) + Math.sin(t * 2 + f.p) * .3 * VW, d = f.v > 0 ? 1 : -1;
+                    cxV.fillStyle = f.c;
+                    cxV.beginPath(); cxV.ellipse(f.x, fy, .8 * VW, .4 * VW, 0, 0, 6.283); cxV.fill();
+                    cxV.beginPath(); cxV.moveTo(f.x - d * .7 * VW, fy); cxV.lineTo(f.x - d * 1.25 * VW, fy - .35 * VW + Math.sin(t * 9 + f.p) * .1 * VW); cxV.lineTo(f.x - d * 1.25 * VW, fy + .35 * VW); cxV.closePath(); cxV.fill();
+                    cxV.fillStyle = '#fff'; cxV.beginPath(); cxV.arc(f.x + d * .4 * VW, fy - .1 * VW, .11 * VW, 0, 6.283); cxV.fill();
+                }
+                // Felsen
+                if (phase === 'singen' || phase === 'perle' || phase === 'abschied' || (phase === 'sprung')) {
+                    const b = fels(), r = 3.2 * VW;
+                    cxV.fillStyle = '#7e8794'; cxV.beginPath(); cxV.ellipse(b[0], b[1] + 1.1 * VW, r, 1.9 * VW, 0, Math.PI, 0); cxV.lineTo(b[0] + r, stand() + 1 * VW); cxV.lineTo(b[0] - r, stand() + 1 * VW); cxV.fill();
+                    cxV.fillStyle = 'rgba(255,255,255,.25)'; cxV.beginPath(); cxV.ellipse(b[0] - .6 * VW, b[1] + .4 * VW, .9 * VW, .4 * VW, 0, 0, 6.283); cxV.fill();
+                }
+                // Meerjungfrau
+                if (figur.sichtbar) nixeMalen(figur.x, figur.y, figur.w, figur.sw, figur.flip, figur.arme, 1.55);
+                // Perle
+                if (perle) {
+                    const g = cxV.createRadialGradient(perle.x, perle.y, 0, perle.x, perle.y, 1.2 * VW * perle.g);
+                    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.4, 'rgba(255,220,250,.6)'); g.addColorStop(1, 'rgba(255,200,250,0)');
+                    cxV.fillStyle = g; cxV.beginPath(); cxV.arc(perle.x, perle.y, 1.2 * VW * perle.g, 0, 6.283); cxV.fill();
+                    cxV.fillStyle = '#fff'; cxV.beginPath(); cxV.arc(perle.x, perle.y, .45 * VW * perle.g, 0, 6.283); cxV.fill();
+                }
+                // Schimmer auf der Zielkachel
+                if (schimmer > 0 && schimmerOrt) {
+                    const k = schimmerOrt;
+                    const g = cxV.createLinearGradient(k.x, k.y, k.x + k.w, k.y + k.h);
+                    const p = (t * 1.3) % 1;
+                    g.addColorStop(Math.max(0, p - .2), 'rgba(255,255,255,0)'); g.addColorStop(p, `rgba(255,240,255,${(.55 * schimmer).toFixed(2)})`); g.addColorStop(Math.min(1, p + .2), 'rgba(255,255,255,0)');
+                    cxV.fillStyle = g; cxV.fillRect(k.x, k.y, k.w, k.h);
+                }
+                // Noten
+                for (let i = noten.length - 1; i >= 0; i--) {
+                    const n = noten[i];
+                    n.x += n.vx * dt + Math.sin(t * 2 + i) * .4 * VW * dt; n.y += n.vy * dt; n.a -= dt / 4.5;
+                    if (n.a <= 0) { noten.splice(i, 1); continue; }
+                    cxV.globalAlpha = Math.min(1, n.a * 1.6); cxV.fillStyle = n.c; cxV.font = `bold ${(n.g * 1.5 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center';
+                    cxV.fillText(i % 2 ? '♪' : '♫', n.x, n.y); cxV.globalAlpha = 1;
+                }
+                // Tropfen
+                for (let i = tropfen.length - 1; i >= 0; i--) {
+                    const d = tropfen[i]; d.vy += 30 * VW * dt; d.x += d.vx * dt; d.y += d.vy * dt;
+                    if (d.y > stand() + .3 * VW || d.y > boden()) { tropfen.splice(i, 1); continue; }
+                    cxV.fillStyle = 'rgba(170,225,255,.9)'; cxV.beginPath(); cxV.arc(d.x, d.y, d.r, 0, 6.283); cxV.fill();
+                }
+                // Blasen
+                for (let i = blasen.length - 1; i >= 0; i--) {
+                    const b = blasen[i]; b.y -= b.v * dt; b.x += Math.sin(t * 3 + b.p) * .3 * VW * dt;
+                    if (b.y < stand() || phase === 'sinken' && b.y < boden() - pegel) { blasen.splice(i, 1); continue; }
+                    cxV.strokeStyle = 'rgba(255,255,255,.8)'; cxV.lineWidth = .06 * VW; cxV.beginPath(); cxV.arc(b.x, b.y, b.r, 0, 6.283); cxV.stroke();
+                }
+            },
+        };
+    }
+
+    // Handys im Flur (Idee Jonas, 28.11.): Vier Kinder kommen herein, stellen sich zusammen und spielen am
+    // Handy (die Bildschirme leuchten). Eines passt auf. Kommt eine Lehrkraft vorbei,
+    // verschwinden alle Handys blitzschnell hinter dem Rücken, alle tun unschuldig (eines pfeift). Die
+    // Lehrkraft bleibt stehen, schaut misstrauisch, geht weiter – kaum ist sie weg, sind die Handys wieder da.
+    // Ohne Sprechblasen.
+    function HandysImFlur() {
+        const LH = 7.2 * VW, REICH = 2.2 * VW;
+        const s = Math.random() < 0.5 ? 1 : -1;                   // Kinder kommen von dieser Seite, die Lehrkraft von der anderen
+        const gx = W * zufall(0.38, 0.62);                        // Mitte der Gruppe
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'handys'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+        const kinder = [];
+        // Plätze: im Halbkreis, die beiden äußeren schauen zur Mitte
+        const plaetze = [-4.8, -1.7, 1.5, 4.6];
+        for (let i = 0; i < 4; i++) {
+            const e = schuelerSvg(farben[i], false, true);
+            domV.appendChild(e);
+            const start = s > 0 ? -3 * VW - (3 - i) * 3 * VW : W + 3 * VW + i * 3 * VW;
+            kinder.push({e, x: start, r: s, ziel: gx + plaetze[i] * VW, gehen: false, tempo: 9, gr: 1, hopp: 0,
+                armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r'), aL: null, aR: null,
+                handy: false, blick: i < 2 ? 1 : -1, freu: zufall(0, 6), spiel: Math.floor(zufall(0, 3))});
+        }
+        const wache = kinder[s > 0 ? 3 : 0];                       // steht zur Seite der Lehrkraft und passt auf
+        const pfeifer = kinder[s > 0 ? 1 : 2];
+        const le = schuelerSvg('#5b6b8c', false, true);
+        le.style.width = `${3.6 * 1.18}vw`;
+        domV.appendChild(le);
+        const L = {e: le, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, ziel: s > 0 ? W + 5 * VW : -5 * VW, gehen: false, tempo: 6, gr: 1.18, hopp: 0,
+            armL: le.querySelector('.fx-tragarm-l'), armR: le.querySelector('.fx-tragarm-r'), aL: null, aR: null};
+        const leute = kinder.concat([L]);
+        const gehe = (o, dt) => {
+            const d = o.ziel - o.x;
+            if (Math.abs(d) < 0.15 * VW) { o.gehen = false; return true; }
+            o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), o.tempo * VW * dt); o.gehen = true;
+            return false;
+        };
+        const da = (o) => Math.abs(o.ziel - o.x) < 0.15 * VW;
+        const schulterY = (o) => LAUF_BODEN - 3.45 * VW * o.gr - o.hopp;
+        const handPos = (o, a) => { const w = a * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH * o.gr, schulterY(o) - Math.cos(w) * REICH * o.gr]; };
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, ausruf = 0, frage = 0, runde = 0;
+        const noten = [], pixel = [];
+        let notenUhr = 0;
+        function handyMalen(o, t) {
+            const [hx, hy] = handPos(o, -110);
+            const v = o.r > 0 ? 1 : -1;
+            const x = hx + v * 0.1 * VW, y = hy - 0.35 * VW;
+            // Schein auf dem Gesicht
+            const g = cxV.createRadialGradient(x, y - 0.6 * VW, 0, x, y - 0.6 * VW, 2.2 * VW);
+            g.addColorStop(0, 'rgba(150,210,255,.35)'); g.addColorStop(1, 'rgba(150,210,255,0)');
+            cxV.fillStyle = g; cxV.beginPath(); cxV.arc(x, y - 0.6 * VW, 2.2 * VW, 0, 6.283); cxV.fill();
+            cxV.save(); cxV.translate(x, y); cxV.rotate(v * -0.35);
+            cxV.scale(0.62, 0.62);
+            cxV.fillStyle = '#1d1f24'; cxV.fillRect(-0.42 * VW, -0.7 * VW, 0.84 * VW, 1.4 * VW);
+            cxV.fillStyle = '#7fd3ff'; cxV.fillRect(-0.33 * VW, -0.6 * VW, 0.66 * VW, 1.2 * VW);
+            // ein kleines Spiel auf dem Bildschirm
+            const sp = o.spiel;
+            if (sp === 0) {
+                cxV.fillStyle = '#ffd23f'; cxV.beginPath(); cxV.arc(Math.sin(t * 4 + o.freu) * 0.2 * VW, -0.25 * VW + Math.abs(Math.sin(t * 6 + o.freu)) * 0.4 * VW, 0.11 * VW, 0, 6.283); cxV.fill();
+                cxV.fillStyle = '#2e9e5b'; cxV.fillRect(-0.33 * VW, 0.38 * VW, 0.66 * VW, 0.22 * VW);
+            } else if (sp === 1) {
+                for (let i = 0; i < 3; i++) { cxV.fillStyle = ['#e74c3c', '#9b59b6', '#f1c40f'][i]; cxV.fillRect((-0.25 + i * 0.18) * VW, (((t * 0.8 + i * 0.37 + o.freu) % 1) - 0.5) * 1.1 * VW, 0.14 * VW, 0.14 * VW); }
+            } else {
+                cxV.fillStyle = '#ff6f91'; cxV.fillRect(-0.06 * VW + Math.sin(t * 3 + o.freu) * 0.2 * VW, 0.3 * VW, 0.12 * VW, 0.2 * VW);
+                cxV.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) cxV.fillRect((-0.25 + i * 0.22) * VW, ((t * 1.2 + i * 0.3) % 1 - 0.5) * 1.1 * VW, 0.05 * VW, 0.16 * VW);
+            }
+            cxV.restore();
+        }
+        // das versteckte Handy hinter dem Rücken: schaut ein Stück heraus und leuchtet schwach (Jonas: soll leicht sichtbar bleiben)
+        function versteckMalen(o, t) {
+            const [hx, hy] = handPos(o, -192);
+            const v = o.r > 0 ? 1 : -1, x = hx - v * 0.35 * VW, y = hy - 0.15 * VW;
+            const g = cxV.createRadialGradient(x, y, 0, x, y, 0.9 * VW);
+            g.addColorStop(0, 'rgba(150,210,255,.4)'); g.addColorStop(1, 'rgba(150,210,255,0)');
+            cxV.fillStyle = g; cxV.beginPath(); cxV.arc(x, y, 0.9 * VW, 0, 6.283); cxV.fill();
+            cxV.save(); cxV.translate(x, y); cxV.rotate(v * 0.5); cxV.scale(0.62, 0.62);
+            cxV.fillStyle = '#1d1f24'; cxV.fillRect(-0.42 * VW, -0.7 * VW, 0.84 * VW, 1.4 * VW);
+            cxV.fillStyle = `rgba(127,211,255,${(0.75 + Math.sin(t * 5 + o.freu) * 0.15).toFixed(2)})`; cxV.fillRect(-0.33 * VW, -0.6 * VW, 0.66 * VW, 1.2 * VW);
+            cxV.restore();
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { marke.remove(); for (const o of leute) o.e.remove(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'kommen') {
+                    if (kinder.every(da)) { for (const k of kinder) { k.r = k.blick; k.handy = true; } weiter('zocken'); }
+                } else if (phase === 'zocken') {
+                    // spielen; ab und zu freut sich eines und hüpft
+                    for (const k of kinder) k.hopp = Math.max(0, Math.sin((t + k.freu) * 1.7)) > 0.97 ? Math.abs(Math.sin(t * 14)) * 0.5 * VW : 0;
+                    if (ps > (runde ? 4 : 5)) {
+                        if (runde === 0) { L.ziel = s > 0 ? -5 * VW : W + 5 * VW; L.tempo = 9; L.x = s > 0 ? W + 5 * VW : -5 * VW; weiter('naht'); }
+                        else weiter('gehen');
+                    }
+                } else if (phase === 'naht') {
+                    for (const k of kinder) if (k !== wache) k.hopp = 0;
+                    // die Wache sieht hoch, entdeckt die Lehrkraft und zuckt
+                    if (Math.abs(L.x - wache.x) < 22 * VW && !ausruf) { ausruf = t; wache.r = s; wache.handy = false; }
+                    wache.hopp = ausruf && t - ausruf < 0.3 ? Math.sin((t - ausruf) / 0.3 * Math.PI) * 0.8 * VW : 0;
+                    if (ausruf && t - ausruf > 0.35) {
+                        // alle Handys sofort weg, Hände hinter den Rücken, Blick nach vorn
+                        for (const k of kinder) { k.handy = false; k.hopp = 0; }
+                        weiter('unschuldig');
+                    }
+                } else if (phase === 'unschuldig') {
+                    // leichtes Wippen, eines pfeift
+                    for (const [i, k] of kinder.entries()) { k.hopp = Math.abs(Math.sin(t * 2.2 + i)) * 0.12 * VW; k.r = Math.sign(L.x - k.x) || 1; }
+                    notenUhr -= dt;
+                    if (notenUhr <= 0) { const [nx, ny] = [pfeifer.x + (pfeifer.r > 0 ? 1 : -1) * 0.8 * VW, schulterY(pfeifer) - 3 * VW]; noten.push({x: nx, y: ny, vx: (pfeifer.r > 0 ? 1 : -1) * 0.8 * VW, a: 1}); notenUhr = 0.7; }
+                    // die Lehrkraft wird vor der Gruppe langsam und bleibt stehen
+                    // die Lehrkraft geht einfach ganz normal vorbei (Jonas, 28.11.: ohne Kaffee, ohne Stehenbleiben)
+                    L.tempo = 7;
+                    if ((L.x - gx) * s < -6 * VW) weiter('vorbei');
+                } else if (phase === 'vorbei') {
+                    for (const [i, k] of kinder.entries()) { k.hopp = Math.abs(Math.sin(t * 2.2 + i)) * 0.12 * VW; k.r = Math.sign(L.x - k.x) || 1; }
+                    notenUhr -= dt;
+                    if (notenUhr <= 0) { noten.push({x: pfeifer.x - s * 0.8 * VW, y: schulterY(pfeifer) - 3 * VW, vx: -s * 0.8 * VW, a: 1}); notenUhr = 0.7; }
+                    // kaum ist sie aus dem Bild: Handys wieder raus
+                    if (L.x < -3 * VW || L.x > W + 3 * VW) { for (const k of kinder) { k.handy = true; k.r = k.blick; k.hopp = 0; } runde = 1; weiter('zocken'); }
+                } else if (phase === 'gehen') {
+                    // auf das Handy schauend schlendern sie davon
+                    if (ps < 0.1) for (const k of kinder) { k.ziel = s > 0 ? W + 10 * VW + (k.x - gx) : -10 * VW + (k.x - gx); k.tempo = 5; }
+                    for (const k of kinder) k.hopp = 0;
+                    if (kinder.every((k) => k.x < -3 * VW || k.x > W + 3 * VW) && !noten.length) { fertig = true; return; }
+                }
+                // --- Figuren
+                for (const o of leute) {
+                    gehe(o, dt);
+                    if (o !== L && o.handy && !o.gehen && phase !== 'gehen') o.r = o.blick;
+                    const y = LAUF_BODEN - LH * o.gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * (o.tempo < 5 ? 7 : 11))) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    if (o !== L) {
+                        const versteckt = phase === 'unschuldig' || phase === 'vorbei' || (phase === 'naht' && o === wache && ausruf);
+                        o.aL = o.handy ? -112 : versteckt ? -192 : null;
+                        o.aR = o.handy ? 256 : versteckt ? 160 : null;
+                    }
+                    for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) {
+                        if (!arm) continue;
+                        if (w !== null) { arm.style.transition = 'transform .12s'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; }
+                        else { arm.style.transition = ''; arm.style.transform = ''; }
+                    }
+                }
+                for (const k of kinder) if (k.handy) handyMalen(k, t); else if (phase === 'unschuldig' || phase === 'vorbei' || (phase === 'naht' && k === wache && ausruf)) versteckMalen(k, t);
+                                // Ausrufezeichen über der Wache, Fragezeichen über der Lehrkraft
+                cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                if (ausruf && t - ausruf < 1.2) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.2 * VW).toFixed(1)}px sans-serif`;
+                    cxV.fillText('!', wache.x, LAUF_BODEN - LH - 0.4 * VW);
+                }
+                if (frage) {
+                    cxV.fillStyle = '#2f4f7a'; cxV.font = `bold ${(2.4 * VW).toFixed(1)}px sans-serif`;
+                    cxV.fillText('?', L.x, LAUF_BODEN - LH * L.gr - 0.4 * VW);
+                }
+                for (let i = noten.length - 1; i >= 0; i--) {
+                    const n = noten[i];
+                    n.x += n.vx * dt; n.y -= 2.2 * VW * dt; n.a -= dt / 1.8;
+                    if (n.a <= 0) { noten.splice(i, 1); continue; }
+                    cxV.globalAlpha = n.a; cxV.fillStyle = '#2f4f7a'; cxV.font = `bold ${(1.4 * VW).toFixed(1)}px sans-serif`;
+                    cxV.fillText(i % 2 ? '♪' : '♫', n.x, n.y); cxV.globalAlpha = 1;
+                }
+            },
+        };
+    }
+
+    // Papierflieger (Jonas, 28.11.): Ein Kind wirft einen Papierflieger erst kurz (holt ihn vom Boden), dann fliegt er eine große Runde mit Looping über den
+    // ganzen Monitor. Eine Lehrkraft kommt herein und fängt ihn, faltet ihn auf: Es ist das Hausaufgabenblatt
+    // des Kindes, voller Gekritzel. Das Kind schlägt sich an die Stirn, holt sich das Blatt ab und trottet davon.
+    // Ohne Sprechblasen.
+    function papierfliegerMalen(x, y, winkel, gr) {
+        const L = 4.2 * VW * (gr || 1);
+        cxV.save(); cxV.translate(x, y); cxV.rotate(winkel);
+        cxV.lineJoin = 'round';
+        cxV.fillStyle = '#ffffff'; cxV.strokeStyle = '#5d6b7a'; cxV.lineWidth = 0.1 * VW;
+        cxV.beginPath(); cxV.moveTo(L * 0.5, 0); cxV.lineTo(-L * 0.5, -L * 0.3); cxV.lineTo(-L * 0.42, 0); cxV.lineTo(-L * 0.5, L * 0.13); cxV.closePath();
+        cxV.fill(); cxV.stroke();
+        cxV.fillStyle = '#dfe6ee';
+        cxV.beginPath(); cxV.moveTo(L * 0.5, 0); cxV.lineTo(-L * 0.5, -L * 0.3); cxV.lineTo(-L * 0.44, -L * 0.06); cxV.closePath(); cxV.fill();
+        // Heftpapier: blaue Linien auf dem Flügel
+        cxV.save(); cxV.beginPath(); cxV.moveTo(L * 0.5, 0); cxV.lineTo(-L * 0.5, -L * 0.3); cxV.lineTo(-L * 0.44, -L * 0.06); cxV.closePath(); cxV.clip();
+        cxV.strokeStyle = 'rgba(70,120,200,.55)'; cxV.lineWidth = 0.06 * VW;
+        for (let i = 1; i < 5; i++) { cxV.beginPath(); cxV.moveTo(-L * 0.5, -L * 0.3 + i * L * 0.06); cxV.lineTo(L * 0.5, -L * 0.3 + i * L * 0.06 + L * 0.16); cxV.stroke(); }
+        cxV.restore();
+        cxV.beginPath(); cxV.moveTo(L * 0.5, 0); cxV.lineTo(-L * 0.42, 0); cxV.stroke();
+        cxV.restore();
+    }
+    function Papierflieger() {
+        const LH = 7.2 * VW, REICH = 2.2 * VW, GR = 1.18;
+        const s = Math.random() < 0.5 ? 1 : -1;                   // das Kind steht auf dieser Seite (s > 0: links), die Lehrkraft gegenüber
+        const kx = s > 0 ? W * zufall(0.14, 0.24) : W * zufall(0.76, 0.86);
+        const tx = s > 0 ? W * zufall(0.66, 0.78) : W * zufall(0.22, 0.34);
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'flieger'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const ke = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+        const le = schuelerSvg('#5b6b8c', false, true);
+        le.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ke); domV.appendChild(le);
+        const K = {e: ke, x: s > 0 ? -3 * VW : W + 3 * VW, r: s, ziel: kx, gehen: false, tempo: 9, hopp: 0, gr: 1,
+            armL: ke.querySelector('.fx-tragarm-l'), armR: ke.querySelector('.fx-tragarm-r'), aL: null, aR: null};
+        const L = {e: le, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, ziel: s > 0 ? W + 5 * VW : -5 * VW, gehen: false, tempo: 8, hopp: 0, gr: GR,
+            armL: le.querySelector('.fx-tragarm-l'), armR: le.querySelector('.fx-tragarm-r'), aL: null, aR: null};
+        const leute = [K, L];
+        const gehe = (o, dt) => {
+            const d = o.ziel - o.x;
+            if (Math.abs(d) < 0.15 * VW) { o.gehen = false; return true; }
+            o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), o.tempo * VW * dt); o.gehen = true;
+            return false;
+        };
+        const da = (o) => Math.abs(o.ziel - o.x) < 0.15 * VW;
+        const schulterY = (o) => LAUF_BODEN - 3.45 * VW * o.gr - o.hopp;
+        const handPos = (o, a) => { const w = a * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH * o.gr, schulterY(o) - Math.cos(w) * REICH * o.gr]; };
+        // die große Runde über den ganzen Monitor (Catmull-Rom durch Wegpunkte, mit einem Looping in der Mitte)
+        const oben = Math.max(4 * VW, LAUF_BODEN * 0.12), H = LAUF_BODEN;
+        let wege = null;
+        function bahnBauen(S, Z) {
+            const m = W / 2, R = 5 * VW;
+            const p = [S, [m - s * 8 * VW, H * 0.45], [tx + s * 10 * VW, oben + 4 * VW], [m + s * 10 * VW, oben],
+                [m - s * 14 * VW, oben + 3 * VW], [K.x, H * 0.35]];
+            // Looping um die Bildmitte
+            const c = [m, H * 0.42];
+            for (let i = 0; i <= 8; i++) { const th = i / 8 * 6.283; p.push([c[0] + R * Math.sin(th) * s, c[1] + R * Math.cos(th)]); }
+            p.push([tx - s * 6 * VW, Z[1] - 5 * VW], Z, [Z[0] + s * 3 * VW, Z[1] + 0.5 * VW]);
+            wege = p;
+        }
+        function bahn(u) {
+            const n = wege.length - 1, i = Math.min(n - 1, Math.floor(u)), f = u - i;
+            const P = (k) => wege[Math.max(0, Math.min(n, k))];
+            const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+            const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (-a + 3 * b - 3 * c + d) * f * f * f);
+            return [cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])];
+        }
+        let flug = null, boden1 = null, fliegerInHand = 'kind', blatt = 0, ausruf = 0;
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false;
+        function blattMalen(f) {
+            // aufgefaltetes Heftblatt über dem Kopf der Lehrkraft
+            if (f <= 0.01) return;
+            const bw = 9 * VW * f, bh = 11.5 * VW * f, cx = Math.max(bw / 2 + VW, Math.min(W - bw / 2 - VW, L.x)), cy = LAUF_BODEN - LH * GR - 6.8 * VW;
+            cxV.save(); cxV.translate(cx, cy); cxV.rotate(-0.04 * s);
+            cxV.fillStyle = 'rgba(0,0,0,.15)'; cxV.fillRect(-bw / 2 + 0.3 * VW, -bh / 2 + 0.3 * VW, bw, bh);
+            cxV.fillStyle = '#fffef8'; cxV.fillRect(-bw / 2, -bh / 2, bw, bh);
+            cxV.strokeStyle = 'rgba(70,120,200,.45)'; cxV.lineWidth = 0.05 * VW;
+            for (let y = -bh / 2 + 2.6 * VW * f; y < bh / 2 - 0.4 * VW; y += 0.85 * VW * f) { cxV.beginPath(); cxV.moveTo(-bw / 2, y); cxV.lineTo(bw / 2, y); cxV.stroke(); }
+            cxV.strokeStyle = 'rgba(220,60,60,.6)'; cxV.beginPath(); cxV.moveTo(-bw / 2 + 1.2 * VW * f, -bh / 2); cxV.lineTo(-bw / 2 + 1.2 * VW * f, bh / 2); cxV.stroke();
+            // Knickfalten des Fliegers
+            cxV.strokeStyle = 'rgba(0,0,0,.12)'; cxV.beginPath(); cxV.moveTo(0, -bh / 2); cxV.lineTo(0, bh / 2); cxV.moveTo(-bw / 2, -bh / 2 + bw / 2); cxV.lineTo(0, -bh / 2); cxV.lineTo(bw / 2, -bh / 2 + bw / 2); cxV.stroke();
+            if (f > 0.6) {
+                cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(1.15 * VW * f).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'middle';
+                cxV.fillText('Hausaufgaben', 0, -bh / 2 + 1.3 * VW * f);
+                // Gekritzel statt Lösungen
+                cxV.strokeStyle = '#3b4a6b'; cxV.lineWidth = 0.09 * VW;
+                for (let i = 0; i < 6; i++) {
+                    const y = -bh / 2 + (3.1 + i * 1.3) * VW * f, l = (i % 3 === 2 ? 3.5 : 6) * VW * f;
+                    cxV.beginPath(); cxV.moveTo(-bw / 2 + 1.6 * VW * f, y);
+                    for (let x = 0; x < l; x += 0.35 * VW) cxV.lineTo(-bw / 2 + 1.6 * VW * f + x, y + Math.sin(x * 9 / VW + i) * 0.18 * VW * f);
+                    cxV.stroke();
+                }
+                cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.6 * VW * f).toFixed(1)}px sans-serif`;
+                cxV.fillText('?', bw / 2 - 1.6 * VW * f, bh / 2 - 1.8 * VW * f);
+            }
+            cxV.restore();
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { marke.remove(); for (const o of leute) o.e.remove(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'kommen') {
+                    if (da(K)) { K.r = s; weiter('wurf'); }
+                } else if (phase === 'wurf') {
+                    K.aL = ps < 0.5 ? 40 : -60;
+                    if (ps >= 0.5 && !K.erster) {
+                        // erster Wurf (Jonas, 28.11.): kurzer Bogen, der Flieger landet am Boden, das Kind holt ihn
+                        K.erster = true;
+                        const S = handPos(K, -60), Z = [Math.max(3 * VW, Math.min(W - 3 * VW, kx + s * 16 * VW)), LAUF_BODEN - 0.5 * VW];
+                        boden1 = {S, Z, C: [(S[0] + Z[0]) / 2, S[1] - 9 * VW], u: 0}; fliegerInHand = null; weiter('flug1');
+                    } else if (ps >= 0.5) {
+                        const S = handPos(K, -60);
+                        // die Lehrkraft kommt herein, während der Flieger seine Runde dreht
+                        L.ziel = tx; L.tempo = 6;
+                        const fang = [tx - s * Math.sin(10 * Math.PI / 180) * REICH * GR, LAUF_BODEN - 3.45 * VW * GR - Math.cos(10 * Math.PI / 180) * REICH * GR];
+                        bahnBauen(S, fang); flug = {u: 0}; fliegerInHand = null; weiter('flug');
+                    }
+                } else if (phase === 'flug1') {
+                    if (ps > 0.6) K.aL = null;
+                    boden1.u = Math.min(1, boden1.u + dt / 3.2);
+                    if (boden1.u >= 1 && !boden1.liegt) { boden1.liegt = t; K.ziel = boden1.Z[0] - s * 1.6 * VW; K.tempo = 6; }
+                    if (boden1.liegt && da(K)) { K.r = s; weiter('aufheben'); }
+                } else if (phase === 'aufheben') {
+                    K.aL = ps < 0.6 ? -170 : -100;
+                    if (ps > 0.6 && boden1) { boden1 = null; fliegerInHand = 'kind'; }
+                    if (ps > 1.1) { K.aL = null; weiter('wurf'); }
+                } else if (phase === 'flug') {
+                    if (ps > 0.6) K.aL = null;
+                    // das Kind schaut dem Flieger nach und freut sich über den Looping
+                    const p = bahn(flug.u);
+                    K.r = Math.sign(p[0] - K.x) || s;
+                    K.hopp = flug.u > 6 && flug.u < 13 ? Math.abs(Math.sin(ps * 5)) * 0.5 * VW : 0;
+                    flug.u += dt * (wege.length - 1) / 13;
+                    if (da(L)) { L.r = -s; if (flug.u > wege.length - 4) L.aL = -10; }
+                    if (flug.u >= wege.length - 2) { flug = null; fliegerInHand = 'lehrkraft'; K.hopp = 0; weiter('gefangen'); }
+                } else if (phase === 'gefangen') {
+                    // erwischt: das Kind erstarrt
+                    if (!ausruf) ausruf = t;
+                    K.r = s; K.hopp = ps < 0.3 ? Math.sin(ps / 0.3 * Math.PI) * 0.8 * VW : 0;
+                    L.aL = ps < 0.6 ? -10 : -40;
+                    if (ps > 0.9) { fliegerInHand = null; weiter('auffalten'); }
+                } else if (phase === 'auffalten') {
+                    L.aL = -150; L.aR = 150;
+                    blatt = glatt(ps / 0.9);
+                    if (ps > 3.4) weiter('stirn');
+                } else if (phase === 'stirn') {
+                    // es ist das eigene Hausaufgabenblatt: das Kind schlägt sich an die Stirn
+                    K.aL = ps < 1.8 ? -28 : null;
+                    K.hopp = 0;
+                    if (ps > 2.2) weiter('falten');
+                } else if (phase === 'falten') {
+                    blatt = 1 - glatt(ps / 0.6);
+                    if (ps > 0.6) {
+                        blatt = 0; fliegerInHand = 'blatt-l';
+                        const m = (K.x + L.x) / 2;
+                        K.ziel = m - s * 1.8 * VW; K.tempo = 5; L.ziel = m + s * 2.2 * VW; L.tempo = 6; L.aL = null; L.aR = null;
+                        weiter('zusammen');
+                    }
+                } else if (phase === 'zusammen') {
+                    if (da(K) && da(L)) {
+                        K.r = s; L.r = -s; L.aL = -95; K.aL = -95;
+                        if (ps > 0.1 && !L.gab) { L.gab = t; }
+                        if (L.gab && t - L.gab > 0.7) { fliegerInHand = 'blatt-k'; L.aL = null; }
+                        if (L.gab && t - L.gab > 1.3) {
+                            K.aL = null; K.ziel = s > 0 ? -5 * VW : W + 5 * VW; K.tempo = 4;
+                            L.ziel = s > 0 ? W + 6 * VW : -6 * VW; L.tempo = 7;
+                            weiter('weg');
+                        }
+                    }
+                } else if (phase === 'weg') {
+                    if (leute.every((o) => o.x < -3 * VW || o.x > W + 3 * VW)) { fertig = true; return; }
+                }
+                // --- Figuren
+                for (const o of leute) {
+                    gehe(o, dt);
+                    const y = LAUF_BODEN - LH * o.gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * (o.tempo < 5 ? 7 : 11))) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) {
+                        if (!arm) continue;
+                        if (w !== null) { arm.style.transition = 'transform .15s'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; }
+                        else { arm.style.transition = ''; arm.style.transform = ''; }
+                    }
+                }
+                // --- Flieger und Blatt
+                if (boden1) {
+                    const b = boden1, u = b.u, f = (k) => (1 - k) * (1 - k);
+                    const pt = (k) => [f(k) * b.S[0] + 2 * k * (1 - k) * b.C[0] + k * k * b.Z[0], f(k) * b.S[1] + 2 * k * (1 - k) * b.C[1] + k * k * b.Z[1]];
+                    const p = pt(u), q = pt(Math.min(1, u + 0.02));
+                    papierfliegerMalen(p[0], p[1], b.liegt ? (s > 0 ? 0.08 : Math.PI - 0.08) : Math.atan2(q[1] - p[1], q[0] - p[0]));
+                }
+                if (flug) {
+                    const p = bahn(flug.u), q = bahn(flug.u + 0.05);
+                    papierfliegerMalen(p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]));
+                } else if (fliegerInHand === 'kind') {
+                    const h = handPos(K, K.aL === null ? -155 : K.aL);
+                    papierfliegerMalen(h[0] + s * 0.6 * VW, h[1] - 0.2 * VW, s > 0 ? -0.25 : Math.PI + 0.25, 0.75);
+                } else if (fliegerInHand === 'lehrkraft') {
+                    const h = handPos(L, L.aL === null ? -155 : L.aL);
+                    papierfliegerMalen(h[0] - s * 0.4 * VW, h[1] - 0.3 * VW, s > 0 ? Math.PI - 0.2 : 0.2, 0.75);
+                } else if (fliegerInHand === 'blatt-l' || fliegerInHand === 'blatt-k') {
+                    const o = fliegerInHand === 'blatt-l' ? L : K, h = handPos(o, o.aL === null ? -155 : o.aL);
+                    cxV.fillStyle = '#fffef8'; cxV.strokeStyle = '#8f9ba8'; cxV.lineWidth = 0.06 * VW;
+                    cxV.fillRect(h[0] - 0.7 * VW, h[1] - 0.5 * VW, 1.4 * VW, 1 * VW); cxV.strokeRect(h[0] - 0.7 * VW, h[1] - 0.5 * VW, 1.4 * VW, 1 * VW);
+                }
+                blattMalen(blatt);
+                if (ausruf && t - ausruf < 1.4) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.2 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                    cxV.fillText('!', K.x, LAUF_BODEN - LH - 0.4 * VW);
+                }
+            },
+        };
+    }
+
+    // Klassenfoto (Jonas, 28.11.): Vier Kinder und eine Lehrkraft stellen sich zum Foto auf, gegenüber steht ein
+    // Fotograf mit Kamera auf dem Stativ. Während des Countdowns machen die Kinder hinter dem Rücken der Lehrkraft
+    // Hasenohren und Faxen – Blitz, alle stehen wieder brav. Das Foto erscheint groß: Die Lehrkraft schaut es an,
+    // dreht sich zu den Kindern, die tun unschuldig. Dann die Pointe: Beim zweiten Foto macht die Lehrkraft selbst
+    // Hasenohren – auf dem zweiten Bild albern alle. Ohne Sprechblasen.
+    function Klassenfoto() {
+        const LH = 7.2 * VW, GR = 1.18, HAUT = '#f3cfb4';
+        const s = Math.random() < 0.5 ? 1 : -1;                   // die Kamera steht auf dieser Seite der Gruppe
+        const gx = W * zufall(0.36, 0.52) - s * 4 * VW;
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'foto'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+        const plaetze = [-6.6, -3.3, 0, 3.3, 6.6];                  // Lehrkraft in der Mitte
+        const leute = plaetze.map((p, i) => {
+            const lehrer = i === 2;
+            const e = schuelerSvg(lehrer ? '#5b6b8c' : farben[i], false, true);
+            if (lehrer) e.style.width = `${3.6 * GR}vw`;
+            domV.appendChild(e);
+            return {e, lehrer, gr: lehrer ? GR : 1, x: -s > 0 ? -4 * VW - (4 - i) * 3.3 * VW : W + 4 * VW + i * 3.3 * VW, r: -s, ziel: gx + p * VW, gehen: false, tempo: 9, hopp: 0,
+                armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r'), aL: null, aR: null, farbe: lehrer ? '#5b6b8c' : farben[i], ohren: false, faxe: 0};
+        });
+        const L = leute[2], kinder = leute.filter((o) => !o.lehrer);
+        const ohrenKind = leute[s > 0 ? 1 : 3];                     // steht hinter der Lehrkraft (von der Kamera aus)
+        const fe = schuelerSvg('#3d4148', false, true);
+        fe.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(fe);
+        const camX = gx + s * 17 * VW;
+        const F = {e: fe, lehrer: false, gr: GR, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, ziel: camX + s * 2.6 * VW, gehen: false, tempo: 8, hopp: 0,
+            armL: fe.querySelector('.fx-tragarm-l'), armR: fe.querySelector('.fx-tragarm-r'), aL: null, aR: null};
+        const alle = leute.concat([F]);
+        const gehe = (o, dt) => {
+            const d = o.ziel - o.x;
+            if (Math.abs(d) < 0.15 * VW) { o.gehen = false; return true; }
+            o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), o.tempo * VW * dt); o.gehen = true;
+            return false;
+        };
+        const da = (o) => Math.abs(o.ziel - o.x) < 0.15 * VW;
+        const kopfOben = (o) => LAUF_BODEN - LH * o.gr * 0.97 + 0.29 * LH * o.gr - o.hopp;
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, zahl = 0, blitz = 0, ausruf = 0, ende = 1;
+        const fotos = [];                                          // {posen, x, y, g}
+        function ohrenMalen(o, von) {
+            // zwei Finger als Hasenohren über dem Kopf von o, die Hand kommt von hinten (von)
+            // (Jonas: deutlich sichtbar) große Finger mit dunklem Rand, der Arm des Schelms reicht bis hinüber
+            const hx = o.x + (von.x > o.x ? 1 : -1) * VW, hy = kopfOben(o) + 0.1 * VW;
+            const sx = von.x + (o.x > von.x ? 0.6 : -0.6) * VW * von.gr, sy = LAUF_BODEN - 3.45 * VW * von.gr - von.hopp;
+            cxV.lineCap = 'round';
+            cxV.strokeStyle = '#3b2a20'; cxV.lineWidth = 0.75 * VW;
+            cxV.beginPath(); cxV.moveTo(sx, sy); cxV.lineTo(hx, hy + 0.5 * VW); cxV.stroke();
+            cxV.strokeStyle = von.farbe || '#5b6b8c'; cxV.lineWidth = 0.6 * VW;
+            cxV.beginPath(); cxV.moveTo(sx, sy); cxV.lineTo(hx, hy + 0.5 * VW); cxV.stroke();
+            const finger = (dx, dy) => { cxV.beginPath(); cxV.moveTo(hx, hy); cxV.lineTo(hx + dx * VW, hy + dy * VW); cxV.stroke(); };
+            cxV.strokeStyle = '#3b2a20'; cxV.lineWidth = 0.62 * VW; finger(-0.75, -2.3); finger(0.65, -2.35);
+            cxV.strokeStyle = HAUT; cxV.lineWidth = 0.46 * VW; finger(-0.75, -2.3); finger(0.65, -2.35);
+            // keine runde Hand am Kopf: sie sah aus wie ein Punkt auf der Stirn (Jonas)
+        }
+        function posen() { return leute.map((o) => ({farbe: o.farbe, gr: o.gr, ohren: o.ohren, faxe: o.faxe, hopp: o.hopp > 0.2 * VW})); }
+        function fotoMalen(f) {
+            const g = f.g * 1.6; if (g <= 0.02) return;
+            const bw = 14 * VW * g, bh = 12 * VW * g;
+            cxV.save(); cxV.translate(f.x, f.y); cxV.rotate(f.w);
+            cxV.fillStyle = 'rgba(0,0,0,.2)'; cxV.fillRect(-bw / 2 + 0.35 * VW, -bh / 2 + 0.35 * VW, bw, bh);
+            cxV.fillStyle = '#fbfbf7'; cxV.fillRect(-bw / 2, -bh / 2, bw, bh);
+            const iw = bw - 1.2 * VW * g, ih = bh - 3 * VW * g, ix = -iw / 2, iy = -bh / 2 + 0.6 * VW * g;
+            const hg = cxV.createLinearGradient(0, iy, 0, iy + ih); hg.addColorStop(0, '#bfe3f7'); hg.addColorStop(1, '#e9f4ea');
+            cxV.fillStyle = hg; cxV.fillRect(ix, iy, iw, ih);
+            const n = f.posen.length, boden = iy + ih - 0.4 * VW * g, sch = g * 0.95;
+            f.posen.forEach((p, i) => {
+                const x = ix + iw * (i + 0.5) / n, h = 5.4 * VW * sch * p.gr, y = boden - (p.hopp ? 1 * VW * sch : 0);
+                cxV.fillStyle = '#3b3f46'; cxV.fillRect(x - 0.5 * VW * sch * p.gr, y - h * 0.38, 1 * VW * sch * p.gr, h * 0.38);
+                cxV.fillStyle = p.farbe; cxV.fillRect(x - 0.8 * VW * sch * p.gr, y - h * 0.74, 1.6 * VW * sch * p.gr, h * 0.38);
+                // Arme: hoch bei Faxen, sonst unten
+                cxV.strokeStyle = p.farbe; cxV.lineWidth = 0.45 * VW * sch; cxV.lineCap = 'round';
+                const ay = y - h * 0.68, au = p.faxe ? -1.6 : 1.4;
+                cxV.beginPath(); cxV.moveTo(x - 0.8 * VW * sch, ay); cxV.lineTo(x - 1.5 * VW * sch, ay + au * VW * sch); cxV.moveTo(x + 0.8 * VW * sch, ay); cxV.lineTo(x + 1.5 * VW * sch, ay + au * VW * sch); cxV.stroke();
+                const ky = y - h * 0.86;
+                if (p.ohren) {
+                    // die Finger kommen hinter dem Kopf hervor (der Kopf wird danach darüber gemalt, kein Punkt auf der Stirn)
+                    const oy = ky - 0.2 * VW * sch, u = VW * sch;
+                    const ohr = (dx) => { cxV.beginPath(); cxV.moveTo(x + 0.15 * u, oy); cxV.lineTo(x + dx * u, oy - 2.5 * u * p.gr); cxV.stroke(); };
+                    cxV.lineCap = 'round';
+                    cxV.strokeStyle = '#3b2a20'; cxV.lineWidth = 0.62 * u; ohr(-0.55); ohr(0.85);
+                    cxV.strokeStyle = HAUT; cxV.lineWidth = 0.42 * u; ohr(-0.55); ohr(0.85);
+                }
+                cxV.fillStyle = HAUT; cxV.beginPath(); cxV.arc(x, ky, 0.75 * VW * sch * p.gr, 0, 6.283); cxV.fill();
+                cxV.fillStyle = '#4a2f1e'; cxV.beginPath(); cxV.arc(x, ky - 0.15 * VW * sch, 0.78 * VW * sch * p.gr, Math.PI, 0); cxV.fill();
+                cxV.fillStyle = '#2a1a14'; cxV.beginPath(); cxV.arc(x - 0.25 * VW * sch, ky + 0.05 * VW * sch, 0.09 * VW * sch, 0, 6.283); cxV.arc(x + 0.25 * VW * sch, ky + 0.05 * VW * sch, 0.09 * VW * sch, 0, 6.283); cxV.fill();
+                cxV.strokeStyle = '#a0463c'; cxV.lineWidth = 0.08 * VW * sch; cxV.beginPath(); cxV.arc(x, ky + 0.2 * VW * sch, 0.28 * VW * sch, 0.2, 2.9); cxV.stroke();
+            });
+            cxV.restore();
+        }
+        function kameraMalen() {
+            const x = camX, y = LAUF_BODEN - 5.6 * VW;
+            cxV.strokeStyle = '#3b3f46'; cxV.lineWidth = 0.2 * VW; cxV.lineCap = 'round';
+            cxV.beginPath(); cxV.moveTo(x, y + 0.8 * VW); cxV.lineTo(x - 1.4 * VW, LAUF_BODEN); cxV.moveTo(x, y + 0.8 * VW); cxV.lineTo(x + 1.4 * VW, LAUF_BODEN); cxV.moveTo(x, y + 0.8 * VW); cxV.lineTo(x, LAUF_BODEN); cxV.stroke();
+            cxV.fillStyle = '#2b2e33'; cxV.fillRect(x - 1.3 * VW, y - 0.6 * VW, 2.6 * VW, 1.6 * VW);
+            cxV.fillStyle = '#4b5058'; cxV.fillRect(x - 0.5 * VW, y - 1 * VW, 1 * VW, 0.45 * VW);
+            cxV.fillStyle = '#6a7380'; cxV.beginPath(); cxV.arc(x - s * 1.35 * VW, y + 0.2 * VW, 0.6 * VW, 0, 6.283); cxV.fill();
+            cxV.fillStyle = '#9fd3ff'; cxV.beginPath(); cxV.arc(x - s * 1.35 * VW, y + 0.2 * VW, 0.32 * VW, 0, 6.283); cxV.fill();
+            if (blitz > 0.5) { cxV.fillStyle = '#fff'; cxV.beginPath(); cxV.arc(x, y - 0.8 * VW, 0.6 * VW, 0, 6.283); cxV.fill(); }
+        }
+        function countdown(ps, schelme) {
+            // 3 – 2 – 1 – Blitz; ab der 2 albern die Schelme herum
+            zahl = ps < 1.1 ? 3 : ps < 2.2 ? 2 : ps < 3.3 ? 1 : 0;
+            const albern = ps > 1.1 && ps < 3.35;
+            for (const o of schelme) {
+                o.faxe = albern ? 1 : 0;
+                if (o === ohrenKind || o.ohrenGeber) { o.aL = albern ? -20 : null; }
+                else { o.aL = albern ? -10 : null; o.aR = albern ? 190 : null; o.hopp = albern && o.springt ? Math.abs(Math.sin(ps * 8)) * 0.9 * VW : 0; }
+            }
+            return ps >= 3.3;
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { marke.remove(); for (const o of alle) o.e.remove(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'kommen') {
+                    if (alle.every(da)) { for (const o of leute) o.r = s; F.r = -s; F.aL = -80; weiter('foto1'); }
+                } else if (phase === 'foto1') {
+                    // die Lehrkraft lächelt in die Kamera, hinter ihr: Hasenohren und Faxen
+                    kinder.forEach((k, i) => { k.springt = i % 2 === 0; });
+                    L.ohren = ps > 1.1 && ps < 3.35;
+                    if (countdown(ps, kinder)) {
+                        fotos.push({posen: posen().map((p, i) => (i === 2 ? Object.assign(p, {ohren: true}) : p)), x: Math.max(13 * VW, Math.min(W - 13 * VW, gx)), y: Math.max(11 * VW, LAUF_BODEN * 0.34), w: -0.05, g: 0});
+                        blitz = 1; L.ohren = false; for (const k of kinder) { k.faxe = 0; k.hopp = 0; k.aL = null; k.aR = null; }
+                        weiter('bild1');
+                    }
+                } else if (phase === 'bild1') {
+                    fotos[0].g = glatt(Math.min(1, (ps - 0.4) / 0.8));
+                    // die Lehrkraft schaut sich das Foto an …
+                    if (ps > 4.2 && !ausruf) { ausruf = t; }
+                    L.hopp = ausruf && t - ausruf < 0.3 ? Math.sin((t - ausruf) / 0.3 * Math.PI) * 0.8 * VW : 0;
+                    // … und dreht sich zu den Kindern: die tun unschuldig
+                    if (ps > 5.2) { L.r = ps < 6.2 ? -s : ps < 7.2 ? s : -s; for (const k of kinder) { k.r = Math.sign(L.x - k.x) || 1; k.aL = -192; k.aR = 160; k.hopp = Math.abs(Math.sin(t * 2.2 + k.x)) * 0.12 * VW; } }
+                    if (ps > 8.4) { L.r = s; for (const k of kinder) { k.r = s; k.aL = null; k.aR = null; k.hopp = 0; } fotos[0].ziel = 1; weiter('foto2'); }
+                } else if (phase === 'foto2') {
+                    // das erste Foto rückt zur Seite; jetzt macht die Lehrkraft selbst Hasenohren
+                    const f = fotos[0]; f.x += (Math.max(10 * VW, Math.min(W - 10 * VW, gx - s * 10 * VW)) - f.x) * Math.min(1, dt * 4); f.g += (0.75 - f.g) * Math.min(1, dt * 4);
+                    L.ohrenGeber = true;
+                    // die Lehrkraft macht den beiden Kindern direkt neben sich Hasenohren, mit beiden Händen (Jonas)
+                    const ziele = [leute[1], leute[3]];
+                    kinder.forEach((k, i) => { k.springt = i !== 1 && i !== 2; });
+                    const an = ps > 1.1 && ps < 3.35;
+                    for (const z of ziele) z.ohren = an;
+                    L.aL = an ? -20 : null; L.aR = an ? 200 : null;
+                    if (countdown(ps, kinder.filter((k) => ziele.indexOf(k) < 0))) {
+                        fotos.push({posen: posen().map((p, i) => (i === 2 ? Object.assign(p, {faxe: 1}) : (i === 1 || i === 3 ? Object.assign(p, {ohren: true}) : p))), x: Math.max(10 * VW, Math.min(W - 10 * VW, gx + s * 10 * VW)), y: Math.max(11 * VW, LAUF_BODEN * 0.34), w: 0.05, g: 0});
+                        blitz = 1; for (const o of leute) { o.ohren = false; o.faxe = 0; o.hopp = 0; o.aL = null; o.aR = null; }
+                        weiter('bild2');
+                    }
+                } else if (phase === 'bild2') {
+                    fotos[1].g = 0.75 * glatt(Math.min(1, (ps - 0.4) / 0.8));
+                    // alle freuen sich
+                    for (const [i, o] of leute.entries()) o.hopp = ps > 2 && ps < 4.4 ? Math.abs(Math.sin(t * 7 + i)) * 0.6 * VW : 0;
+                    if (ps > 6.5) { ende = Math.max(0, 1 - (ps - 6.5) / 1.2); }
+                    if (ps > 7.7) {
+                        F.aL = null; fotos.length = 0;
+                        for (const [i, o] of alle.entries()) { o.hopp = 0; o.ziel = o === F ? (s > 0 ? W + 6 * VW : -6 * VW) : (s > 0 ? -5 * VW - i * 3 * VW : W + 5 * VW + i * 3 * VW); o.tempo = 9; }
+                        weiter('weg');
+                    }
+                } else if (phase === 'weg') {
+                    if (alle.every((o) => o.x < -3 * VW || o.x > W + 3 * VW)) { fertig = true; return; }
+                }
+                // --- Figuren
+                for (const o of alle) {
+                    gehe(o, dt);
+                    const y = LAUF_BODEN - LH * o.gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * 11)) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    // wer Hasenohren macht, bekommt den gezeichneten Arm hinüber – der eigene Arm verschwindet so lange (sonst drei Arme)
+                    const lehrerOhren = o === L && kinder.some((k) => k.ohren), kindOhren = o === ohrenKind && L.ohren;
+                    for (const [arm, w, weg] of [[o.armL, o.aL, lehrerOhren || kindOhren], [o.armR, o.aR, lehrerOhren]]) {
+                        if (!arm) continue;
+                        arm.style.visibility = weg ? 'hidden' : '';
+                        if (w !== null) { arm.style.transition = 'transform .15s'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; }
+                        else { arm.style.transition = ''; arm.style.transform = ''; }
+                    }
+                }
+                if (phase !== 'weg') kameraMalen();
+                // Hasenohren
+                if (L.ohren) ohrenMalen(L, ohrenKind);
+                for (const k of kinder) if (k.ohren) ohrenMalen(k, L);
+                // Countdown über der Kamera
+                if (zahl) {
+                    cxV.font = `bold ${(3.2 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                    cxV.lineWidth = 0.35 * VW; cxV.strokeStyle = '#2b2e33'; cxV.fillStyle = '#ffd23f';
+                    cxV.strokeText(String(zahl), camX, LAUF_BODEN - 8.4 * VW); cxV.fillText(String(zahl), camX, LAUF_BODEN - 8.4 * VW);
+                }
+                if (ausruf && t - ausruf < 1.3) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.4 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center';
+                    cxV.fillText('!', L.x, LAUF_BODEN - LH * GR - 0.6 * VW);
+                }
+                // Fotos
+                cxV.save(); cxV.globalAlpha = ende;
+                for (const f of fotos) fotoMalen(f);
+                cxV.restore();
+                // Blitz über das ganze Bild
+                if (blitz > 0.01) { cxV.fillStyle = `rgba(255,255,255,${(0.75 * blitz).toFixed(3)})`; cxV.fillRect(0, 0, W, LAUF_BODEN + 2 * VW); blitz = Math.max(0, blitz - dt * 2.5); }
+            },
+        };
+    }
+
+    // Elster (Jonas, 28.11.: die Kinder mögen Storys mit den Klassenschildern): Eine Elster klaut nacheinander fünf
+    // Klassenschilder und trägt sie in ihr großes Nest auf einer leeren Kachel. Dort brütet sie 20 Sekunden, dann
+    // schlüpfen drei Küken, machen ihre erste Flugstunde (eins plumpst erst) und fliegen mit der Mutter davon. Ein Kind
+    // kommt mit einer Leiter, klettert hinauf und wirft alle Schilder zurück an ihre Kacheln. Ohne Sprechblasen.
+    function elsterMalen(x, y, d, flug, t, schnabelAuf) {
+        // d: Blickrichtung (1 = nach rechts); Ursprung Körpermitte
+        const u = VW;
+        cxV.save(); cxV.translate(x, y); cxV.scale(d, 1);
+        // Schwanz (lang, schwarz mit blauem Schimmer)
+        cxV.fillStyle = '#1c2230';
+        cxV.beginPath(); cxV.moveTo(-0.9 * u, -0.1 * u); cxV.lineTo(-3.6 * u, -0.7 * u + (flug ? Math.sin(t * 6) * 0.2 * u : 0)); cxV.lineTo(-3.5 * u, 0.0 * u); cxV.lineTo(-0.9 * u, 0.4 * u); cxV.closePath(); cxV.fill();
+        cxV.strokeStyle = 'rgba(70,110,200,.7)'; cxV.lineWidth = 0.12 * u; cxV.beginPath(); cxV.moveTo(-1.1 * u, 0.05 * u); cxV.lineTo(-3.4 * u, -0.4 * u); cxV.stroke();
+        // Beine
+        cxV.strokeStyle = '#2b2b2b'; cxV.lineWidth = 0.12 * u;
+        cxV.beginPath(); cxV.moveTo(0, 0.6 * u); cxV.lineTo(-0.1 * u, 1.3 * u); cxV.moveTo(0.3 * u, 0.6 * u); cxV.lineTo(0.3 * u, 1.3 * u); cxV.stroke();
+        // Körper schwarz, Bauch weiß
+        cxV.fillStyle = '#1c2230'; cxV.beginPath(); cxV.ellipse(0, 0, 1.3 * u, 0.85 * u, -0.15, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#f4f6f8'; cxV.beginPath(); cxV.ellipse(0.1 * u, 0.3 * u, 0.85 * u, 0.5 * u, -0.1, 0, 6.283); cxV.fill();
+        // Kopf
+        cxV.fillStyle = '#1c2230'; cxV.beginPath(); cxV.arc(1.15 * u, -0.55 * u, 0.6 * u, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#fff'; cxV.beginPath(); cxV.arc(1.35 * u, -0.7 * u, 0.17 * u, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#111'; cxV.beginPath(); cxV.arc(1.4 * u, -0.7 * u, 0.09 * u, 0, 6.283); cxV.fill();
+        // Schnabel
+        const a = schnabelAuf ? 0.22 : 0.04;
+        cxV.fillStyle = '#2b2b2b';
+        cxV.beginPath(); cxV.moveTo(1.6 * u, -0.6 * u); cxV.lineTo(2.35 * u, -0.5 * u - a * u); cxV.lineTo(1.65 * u, -0.38 * u); cxV.closePath(); cxV.fill();
+        cxV.beginPath(); cxV.moveTo(1.62 * u, -0.42 * u); cxV.lineTo(2.2 * u, -0.38 * u + a * u); cxV.lineTo(1.6 * u, -0.3 * u); cxV.closePath(); cxV.fill();
+        // Flügel: schlägt im Flug, sonst angelegt; mit weißem Fleck
+        const fw = flug ? Math.sin(t * 22) * 0.9 : 0.15;
+        cxV.save(); cxV.translate(-0.1 * u, -0.25 * u); cxV.rotate(-fw);
+        cxV.fillStyle = '#26304a'; cxV.beginPath(); cxV.ellipse(-0.6 * u, -0.2 * u, 1.4 * u, 0.5 * u, -0.25, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#f4f6f8'; cxV.beginPath(); cxV.ellipse(-0.3 * u, -0.25 * u, 0.6 * u, 0.22 * u, -0.25, 0, 6.283); cxV.fill();
+        cxV.restore();
+        cxV.restore();
+    }
+    function nestMalen2(x, y, g) {
+        g = g || 1;
+        cxV.save(); cxV.translate(x, y); cxV.scale(g, g);
+        cxV.fillStyle = '#7a5230'; cxV.beginPath(); cxV.ellipse(0, 0, 3.4 * VW, 1.2 * VW, 0, 0, Math.PI); cxV.fill();
+        cxV.strokeStyle = '#a0703f'; cxV.lineWidth = 0.18 * VW; cxV.lineCap = 'round';
+        for (let i = 0; i < 9; i++) { const a = i / 8; cxV.beginPath(); cxV.moveTo(-3.6 * VW + a * 6 * VW, 0.1 * VW + Math.sin(i * 2.3) * 0.4 * VW); cxV.lineTo(-2.6 * VW + a * 6.2 * VW, 0.7 * VW - Math.cos(i * 1.7) * 0.3 * VW); cxV.stroke(); }
+        cxV.strokeStyle = '#5c3b1f'; cxV.lineWidth = 0.14 * VW;
+        for (let i = 0; i < 6; i++) { cxV.beginPath(); cxV.moveTo(-3.8 * VW + i * 1.4 * VW, -0.1 * VW); cxV.lineTo(-3 * VW + i * 1.3 * VW, 0.9 * VW); cxV.stroke(); }
+        cxV.restore();
+    }
+    function kuekenMalen(x, y, d, flug, t, p) {
+        const u = VW * 0.85;
+        cxV.save(); cxV.translate(x, y); cxV.scale(d, 1);
+        const fw = flug ? Math.sin(t * 26 + p) * 0.9 : 0.2;
+        cxV.fillStyle = '#3a4152';
+        for (const s of [-1, 1]) { cxV.save(); cxV.rotate(s * fw * 0.6); cxV.beginPath(); cxV.ellipse(-0.2 * u, -0.1 * u, 0.75 * u, 0.3 * u, s * -0.5, 0, 6.283); cxV.fill(); cxV.restore(); }
+        cxV.fillStyle = '#4b5366'; cxV.beginPath(); cxV.arc(0, 0, 0.65 * u, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#e9ecef'; cxV.beginPath(); cxV.ellipse(0.1 * u, 0.25 * u, 0.38 * u, 0.3 * u, 0, 0, 6.283); cxV.fill();
+        // Flaum oben
+        cxV.strokeStyle = '#4b5366'; cxV.lineWidth = 0.08 * u; cxV.beginPath(); cxV.moveTo(0, -0.6 * u); cxV.lineTo(-0.1 * u, -0.9 * u); cxV.moveTo(0.15 * u, -0.6 * u); cxV.lineTo(0.2 * u, -0.85 * u); cxV.stroke();
+        cxV.fillStyle = '#fff'; cxV.beginPath(); cxV.arc(0.3 * u, -0.2 * u, 0.15 * u, 0, 6.283); cxV.fill();
+        cxV.fillStyle = '#111'; cxV.beginPath(); cxV.arc(0.34 * u, -0.2 * u, 0.08 * u, 0, 6.283); cxV.fill();
+        const auf = Math.abs(Math.sin(t * 9 + p)) * 0.25;
+        cxV.fillStyle = '#ffcf3f';
+        cxV.beginPath(); cxV.moveTo(0.55 * u, -0.08 * u); cxV.lineTo(1.05 * u, -0.05 * u - auf * u); cxV.lineTo(0.6 * u, 0.08 * u); cxV.closePath(); cxV.fill();
+        cxV.beginPath(); cxV.moveTo(0.58 * u, 0.08 * u); cxV.lineTo(0.98 * u, 0.12 * u + auf * u); cxV.lineTo(0.55 * u, 0.2 * u); cxV.closePath(); cxV.fill();
+        cxV.restore();
+    }
+    function Elster() {
+        const sel = `:scope > ${opt.kiesel || 'h3'}`;
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        const NG = 1.7;                                             // Nestgröße (Jonas: größer)
+        // das Nest sitzt auf der Oberkante einer leeren Kachel in der oberen Hälfte (sonst etwas unter dem oberen Rand)
+        const leer = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr') && k.y > 6 * VW && k.y < LAUF_BODEN * 0.55 && k.w > 12 * VW);
+        const nk = leer.length ? auswahl(leer) : null;
+        const nest = nk ? [Math.max(7 * VW, Math.min(W - 7 * VW, nk.x + nk.w * zufall(0.4, 0.6))), nk.y + 0.4 * VW] : [W * zufall(0.35, 0.65), 7.5 * VW];
+        const kand = [];
+        for (const k of kaesten) {
+            const h = k.el.querySelector(sel);
+            if (!h || k.el.dataset.fxStory || k === nk) continue;
+            const r = h.getBoundingClientRect();
+            if (r.width < 0.5 * VW || r.top - b0().top < 4 * VW || r.top - b0().top > LAUF_BODEN - 6 * VW) continue;
+            kand.push({k, h});
+        }
+        if (kand.length < 5) return null;
+        const beute = kand.sort(() => Math.random() - 0.5).slice(0, 5);
+        for (const b of beute) b.k.el.dataset.fxStory = 'elster';
+        if (nk) nk.el.dataset.fxStory = 'elster';
+        const LH = 7.2 * VW;
+        for (const b of beute) {
+            const r = b.h.getBoundingClientRect(), o = b0();
+            b.slot = {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height};
+            const c = b.h.cloneNode(true);
+            c.removeAttribute('id');
+            Object.assign(c.style, {position: 'absolute', left: '0', top: '0', margin: '0', visibility: 'visible', boxSizing: 'border-box',
+                width: `${b.slot.w.toFixed(1)}px`, height: `${b.slot.h.toFixed(1)}px`, color: getComputedStyle(b.h).color, display: 'none'});
+            domV.appendChild(c);
+            b.kopie = c; b.ort = null; b.w = 0; b.s = 1;
+            const cs = getComputedStyle(b.h);
+            b.text = b.h.textContent.trim(); b.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; b.farbe = cs.color; b.grund = cs.backgroundColor;
+        }
+        const zeigen = (b) => {
+            if (!b.ort) { b.kopie.style.display = 'none'; return; }
+            b.kopie.style.display = '';
+            b.kopie.style.transform = `translate(${(b.ort[0] - b.slot.w / 2).toFixed(1)}px, ${(b.ort[1] - b.slot.h / 2).toFixed(1)}px) rotate(${b.w.toFixed(1)}deg) scale(${b.s.toFixed(3)})`;
+        };
+        const mitte = (b) => { const o = b0(), r = b.k.el.querySelector(sel).getBoundingClientRect(); return [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2]; };
+        const sitz = [nest[0], nest[1] - 1.5 * VW];
+        // Vogel und Küken
+        const V = {x: nest[0] < W / 2 ? W + 5 * VW : -5 * VW, y: 6 * VW, d: nest[0] < W / 2 ? -1 : 1, flug: true, schnabel: false};
+        let fahrt = null;
+        function fliege(ziel, dauer, bogen) { fahrt = {von: [V.x, V.y], ziel, dauer, bogen: bogen || 0, u: 0}; V.d = ziel[0] >= V.x ? 1 : -1; }
+        const eier = [-1.6, 0, 1.6].map((dx, i) => ({x: nest[0] + dx * VW, y: nest[1] - 1.3 * VW, p: i * 2.1, riss: 0, kueken: null}));
+        // Kind mit Teleskopleiter: dieselbe Kletterweise wie bei Spinne und Rohrbruch (Füße auf den Sprossen, Hand greift)
+        const s = nest[0] < W / 2 ? -1 : 1;                         // die Küken fliegen zu dieser Seite weg
+        const pL = [nest[0] + 5.6 * VW, nest[1] + 0.6 * VW];        // hier arbeitet die Hand: am rechten Nestrand
+        const g = leiterGeometrie(pL);
+        const kb = KIND_B * VW, kh = kb * 2, TAKT = 0.3, LAUF = 11;
+        let tr = null;
+        function kindStarten(t) {
+            const e = svgAusText(monteurkindSvg('leer'));
+            domV.appendChild(e);
+            const vonRechts = pL[0] >= W / 2;
+            const q = (sl) => e.querySelector(sl);
+            tr = {kind: e, kphase: 'hingehen', kstart: t, kx: vonRechts ? W + VW : -kb - VW, leiterWinkel: 0, leiterLaenge: 7 * VW, hand: null,
+                ik: {a: {hose: q('.fx-ik-bein-a .fx-ik-hose'), schuh: q('.fx-ik-bein-a .fx-ik-schuh')},
+                    b: {hose: q('.fx-ik-bein-b .fx-ik-hose'), schuh: q('.fx-ik-bein-b .fx-ik-schuh')},
+                    arm: q('.fx-ik-arm path'), hand: q('.fx-ik-arm circle')}};
+        }
+        function kindSchritt(dt, t) {
+            const ks = t - tr.kstart, boden = LAUF_BODEN - 0.2 * VW;
+            const weiter = (ph) => { tr.kphase = ph; tr.kstart = t; };
+            const huepf = (an) => (an ? Math.abs(Math.sin(t * 10.1)) * -0.15 * VW : 0);
+            const oben = () => (g.braucht ? kletterPose(g, g.stufen) : null);
+            let gehen = false, richtung = -1, pose = null;
+            const ph = tr.kphase;
+            if (ph === 'hingehen') {
+                const ziel = standX(g, pL);
+                richtung = Math.sign(ziel - tr.kx) || -1;
+                tr.kx += richtung * LAUF * VW * dt; gehen = true;
+                if ((richtung < 0 && tr.kx <= ziel) || (richtung > 0 && tr.kx >= ziel)) { tr.kx = ziel; gehen = false; richtung = -1; weiter(g.braucht ? 'aufstellen' : 'oben'); }
+            } else if (ph === 'aufstellen') {
+                tr.leiterWinkel = g.winkel * glatt(ks / 0.35);
+                tr.leiterLaenge = 7 * VW + (g.laenge - 7 * VW) * glatt((ks - 0.2) / 0.4);
+                if (ks >= 0.6) weiter('hoch');
+            } else if (ph === 'hoch') {
+                pose = kletterPose(g, ks / TAKT);
+                if (ks / TAKT >= g.stufen) weiter('oben');
+            } else if (ph === 'oben') {
+                pose = oben();
+                tr.kind.classList.add('fx-arbeitet');
+                tr.kind.classList.toggle('fx-wedelt', tr.wirft === true);
+                if (tr.fertigOben) { tr.kind.classList.remove('fx-wedelt', 'fx-arbeitet'); weiter(g.braucht ? 'rutschen' : 'weg'); }
+            } else if (ph === 'rutschen') {
+                const d = rutschDauer(g) * 1.3;
+                pose = rutschPose(g, Math.min(1, ks / d));
+                if (ks >= d) { tr.kx = standX(g, pL); tr.hand = null; weiter('einfahren'); }
+            } else if (ph === 'einfahren') {
+                tr.leiterLaenge = g.laenge + (7 * VW - g.laenge) * glatt(ks / 0.3);
+                tr.leiterWinkel = g.winkel * (1 - glatt((ks - 0.2) / 0.3));
+                if (ks >= 0.5) { tr.leiterWinkel = 0; tr.leiterLaenge = 7 * VW; weiter('weg'); }
+            } else if (ph === 'weg') {
+                if (tr.rausR === undefined) tr.rausR = tr.kx + kb / 2 < W / 2 ? -1 : 1;
+                richtung = tr.rausR;
+                tr.kx += richtung * 8 * VW * dt; gehen = true;
+                if (tr.kx < -kb - 2 * VW || tr.kx > W + 2 * VW) { tr.kind.remove(); tr.weg = true; return; }
+            }
+            tr.kind.classList.toggle('fx-geht', gehen);
+            tr.kind.classList.toggle('fx-ik', !!pose);
+            if (pose) {
+                const hx = g.huefteX(pose.hy);
+                const ziel = pose.hand || griffOrt(g, pose.hy);
+                if (!tr.hand || pose.hand) tr.hand = ziel.slice();
+                else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                tr.kx = fx;
+                tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
+            } else {
+                const arbeit = ['aufstellen', 'einfahren', 'oben'].indexOf(tr.kphase) >= 0;
+                const spiegeln = gehen ? richtung > 0 : arbeit && g.seite < 0;
+                tr.kind.style.transform = `translate(${tr.kx.toFixed(1)}px, ${(boden - kh + huepf(gehen)).toFixed(1)}px)${spiegeln ? ' scale(-1, 1)' : ''}`;
+            }
+            if (['hingehen', 'weg'].indexOf(tr.kphase) >= 0) leiterMalen(tr.kx + kb * 0.5 - 3.5 * VW, boden - kh * 0.52 + huepf(gehen), 7 * VW, 0, 0.13);
+            else if (g.braucht) leiterMalen(g.fuss[0], g.fuss[1], tr.leiterLaenge, tr.leiterWinkel, 0.13);
+        }
+        let t0 = null, pstart = 0, phase = 'klauen', fertig = false, nr = 0, nestA = 1;
+        function schildMalen(bb) {
+            const [x, y] = bb.imNest, r = bb.slot.h / 2 * 0.68;
+            cxV.save(); cxV.translate(x, y); cxV.rotate(bb.w * Math.PI / 180);
+            cxV.fillStyle = 'rgba(0,0,0,.18)'; cxV.beginPath(); cxV.arc(0.1 * VW, 0.15 * VW, r, 0, 6.283); cxV.fill();
+            cxV.fillStyle = bb.grund && bb.grund !== 'rgba(0, 0, 0, 0)' ? bb.grund : '#fff'; cxV.beginPath(); cxV.arc(0, 0, r, 0, 6.283); cxV.fill();
+            cxV.fillStyle = bb.farbe; cxV.font = bb.font; cxV.textAlign = 'center'; cxV.textBaseline = 'middle';
+            cxV.save(); cxV.scale(0.68, 0.68); cxV.fillText(bb.text, 0, 0); cxV.restore();
+            cxV.restore();
+        }
+        function aufraeumen() {
+            for (const b of beute) { const h = b.k.el.querySelector(sel); if (h) h.style.visibility = ''; b.kopie.remove(); delete b.k.el.dataset.fxStory; }
+            if (nk) delete nk.el.dataset.fxStory;
+            if (tr) tr.kind.remove();
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { aufraeumen(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { aufraeumen(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (fahrt) {
+                    fahrt.u = Math.min(1, fahrt.u + dt / fahrt.dauer);
+                    const g = glatt(fahrt.u);
+                    V.x = fahrt.von[0] + (fahrt.ziel[0] - fahrt.von[0]) * g;
+                    V.y = fahrt.von[1] + (fahrt.ziel[1] - fahrt.von[1]) * g - Math.sin(g * Math.PI) * fahrt.bogen;
+                    V.flug = true;
+                    if (fahrt.u >= 1) fahrt = null;
+                }
+                const b = beute[nr];
+                if (phase === 'klauen') {
+                    // fünf Schilder nacheinander ins Nest
+                    if (!fahrt && !b.zu) { const m = mitte(b); fliege([m[0] - V.d * 0.3 * VW, m[1] - 1.9 * VW], nr === 0 ? 2 : 1.4, 3 * VW); b.zu = true; }
+                    else if (!fahrt && b.zu && !b.gepackt) {
+                        b.gepackt = true; V.flug = false; V.schnabel = true;
+                        b.k.el.querySelector(sel).style.visibility = 'hidden';
+                        funkenStreuen(mitte(b)[0], mitte(b)[1], 5, 'weiss');
+                        b.wartet = t;
+                    } else if (b.gepackt && !b.heim && t - b.wartet > 0.4) { b.heim = true; V.schnabel = false; fliege([sitz[0] + (nr - 2) * 1.2 * VW, sitz[1]], 1.4, 4 * VW); }
+                    else if (b.heim && !fahrt) {
+                        b.imNest = [nest[0] + (nr - 2) * 2.2 * VW, nest[1] + 0.1 * VW - (nr % 2) * 0.3 * VW]; b.w = (nr - 2) * 12; b.s = 0.85; b.ort = null;
+                        nr += 1;
+                        if (nr >= beute.length) { V.flug = false; weiter('bruten'); }
+                    }
+                    if (b && b.gepackt && !b.imNest) { b.ort = [V.x + V.d * 0.15 * VW, V.y + 1.7 * VW]; b.w = Math.sin(t * 6) * 8; }
+                } else if (phase === 'bruten') {
+                    // 20 Sekunden brüten (Jonas): sitzt tief im Nest, dreht ab und zu den Kopf, plustert sich
+                    V.x = sitz[0]; V.y = sitz[1] + 0.5 * VW + Math.sin(t * 1.6) * 0.08 * VW; V.flug = false;
+                    V.d = Math.floor(ps / 3.3) % 2 ? 1 : -1;
+                    V.schnabel = (ps % 6.5) > 6;
+                    if (ps > 20) { fliege([nest[0] + 4.2 * VW * NG / 1.7, nest[1] - 1.3 * VW], 0.6, 1.5 * VW); weiter('eier'); }
+                } else if (phase === 'eier') {
+                    // auf den Nestrand hüpfen: drei Eier – sie wackeln, reißen, Küken schlüpfen
+                    if (!fahrt) { V.flug = false; V.d = -1; }
+                    for (const e of eier) {
+                        const st = ps - 0.8 - e.p * 0.25;
+                        e.wackel = st > 0 && !e.kueken ? Math.sin(t * 30 + e.p) * 0.25 : 0;
+                        e.riss = Math.max(0, Math.min(1, (st - 1.2) / 0.8));
+                        if (e.riss >= 1 && !e.kueken) { e.kueken = {x: e.x, y: e.y - 0.3 * VW, d: e.p % 2 ? 1 : -1, flug: false, aus: 0}; funkenStreuen(e.x, e.y, 4, 'weiss'); }
+                    }
+                    if (eier.every((e) => e.kueken) && ps > 4.6) weiter('lernen');
+                } else if (phase === 'lernen') {
+                    // Flugstunde: jedes Küken flattert eine kleine Runde, das dritte plumpst erst und schafft es dann
+                    V.schnabel = Math.sin(t * 4) > 0.6;
+                    eier.forEach((e, i) => {
+                        const kk = e.kueken, st = ps - i * 2.2;
+                        if (st < 0 || st > 2.2) { kk.flug = false; kk.x = e.x; kk.y = e.y - 0.3 * VW; return; }
+                        const u = st / 2.2;
+                        kk.flug = true; kk.d = s > 0 ? -1 : 1;
+                        if (i === 2 && u < 0.45) { kk.x = e.x + kk.d * u * 6 * VW; kk.y = e.y - 0.3 * VW + Math.sin(u / 0.45 * Math.PI) * 2.5 * VW; }
+                        else { const w = u * 6.283; kk.x = e.x + kk.d * Math.sin(w) * 3 * VW; kk.y = e.y - 0.3 * VW - (1 - Math.cos(w)) * 1.8 * VW; }
+                    });
+                    if (ps > 7) {
+                        // alle fliegen weg: die Mutter voraus, die Küken hinterher
+                        fliege([nest[0] < W / 2 ? W + 8 * VW : -8 * VW, 2 * VW], 3.5, 2 * VW);
+                        weiter('wegfliegen');
+                    }
+                } else if (phase === 'wegfliegen') {
+                    eier.forEach((e, i) => {
+                        const kk = e.kueken, st = Math.max(0, ps - 0.3 - i * 0.35);
+                        kk.flug = st > 0; kk.d = V.d;
+                        const zx = V.x - V.d * (3 + i * 2.2) * VW, zy = V.y + 1 * VW + Math.sin(t * 5 + i) * 0.4 * VW;
+                        if (st > 0) { kk.x += (zx - kk.x) * Math.min(1, dt * 3); kk.y += (zy - kk.y) * Math.min(1, dt * 3); }
+                    });
+                    if (!fahrt) { kindStarten(t); weiter('kind'); }
+                } else if (phase === 'kind') {
+                    // ein Kind kommt mit der Teleskopleiter, stellt sie ans Nest und klettert hinauf
+                    if (tr.kphase === 'oben') weiter('zurueckwerfen');
+                } else if (phase === 'zurueckwerfen') {
+                    // oben: ein Schild nach dem anderen fliegt zurück an seine Kachel
+                    tr.wirft = true;
+                    beute.forEach((bb, i) => {
+                        const st = ps - 0.4 - i * 0.7;
+                        if (st < 0 || bb.daheim) return;
+                        if (!bb.flug) { bb.flug = {von: bb.imNest.slice(), u: 0}; bb.imNest = null; }
+                        bb.flug.u = Math.min(1, st / 1.1);
+                        const m = mitte(bb), gg = glatt(bb.flug.u);
+                        bb.ort = [bb.flug.von[0] + (m[0] - bb.flug.von[0]) * gg, bb.flug.von[1] + (m[1] - bb.flug.von[1]) * gg - Math.sin(gg * Math.PI) * 4 * VW];
+                        bb.w = bb.flug.u * 720; bb.s = 0.85 + 0.15 * gg;
+                        if (bb.flug.u >= 1) { bb.daheim = true; bb.ort = null; bb.k.el.querySelector(sel).style.visibility = ''; funkenStreuen(m[0], m[1], 10, 'gold'); }
+                    });
+                    if (beute.every((bb) => bb.daheim) && ps > 0.6) { tr.wirft = false; tr.fertigOben = true; weiter('runter'); }
+                } else if (phase === 'runter') {
+                    nestA = Math.max(0, nestA - dt * 0.7);
+                    if (tr.weg) { aufraeumen(); fertig = true; return; }
+                }
+                if (tr && !tr.weg) kindSchritt(dt, t);
+                // --- Nest, Eier, Schilder, Vogel, Küken
+                for (const bb of beute) zeigen(bb);
+                if (nestA > 0.01) {
+                    cxV.save(); cxV.globalAlpha = nestA;
+                    nestMalen2(nest[0], nest[1], NG);
+                    for (const bb of beute) if (bb.imNest) schildMalen(bb);
+                    // vorderer Nestrand über den Schildern
+                    cxV.fillStyle = '#6b4626'; cxV.beginPath(); cxV.ellipse(nest[0], nest[1] + 0.35 * VW * NG, 3.3 * VW * NG, 0.55 * VW * NG, 0, 0, Math.PI); cxV.fill();
+                    for (const e of eier) {
+                        if (phase === 'klauen' || phase === 'bruten' || e.kueken && phase !== 'eier') continue;
+                        cxV.save(); cxV.translate(e.x, e.y); cxV.rotate(e.wackel || 0);
+                        cxV.fillStyle = '#cfe3dc'; cxV.beginPath(); cxV.ellipse(0, 0, 0.55 * VW, 0.72 * VW, 0, 0, 6.283); cxV.fill();
+                        cxV.fillStyle = '#6b7f78'; for (let i = 0; i < 5; i++) { cxV.beginPath(); cxV.arc(Math.sin(i * 2.4) * 0.3 * VW, Math.cos(i * 1.7) * 0.4 * VW, 0.07 * VW, 0, 6.283); cxV.fill(); }
+                        if (e.riss > 0) { cxV.strokeStyle = '#3b3b3b'; cxV.lineWidth = 0.07 * VW; cxV.beginPath(); cxV.moveTo(-0.5 * VW, -0.1 * VW); for (let i = 1; i <= 6; i++) cxV.lineTo(-0.5 * VW + i / 6 * VW * e.riss, -0.1 * VW + (i % 2 ? -0.18 : 0.12) * VW); cxV.stroke(); }
+                        cxV.restore();
+                    }
+                    cxV.restore();
+                }
+                if (phase !== 'kind' && phase !== 'zurueckwerfen' && phase !== 'runter') elsterMalen(V.x, V.y, V.d, V.flug || !!fahrt, t, V.schnabel);
+                for (const e of eier) if (e.kueken && phase !== 'kind' && phase !== 'zurueckwerfen' && phase !== 'runter') kuekenMalen(e.kueken.x, e.kueken.y, e.kueken.d, e.kueken.flug, t, e.p);
+            },
+        };
+    }
+
+    // Schilder-Tausch (Jonas, 28.11.): Zwei Kinder schleichen herein, schauen sich um und vertauschen heimlich zwei
+    // Klassenschilder der untersten Reihe (z. B. 5a und 12). Sie kichern und schleichen weg. Die beiden Kacheln merken es:
+    // sie zittern, werden rot – dann springen die Schilder wütend zurück an ihren Platz, hüpfen von den Kacheln und
+    // jagen die beiden Kinder aus dem Bild. Kurz darauf rollen sie zufrieden zurück. Ohne Sprechblasen.
+    function SchilderTausch() {
+        const sel = `:scope > ${opt.kiesel || 'h3'}`;
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        const LH = 7.2 * VW, REICH = 2.2 * VW;
+        // zwei Schilder, die ein Kind vom Boden aus erreicht, möglichst weit auseinander
+        const kand = [];
+        for (const k of kaesten) {
+            const h = k.el.querySelector(sel);
+            if (!h || k.el.dataset.fxStory) continue;
+            const r = h.getBoundingClientRect(), o = b0();
+            const cy = r.top - o.top + r.height / 2;
+            if (cy < LAUF_BODEN - 5.6 * VW - 1.5 * VW || cy > LAUF_BODEN - 2 * VW) continue;
+            kand.push({k, h, cx: r.left - o.left + r.width / 2});
+        }
+        if (kand.length < 2) return null;
+        kand.sort((a, b) => a.cx - b.cx);
+        const paar = kand.length > 2 ? [kand[Math.floor(Math.random() * Math.ceil(kand.length / 2))], null] : [kand[0], kand[1]];
+        if (!paar[1]) { const rest = kand.filter((x) => Math.abs(x.cx - paar[0].cx) > 12 * VW); paar[1] = rest.length ? auswahl(rest) : kand.find((x) => x !== paar[0]); }
+        const [A, B] = paar.sort((a, b) => a.cx - b.cx);
+        for (const x of [A, B]) {
+            x.k.el.dataset.fxStory = 'tausch';
+            const r = x.h.getBoundingClientRect();
+            x.slot = {w: r.width, h: r.height};
+            const c = x.h.cloneNode(true);
+            c.removeAttribute('id');
+            Object.assign(c.style, {position: 'absolute', left: '0', top: '0', margin: '0', visibility: 'visible', boxSizing: 'border-box',
+                width: `${r.width.toFixed(1)}px`, height: `${r.height.toFixed(1)}px`, color: getComputedStyle(x.h).color, display: 'none'});
+            domV.appendChild(c);
+            x.kopie = c; x.ort = null; x.w = 0;
+        }
+        const mitte = (x) => { const o = b0(), r = x.k.el.querySelector(sel).getBoundingClientRect(); return [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2]; };
+        const zeigen = (x) => {
+            if (!x.ort) { x.kopie.style.display = 'none'; return; }
+            x.kopie.style.display = '';
+            x.kopie.style.transform = `translate(${(x.ort[0] - x.slot.w / 2).toFixed(1)}px, ${(x.ort[1] - x.slot.h / 2).toFixed(1)}px) rotate(${x.w.toFixed(1)}deg)`;
+        };
+        // Kinder
+        const s = Math.random() < 0.5 ? 1 : -1;
+        const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+        const kinder = [A, B].map((x, i) => {
+            const e = schuelerSvg(farben[i], false, true);
+            domV.appendChild(e);
+            // jedes Kind vom näheren Rand
+            const x0 = x.cx < W / 2 ? -4 * VW : W + 4 * VW;
+            return {e, x: x0, r: x0 < 0 ? 1 : -1, ziel: x0, gehen: false, tempo: 4, hopp: 0, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r'), aL: null, aR: null, schild: x};
+        });
+        const [K1, K2] = kinder;
+        const gehe = (o, dt) => {
+            const d = o.ziel - o.x;
+            if (Math.abs(d) < 0.15 * VW) { o.gehen = false; return true; }
+            o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), o.tempo * VW * dt); o.gehen = true;
+            return false;
+        };
+        const da = (o) => Math.abs(o.ziel - o.x) < 0.15 * VW;
+        const unter = (x) => mitte(x)[0] - 1.4 * VW * Math.sign(W / 2 - mitte(x)[0] || 1);
+        const hand = (o) => { const w = (o.aL === null ? -155 : o.aL) * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH, LAUF_BODEN - 3.45 * VW - o.hopp - Math.cos(w) * REICH]; };
+        let t0 = null, pstart = 0, phase = 'schleichen', fertig = false, rot = 0, kicher = [];
+        const wut = [];                                            // Dampfwölkchen über den wütenden Schildern
+        function aufraeumen() { for (const x of [A, B]) { const h = x.k.el.querySelector(sel); if (h) h.style.visibility = ''; x.kopie.remove(); delete x.k.el.dataset.fxStory; x.k.el.style.transform = ''; } for (const k of kinder) k.e.remove(); }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { aufraeumen(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; K1.ziel = unter(A); K2.ziel = unter(B); }
+                if (t - t0 > 180) { aufraeumen(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'schleichen') {
+                    // auf Zehenspitzen, mit kleinen Pausen zum Umschauen
+                    for (const k of kinder) { k.tempo = Math.sin(t * 2.5 + (k === K1 ? 0 : 1)) > 0.85 ? 0.5 : 8; k.hopp = k.gehen ? Math.abs(Math.sin(t * 6)) * 0.15 * VW : 0; }
+                    if (kinder.every(da)) { for (const k of kinder) { k.tempo = 4.5; k.hopp = 0; } weiter('umsehen'); }
+                } else if (phase === 'umsehen') {
+                    for (const k of kinder) k.r = ps < 0.5 ? -1 : ps < 1 ? 1 : ps < 1.4 ? -1 : Math.sign(mitte(k.schild)[0] - k.x) || 1;
+                    if (ps > 1.6) weiter('abnehmen');
+                } else if (phase === 'abnehmen') {
+                    // jedes Kind nimmt ein Schild ab
+                    for (const k of kinder) {
+                        k.r = Math.sign(mitte(k.schild)[0] - k.x) || 1; k.aL = -20;
+                        const x = k.schild;
+                        if (ps > 0.4 && !x.ab) { x.ab = true; x.k.el.querySelector(sel).style.visibility = 'hidden'; }
+                        if (x.ab) { const h = hand(k); x.ort = [h[0], h[1] - 0.4 * VW]; x.w = Math.sin(t * 5) * 5; }
+                    }
+                    if (ps > 0.9) {
+                        // jetzt tauschen: jedes Kind läuft zum anderen Platz
+                        K1.ziel = unter(B); K2.ziel = unter(A); for (const k of kinder) { k.tempo = 7; k.aL = -40; }
+                        weiter('tauschen');
+                    }
+                } else if (phase === 'tauschen') {
+                    for (const k of kinder) { const h = hand(k); k.schild.ort = [h[0], h[1] - 0.4 * VW]; k.schild.w = Math.sin(t * 9) * 8; }
+                    if (kinder.every(da)) weiter('anbringen');
+                } else if (phase === 'anbringen') {
+                    // das Schild an die falsche Kachel – die Kopie sitzt jetzt am fremden Platz
+                    for (const k of kinder) {
+                        const andere = k.schild === A ? B : A, z = mitte(andere);
+                        k.r = Math.sign(z[0] - k.x) || 1; k.aL = -20;
+                        const h = hand(k), u = Math.min(1, ps / 0.5);
+                        k.schild.ort = [h[0] + (z[0] - h[0]) * u, h[1] - 0.4 * VW + (z[1] - h[1] + 0.4 * VW) * u]; k.schild.w = 0;
+                    }
+                    if (ps > 0.8) {
+                        // kichern, dann schnell weg
+                        for (const k of kinder) { k.aL = null; kicher.push({x: k.x, y: LAUF_BODEN - LH - 0.5 * VW, a: 1, t: 0}); }
+                        weiter('kichern');
+                    }
+                } else if (phase === 'kichern') {
+                    for (const k of kinder) { k.hopp = Math.abs(Math.sin(t * 14)) * 0.25 * VW; k.r = k === K1 ? 1 : -1; }
+                    if (ps > 1.2) { for (const k of kinder) { k.hopp = 0; k.ziel = k.x + (k.schild.cx < W / 2 ? -1 : 1) * 7 * VW; k.tempo = 5; } weiter('weg'); }
+                } else if (phase === 'weg') {
+                    // die Kinder sind ein Stück weg – die Kacheln merken den Tausch: zittern und werden rot
+                    rot = Math.min(1, ps / 1.2);
+                    const zit = Math.sin(t * 40) * 1.5 * rot;
+                    for (const x of [A, B]) x.k.el.style.transform = `rotate(${zit.toFixed(2)}deg)`;
+                    if (ps > 0.6) for (const k of kinder) { k.r = Math.sign((k === K1 ? mitte(A) : mitte(B))[0] - k.x) || 1; }
+                    if (Math.random() < dt * 10) for (const x of [A, B]) { const m = mitte(x); wut.push({x: m[0] + zufall(-0.6, 0.6) * VW, y: m[1] - 1.3 * VW, a: 0.8, r: 0.3 * VW}); }
+                    if (ps > 2.2) { for (const x of [A, B]) { x.von = x.ort.slice(); x.k.el.style.transform = ''; } weiter('zurueck'); }
+                } else if (phase === 'zurueck') {
+                    // die Schilder springen sich kreuzend zurück an ihren Platz – Kinder erschrecken
+                    rot = Math.max(0, 1 - ps);
+                    const u = Math.min(1, ps / 0.9), g = glatt(u);
+                    for (const x of [A, B]) { const z = mitte(x); x.ort = [x.von[0] + (z[0] - x.von[0]) * g, x.von[1] + (z[1] - x.von[1]) * g - Math.sin(g * Math.PI) * 6 * VW]; x.w = g * 360 * (x === A ? 1 : -1); }
+                    for (const k of kinder) k.hopp = ps > 0.9 && ps < 1.2 ? Math.sin((ps - 0.9) / 0.3 * Math.PI) * 0.9 * VW : 0;
+                    if (ps > 1.4) {
+                        // die Schilder sitzen wieder richtig (Jonas: ohne Jagd und Zurückrollen); die Kinder flüchten
+                        for (const x of [A, B]) { x.ort = null; x.k.el.querySelector(sel).style.visibility = ''; funkenStreuen(mitte(x)[0], mitte(x)[1], 8, 'gold'); }
+                        for (const k of kinder) { k.ziel = k.schild.cx < W / 2 ? -8 * VW : W + 8 * VW; k.tempo = 11; }
+                        weiter('flucht');
+                    }
+                } else if (phase === 'flucht') {
+                    if (kinder.every((k) => k.x < -6 * VW || k.x > W + 6 * VW)) { aufraeumen(); fertig = true; return; }
+                }
+                // --- Figuren
+                for (const k of kinder) {
+                    gehe(k, dt);
+                    const y = LAUF_BODEN - LH * 0.97 - k.hopp + (k.gehen ? Math.abs(Math.sin(t * (k.tempo < 5 ? 7 : 12))) * -0.13 * VW : 0);
+                    k.e.style.transform = `translate(${(k.x - 1.8 * VW).toFixed(1)}px, ${y.toFixed(1)}px)${k.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    k.e.classList.toggle('fx-geht', k.gehen);
+                    for (const [arm, w] of [[k.armL, k.aL], [k.armR, k.aR]]) {
+                        if (w !== null) { arm.style.transition = 'transform .12s'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; }
+                    }
+                }
+                // rote Wut-Tönung auf den Kacheln
+                if (rot > 0.01) for (const x of [A, B]) { const o = b0(), r = x.k.el.getBoundingClientRect(); cxV.fillStyle = `rgba(230,40,40,${(0.3 * rot).toFixed(3)})`; cxV.fillRect(r.left - o.left, r.top - o.top, r.width, r.height); }
+                for (const x of [A, B]) zeigen(x);
+                // Dampf über den Schildern, Kichern
+                for (let i = wut.length - 1; i >= 0; i--) { const w = wut[i]; w.y -= 2 * VW * dt; w.r += 0.6 * VW * dt; w.a -= dt * 1.2; if (w.a <= 0) { wut.splice(i, 1); continue; } cxV.fillStyle = `rgba(255,255,255,${w.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(w.x, w.y, w.r, 0, 6.283); cxV.fill(); }
+                for (let i = kicher.length - 1; i >= 0; i--) {
+                    const c = kicher[i]; c.t += dt; c.a -= dt * 0.8; if (c.a <= 0) { kicher.splice(i, 1); continue; }
+                    cxV.globalAlpha = c.a; cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(1.3 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center';
+                    cxV.fillText('hihi', c.x, c.y - c.t * 1.5 * VW); cxV.globalAlpha = 1;
+                }
+            },
+        };
+    }
+
+    // Kaugummi (Jonas, 28.11.): Ein Kind kaut und macht eine Kaugummiblase, die immer größer wird – bis sie eine ganze
+    // Kachel verdeckt. Die Aufsicht kommt, piekst mit dem Stift hinein: PLOPP! Rosa Kaugummi klebt auf der Kachel und im
+    // Gesicht des Kindes. Die Aufsicht zeigt auf die Kachel, das Kind muss sie sauber kratzen, dann gehen beide.
+    // Ohne Sprechblasen.
+    let kaugummiZuletzt = [];
+    function Kaugummi() {
+        const LH = 7.2 * VW, REICH = 2.2 * VW, GR = 1.18;
+        const tiefste = Math.max(...kaesten.map((k) => k.y + k.h));
+        const kand = kaesten.filter((k) => !k.el.dataset.fxStory && k.w >= 10 * VW && k.y + k.h >= tiefste - 3 * VW && k.y + k.h <= UNTEN + 2 * VW);
+        if (!kand.length) return null;
+        let frisch = kand.filter((k) => kaugummiZuletzt.indexOf(kachelName(k.el)) < 0);
+        if (!frisch.length) { kaugummiZuletzt = []; frisch = kand; }
+        const T = auswahl(frisch);
+        kaugummiZuletzt.push(kachelName(T.el));
+        T.el.dataset.fxStory = 'kaugummi';
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        const kachel = () => { const r = T.el.getBoundingClientRect(), o = b0(); return {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height}; };
+        const s = T.x + T.w / 2 < W / 2 ? 1 : -1;               // Kind kommt vom näheren Rand, die Aufsicht von gegenüber
+        const kx = T.x + T.w / 2 - s * 1.5 * VW;
+        const ke = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+        const ae = schuelerSvg('#2f6f4f', false, true);
+        ae.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ke); domV.appendChild(ae);
+        const K = {e: ke, x: s > 0 ? -4 * VW : W + 4 * VW, r: s, ziel: kx, gehen: false, tempo: 7, hopp: 0, gr: 1, armL: ke.querySelector('.fx-tragarm-l'), aL: null};
+        const A = {e: ae, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, ziel: s > 0 ? W + 5 * VW : -5 * VW, gehen: false, tempo: 9, hopp: 0, gr: GR, armL: ae.querySelector('.fx-tragarm-l'), aL: null};
+        const leute = [K, A];
+        const gehe = (o, dt) => {
+            const d = o.ziel - o.x;
+            if (Math.abs(d) < 0.15 * VW) { o.gehen = false; return true; }
+            o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), o.tempo * VW * dt); o.gehen = true;
+            return false;
+        };
+        const da = (o) => Math.abs(o.ziel - o.x) < 0.15 * VW;
+        const mund = () => [K.x + K.r * 0.55 * VW, UNTEN - LH * 0.97 - K.hopp + LH * 0.38];
+        const hand = (o) => { const w = (o.aL === null ? -155 : o.aL) * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH * o.gr, UNTEN - 3.45 * VW * o.gr - Math.cos(w) * REICH * o.gr]; };
+        const ROSA = '#ff7fb8';
+        let blase = 0, flecken = [], fetzen = [], kratz = 0, plopp = 0, gesicht = 0, ausruf = 0;
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false;
+        function blaseMalen() {
+            if (blase <= 0.01) return;
+            const m = mund(), k = kachel();
+            // die Blase wächst vom Mund nach oben in die Kachel hinein
+            const rMax = k.w * 0.42, r = 0.4 * VW + (rMax - 0.4 * VW) * blase;
+            const cx = m[0] + K.r * r * 0.55 + (k.x + k.w / 2 - m[0] - K.r * r * 0.55) * Math.min(1, blase * 1.4) * 0.8;
+            const cy = m[1] - r * 0.9;
+            const g = cxV.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.05, cx, cy, r);
+            g.addColorStop(0, 'rgba(255,220,240,.95)'); g.addColorStop(0.6, 'rgba(255,140,195,.9)'); g.addColorStop(1, 'rgba(235,90,160,.92)');
+            cxV.fillStyle = g; cxV.beginPath(); cxV.arc(cx, cy, r, 0, 6.283); cxV.fill();
+            cxV.strokeStyle = 'rgba(200,60,130,.6)'; cxV.lineWidth = 0.12 * VW; cxV.stroke();
+            cxV.fillStyle = 'rgba(255,255,255,.7)'; cxV.beginPath(); cxV.ellipse(cx - r * 0.4, cy - r * 0.45, r * 0.16, r * 0.09, -0.6, 0, 6.283); cxV.fill();
+            return [cx, cy, r];
+        }
+        let blaseOrt = null;
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { ke.remove(); ae.remove(); delete T.el.dataset.fxStory; },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (!T.el.isConnected || t - t0 > 180) { ke.remove(); ae.remove(); delete T.el.dataset.fxStory; fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'kommen') {
+                    K.hopp = 0;
+                    if (da(K)) { K.r = s; weiter('kauen'); }
+                } else if (phase === 'kauen') {
+                    // kaut, dann wächst die Blase – mit kurzen Pausen zum Luftholen
+                    K.r = s;
+                    if (ps > 1.2) {
+                        const u = ps - 1.2;
+                        blase = Math.min(1, u / 9 + (Math.sin(u * 2.2) > 0.9 ? 0 : 0)) * (1 + 0.02 * Math.sin(u * 12));
+                        // die Aufsicht kommt, wenn die Blase schon die halbe Kachel verdeckt
+                        if (blase > 0.55 && !A.los) { A.los = true; A.ziel = kx + s * 3.4 * VW; }
+                    }
+                    if (A.los && da(A)) { A.r = -s; weiter('pieksen'); }
+                } else if (phase === 'pieksen') {
+                    // erst staunen, dann mit dem Stift hinein
+                    blase = Math.min(1.02, blase + dt * 0.02);
+                    if (!ausruf) ausruf = t;
+                    A.aL = ps < 1 ? null : -60 + Math.min(1, (ps - 1) / 0.4) * 20;
+                    if (ps > 1.45) {
+                        // PLOPP: Fetzen fliegen, Flecken bleiben auf der Kachel und im Gesicht
+                        const [cx, cy, r] = blaseOrt;
+                        for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283; fetzen.push({x: cx + Math.cos(a) * r * 0.8, y: cy + Math.sin(a) * r * 0.8, vx: Math.cos(a) * zufall(4, 12) * VW, vy: Math.sin(a) * zufall(4, 12) * VW - 3 * VW, r: zufall(0.2, 0.55) * VW}); }
+                        const k = kachel();
+                        for (let i = 0; i < 9; i++) flecken.push({dx: zufall(0.1, 0.9), dy: zufall(0.15, 0.85), r: zufall(0.5, 1.4) * VW, a: 1, w: zufall(0, 6)});
+                        blase = 0; plopp = 1; gesicht = 1; K.hopp = 0.9 * VW;
+                        funkenStreuen(cx, cy, 10, 'weiss');
+                        void k;
+                        weiter('geplatzt');
+                    }
+                } else if (phase === 'geplatzt') {
+                    K.hopp = Math.max(0, 0.9 * VW - ps * 3 * VW);
+                    A.aL = ps < 1.2 ? null : -35;                     // zeigt auf die Kachel
+                    if (ps > 2.2) { A.aL = null; K.aL = -30; weiter('kratzen'); }
+                } else if (phase === 'kratzen') {
+                    // das Kind kratzt die Flecken ab, einen nach dem anderen
+                    const k = kachel();
+                    const f = flecken.find((x) => x.a > 0);
+                    if (f) {
+                        const p = [k.x + f.dx * k.w, k.y + f.dy * k.h];
+                        K.ziel = Math.max(k.x - 1 * VW, Math.min(k.x + k.w + 1 * VW, p[0] - s * REICH * 0.8));
+                        if (da(K)) { K.r = Math.sign(p[0] - K.x) || s; const dx = p[0] - K.x, dy = p[1] - (UNTEN - 3.45 * VW); K.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI)) + Math.sin(t * 25) * 6; f.a = Math.max(0, f.a - dt * 1.6); }
+                        else K.aL = null;
+                    } else if (!kratz) { kratz = t; K.aL = null; }
+                    if (kratz && t - kratz > 0.6) {
+                        K.ziel = s > 0 ? -5 * VW : W + 5 * VW; K.tempo = 4; A.ziel = s > 0 ? W + 6 * VW : -6 * VW;
+                        weiter('weg');
+                    }
+                } else if (phase === 'weg') {
+                    gesicht = Math.max(0, gesicht - dt * 0.15);
+                    if (leute.every((o) => o.x < -3 * VW || o.x > W + 3 * VW)) { ke.remove(); ae.remove(); delete T.el.dataset.fxStory; fertig = true; return; }
+                }
+                // --- Figuren
+                for (const o of leute) {
+                    gehe(o, dt);
+                    const y = UNTEN - LH * o.gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * (o.tempo < 5 ? 7 : 11))) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * o.gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    if (o.aL !== null) { o.armL.style.transition = 'transform .1s'; o.armL.style.transform = `rotate(${o.aL.toFixed(1)}deg)`; } else { o.armL.style.transition = ''; o.armL.style.transform = ''; }
+                }
+                // --- Flecken auf der Kachel
+                const k = kachel();
+                for (const f of flecken) {
+                    if (f.a <= 0) continue;
+                    const x = k.x + f.dx * k.w, y = k.y + f.dy * k.h;
+                    cxV.globalAlpha = f.a; cxV.fillStyle = ROSA;
+                    cxV.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * 6.283, rr = f.r * (0.7 + 0.3 * Math.sin(a * 3 + f.w)); cxV.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } cxV.fill();
+                    cxV.globalAlpha = 1;
+                }
+                // --- Blase, Kaugummi im Gesicht, Fetzen, Stift
+                blaseOrt = blaseMalen() || blaseOrt;
+                if (phase === 'kauen' && blase < 0.02) { const m = mund(); cxV.fillStyle = ROSA; cxV.beginPath(); cxV.arc(m[0], m[1], 0.18 * VW * (1 + 0.3 * Math.abs(Math.sin(t * 8))), 0, 6.283); cxV.fill(); }
+                if (gesicht > 0.01) {
+                    const m = mund(); cxV.globalAlpha = gesicht; cxV.fillStyle = ROSA;
+                    for (const [dx, dy, r] of [[0, -0.4, 0.7], [0.5, -0.9, 0.5], [-0.4, -1.1, 0.45], [0.2, 0.1, 0.4]]) { cxV.beginPath(); cxV.arc(m[0] + dx * VW * K.r, m[1] + dy * VW, r * VW, 0, 6.283); cxV.fill(); }
+                    cxV.globalAlpha = 1;
+                }
+                for (let i = fetzen.length - 1; i >= 0; i--) {
+                    const f = fetzen[i]; f.vy += 25 * VW * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+                    if (f.y > UNTEN) { fetzen.splice(i, 1); continue; }
+                    cxV.fillStyle = ROSA; cxV.beginPath(); cxV.arc(f.x, f.y, f.r, 0, 6.283); cxV.fill();
+                }
+                if (phase === 'pieksen' && A.aL !== null) { const h = hand(A); cxV.strokeStyle = '#2b4a8b'; cxV.lineWidth = 0.22 * VW; cxV.lineCap = 'round'; cxV.beginPath(); cxV.moveTo(h[0], h[1]); cxV.lineTo(h[0] - s * 1.1 * VW, h[1] - 0.5 * VW); cxV.stroke(); }
+                if (plopp > 0.01) {
+                    const [cx, cy] = blaseOrt;
+                    cxV.save(); cxV.globalAlpha = plopp; cxV.font = `900 ${(3.4 * VW * (1.4 - plopp * 0.4)).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'middle';
+                    cxV.lineWidth = 0.4 * VW; cxV.strokeStyle = '#fff'; cxV.fillStyle = '#e0247a';
+                    cxV.strokeText('PLOPP!', cx, cy); cxV.fillText('PLOPP!', cx, cy); cxV.restore();
+                    plopp = Math.max(0, plopp - dt * 0.8);
+                }
+                if (ausruf && t - ausruf < 1.2) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.4 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                    cxV.fillText('!', A.x, UNTEN - LH * GR - 0.5 * VW);
+                }
+            },
+        };
+    }
+
+    // Im Flur rennen (Jonas, 28.11.): Ein Kind rast durchs Bild. Eine Lehrkraft kommt ihm entgegen und hält ein Schild
+    // „LANGSAM“ hoch – das Kind bremst so hart, dass die Schuhe qualmen und eine schwarze Bremsspur bleibt. Es
+    // kommt genau vor der Lehrkraft zum Stehen, geht dann steif und übertrieben brav an ihr vorbei. Kaum hat sie sich
+    // umgedreht und geht weiter, schaut es sich um – und rast wieder los. Ohne Sprechblasen.
+    function FlurRennen() {
+        const LH = 7.2 * VW, GR = 1.18;
+        const s = Math.random() < 0.5 ? 1 : -1;                   // Laufrichtung des Kindes
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'flurrennen'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const ke = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+        const le = schuelerSvg('#5b6b8c', false, true);
+        le.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ke); domV.appendChild(le);
+        const K = {e: ke, x: s > 0 ? -4 * VW : W + 4 * VW, r: s, armL: ke.querySelector('.fx-tragarm-l'), armR: ke.querySelector('.fx-tragarm-r'), v: 24 * VW, w: 0, hopp: 0, gehen: true};
+        const lx = W * (s > 0 ? zufall(0.5, 0.58) : zufall(0.42, 0.5));
+        const L = {e: le, x: s > 0 ? W * 0.8 : W * 0.2, r: -s, armL: le.querySelector('.fx-tragarm-l'), armR: le.querySelector('.fx-tragarm-r'), aL: null, gehen: true};
+        const rauch = [], speed = [];
+        let spur = null;                                          // {x0, x1, a}
+        let t0 = null, pstart = 0, phase = 'auftritt', fertig = false, ausruf = 0;
+        function setzen(o, gr, t, extra) {
+            const y = LAUF_BODEN - LH * gr * 0.97 - (o.hopp || 0) + (o.gehen ? Math.abs(Math.sin(t * (o.schnell ? 16 : 7))) * -0.15 * VW : 0);
+            o.e.style.transform = `translate(${(o.x - 1.8 * VW * gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}${extra || ''}`;
+            o.e.classList.toggle('fx-geht', !!o.gehen);
+        }
+        function arm(el, w) { if (w === null || w === undefined) { el.style.transition = ''; el.style.transform = ''; } else { el.style.transition = 'transform .12s'; el.style.transform = `rotate(${w}deg)`; } }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { marke.remove(); ke.remove(); le.remove(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { marke.remove(); ke.remove(); le.remove(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                // die Lehrkraft geht gemächlich auf ihren Platz
+                if (phase === 'auftritt' || phase === 'rennen' || phase === 'mahnen' || phase === 'bremsen') {
+                    const d = lx - L.x;
+                    if (Math.abs(d) > 0.1 * VW) { L.x += Math.sign(d) * Math.min(Math.abs(d), 6 * VW * dt); L.gehen = true; } else L.gehen = false;
+                    L.r = -s;
+                }
+                if (phase === 'auftritt') {
+                    // erst ist die Lehrkraft da, dann kommt das Kind angerast
+                    K.gehen = false;
+                    if (!L.gehen) weiter('rennen');
+                } else if (phase === 'rennen') {
+                    K.schnell = true; K.gehen = true; K.w = 8 * s;
+                    K.x += s * K.v * dt;
+                    if (Math.random() < dt * 30) speed.push({x: K.x - s * 1.5 * VW, y: LAUF_BODEN - zufall(2, 6) * VW, a: 0.7});
+                    if ((L.x - K.x) * s < 16 * VW) { ausruf = t; L.aL = -10; weiter('mahnen'); }
+                } else if (phase === 'mahnen' || phase === 'bremsen') {
+                    // Zeigefinger hoch – das Kind stemmt sich nach hinten, die Schuhe qualmen
+                    const halt = L.x - s * 3.4 * VW;
+                    if (!spur) spur = {x0: K.x, x1: K.x, a: 1};
+                    const rest = (halt - K.x) * s;
+                    K.v = Math.max(0, Math.min(K.v, Math.sqrt(Math.max(0, rest) * 2 * 60 * VW)));
+                    K.x += s * K.v * dt; spur.x1 = K.x;
+                    K.w = -18 * s; K.schnell = false; K.gehen = false;
+                    arm(K.armL, -40); arm(K.armR, 220);
+                    if (Math.random() < dt * 40) rauch.push({x: K.x - s * 0.4 * VW, y: LAUF_BODEN - 0.3 * VW, vx: -s * zufall(1, 4) * VW, vy: -zufall(0.5, 2) * VW, r: zufall(0.3, 0.7) * VW, a: 0.7});
+                    if (K.v < 0.3 * VW || rest < 0.2 * VW) { K.v = 0; K.w = 0; arm(K.armL, null); arm(K.armR, null); weiter('stehen'); }
+                } else if (phase === 'stehen') {
+                    // Nase an Nase: das Kind steht stramm, die Lehrkraft hält den Finger noch kurz oben
+                    K.hopp = 0;
+                    if (ps > 2.4) L.aL = null;
+                    if (ps > 2.6) weiter('brav');
+                } else if (phase === 'brav') {
+                    // steif, übertrieben langsam an der Lehrkraft vorbei; die schaut ihm nach
+                    // kleine, steife Schrittchen: Beine laufen, Oberkörper kerzengerade
+                    K.gehen = true; K.schnell = false; K.x += s * 2.2 * VW * dt; K.w = 0; K.hopp = 0;
+                    L.r = Math.sign(K.x - L.x) || -s;
+                    if ((K.x - L.x) * s > 7 * VW) weiter('wegdrehen');
+                } else if (phase === 'wegdrehen') {
+                    // die Lehrkraft geht weiter, in die andere Richtung
+                    K.x += s * 2.2 * VW * dt; K.gehen = true; K.hopp = 0;
+                    L.r = -s; L.gehen = true; L.x -= s * 5 * VW * dt;
+                    if (ps > 1.6) { K.r = -s; K.hopp = 0; K.gehen = false; weiter('umschauen'); }
+                } else if (phase === 'umschauen') {
+                    L.gehen = true; L.x -= s * 5 * VW * dt;
+                    K.r = ps < 0.7 ? -s : s;
+                    if (ps > 1.1) { K.r = s; K.v = 0; weiter('wieder'); }
+                } else if (phase === 'wieder') {
+                    // … und los, mit Staubwolke
+                    L.gehen = true; L.x -= s * 5 * VW * dt;
+                    K.v = Math.min(26 * VW, K.v + 60 * VW * dt); K.x += s * K.v * dt; K.schnell = true; K.gehen = true; K.w = 10 * s;
+                    if (ps < 0.25) for (let i = 0; i < 3; i++) rauch.push({x: K.x, y: LAUF_BODEN - 0.4 * VW, vx: -s * zufall(2, 6) * VW, vy: -zufall(0.5, 2) * VW, r: zufall(0.5, 1) * VW, a: 0.6});
+                    if (Math.random() < dt * 30) speed.push({x: K.x - s * 1.5 * VW, y: LAUF_BODEN - zufall(2, 6) * VW, a: 0.7});
+                    if ((K.x < -6 * VW || K.x > W + 6 * VW) && (L.x < -6 * VW || L.x > W + 6 * VW) && !rauch.length) { marke.remove(); ke.remove(); le.remove(); fertig = true; return; }
+                }
+                // --- Bremsspur am Boden (verblasst langsam)
+                if (spur) {
+                    if (phase !== 'mahnen' && phase !== 'bremsen') spur.a = Math.max(0, spur.a - dt * 0.08);
+                    cxV.strokeStyle = `rgba(30,30,30,${(0.75 * spur.a).toFixed(2)})`; cxV.lineCap = 'round';
+                    for (const [dy, lw] of [[-0.2, 0.32], [0.2, 0.32]]) { cxV.lineWidth = lw * VW; cxV.beginPath(); cxV.moveTo(spur.x0, LAUF_BODEN + dy * VW - 0.1 * VW); cxV.lineTo(spur.x1, LAUF_BODEN + dy * VW - 0.1 * VW); cxV.stroke(); }
+                }
+                // --- Figuren
+                setzen(K, 1, t, K.w ? ` rotate(${K.w.toFixed(1)}deg)` : '');
+                setzen(L, GR, t);
+                arm(L.armL, L.aL);
+                // --- Tempostriche, Rauch, Ausrufezeichen
+                for (let i = speed.length - 1; i >= 0; i--) { const p = speed[i]; p.a -= dt * 2.5; if (p.a <= 0) { speed.splice(i, 1); continue; } cxV.strokeStyle = `rgba(90,90,90,${p.a.toFixed(2)})`; cxV.lineWidth = 0.12 * VW; cxV.beginPath(); cxV.moveTo(p.x, p.y); cxV.lineTo(p.x - s * 2.2 * VW, p.y); cxV.stroke(); }
+                for (let i = rauch.length - 1; i >= 0; i--) { const p = rauch[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.r += 1.2 * VW * dt; p.a -= dt * 0.9; if (p.a <= 0) { rauch.splice(i, 1); continue; } cxV.fillStyle = `rgba(190,190,190,${p.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(p.x, p.y, p.r, 0, 6.283); cxV.fill(); }
+                // Schild „LANGSAM“ hoch über dem Kopf (Jonas, 28.11.)
+                if (L.aL !== null && L.aL !== undefined) {
+                    const w = L.aL * Math.PI / 180, hx = L.x + Math.sin(w) * (L.r > 0 ? -1 : 1) * 2.2 * VW * GR, hy = LAUF_BODEN - 3.45 * VW * GR - Math.cos(w) * 2.2 * VW * GR;
+                    const sy = hy - 2.2 * VW, bw = 9 * VW, bh = 2.4 * VW;
+                    cxV.strokeStyle = '#8a5a2b'; cxV.lineWidth = 0.3 * VW; cxV.lineCap = 'round';
+                    cxV.beginPath(); cxV.moveTo(hx, hy + 0.3 * VW); cxV.lineTo(hx, sy); cxV.stroke();
+                    cxV.fillStyle = '#fff'; cxV.strokeStyle = '#c0392b'; cxV.lineWidth = 0.35 * VW;
+                    cxV.beginPath(); cxV.rect(hx - bw / 2, sy - bh, bw, bh); cxV.fill(); cxV.stroke();
+                    cxV.fillStyle = '#c0392b'; cxV.font = `900 ${(1.5 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'middle';
+                    cxV.fillText('LANGSAM', hx, sy - bh / 2);
+                }
+            },
+        };
+    }
+
+    // Ganze Klasse rennt (Jonas, 28.11.): Eine Aufsicht steht mit Trillerpfeife im Flur. Ein Kind rennt vorbei – Pfiff.
+    // Noch eins – Pfiff, Pfiff. Dann klingelt es zur Pause und eine ganze Horde stürmt durch; mittendrin wird die Aufsicht
+    // im Wirbel herumgedreht. Danach steht sie benommen da, Sterne kreisen, und sie torkelt davon. Ohne Sprechblasen.
+    function KlasseRennt() {
+        const LH = 7.2 * VW, GR = 1.18;
+        const s = Math.random() < 0.5 ? 1 : -1;
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'horde'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const ax = W * zufall(0.42, 0.58);
+        const ae = schuelerSvg('#2f6f4f', false, true);
+        ae.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ae);
+        const A = {e: ae, x: -s > 0 ? W + 5 * VW : -5 * VW, r: -s, armL: ae.querySelector('.fx-tragarm-l'), aL: null, gehen: true, w: 0, hopp: 0};
+        const kinder = [];
+        function kindLos(v, abstand) {
+            const e = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+            domV.appendChild(e);
+            kinder.push({e, x: (s > 0 ? -4 * VW : W + 4 * VW) - s * (abstand || 0), v: v * VW, p: zufall(0, 6), tiefe: zufall(-0.5, 0.5) * VW});
+        }
+        const staub = [], pfiffe = [];
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, klingel = 0, dreh = 0, sterne = 0, pfiffUhr = 0;
+        function pfeifen(t, n) { for (let i = 0; i < n; i++) pfiffe.push({t: t + i * 0.25}); }
+        function aufraeumen() { marke.remove(); ae.remove(); for (const k of kinder) k.e.remove(); }
+        function glockeMalen(t) {
+            // groß (Jonas): 2,5-fach
+            const G = 2.5, x = W / 2, y = 6.5 * VW, sw = Math.sin(t * 30) * 0.35 * Math.min(1, klingel);
+            cxV.save(); cxV.translate(x, y); cxV.rotate(sw); cxV.scale(G, G);
+            cxV.fillStyle = '#e5b627'; cxV.strokeStyle = '#a77c10'; cxV.lineWidth = 0.15 * VW;
+            cxV.beginPath(); cxV.moveTo(-1.6 * VW, 1.4 * VW); cxV.quadraticCurveTo(-1.4 * VW, -1.6 * VW, 0, -1.7 * VW); cxV.quadraticCurveTo(1.4 * VW, -1.6 * VW, 1.6 * VW, 1.4 * VW); cxV.closePath(); cxV.fill(); cxV.stroke();
+            cxV.fillStyle = '#a77c10'; cxV.beginPath(); cxV.arc(0, 1.6 * VW, 0.4 * VW, 0, 6.283); cxV.fill();
+            cxV.restore();
+            cxV.strokeStyle = 'rgba(229,182,39,.9)'; cxV.lineWidth = 0.2 * VW; cxV.lineCap = 'round';
+            cxV.lineWidth = 0.4 * VW;
+            for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const r = (5.5 + i * 1.6) * VW; cxV.beginPath(); cxV.arc(x, y, r, d > 0 ? -0.5 : Math.PI - 0.5, d > 0 ? 0.5 : Math.PI + 0.5); cxV.stroke(); }
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { aufraeumen(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { aufraeumen(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                if (phase === 'kommen') {
+                    const d = ax - A.x; A.gehen = Math.abs(d) > 0.1 * VW;
+                    if (A.gehen) { A.r = Math.sign(d); A.x += Math.sign(d) * Math.min(Math.abs(d), 7 * VW * dt); } else { A.r = -s; weiter('eins'); }
+                } else if (phase === 'eins') {
+                    if (ps < 0.05) kindLos(20);
+                    if (!A.pfiff1 && kinder[0] && (kinder[0].x - A.x) * s > -8 * VW) { A.pfiff1 = true; pfeifen(t, 1); }
+                    if (ps > 3.2) weiter('zwei');
+                } else if (phase === 'zwei') {
+                    if (ps < 0.05) kindLos(23);
+                    if (!A.pfiff2 && kinder[1] && (kinder[1].x - A.x) * s > -8 * VW) { A.pfiff2 = true; pfeifen(t, 2); }
+                    if (ps > 3) { klingel = 1; weiter('klingel'); }
+                } else if (phase === 'klingel') {
+                    // die Pausenklingel – die Aufsicht schaut erschrocken in die Richtung, aus der es gleich kommt
+                    A.r = -s;
+                    if (ps > 1.4) { klingel = 0; for (let i = 0; i < 12; i++) kindLos(zufall(17, 25), i * zufall(1.4, 2.4) * VW); weiter('horde'); }
+                } else if (phase === 'horde') {
+                    // wer an der Aufsicht vorbeirennt, dreht sie mit
+                    const nah = kinder.some((k) => Math.abs(k.x - A.x) < 2.5 * VW);
+                    if (nah) dreh = Math.min(1, dreh + dt * 4); else dreh = Math.max(0, dreh - dt * 1.2);
+                    if (nah && Math.random() < dt * 4) pfeifen(t, 1);
+                    if (kinder.every((k) => (k.x - A.x) * s > 4 * VW)) { dreh = 0; sterne = t; weiter('benommen'); }
+                } else if (phase === 'benommen') {
+                    A.w = Math.sin(t * 4) * 9; A.r = Math.sin(t * 1.7) > 0 ? 1 : -1;
+                    if (ps > 3) weiter('torkeln');
+                } else if (phase === 'torkeln') {
+                    A.w = Math.sin(t * 4) * 9; A.r = -s; A.gehen = true;
+                    A.x += -s * 3 * VW * dt + Math.sin(t * 3) * 1.2 * VW * dt;
+                    if ((A.x < -6 * VW || A.x > W + 6 * VW) && kinder.every((k) => k.x < -5 * VW || k.x > W + 5 * VW) && !staub.length) { aufraeumen(); fertig = true; return; }
+                }
+                // --- Kinder rennen
+                for (const k of kinder) {
+                    k.x += s * k.v * dt;
+                    const y = LAUF_BODEN - LH * 0.97 + k.tiefe - Math.abs(Math.sin(t * 16 + k.p)) * 0.3 * VW;
+                    k.e.style.transform = `translate(${(k.x - 1.8 * VW).toFixed(1)}px, ${y.toFixed(1)}px)${s > 0 ? ' scale(-1, 1)' : ''} rotate(${(8 * s).toFixed(1)}deg)`;
+                    k.e.classList.add('fx-geht');
+                    if (k.x > -3 * VW && k.x < W + 3 * VW && Math.random() < dt * 8) staub.push({x: k.x - s * 1.2 * VW, y: LAUF_BODEN - 0.3 * VW, r: zufall(0.3, 0.7) * VW, a: 0.5, vx: -s * zufall(1, 3) * VW});
+                }
+                // --- Aufsicht: im Wirbel dreht sie sich (Blickrichtung wechselt schnell, hebt leicht ab)
+                if (dreh > 0.05) { A.r = Math.sin(t * 28) > 0 ? 1 : -1; A.hopp = Math.abs(Math.sin(t * 14)) * 0.6 * VW * dreh; A.w = Math.sin(t * 28) * 12 * dreh; }
+                else if (phase === 'horde') { A.hopp = 0; A.w = 0; }
+                const pfeift = pfiffe.some((p) => t >= p.t && t - p.t < 0.35);
+                A.aL = pfeift ? -150 : null;
+                const y = LAUF_BODEN - LH * GR * 0.97 - A.hopp + (A.gehen ? Math.abs(Math.sin(t * 7)) * -0.13 * VW : 0);
+                ae.style.transform = `translate(${(A.x - 1.8 * VW * GR).toFixed(1)}px, ${y.toFixed(1)}px)${A.r > 0 ? ' scale(-1, 1)' : ''} rotate(${A.w.toFixed(1)}deg)`;
+                ae.classList.toggle('fx-geht', !!A.gehen);
+                if (A.aL !== null) { A.armL.style.transition = 'transform .08s'; A.armL.style.transform = `rotate(${A.aL}deg)`; } else { A.armL.style.transition = ''; A.armL.style.transform = ''; }
+                // --- Pfiff: Pfeife am Mund, Linien
+                const mund = [A.x + (A.r > 0 ? 1 : -1) * 0.7 * VW, LAUF_BODEN - LH * GR * 0.97 - A.hopp + LH * GR * 0.37];
+                if (pfeift) {
+                    cxV.fillStyle = '#c9ced4'; cxV.fillRect(mund[0] - 0.3 * VW, mund[1] - 0.2 * VW, 0.6 * VW, 0.4 * VW);
+                    cxV.strokeStyle = 'rgba(80,80,80,.85)'; cxV.lineWidth = 0.15 * VW; cxV.lineCap = 'round';
+                    const d = A.r > 0 ? 1 : -1;
+                    for (const a of [-0.5, 0, 0.5]) { cxV.beginPath(); cxV.moveTo(mund[0] + d * Math.cos(a) * 1 * VW, mund[1] + Math.sin(a) * 1 * VW); cxV.lineTo(mund[0] + d * Math.cos(a) * 2 * VW, mund[1] + Math.sin(a) * 2 * VW); cxV.stroke(); }
+                }
+                for (let i = pfiffe.length - 1; i >= 0; i--) if (t - pfiffe[i].t > 1) pfiffe.splice(i, 1);
+                if (klingel > 0) glockeMalen(t);
+                // Wirbel-Linien um die Aufsicht
+                if (dreh > 0.05) {
+                    cxV.strokeStyle = `rgba(120,120,120,${(0.6 * dreh).toFixed(2)})`; cxV.lineWidth = 0.15 * VW;
+                    for (let i = 0; i < 3; i++) { const a = t * 10 + i * 2.1; cxV.beginPath(); cxV.ellipse(A.x, LAUF_BODEN - LH * GR * 0.5, 3 * VW, 1 * VW, 0, a, a + 1.6); cxV.stroke(); }
+                }
+                if (sterne && t - sterne < 4) {
+                    cxV.fillStyle = '#ffd23f'; cxV.font = `bold ${(1.4 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                    for (let i = 0; i < 4; i++) { const a = t * 4 + i * 1.57; cxV.fillText('★', A.x + Math.cos(a) * 1.6 * VW, LAUF_BODEN - LH * GR - 0.2 * VW + Math.sin(a) * 0.4 * VW); }
+                }
+                for (let i = staub.length - 1; i >= 0; i--) { const p = staub[i]; p.x += p.vx * dt; p.r += 1 * VW * dt; p.a -= dt * 0.8; if (p.a <= 0) { staub.splice(i, 1); continue; } cxV.fillStyle = `rgba(190,185,170,${p.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(p.x, p.y, p.r, 0, 6.283); cxV.fill(); }
+            },
+        };
+    }
+
+    // Schwänzen (Jonas, 28.11., überarbeitet): Unter einer Kachel steht die Tür ihres Klassenraums (Schild mit der Klasse,
+    // drinnen Tafel und Mitschüler). Die Tür geht auf, ein Kind schleicht heraus – verkleidet mit Hut, Sonnenbrille, dickem
+    // Schnurrbart und Mantel, als wäre es eine Lehrkraft. Die echte Lehrkraft kommt entgegen, nickt höflich, geht vorbei …
+    // stutzt, dreht um, zieht den Schnurrbart ab. Dann bringt sie das Kind an der Hand zurück: Tür auf, Kind hinein, die
+    // Mitschüler drinnen lachen, Tür zu. Die Verkleidung gehört zur Figur und bewegt sich mit. Ohne Sprechblasen.
+    function verkleidetSvg() {
+        const e = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+        // Mantel über dem Körper, unter den Armen
+        const mantel = document.createElementNS(NS, 'g');
+        mantel.innerHTML = '<path d="M16.5,45.5 L33.5,45.5 L35.5,73 L14.5,73 Z" fill="#b89b6b"/>'
+            + '<path d="M25,45.5 L25,73" stroke="#9a7f52" stroke-width=".8"/>'
+            + '<path d="M16.5,45.5 L21,52 L25,46 L29,52 L33.5,45.5" fill="#a88a58"/>'
+            + '<rect x="15.3" y="58" width="19.4" height="2.2" fill="#6b5232"/>'
+            + '<circle cx="23.4" cy="55" r=".7" fill="#4a3a22"/><circle cx="23.4" cy="64" r=".7" fill="#4a3a22"/>';
+        const arm = e.querySelector('.fx-tragarm');
+        if (arm && arm.parentNode) arm.parentNode.insertBefore(mantel, arm); else e.appendChild(mantel);
+        const kopf = document.createElementNS(NS, 'g');
+        kopf.innerHTML =
+            // Sonnenbrille
+            '<ellipse cx="18.9" cy="36.6" rx="2.5" ry="1.8" fill="#111"/><ellipse cx="23.6" cy="36.6" rx="2.1" ry="1.8" fill="#111"/>'
+            + '<path d="M21.3,36.2 L21.6,36.2 M25.6,36.2 L31.5,35.2" stroke="#111" stroke-width=".8"/>'
+            + '<ellipse cx="18.2" cy="35.9" rx=".8" ry=".45" fill="rgba(255,255,255,.55)"/>'
+            // Schnurrbart (lässt sich abziehen)
+            + '<path class="fx-bart" d="M16.8,41.4 Q18.6,38.9 21.2,40.4 Q23.8,38.9 25.6,41.4 Q23.8,42.1 21.2,41.3 Q18.6,42.1 16.8,41.4 Z" fill="#3b2414"/>'
+            // Hut mit Band
+            + '<ellipse cx="25" cy="30.6" rx="10.5" ry="1.7" fill="#262626"/>'
+            + '<path d="M18.6,30.6 L19.6,22.6 Q25,20.4 30.4,22.6 L31.4,30.6 Z" fill="#2f2f2f"/>'
+            + '<rect x="19" y="27.4" width="12" height="1.9" fill="#8a2b2b"/>';
+        e.appendChild(kopf);
+        return e;
+    }
+    function Schwaenzen() {
+        const LH = 7.2 * VW, GR = 1.18;
+        const sel = `:scope > ${opt.kiesel || 'h3'}`;
+        const tiefste = Math.max(...kaesten.map((k) => k.y + k.h));
+        const klassen = kaesten.filter((k) => !k.el.dataset.fxStory && k.y + k.h >= tiefste - 3 * VW && k.y + k.h <= UNTEN + 2 * VW && k.w > 8 * VW
+            && k.x + k.w / 2 > 12 * VW && k.x + k.w / 2 < W - 12 * VW);
+        if (!klassen.length) return null;
+        const kl = auswahl(klassen);
+        kl.el.dataset.fxStory = 'schwaenzen';
+        const name = (kl.el.querySelector(sel) || {textContent: ''}).textContent.trim();
+        const s = kl.x + kl.w / 2 < W / 2 ? 1 : -1;               // das Kind schleicht zur weiter entfernten Seite
+        const TB = 4.4 * VW, TH = 8 * VW, tx = kl.x + kl.w / 2;  // Tür: Breite, Höhe, Mitte
+        const ke = verkleidetSvg();
+        const le = schuelerSvg('#5b6b8c', false, true);
+        le.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ke); domV.appendChild(le);
+        const bartEl = ke.querySelector('.fx-bart');
+        const K = {e: ke, x: tx, r: s, gehen: false, hopp: 0, armL: ke.querySelector('.fx-tragarm-l'), aL: null, aR: null};
+        const L = {e: le, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, gehen: false, hopp: 0, armL: le.querySelector('.fx-tragarm-l'), aL: null, aR: null};
+        ke.style.opacity = '0';
+        let tuer = 0, bartFlug = null, ausruf = 0, lachen = 0, alpha = 0;
+        let t0 = null, pstart = 0, phase = 'tuerAuf', fertig = false;
+        const lachZeichen = [];
+        function geheZu(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
+        function weg() { ke.remove(); le.remove(); delete kl.el.dataset.fxStory; }
+        function raumMalen(t) {
+            // Klassenraum hinter der Tür: Wand, Tafel, Köpfe der Mitschüler
+            const x0 = tx - TB / 2, y0 = LAUF_BODEN - TH;
+            cxV.fillStyle = '#f1e6c8'; cxV.fillRect(x0, y0, TB, TH);
+            cxV.fillStyle = '#2f4c3c'; cxV.fillRect(x0 + 0.5 * VW, y0 + 1.2 * VW, TB - 1 * VW, 2.4 * VW);
+            cxV.strokeStyle = 'rgba(244,241,232,.8)'; cxV.lineWidth = 0.08 * VW; cxV.beginPath(); cxV.moveTo(x0 + 1 * VW, y0 + 2.2 * VW); cxV.lineTo(x0 + 2.6 * VW, y0 + 2 * VW); cxV.stroke();
+            const farben = ['#e74c3c', '#3498db', '#27ae60', '#f1c40f'];
+            for (let i = 0; i < 4; i++) {
+                const hx = x0 + (0.7 + i * 1) * VW, hy = y0 + 5 * VW + (i % 2) * 0.5 * VW - (lachen ? Math.abs(Math.sin(t * 12 + i)) * 0.3 * VW : 0);
+                cxV.fillStyle = farben[i]; cxV.fillRect(hx - 0.4 * VW, hy + 0.4 * VW, 0.8 * VW, 1.2 * VW);
+                cxV.fillStyle = '#f3cfb4'; cxV.beginPath(); cxV.arc(hx, hy, 0.38 * VW, 0, 6.283); cxV.fill();
+            }
+            cxV.fillStyle = '#a0703f'; cxV.fillRect(x0, y0 + 6.4 * VW, TB, 0.5 * VW);
+        }
+        function tuerMalen(t) {
+            const x0 = tx - TB / 2, y0 = LAUF_BODEN - TH;
+            if (tuer > 0.02) raumMalen(t);
+            // Türblatt (an der linken Angel), schmaler je weiter offen
+            const bw = TB * (1 - 0.82 * tuer);
+            cxV.fillStyle = '#9b6a3c'; cxV.fillRect(x0, y0, bw, TH);
+            cxV.fillStyle = 'rgba(255,255,255,.12)'; cxV.fillRect(x0 + bw * 0.1, y0 + 0.6 * VW, bw * 0.8, TH * 0.4);
+            cxV.fillStyle = '#c9e3f2'; cxV.fillRect(x0 + bw * 0.25, y0 + 1 * VW, bw * 0.5, 2.2 * VW);
+            if (tuer < 0.5) { cxV.fillStyle = '#d4af37'; cxV.beginPath(); cxV.arc(x0 + bw * 0.85, y0 + TH * 0.55, 0.22 * VW, 0, 6.283); cxV.fill(); }
+            // Zarge
+            cxV.strokeStyle = '#5e3a1c'; cxV.lineWidth = 0.35 * VW; cxV.strokeRect(x0, y0, TB, TH);
+            // Klassenschild über der Tür
+            cxV.fillStyle = '#fff'; cxV.strokeStyle = '#5e3a1c'; cxV.lineWidth = 0.12 * VW;
+            cxV.beginPath(); cxV.rect(tx - 2.4 * VW, y0 - 1.6 * VW, 4.8 * VW, 1.3 * VW); cxV.fill(); cxV.stroke();
+            cxV.fillStyle = '#2b2b2b'; cxV.font = `bold ${(0.95 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'middle';
+            cxV.fillText(name ? 'Klasse ' + name : 'Klasse', tx, y0 - 0.95 * VW);
+        }
+        function bartMalen(x, y) {
+            const u = 0.072 * VW;
+            cxV.fillStyle = '#3b2414';
+            cxV.beginPath(); cxV.moveTo(x - 4.4 * u, y); cxV.quadraticCurveTo(x - 2.6 * u, y - 2.5 * u, x, y - 1 * u); cxV.quadraticCurveTo(x + 2.6 * u, y - 2.5 * u, x + 4.4 * u, y);
+            cxV.quadraticCurveTo(x + 2.6 * u, y + 0.7 * u, x, y - 0.1 * u); cxV.quadraticCurveTo(x - 2.6 * u, y + 0.7 * u, x - 4.4 * u, y); cxV.fill();
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { weg(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (!kl.el.isConnected || t - t0 > 180) { weg(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                L.aL = null; L.aR = null; K.aL = null;
+                if (phase === 'tuerAuf') {
+                    tuer = glatt(ps / 0.7);
+                    if (ps > 0.5) alpha = Math.min(1, (ps - 0.5) / 0.5);
+                    if (ps > 1) { alpha = 1; weiter('raus'); }
+                } else if (phase === 'raus') {
+                    // erwachsen-steif hinaus, die Tür geht hinter ihm zu
+                    if (ps > 1) tuer = Math.max(0, 1 - (ps - 1) / 0.6);
+                    geheZu(K, s > 0 ? W + 6 * VW : -6 * VW, 3, dt);
+                    if (ps > 1.5 && !L.los) L.los = true;
+                    if (L.los) geheZu(L, K.x + s * 3 * VW, 6, dt);
+                    if (L.los && Math.abs(K.x - L.x) < 3.4 * VW) { L.r = -s; K.r = s; weiter('nicken'); }
+                } else if (phase === 'nicken') {
+                    const n = Math.max(0, Math.sin(ps / 0.5 * Math.PI)) * 0.35 * VW;
+                    L.hopp = -n; K.hopp = -n * 0.8;
+                    if (ps > 0.6) { L.hopp = 0; K.hopp = 0; weiter('vorbei'); }
+                } else if (phase === 'vorbei') {
+                    geheZu(K, s > 0 ? W + 6 * VW : -6 * VW, 3, dt);
+                    geheZu(L, K.x - s * 9 * VW, 5, dt);
+                    if (ps > 1.5) { L.gehen = false; ausruf = t; weiter('stutzen'); }
+                } else if (phase === 'stutzen') {
+                    geheZu(K, s > 0 ? W + 6 * VW : -6 * VW, 3, dt);
+                    L.gehen = false; L.r = ps < 0.7 ? -s : s;
+                    if (ps > 1.1) weiter('zurueck');
+                } else if (phase === 'zurueck') {
+                    K.gehen = false;                                      // das Kind erstarrt
+                    if (geheZu(L, K.x - s * 2.2 * VW, 10, dt)) { K.r = -s; L.r = s; weiter('abziehen'); }
+                } else if (phase === 'abziehen') {
+                    L.aL = ps < 0.7 ? -62 : null;
+                    if (ps > 0.45 && !bartFlug) {
+                        bartEl.style.display = 'none';
+                        const u = 0.072 * VW, fx = K.x - 1.8 * VW, top = LAUF_BODEN - LH * 0.97;
+                        const lx = K.r > 0 ? 50 - 21.2 : 21.2;
+                        bartFlug = {x: fx + lx * u, y: top + 41 * u, vx: -s * 5 * VW, vy: -5 * VW, w: 0};
+                        K.hopp = 0.8 * VW;
+                    }
+                    K.hopp = Math.max(0, K.hopp - dt * 3 * VW);
+                    if (ps > 1.6) weiter('bringen');
+                } else if (phase === 'bringen') {
+                    // an der Hand zurück: die Lehrkraft geht voraus, das Kind trottet hinterher
+                    L.aR = 95; K.aL = -95;
+                    geheZu(L, tx - s * 3 * VW, 6, dt);
+                    K.x = L.x + s * 3.4 * VW; K.r = -s; K.gehen = L.gehen;
+                    if (!L.gehen && ps > 0.5) { L.r = s; weiter('hinein'); }
+                } else if (phase === 'hinein') {
+                    // Lehrkraft öffnet, das Kind geht in die Klasse, drinnen wird gelacht, Tür zu
+                    tuer = glatt(Math.min(1, ps / 0.6));
+                    if (ps > 0.6) { K.r = -s; geheZu(K, tx, 3, dt); alpha = Math.max(0, 1 - Math.max(0, ps - 0.9) / 0.6); }
+                    if (ps > 1.3 && !lachen) lachen = t;
+                    if (lachen && Math.random() < dt * 3) lachZeichen.push({x: tx + zufall(-1, 1) * VW, y: LAUF_BODEN - TH + 4 * VW, a: 1});
+                    if (ps > 2.6) tuer = Math.max(0, 1 - (ps - 2.6) / 0.5);
+                    if (ps > 3.4) { ke.style.display = 'none'; weiter('fertig'); }
+                } else if (phase === 'fertig') {
+                    L.r = -s; L.hopp = ps < 0.8 ? Math.abs(Math.sin(ps * 14)) * 0.15 * VW : 0;
+                    if (ps > 1) geheZu(L, s > 0 ? -6 * VW : W + 6 * VW, 7, dt);
+                    if ((L.x < -5 * VW || L.x > W + 5 * VW) && !lachZeichen.length) { weg(); fertig = true; return; }
+                }
+                // --- Tür / Klassenraum (hinter den Figuren)
+                tuerMalen(t);
+                // --- Figuren
+                for (const [o, gr] of [[K, 1], [L, GR]]) {
+                    const y = LAUF_BODEN - LH * gr * 0.97 - o.hopp + (o.gehen ? Math.abs(Math.sin(t * (o === K ? 5 : 9))) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    if (o.aL !== null) { o.armL.style.transition = 'transform .12s'; o.armL.style.transform = `rotate(${o.aL}deg)`; } else { o.armL.style.transition = ''; o.armL.style.transform = ''; }
+                    const aR = o.e.querySelector('.fx-tragarm-r');
+                    if (aR) { if (o.aR) { aR.style.transition = 'transform .12s'; aR.style.transform = `rotate(${o.aR}deg)`; } else { aR.style.transition = ''; aR.style.transform = ''; } }
+                }
+                ke.style.opacity = alpha.toFixed(2);
+                // --- fliegender Bart, Fragezeichen, Lachen
+                if (bartFlug) {
+                    bartFlug.vy += 25 * VW * dt; bartFlug.x += bartFlug.vx * dt; bartFlug.y += bartFlug.vy * dt;
+                    if (bartFlug.y > LAUF_BODEN - 0.15 * VW) { bartFlug.y = LAUF_BODEN - 0.15 * VW; bartFlug.vx = 0; bartFlug.vy = 0; }
+                    if (phase !== 'fertig' || pstart + 2 > t) bartMalen(bartFlug.x, bartFlug.y);
+                }
+                cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                if (ausruf && t - ausruf < 1.3) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(2.4 * VW).toFixed(1)}px sans-serif`;
+                    cxV.fillText('?', L.x, LAUF_BODEN - LH * GR - 0.5 * VW);
+                }
+                for (let i = lachZeichen.length - 1; i >= 0; i--) {
+                    const l = lachZeichen[i]; l.y -= 1.6 * VW * dt; l.a -= dt * 0.8;
+                    if (l.a <= 0) { lachZeichen.splice(i, 1); continue; }
+                    cxV.globalAlpha = l.a; cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(1.1 * VW).toFixed(1)}px sans-serif`; cxV.fillText('haha', l.x, l.y); cxV.globalAlpha = 1;
+                }
+            },
+        };
+    }
+
+    // Heimlich naschen (Jonas, 28.11.): Ein Kind schlendert mit einer Chipstüte durch den Flur und nascht; bei jedem Griff
+    // rieseln Krümel auf den Boden. Tauben landen und picken der Krümelspur hinterher – erst eine, dann immer mehr, bis eine
+    // ganze Schar dem Kind folgt. Die Aufsicht kommt entgegen, der Weg ist voller Tauben: Sie wedelt mit den Armen, alle
+    // flattern auf – und eine bleibt ihr auf dem Kopf sitzen. Ohne Sprechblasen.
+    function HeimlichNaschen() {
+        const LH = 7.2 * VW, GR = 1.18, TB = 5.2 * VW, TH = TB * 40 / 60;
+        const s = Math.random() < 0.5 ? 1 : -1;
+        const marke = document.createElement('div');
+        marke.dataset.fxStory = 'naschen'; marke.style.display = 'none';
+        domV.appendChild(marke);
+        const ke = schuelerSvg(auswahl(SCHUELER_FARBEN), false, true);
+        const ae = schuelerSvg('#2f6f4f', false, true);
+        ae.style.width = `${3.6 * GR}vw`;
+        domV.appendChild(ke); domV.appendChild(ae);
+        const K = {e: ke, x: s > 0 ? -4 * VW : W + 4 * VW, r: s, gehen: true, armL: ke.querySelector('.fx-tragarm-l')};
+        const A = {e: ae, x: s > 0 ? W + 5 * VW : -5 * VW, r: -s, gehen: false, hopp: 0, armL: ae.querySelector('.fx-tragarm-l'), armR: ae.querySelector('.fx-tragarm-r')};
+        const krumen = [], tauben = [], kleckse = [];         // Kleckse: fallend oder auf einer Kachel (el, dx, dy, alter)
+        let griff = 0, t0 = null, pstart = 0, phase = 'schlendern', fertig = false, kopfTaube = null;
+        const stopX = W * (s > 0 ? 0.6 : 0.4);
+        function taubeNeu() {
+            const e = svgAusText(taubeSvg());
+            domV.appendChild(e);
+            const v = {e, x: K.x - s * zufall(10, 22) * VW, y: -4 * VW, zielY: LAUF_BODEN - TH * 0.97, r: s, modus: 'landen', p: zufall(0, 6), abst: (tauben.length * 3.4 + zufall(0, 1.2)) * VW};
+            v.x = Math.max(-2 * VW, Math.min(W + 2 * VW, v.x));
+            tauben.push(v);
+        }
+        function taubeSetzen(v) {
+            v.e.style.transform = `translate(${(v.x - TB / 2).toFixed(1)}px, ${v.y.toFixed(1)}px)${v.r > 0 ? ' scale(-1, 1)' : ''}`;
+            v.e.classList.toggle('fx-fliegt', v.modus === 'landen' || v.modus === 'auf');
+            v.e.classList.toggle('fx-pickt', v.modus === 'picken');
+            v.e.classList.toggle('fx-trippelt', v.modus === 'folgen');
+        }
+        function weg() { marke.remove(); ke.remove(); ae.remove(); for (const v of tauben) v.e.remove(); }
+        function tuteMalen() {
+            // in der Hand des Arms (dieselbe Rechnung wie die Figur)
+            const w = (K.aL === null || K.aL === undefined ? -100 : K.aL) * Math.PI / 180;
+            const x = K.x + Math.sin(w) * (K.r > 0 ? -1 : 1) * 2.2 * VW, y = LAUF_BODEN - 3.45 * VW - Math.cos(w) * 2.2 * VW + 0.5 * VW;
+            cxV.fillStyle = '#e8432f'; cxV.beginPath(); cxV.moveTo(x - 0.75 * VW, y - 1.4 * VW); cxV.lineTo(x + 0.75 * VW, y - 1.4 * VW); cxV.lineTo(x + 0.6 * VW, y + 0.5 * VW); cxV.lineTo(x - 0.6 * VW, y + 0.5 * VW); cxV.closePath(); cxV.fill();
+            cxV.fillStyle = '#ffd23f'; cxV.fillRect(x - 0.5 * VW, y - 0.8 * VW, 1 * VW, 0.5 * VW);
+            cxV.fillStyle = '#e8b04a'; for (let i = 0; i < 3; i++) { cxV.beginPath(); cxV.arc(x - 0.4 * VW + i * 0.4 * VW, y - 1.45 * VW, 0.22 * VW, 0, 6.283); cxV.fill(); }
+            return [x, y];
+        }
+
+        return {
+            leiter: true,
+            get fertig() { return fertig; },
+            stop() { weg(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (t - t0 > 180) { weg(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                K.aL = phase === 'schlendern' ? -100 : -100;
+                if (phase === 'schlendern') {
+                    // langsam, mit Griff in die Tüte; Krümel fallen
+                    K.x += s * 3.6 * VW * dt; K.gehen = true; K.r = s;
+                    griff -= dt;
+                    if (griff <= 0) { griff = 1.1; K.griff = t; }
+                    K.aL = -100 - (K.griff && t - K.griff < 0.6 ? Math.sin((t - K.griff) / 0.6 * Math.PI) * 55 : 0);
+                    if (Math.random() < dt * 7) krumen.push({x: K.x + s * zufall(0.8, 1.8) * VW, y: LAUF_BODEN - 3 * VW, vy: 0, liegt: false, r: zufall(0.1, 0.2) * VW, weg: false});
+                    // Tauben kommen dazu, immer mehr
+                    const soll = Math.min(9, Math.floor(Math.max(0, (K.x - (s > 0 ? 0 : W)) * s - 6 * VW) / (3.5 * VW)));
+                    while (tauben.length < soll) taubeNeu();
+                    if ((K.x - stopX) * s > 0) { A.los = true; }
+                    if (A.los && Math.abs(A.x - K.x) < 9 * VW) { K.gehen = false; weiter('halt'); }
+                } else if (phase === 'halt') {
+                    // das Kind bleibt stehen, schaut sich um: hinter ihm eine ganze Schar
+                    K.gehen = false; K.r = ps < 1.2 ? -s : s;
+                    if (ps > 1.5) weiter('wedeln');
+                } else if (phase === 'wedeln') {
+                    // die Aufsicht wedelt mit beiden Armen – alle Tauben flattern auf
+                    A.gehen = false; A.r = -s;
+                    const w = Math.sin(ps * 14) * 50;
+                    A.armL.style.transition = 'none'; A.armL.style.transform = `rotate(${(-120 + w).toFixed(0)}deg)`;
+                    A.armR.style.transition = 'none'; A.armR.style.transform = `rotate(${(120 - w).toFixed(0)}deg)`;
+                    if (ps > 0.6 && !A.auf) {
+                        A.auf = true;
+                        for (const v of tauben) { v.modus = 'auf'; v.vx = zufall(-9, 9) * VW; v.vy = -zufall(9, 16) * VW; }
+                        // alle fliegen davon, keine landet auf der Aufsicht (Jonas)
+                    }
+                    if (ps > 2.2) { A.armL.style.transform = ''; A.armR.style.transform = ''; weiter('kopf'); }
+                } else if (phase === 'kopf') {
+                    // eine Taube sitzt auf dem Kopf der Aufsicht – das Kind lacht, beide gehen
+                    if (ps > 1.5) { K.r = s; K.x += s * 4 * VW * dt; K.gehen = true; A.x += -s * 4 * VW * dt; A.gehen = true; A.r = -s; }
+                    if (ps > 1.5 && (K.x < -5 * VW || K.x > W + 5 * VW) && (A.x < -6 * VW || A.x > W + 6 * VW) && !kleckse.length) { weg(); fertig = true; return; }
+                }
+                // Aufsicht kommt entgegen
+                if (A.los && phase === 'schlendern') { A.x += -s * 5 * VW * dt; A.gehen = true; A.r = -s; }
+                else if (A.los && (phase === 'halt')) A.gehen = false;
+                // --- Krümel
+                for (const c of krumen) {
+                    if (!c.liegt) { c.vy += 20 * VW * dt; c.y += c.vy * dt; if (c.y >= LAUF_BODEN - 0.15 * VW) { c.y = LAUF_BODEN - 0.15 * VW; c.liegt = true; } }
+                    if (c.weg) continue;
+                    cxV.fillStyle = '#e8b04a'; cxV.beginPath(); cxV.arc(c.x, c.y, c.r, 0, 6.283); cxV.fill();
+                }
+                // --- Tauben: landen, picken, der Spur folgen
+                for (const v of tauben) {
+                    if (v.modus === 'landen') {
+                        v.y += (v.zielY - v.y) * Math.min(1, dt * 3); v.x += s * 3 * VW * dt;
+                        if (Math.abs(v.y - v.zielY) < 0.3 * VW) { v.y = v.zielY; v.modus = 'folgen'; }
+                    } else if (v.modus === 'folgen' || v.modus === 'picken') {
+                        // ein Stück hinter dem Kind, an Krümeln picken
+                        const ziel = K.x - s * (2.5 * VW + v.abst);
+                        const d = ziel - v.x;
+                        if (Math.abs(d) > 0.6 * VW) { v.modus = 'folgen'; v.r = Math.sign(d); v.x += v.r * Math.min(Math.abs(d), 6 * VW * dt); }
+                        else v.modus = 'picken';
+                        const c = krumen.find((k) => k.liegt && !k.weg && Math.abs(k.x - v.x) < 0.6 * VW);
+                        if (c && v.modus === 'picken') c.weg = true;
+                    } else if (v.modus === 'auf') {
+                        v.vy += 2 * VW * dt; v.x += v.vx * dt; v.y += v.vy * dt; v.r = v.vx > 0 ? 1 : -1;
+                        if (v.y > 0 && v.x > 0 && v.x < W && Math.random() < dt * 2.2) kleckse.push({x: v.x, y: v.y + TH * 0.6, vy: 0, el: null});
+                    } else if (v.modus === 'kopf') {
+                        // flattert kurz hoch und landet auf dem Kopf der Aufsicht
+                        // die Füße der Taube genau auf dem Scheitel (Kopf oben bei etwa 28 % der Figurhöhe)
+                        const zx = A.x, zy = LAUF_BODEN - LH * GR * 0.97 - (A.hopp || 0) + LH * GR * 0.29 - TH * 0.95 + 1.35 * VW;
+                        v.x += (zx - v.x) * Math.min(1, dt * 4); v.y += (zy - v.y) * Math.min(1, dt * 4); v.r = A.r;
+                        v.e.classList.toggle('fx-fliegt', Math.abs(v.y - zy) > 0.3 * VW);
+                        v.e.style.transform = `translate(${(v.x - TB / 2).toFixed(1)}px, ${v.y.toFixed(1)}px)${v.r > 0 ? ' scale(-1, 1)' : ''}`;
+                        continue;
+                    }
+                    taubeSetzen(v);
+                }
+                // --- Taubendreck: fällt, bleibt auf der ersten Kachel kleben, verschwindet nach einer Minute
+                const b0 = opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect();
+                for (let i = kleckse.length - 1; i >= 0; i--) {
+                    const c = kleckse[i];
+                    let x = c.x, y = c.y;
+                    if (!c.el) {
+                        c.vy += 25 * VW * dt; c.y += c.vy * dt; y = c.y;
+                        const hit = kaesten.find((k) => x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h);
+                        if (hit && y > hit.y + 0.4 * VW) { c.el = hit.el; const r = hit.el.getBoundingClientRect(); c.dx = x - (r.left - b0.left); c.dy = y - (r.top - b0.top); c.seit = t; c.alter = 0; c.f = zufall(0, 6); }
+                        else if (y > LAUF_BODEN) { kleckse.splice(i, 1); continue; }
+                    } else {
+                        // nach der Uhr, nicht nach Bildern: auch auf langsamen Rechnern genau eine Minute
+                        c.alter = t - c.seit;
+                        if (c.alter > 60 || !c.el.isConnected) { kleckse.splice(i, 1); continue; }
+                        const r = c.el.getBoundingClientRect(); x = r.left - b0.left + c.dx; y = r.top - b0.top + c.dy;
+                    }
+                    const a = c.el ? Math.min(1, (60 - c.alter) / 2) : 1;
+                    cxV.globalAlpha = a;
+                    if (c.el) {
+                        cxV.fillStyle = '#f4f4ee'; cxV.beginPath();
+                        for (let j = 0; j <= 9; j++) { const w = j / 9 * 6.283, rr = (0.45 + 0.15 * Math.sin(w * 3 + c.f)) * VW; cxV.lineTo(x + Math.cos(w) * rr, y + Math.sin(w) * rr * 0.8); } cxV.fill();
+                        cxV.fillStyle = '#7d8790'; cxV.beginPath(); cxV.arc(x + 0.1 * VW, y - 0.05 * VW, 0.16 * VW, 0, 6.283); cxV.fill();
+                        cxV.strokeStyle = 'rgba(244,244,238,.9)'; cxV.lineWidth = 0.14 * VW; cxV.beginPath(); cxV.moveTo(x - 0.1 * VW, y + 0.3 * VW); cxV.lineTo(x - 0.15 * VW, y + 0.3 * VW + Math.min(1, c.alter / 3) * 0.7 * VW); cxV.stroke();
+                    } else { cxV.fillStyle = '#f4f4ee'; cxV.beginPath(); cxV.ellipse(x, y, 0.15 * VW, 0.25 * VW, 0, 0, 6.283); cxV.fill(); }
+                    cxV.globalAlpha = 1;
+                }
+                // --- Figuren
+                for (const [o, gr] of [[K, 1], [A, GR]]) {
+                    const y = LAUF_BODEN - LH * gr * 0.97 - (o.hopp || 0) + (o.gehen ? Math.abs(Math.sin(t * 7)) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW * gr).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                }
+                if (K.aL !== null && K.aL !== undefined) { K.armL.style.transition = 'none'; K.armL.style.transform = `rotate(${K.aL.toFixed(0)}deg)`; } else { K.armL.style.transition = ''; K.armL.style.transform = ''; }
+                tuteMalen();
+                if (phase === 'kopf' && ps < 2.5 && false) {
+                    cxV.fillStyle = '#c0392b'; cxV.font = `bold ${(1.3 * VW).toFixed(1)}px sans-serif`; cxV.textAlign = 'center'; cxV.textBaseline = 'alphabetic';
+                    cxV.fillText('hihi', K.x, LAUF_BODEN - LH - 0.4 * VW - ps * 0.8 * VW);
+                }
+            },
+        };
+    }
+
+    // Six Seven (Jonas, 29.11., überarbeitet): Vier Kinder (alle gleich groß) kommen zu einer Kachel mit freier Fläche in
+    // Reichweite – leer oder fast leer, sichtbar. Eins sprüht groß „6 7“ hinein, die anderen schauen zu. Dann tritt es zur
+    // Seite, alle machen die 6-7-Handbewegung (Handflächen nach oben, abwechselnd hoch und runter) und gehen. Das „6 7“
+    // bleibt zwei Minuten und verblasst. Ohne Leiter, ohne Sprechblasen.
+
+    // Kind auf der Teleskopleiter in Kindergröße (Jonas, 29.11.: dieselbe Kletterweise wie bei Spinne und Rohrbruch,
+    // Füße auf den Sprossen, Hand greift, rutscht am Ende herunter) – die ganze Leitergeometrie verkleinert auf die
+    // Größe der normalen Kinder (3,6 statt 5 vw breit). p: Punkt, an dem die Hand arbeitet. farbe: Pulli.
+    function kleinesLeiterKind(p, farbe, vonX) {
+        const SK = 3.6 / KIND_B;
+        const mit = (fn) => { const alt = VW; VW = alt * SK; try { return fn(); } finally { VW = alt; } };
+        const g = mit(() => leiterGeometrie(p));
+        const e = svgAusText(monteurkindSvg('leer'));
+        for (const n of e.querySelectorAll('[fill="#ff7a1a"]')) n.setAttribute('fill', farbe);
+        for (const n of e.querySelectorAll('[stroke="#ff7a1a"]')) n.setAttribute('stroke', farbe);
+        e.style.width = `${(KIND_B * SK).toFixed(2)}vw`;
+        domV.appendChild(e);
+        const q = (sl) => e.querySelector(sl);
+        const kb = KIND_B * SK * VW, kh = kb * 2;
+        const tr = {kind: e, kphase: 'hingehen', kstart: null, kx: vonX - kb / 2, leiterWinkel: 0, leiterLaenge: 7 * SK * VW, hand: null, handZiel: null,
+            ik: {a: {hose: q('.fx-ik-bein-a .fx-ik-hose'), schuh: q('.fx-ik-bein-a .fx-ik-schuh')}, b: {hose: q('.fx-ik-bein-b .fx-ik-hose'), schuh: q('.fx-ik-bein-b .fx-ik-schuh')},
+                arm: q('.fx-ik-arm path'), hand: q('.fx-ik-arm circle')}};
+        const LK = {
+            e, g, tr,
+            // 'hingehen' → 'aufstellen' → 'hoch' → 'oben' (bis runter() gerufen wird) → 'rutschen' → 'einfahren' → 'unten'
+            get phase() { return tr.kphase; },
+            get oben() { return tr.kphase === 'oben'; },
+            get fertig() { return tr.kphase === 'unten'; },
+            get x() { return tr.kx + kb / 2; },
+            hand: () => tr.hand,
+            runter() { if (tr.kphase === 'oben') { tr.kphase = g.braucht ? 'rutschen' : 'einfahren'; tr.kstart = null; } },
+            entfernen() { e.remove(); },
+            schritt(dt, t) {
+                if (tr.kstart === null) tr.kstart = t;
+                const ks = t - tr.kstart, boden = LAUF_BODEN - 0.2 * VW;
+                const weiter = (ph) => { tr.kphase = ph; tr.kstart = t; };
+                let gehen = false, richtung = -1, pose = null;
+                const ph = tr.kphase;
+                if (ph === 'hingehen') {
+                    const ziel = mit(() => standX(g, p));
+                    richtung = Math.sign(ziel - tr.kx) || -1;
+                    tr.kx += richtung * 7 * VW * dt; gehen = true;
+                    if ((richtung < 0 && tr.kx <= ziel) || (richtung > 0 && tr.kx >= ziel)) { tr.kx = ziel; gehen = false; richtung = -1; weiter(g.braucht ? 'aufstellen' : 'oben'); }
+                } else if (ph === 'aufstellen') {
+                    tr.leiterWinkel = g.winkel * glatt(ks / 0.35);
+                    tr.leiterLaenge = 7 * SK * VW + (g.laenge - 7 * SK * VW) * glatt((ks - 0.2) / 0.4);
+                    if (ks >= 0.6) weiter('hoch');
+                } else if (ph === 'hoch') {
+                    pose = mit(() => kletterPose(g, ks / 0.34));
+                    if (ks / 0.34 >= g.stufen) weiter('oben');
+                } else if (ph === 'oben') {
+                    pose = g.braucht ? mit(() => kletterPose(g, g.stufen)) : null;
+                    if (pose && tr.handZiel) pose = Object.assign({}, pose, {hand: tr.handZiel});
+                } else if (ph === 'rutschen') {
+                    const d = mit(() => rutschDauer(g)) * 1.4;
+                    pose = mit(() => rutschPose(g, Math.min(1, ks / d)));
+                    if (ks >= d) { tr.kx = mit(() => standX(g, p)); tr.hand = null; weiter('einfahren'); }
+                } else if (ph === 'einfahren') {
+                    tr.leiterLaenge = g.laenge + (7 * SK * VW - g.laenge) * glatt(ks / 0.3);
+                    tr.leiterWinkel = g.winkel * (1 - glatt((ks - 0.2) / 0.3));
+                    if (ks >= 0.5) { tr.leiterWinkel = 0; tr.leiterLaenge = 7 * SK * VW; weiter('unten'); }
+                }
+                e.classList.toggle('fx-geht', gehen);
+                e.classList.toggle('fx-ik', !!pose);
+                if (pose) {
+                    const hx = mit(() => g.huefteX(pose.hy));
+                    const ziel = pose.hand || mit(() => griffOrt(g, pose.hy));
+                    if (!tr.hand || pose.hand) tr.hand = ziel.slice();
+                    else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
+                    const [fx, fy] = mit(() => kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0));
+                    tr.kx = fx;
+                    e.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
+                } else {
+                    const spiegeln = gehen ? richtung > 0 : g.seite < 0;
+                    e.style.transform = `translate(${tr.kx.toFixed(1)}px, ${(boden - kh + (gehen ? Math.abs(Math.sin(t * 10.1)) * -0.15 * VW : 0)).toFixed(1)}px)${spiegeln ? ' scale(-1, 1)' : ''}`;
+                }
+                if (tr.kphase === 'hingehen' || tr.kphase === 'unten') mit(() => leiterMalen(tr.kx + kb * 0.5 - 3.5 * VW, boden - kh * 0.52, 7 * VW, 0, 0.13));
+                else if (g.braucht) mit(() => leiterMalen(g.fuss[0], g.fuss[1], tr.leiterLaenge, tr.leiterWinkel, 0.13));
+            },
+        };
+        return LK;
+    }
+    let sechsZuletzt = [];
+    // Kind steigt Sprosse für Sprosse: je Sprosse 0,5 s – Fuß hoch, dann hochdrücken, kurz stehen (Jonas: Sprosse für Sprosse)
+    function sprossenHoehe(ps, hoch, runter) {
+        const sp = 1.45 * VW, n = ps / (runter ? 0.38 : 0.5), i = Math.floor(n), u = n - i;
+        const h = Math.min(hoch, (i + glatt(Math.min(1, u / 0.6))) * sp);
+        return runter ? Math.max(0, hoch - h) : h;
+    }
+    function kletterArme(o, ps, seite) {
+        // die Hände greifen abwechselnd die nächste Sprosse (zur Leiter hin, über dem Kopf)
+        const takt = Math.floor(ps / 0.5) % 2;
+        o.aL = takt ? -155 : -125; o.aR = takt ? 230 : 205;
+        void seite;
+    }
+    function SechsSieben() {
+        const LH = 7.2 * VW, REICH = 2.2 * VW;
+        const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
+        // Kacheln mit freier Fläche, die ein Kind vom Boden aus erreicht (Schulter bei LAUF_BODEN − 3,45 vw, Arm 2,2 vw)
+        const kand = [], oben = [];
+        const test = window.__fxSechsTest || '';                 // nur zum Prüfen: 'oben' oder 'teil'
+        for (const k of kaesten) {
+            if (k.el.dataset.fxStory || k.w < 9 * VW) continue;
+            const rows = k.el.querySelectorAll('table tr');
+            let frei0 = k.y + 0.3 * VW;
+            if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); frei0 = r.bottom - b0().top + 0.3 * VW; }
+            const unten1 = Math.min(k.y + k.h - 0.4 * VW, LAUF_BODEN - 1.2 * VW);
+            // vom Boden aus erreichbar (Schulter bei LAUF_BODEN − 3,45 vw, Arm 2,2 vw)
+            const y0 = Math.max(frei0, LAUF_BODEN - 5.6 * VW);
+            if (unten1 - y0 >= 2.6 * VW && test !== 'oben') kand.push({k, y0, y1: unten1, leer: !rows.length, leiter: false});
+            // weiter oben: höchstens 4 vw hohe Fläche unten in der freien Zone, mit Leiter
+            const y1o = Math.min(k.y + k.h - 0.4 * VW, LAUF_BODEN - 8 * VW), y0o = Math.max(frei0, y1o - 4 * VW);
+            if (y1o - y0o >= 2.6 * VW && k.y > 0) oben.push({k, y0: y0o, y1: y1o, leer: !rows.length, leiter: true});
+        }
+        // oben nur die niedrigsten (kurze Leiter)
+        oben.sort((a, b) => b.y1 - a.y1);
+        let alle = kand.length ? kand : oben.slice(0, 3);
+        if (test === 'teil') { const t2 = kand.concat(oben).filter((c) => !c.leer); if (t2.length) alle = t2.slice(0, 1); }
+        if (!alle.length) return null;
+        let pool = test === 'teil' ? alle : (alle.filter((c) => c.leer).length ? alle.filter((c) => c.leer) : alle);
+        let frisch = pool.filter((c) => sechsZuletzt.indexOf(kachelName(c.k.el)) < 0);
+        if (!frisch.length) { sechsZuletzt = []; frisch = pool; }
+        const wahl = auswahl(frisch), T = wahl.k;
+        sechsZuletzt.push(kachelName(T.el));
+        T.el.dataset.fxStory = 'sechssieben';
+        const kachel = () => { const r = T.el.getBoundingClientRect(), o = b0(); return {x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height}; };
+        const k0 = kachel(), dy0 = wahl.y0 - k0.y, dy1 = wahl.y1 - k0.y;
+        // Schrift: links in der freien Fläche; die Kinder stehen rechts daneben (zur Bildmitte hin)
+        const s = k0.x + k0.w / 2 < W / 2 ? 1 : -1;               // Seite, auf der die Zuschauer stehen
+        const fl = document.createElement('canvas');
+        fl.width = Math.max(1, Math.round(k0.w * DPR)); fl.height = Math.max(1, Math.round(k0.h * DPR));
+        const fg = fl.getContext('2d'); fg.scale(DPR, DPR);
+        const fs = wahl.leiter ? Math.min((dy1 - dy0) * 1.05, 2.6 * VW) : (dy1 - dy0) * 1.05, cyT = (dy0 + dy1) / 2;
+        fg.font = `900 ${fs.toFixed(1)}px sans-serif`; fg.textBaseline = 'middle';
+        const tb = fg.measureText('6 7').width;
+        const tx0 = s > 0 ? k0.w * 0.06 : k0.w * 0.94 - tb, tx1 = tx0 + tb;
+        fg.lineJoin = 'round'; fg.lineWidth = fs * 0.12; fg.strokeStyle = '#1f2a6b'; fg.textAlign = 'left';
+        fg.strokeText('6 7', tx0, cyT); fg.fillStyle = '#ff3d8b'; fg.fillText('6 7', tx0, cyT);
+        fg.fillStyle = 'rgba(255,255,255,.5)'; fg.fillText('6 7', tx0 - fs * 0.03, cyT - fs * 0.03);
+        let frei = 0, alpha = 1;
+        const nebel = [];
+        const von = k0.x + k0.w / 2 < W / 2 ? -1 : 1;             // sie kommen vom näheren Rand
+        const farben = SCHUELER_FARBEN.slice().sort(() => Math.random() - 0.5);
+        const kinder = [0, 1, 2, 3].map((i) => {
+            const e = schuelerSvg(farben[i], false, true); domV.appendChild(e);
+            const x0 = von < 0 ? -4 * VW - i * 3 * VW : W + 4 * VW + i * 3 * VW;
+            const neben = k0.x + (s > 0 ? tx1 : tx0) + s * (1.6 + i * 3.6 + (wahl.leiter ? 3 : 0)) * VW;
+            return {e, x: x0, r: -von, platz: i === 0 ? (wahl.leiter ? k0.x + (s > 0 ? tx1 : tx0) + s * 1.9 * VW : k0.x + (s > 0 ? tx0 : tx1) + (s > 0 ? -1.4 : 1.4) * VW) : Math.max(2.5 * VW, Math.min(W - 2.5 * VW, neben)), raus: x0,
+                gehen: false, hopp: 0, aL: null, aR: null, armL: e.querySelector('.fx-tragarm-l'), armR: e.querySelector('.fx-tragarm-r')};
+        });
+        const S = kinder[0];
+        function S0x() { return kinder[0].x; }
+        const hoch = wahl.leiter ? 1 : 0, steig = 0;
+        // mit Leiter: ein Kind in Kindergröße steigt wie bei Spinne/Rohrbruch, das „normale“ Kind wartet unsichtbar
+        const LK = wahl.leiter ? kleinesLeiterKind([k0.x + (tx0 + tx1) / 2, k0.y + cyT], farben[0], S0x()) : null;
+        if (LK) S.e.style.display = 'none';
+        let t0 = null, pstart = 0, phase = 'kommen', fertig = false, dose = null;
+        function weg() { for (const kk of kinder) kk.e.remove(); delete T.el.dataset.fxStory; }
+        function geheHin(o, z, v, dt) { const d = z - o.x; if (Math.abs(d) < 0.1 * VW) { o.x = z; o.gehen = false; return true; } o.r = Math.sign(d); o.x += o.r * Math.min(Math.abs(d), v * VW * dt); o.gehen = true; return false; }
+        function zielen(o, p) { const dx = p[0] - o.x, dy = p[1] - (LAUF_BODEN - 3.45 * VW - (o === S ? steig : 0)); if (Math.abs(dx) > 0.3 * VW) o.r = Math.sign(dx); o.aL = -Math.max(15, Math.min(165, Math.atan2(Math.abs(dx), -dy) * 180 / Math.PI)); }
+        function hand(o) { const w = (o.aL === null ? -155 : o.aL) * Math.PI / 180; return [o.x + Math.sin(w) * (o.r > 0 ? -1 : 1) * REICH, LAUF_BODEN - 3.45 * VW - o.hopp - (o === S ? steig : 0) - Math.cos(w) * REICH]; }
+
+        return {
+            leiter: false,
+            get fertig() { return fertig; },
+            stop() { weg(); if (LK) LK.entfernen(); },
+            schritt(dt, t) {
+                if (t0 === null) { t0 = t; pstart = t; }
+                if (!T.el.isConnected || t - t0 > 200) { weg(); fertig = true; return; }
+                const ps = t - pstart;
+                const weiter = (ph) => { phase = ph; pstart = t; };
+                const k = kachel();
+                dose = null;
+                if (phase === 'kommen') {
+                    let alle = true;
+                    for (const kk of kinder) if (!(LK && kk === S) && !geheHin(kk, kk.platz, 7, dt)) alle = false;
+                    if (LK) { LK.schritt(dt, t); if (!LK.oben) alle = false; }
+                    if (alle) weiter('spruehen');
+                } else if (phase === 'runter') {
+                    // hinunterrutschen, Leiter einfahren; dann steht wieder das normale Kind da
+                    LK.schritt(dt, t);
+                    if (LK.fertig) { S.x = LK.x; S.e.style.display = ''; LK.entfernen(); weiter('beiseite'); }
+                } else if (phase === 'spruehen') {
+                    // von links nach rechts sprühen; das Kind geht mit, die Dose ist an der Schrift
+                    frei = Math.min(1, ps / 3.4);
+                    const sx = k.x + tx0 + (tx1 - tx0) * frei, sy = k.y + dy0 + (dy1 - dy0) * (0.5 + 0.35 * Math.sin(ps * 9));
+                    if (LK) { LK.tr.handZiel = [sx, sy]; LK.schritt(dt, t); dose = LK.hand(); }
+                    else { geheHin(S, sx - (s > 0 ? 1.6 : -1.6) * VW, 4, dt); zielen(S, [sx, sy]); dose = hand(S); }
+                    for (let i = 0; i < 3; i++) nebel.push({x: sx, y: sy, vx: zufall(-1.5, 1.5) * VW, vy: zufall(-1.5, 1.5) * VW, a: 0.5, r: zufall(0.2, 0.5) * VW});
+                    for (let i = 1; i < 4; i++) kinder[i].r = Math.sign(sx - kinder[i].x) || -s;
+                    if (ps > 3.6) { S.aL = null; if (LK) { LK.tr.handZiel = null; LK.runter(); } weiter(LK ? 'runter' : 'beiseite'); }
+                } else if (phase === 'beiseite') {
+                    // zur Seite treten, damit man das „6 7“ sieht
+                    if (geheHin(S, k.x + (s > 0 ? tx1 : tx0) + s * 1.8 * VW, 6, dt)) weiter('handbewegung');
+                } else if (phase === 'handbewegung') {
+                    const mitteG = kinder.reduce((a, b) => a + b.x, 0) / 4;
+                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -100 + w; o.aR = 256 - w; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
+                    if (ps > 15) { kinder.forEach((o) => { o.aL = null; o.aR = null; o.hopp = 0; }); weiter('gehen'); }      // 15 s (Jonas)
+                } else if (phase === 'gehen') {
+                    let alleWeg = true;
+                    for (const o of kinder) if (!geheHin(o, o.raus, 7, dt)) alleWeg = false;
+                    if (alleWeg) { for (const kk of kinder) kk.e.style.display = 'none'; weiter('stehen'); }
+                } else if (phase === 'stehen') {
+                    alpha = ps < 180 ? 1 : Math.max(0, 1 - (ps - 180) / 3);      // 3 Minuten (Jonas)
+                    if (ps > 183) { weg(); fertig = true; return; }
+                }
+                // „6 7“ (bis zur Sprühstelle freigelegt)
+                if (frei > 0 && alpha > 0) {
+                    cxV.save(); cxV.globalAlpha = alpha;
+                    cxV.beginPath(); cxV.rect(k.x, k.y, tx0 + (tx1 - tx0) * frei + 0.2 * VW, k.h); cxV.clip();
+                    cxV.drawImage(fl, k.x, k.y, k.w, k.h); cxV.restore();
+                }
+                for (let i = nebel.length - 1; i >= 0; i--) {
+                    const n = nebel[i]; n.x += n.vx * dt; n.y += n.vy * dt; n.r += 0.6 * VW * dt; n.a -= dt * 1.4;
+                    if (n.a <= 0) { nebel.splice(i, 1); continue; }
+                    cxV.fillStyle = `rgba(255,61,139,${n.a.toFixed(2)})`; cxV.beginPath(); cxV.arc(n.x, n.y, n.r, 0, 6.283); cxV.fill();
+                }
+                // Kinder
+                for (const o of kinder) {
+                    const y = LAUF_BODEN - LH * 0.97 - o.hopp - (o === S ? steig : 0) + (o.gehen ? Math.abs(Math.sin(t * 10 + o.x)) * -0.13 * VW : 0);
+                    o.e.style.transform = `translate(${(o.x - 1.8 * VW).toFixed(1)}px, ${y.toFixed(1)}px)${o.r > 0 ? ' scale(-1, 1)' : ''}`;
+                    o.e.classList.toggle('fx-geht', o.gehen);
+                    for (const [arm, w] of [[o.armL, o.aL], [o.armR, o.aR]]) { if (w !== null && w !== undefined) { arm.style.transition = 'none'; arm.style.transform = `rotate(${w.toFixed(1)}deg)`; } else { arm.style.transition = ''; arm.style.transform = ''; } }
+                }
+                // Sprühdose in der Hand
+                if (dose) {
+                    cxV.save(); cxV.translate(dose[0], dose[1]); cxV.rotate(-0.5 * (LK ? -1 : S.r));
+                    cxV.fillStyle = '#ff3d8b'; cxV.fillRect(-0.22 * VW, -0.75 * VW, 0.44 * VW, 1 * VW);
+                    cxV.fillStyle = '#d6dbe0'; cxV.fillRect(-0.16 * VW, -0.95 * VW, 0.32 * VW, 0.2 * VW);
+                    cxV.restore();
+                }
+            },
+        };
+    }
+
     // ==================================================================
     // Steuerung
 
     const BAUER = {schnee: Schnee, regen: Regen, gewitter: Gewitter, hitze: Hitze, sturm: Sturm, glatteis: Glatteis, frost: Frost};
-    const STORY_BAUER = {roehre: Roehre, kiesel: Kiesel, rohrbruch: Rohrbruch, gondel: Gondel, spinne: Spinne, schief: SchiefeKachel, taube: Taube, maus: Maus, raupe: Raupe, ballon: Luftballon, blasen: Seifenblasen, heissluft: Heissluftballon, ufo: Ufo, abflug: Abflugtafel, brand: Brand, kran: Baustelle, bienen: Bienenstock, diebstahl: Diebstahl, brom: Brom, ballspiel: Ballspiel, strom: Stromausfall, schatz: Schatzsuche, umzug: Umzugshelfer, graffiti: Graffiti};
+    const STORY_BAUER = {roehre: Roehre, kiesel: Kiesel, rohrbruch: Rohrbruch, gondel: Gondel, spinne: Spinne, schief: SchiefeKachel, taube: Taube, maus: Maus, raupe: Raupe, ballon: Luftballon, blasen: Seifenblasen, heissluft: Heissluftballon, ufo: Ufo, abflug: Abflugtafel, brand: Brand, kran: Baustelle, bienen: Bienenstock, diebstahl: Diebstahl, brom: Brom, ballspiel: Ballspiel, strom: Stromausfall, schatz: Schatzsuche, umzug: Umzugshelfer, graffiti: Graffiti, nixe: Meerjungfrau, handys: HandysImFlur, flieger: Papierflieger, foto: Klassenfoto, elster: Elster, tausch: SchilderTausch, kaugummi: Kaugummi, flurrennen: FlurRennen, horde: KlasseRennt, schwaenzen: Schwaenzen, naschen: HeimlichNaschen, sechssieben: SechsSieben};
     // Im Schulhaus kommen die Storys nur in den Pausen, nach dem Tagesplan des Servers
     // (alle Flur-Monitore gleich, zufällig gemischt, nie zweimal hintereinander). In der Vorschau
     // und im Test läuft die gewählte Story immer wieder.
@@ -12861,7 +16403,8 @@
         storyUhrAus();
         if (storyArt !== 'plan' || story) return;
         const jetzt = Date.now() + storyVersatz;
-        const e = storyPlan.find((x) => !storyGespielt.has(x.ms) && x.ms > jetzt - 20000);
+        // eine Story, die wegen einer noch laufenden nicht starten konnte, wird bis 90 s später nachgeholt
+        const e = storyPlan.find((x) => !storyGespielt.has(x.ms) && x.ms > jetzt - 90000);
         if (!e) return;
         storyUhr = setTimeout(() => {
             storyUhr = null;
@@ -12914,7 +16457,7 @@
     }
 
     function schleife(ts) {
-        if (!wetter && !fest && !story) {
+        if (!wetter && !fest && !story && !lookAnim) {
             laeuft = false;
             if (cxH) { cxH.clearRect(0, 0, W, H); cxV.clearRect(0, 0, W, H); }
             return;
@@ -12929,10 +16472,14 @@
         if (document.hidden) return;
         try {
             kaestenMessen(t);
-            cxH.clearRect(0, 0, W, H);
-            cxV.clearRect(0, 0, W, H);
+            // die großen Ebenen nur leeren, wenn darauf gezeichnet wird – ein Tages-Design mit eigener Leinwand
+            // (Bahnhofs-Tag) lässt sie leer, das spart auf älteren Monitor-Rechnern viel Arbeit
+            const ebenen = !!(wetter || fest || story || funken.length || (lookAnim && !lookAnim.ohneEbenen));
+            if (ebenen || ebenenBenutzt) { cxH.clearRect(0, 0, W, H); cxV.clearRect(0, 0, W, H); }
+            ebenenBenutzt = ebenen;
             if (wetter) wetter.schritt(dt, t);
             if (fest) fest.schritt(dt, t);
+            if (lookAnim) lookAnim.schritt(dt, t);
             if (story) {
                 story.schritt(dt, t);
                 if (story.fertig) { story.stop(); story = null; if (storyArt === 'plan') planWecker(); else if (storyArt && storyEinmal) storyArt = ''; else if (storyArt) storyPlanen(4); }
@@ -12945,6 +16492,7 @@
         }
     }
 
+    let ebenenBenutzt = true;
     function schleifeStarten() {
         if (laeuft) return;
         laeuft = true;
@@ -12966,6 +16514,8 @@
 
     // Wendet an, was gerade gelten soll – startet und stoppt nur, was sich ändert
     function anwenden(soll) {
+        // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Adventskonzert (Jonas, 29.11.)
+        if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'adventskonzert'});
         if (reduziert) { if (!lookFest) lookSetzen(soll.look || ''); return; }
         const w = soll.wetter ? `${soll.wetter.effekt}:${soll.wetter.staerke}:${soll.wetter.zeus ? 'zeus' : ''}:${soll.wetter.stufe || ''}` : '';
         const f = soll.fest ? `${soll.fest.fest}:${soll.fest.nah ? 1 : 0}` : '';

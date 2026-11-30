@@ -424,3 +424,83 @@ test('Sitzplan anzeigen: nur Vornamen, bei gleichen Vornamen der Nachname', asyn
     await removeOwnPlans(page);
   }
 });
+
+// A teacher standing at the front has the board behind them: turned, the plan
+// shows the board at the bottom and the class as seen from the front – for the
+// screen and for the printout. The choice is remembered.
+test('Sitzplan anzeigen: gedreht, Tafel unten', async ({ page }) => {
+  await login(page, FACHLEHRKRAFT);
+  await removeOwnPlans(page);
+  await saveDesks(page.request, FACHRAUM, OWN_DESKS);
+  try {
+    const state = await (await page.request.post('/api/sph_get_state', { data: { klasse: KLASSE, raum: FACHRAUM } })).json();
+    const emails = state.sus.map((s: any) => s.email);
+    const seats = { [emails[0]]: 0, [emails[1]]: 3, [emails[2]]: 1 };
+    const started = await (await page.request.post('/api/sph_start_cycle', { data: { klasse: KLASSE, raum: FACHRAUM, mode: 'manual' } })).json();
+    const saved = await page.request.post('/api/sph_save_cycle', {
+      data: { cycle_id: started.cycle_id, seats: JSON.stringify(seats), unresolved: '[]' },
+    });
+    expect(saved.status()).toBe(200);
+    const places = (await (await page.request.post('/api/sph_get_public_plan', { data: { klasse: KLASSE, raum: FACHRAUM } })).json()).places;
+
+    await page.goto(`/sitzplananzeige/${KLASSE}/${FACHRAUM}`);
+    await page.evaluate(() => { localStorage.removeItem('sitzplananzeige_turned'); localStorage.removeItem('sitzplananzeige_names'); });
+    await page.reload();
+    await expect(page.locator('#spa_seats .place')).toHaveCount(3);
+
+    // where each child's card is, and where the board is, relative to the seats
+    const layout = () => page.evaluate(() => {
+      const seatsBox = document.querySelector('#spa_seats')!.getBoundingClientRect();
+      const tafel = document.querySelector('.spa-tafel')!.getBoundingClientRect();
+      const cards = [...document.querySelectorAll('#spa_seats .place')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { name: (el.textContent || '').trim(), x: Math.round(r.left - seatsBox.left), y: Math.round(r.top - seatsBox.top) };
+      });
+      return { cards, tafelAbove: tafel.bottom <= seatsBox.top, tafelBelow: tafel.top >= seatsBox.bottom };
+    });
+    // every pair of children lies as their desks do – turned, mirrored both ways
+    const desks: number[][] = await page.evaluate((raum) => (window as any).seats_dict[raum], FACHRAUM);
+    const arranged = (l: any, turned: boolean) => {
+      const sign = turned ? -1 : 1;
+      const at = places.map((p: any) => ({ desk: desks[p.seat_index], card: l.cards.find((c: any) => c.name === `${p.first_name} ${p.last_name}`) }));
+      for (const a of at) for (const b of at) {
+        expect(Math.sign(a.card.x - b.card.x)).toBe(Math.sign(sign * (a.desk[0] - b.desk[0])) + 0);
+        expect(Math.sign(a.card.y - b.card.y)).toBe(Math.sign(sign * (a.desk[1] - b.desk[1])) + 0);
+      }
+    };
+
+    // as the class sees it: board on top, front left first
+    await expect(page.locator('#bu_spa_tafel_top')).toHaveClass(/active/);
+    let l = await layout();
+    expect(l.tafelAbove).toBe(true);
+    arranged(l, false);
+
+    // turned: board at the bottom, the front row last, left and right swapped
+    await page.locator('#bu_spa_tafel_bottom').click();
+    await expect(page.locator('#bu_spa_tafel_bottom')).toHaveClass(/active/);
+    l = await layout();
+    expect(l.tafelBelow).toBe(true);
+    arranged(l, true);
+
+    // remembered; printed turned as well, without the buttons
+    await page.reload();
+    await expect(page.locator('#spa_seats .place')).toHaveCount(3);
+    await expect(page.locator('#bu_spa_tafel_bottom')).toHaveClass(/active/);
+    expect((await layout()).tafelBelow).toBe(true);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('#spa_turn_choice')).toBeHidden();
+    l = await layout();
+    expect(l.tafelBelow).toBe(true);
+    arranged(l, true);
+    await page.emulateMedia({ media: 'screen' });
+
+    // and back
+    await page.locator('#bu_spa_tafel_top').click();
+    l = await layout();
+    expect(l.tafelAbove).toBe(true);
+    arranged(l, false);
+  } finally {
+    await page.evaluate(() => localStorage.removeItem('sitzplananzeige_turned')).catch(() => {});
+    await removeOwnPlans(page);
+  }
+});

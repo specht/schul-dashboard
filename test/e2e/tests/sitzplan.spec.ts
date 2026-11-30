@@ -97,6 +97,7 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
   // the Shuffler itself stays as it is, it is opened from here
   await expect(page.locator('#sph_link_shuffler')).toBeEnabled();
   await startNewPlan(page, 'cycle');
+  await expect(page.locator('#sph_bu_discard_cycle')).toHaveText('Wunschrunde verwerfen');
   // tables, Shuffler and "Von Hand verteilen" stay on top while the wish
   // round runs; starting over by hand asks first
   await expect(page.locator('#sph_room_bar #sph_link_editor')).toBeVisible();
@@ -156,10 +157,11 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
     await expect(page.locator('#spa_seats')).toContainText(name);
   }
   // printing is a button of its own on the seating plan page, not here; the
-  // only buttons are the choice between whole names and first names
+  // only buttons are the choices of names and of the board's side
   await expect(page.locator('.spa-container').getByRole('button', { name: /Drucken/ })).toHaveCount(0);
-  await expect(page.locator('.spa-container button')).toHaveCount(2);
+  await expect(page.locator('.spa-container button')).toHaveCount(4);
   await expect(page.locator('#spa_name_choice button')).toHaveCount(2);
+  await expect(page.locator('#spa_turn_choice button')).toHaveCount(2);
 });
 
 test('Sitzplan: Plätze mit Foto und vollem Namen, Ziehen, feste Plätze, Verteilung im Raum', async ({ page }) => {
@@ -196,6 +198,10 @@ test('Sitzplan: Plätze mit Foto und vollem Namen, Ziehen, feste Plätze, Vertei
   const seat = (index: string | null) => page.locator(`#sph_seats .place[data-seat-index="${index}"]`);
   await expect(seat(to)).toHaveText(name);
   await expect(seat(from)).toHaveClass(/empty/);
+  // an accidental move is undone right below the plan, next to "Speichern";
+  // "Verwerfen" there says that it throws away the whole new plan
+  await expect(page.locator('#sph_save_row #sph_bu_undo')).toBeEnabled();
+  await expect(page.locator('#sph_bu_discard_cycle')).toHaveText('Neuen Plan verwerfen');
   await page.locator('#sph_bu_undo').click();
   await expect(seat(from)).toHaveText(name);
 
@@ -245,6 +251,19 @@ test('Sitzplan: von Hand verteilen, Vorgaben bleiben, Plan ändern', async ({ pa
 
   // Vorgaben can be set without any plan or wish round
   await openVorgaben(page);
+  // the person fields start empty, not both on the first name
+  for (const id of ['#sph_pair_a', '#sph_pair_b', '#sph_rule_sus']) {
+    await expect(page.locator(`${id} option:checked`)).toHaveText('Name wählen …');
+  }
+  await page.locator('#sph_pair_a').selectOption({ label: 'Elli Mustermann' });
+  await page.locator('#sph_bu_add_forced').click();
+  await expect(dashboardDialog(page)).toContainText('beide Personen');
+  await dashboardDialog(page).getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#sph_forced_list')).toContainText('keine');
+  await page.locator('#sph_bu_add_rule').click();
+  await expect(dashboardDialog(page)).toContainText('eine Person');
+  await dashboardDialog(page).getByRole('button', { name: 'OK' }).click();
+  await expect(page.locator('#sph_rules_list')).not.toContainText('Mustermann');
   await page.locator('#sph_pair_a').selectOption({ label: 'Elli Mustermann' });
   await page.locator('#sph_pair_b').selectOption({ label: 'Mallory Mustermann' });
   await page.locator('#sph_bu_add_forced').click();
@@ -630,6 +649,8 @@ test('Sitzplan: gespeicherten Plan bearbeiten, an derselben Stelle speichern, mi
   await expect(page.locator('#sph_cycle_info')).toContainText('Sie bearbeiten den gespeicherten Sitzplan');
   await expect(page.locator('#sph_room_bar #sph_bu_start_spread')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#sph_seats .place:not(.empty)')).toHaveCount(3);
+  // discarding here throws away the changes only, and says so
+  await expect(page.locator('#sph_bu_discard_cycle')).toHaveText('Änderungen verwerfen');
   await expect(history.first()).toContainText('wird bearbeitet');
   await expect(history.first().locator('.bu-edit-cycle, .bu-delete-cycle')).toHaveCount(0);
 

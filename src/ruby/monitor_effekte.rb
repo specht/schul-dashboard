@@ -22,7 +22,7 @@ module MonitorEffekte
     EFFEKTE = %w(schnee regen gewitter hitze sturm glatteis frost).freeze
     FESTE = %w(weihnachten nikolaus ostern valentinstag fasching sommerferien schulanfang adventskonzert forschertag).freeze
     # Storys: kleine Geschichten, die die Monitore von selbst ab und zu zeigen
-    STORYS = %w(roehre kiesel rohrbruch gondel spinne schief taube maus raupe ballon blasen heissluft ufo abflug brand kran bienen diebstahl brom ballspiel strom schatz umzug graffiti).freeze
+    STORYS = %w(roehre kiesel rohrbruch gondel spinne schief taube maus raupe ballon blasen heissluft ufo abflug brand kran bienen diebstahl brom ballspiel strom schatz umzug graffiti nixe handys flieger foto elster tausch kaugummi flurrennen horde schwaenzen naschen sechssieben).freeze
     # Storys nur in den Pausen (Jonas, 18.11.): [von, bis, wie viele]; zufällig im Zeitraum,
     # alle Plätze immer zufällig gemischt belegt (Jonas, 19.11.: nicht mehr „jede höchstens einmal
     # am Tag“), nie dieselbe zweimal hintereinander, alle Flur-Monitore nach demselben Plan
@@ -33,7 +33,7 @@ module MonitorEffekte
     STORY_LUECKE = 5     # Sekunden zwischen zwei Storys in derselben Pause
     # einzelne Storys dürfen länger dauern (Jonas, 18.11.: die Abflugtafel läuft 75–80 s;
     # höchstens 30 s normal, kaputt und Reparatur, danach 15 s gut) – mit etwas Reserve
-    STORY_DAUER_JE = {'abflug' => 90, 'kran' => 70}.freeze
+    STORY_DAUER_JE = {'abflug' => 90, 'kran' => 70, 'elster' => 85, 'naschen' => 105, 'sechssieben' => 230}.freeze
     # Zeiten, in denen eine Story nicht kommen darf (Jonas, 18.11.: die Abflugtafel nicht
     # zwischen 7:45 und 8:00 Uhr); gilt für jede Pause, die diese Zeit berührt
     STORY_SPERRZEITEN = {'abflug' => [['07:45', '08:00']]}.freeze
@@ -54,7 +54,17 @@ module MonitorEffekte
             return nil unless von && bis && von < bis && anzahl.is_a?(Integer) && anzahl >= 1 && anzahl <= 9
             [format('%02d:%02d', von / 60, von % 60), format('%02d:%02d', bis / 60, bis % 60), anzahl]
         end
-        pausen.sort_by { |p| p[0] }
+        # überlappende oder aneinanderstoßende Pausen werden zu einer zusammengefasst (die Anzahl addiert sich, höchstens 9)
+        zusammen = []
+        pausen.sort_by { |p| p[0] }.each do |p|
+            if zusammen.any? && p[0] <= zusammen.last[1]
+                zusammen.last[1] = [zusammen.last[1], p[1]].max
+                zusammen.last[2] = [zusammen.last[2] + p[2], 9].min
+            else
+                zusammen << p.dup
+            end
+        end
+        zusammen
     end
 
     # Einzeln ausgeschaltete Storys aus „Monitore verwalten“ prüfen (Wunsch Jonas, 18.11.):
@@ -65,7 +75,12 @@ module MonitorEffekte
     end
 
     # Tagesplan: [{:sekunde (seit Mitternacht), :story}], gleich für dasselbe Datum
-    def self.story_plan(datum, storys = STORYS, pausen = STORY_PAUSEN)
+    # Storys außerhalb der Pausen (Jonas, 29.11.): so viele am Tag zwischen 7:30 und 15:00, zufällig verteilt, nie in einer Pause
+    # und so, dass sich keine zwei überschneiden; einstellbar auf „Monitore verwalten“ (0 = keine)
+    AUSSERHALB_VON = '07:30'
+    AUSSERHALB_BIS = '15:00'
+    AUSSERHALB_MAX = 40
+    def self.story_plan(datum, storys = STORYS, pausen = STORY_PAUSEN, ausserhalb = 0)
         return [] if datum.saturday? || datum.sunday? || storys.empty?
         rng = Random.new(datum.strftime('%Y%m%d').to_i * 7919 + 17)
         sek = lambda { |z| z.split(':').map(&:to_i).inject { |h, m| h * 60 + m } * 60 }
@@ -119,6 +134,37 @@ module MonitorEffekte
                 plan << {:sekunde => (a + versatz[i] + schon).floor, :story => x}
                 schon += story_dauer(x) + STORY_LUECKE
             end
+        end
+        # außerhalb der Pausen: freie Zeitstücke zwischen den Pausen, darin zufällige Startzeiten mit genug Abstand
+        if ausserhalb.to_i > 0
+            belegt = pausen.map { |von, bis, _| [sek.call(von), sek.call(bis)] }
+            plan.each { |e| belegt << [e[:sekunde], e[:sekunde] + story_dauer(e[:story]) + STORY_LUECKE] }
+            a0, a1 = sek.call(AUSSERHALB_VON), sek.call(AUSSERHALB_BIS)
+            n = ausserhalb.to_i
+            # zuerst Storys, die heute noch nicht dran waren (Beutel), nie zweimal hintereinander
+            beutel = (storys - plan.map { |e| e[:story] }).shuffle(random: rng)
+            letzte = nil
+            # gleichmäßig verteilt: das Zeitfenster in n gleiche Abschnitte, in jedem eine zufällige Startzeit
+            n.times do |i|
+                beutel = storys.shuffle(random: rng) if beutel.empty?
+                story = beutel.find { |x| x != letzte } || beutel.first
+                dauer = story_dauer(story) + STORY_LUECKE
+                b0 = a0 + (a1 - a0) * i / n
+                b1 = [a0 + (a1 - a0) * (i + 1) / n, a1 - dauer].min
+                40.times do |versuch|
+                    # nach vielen Fehlversuchen (Abschnitt voller Pausen) auch im ganzen Fenster suchen
+                    von, bis = versuch < 25 ? [b0, b1] : [a0, a1 - dauer]
+                    next if bis <= von
+                    s0 = von + (rng.rand * (bis - von)).floor
+                    next if belegt.any? { |x, y| s0 < y + 30 && s0 + dauer + 30 > x }
+                    plan << {:sekunde => s0, :story => story}
+                    belegt << [s0, s0 + dauer]
+                    beutel.delete_at(beutel.index(story))
+                    letzte = story
+                    break
+                end
+            end
+            plan.sort_by! { |e| e[:sekunde] }
         end
         plan
     end
@@ -357,7 +403,7 @@ module MonitorEffekte
     # Tages-Designs (Jonas, 24.11.): ein eigener Look für den ganzen Flur-Monitor an bestimmten Tagen,
     # datumsbezogen auf „Monitore verwalten“ eingetragen. Weitere Designs kommen später hier dazu.
     # Die Looks sind eigene Gestaltungen (keine Namen, Figuren oder Bilder aus Spielen oder Filmen).
-    LOOKS = {'klotzchen' => 'Klötzchen-Tag'}.freeze
+    LOOKS = {'klotzchen' => 'Klötzchen-Tag', 'kreide' => 'Kreidetafel-Tag', 'bahnhof' => 'Bahnhofs-Tag', 'flughafen' => 'Flughafen-Tag'}.freeze
 
     # Welches Design gilt an diesem Tag? termine: [{:look, :datum, :bis}]; der erste passende gewinnt.
     def self.look_heute(datum, termine)
@@ -380,13 +426,85 @@ module MonitorEffekte
         t ? {:fest => t[:motiv], :nah => true} : nil
     end
 
-    def self.fest(datum = Date.today, ferien = [], zeit = nil)
+    # Übersicht „Feste und besondere Tage“ (Monitore verwalten): je Fest Name, was gezeigt wird, Regel der Automatik.
+    # Je Fest lässt sich einstellen: automatisch, eigener Tag/Zeitraum (statt des automatischen Termins in der Nähe) oder aus.
+    FESTE_UEBERSICHT = [
+        ['nikolaus', 'Nikolaus', 'Geputzte Stiefel voller Süßigkeiten, im Laufe des Tages bleiben die Verpackungen übrig.', '6. Dezember (fällt er aufs Wochenende: der Freitag davor bzw. der Montag danach)'],
+        ['weihnachten', 'Weihnachten', 'Lichterkette, alle 1,5–2 Minuten bringt der Weihnachtsmann Geschenke, ein Wichtel sammelt sie wieder ein.', '16. bis 26. Dezember'],
+        ['valentinstag', 'Valentinstag', 'Herzen, Herzballons und Amor, der jede Minute eine andere Klasse trifft.', '14. Februar (fällt er aufs Wochenende: der Freitag davor)'],
+        ['fasching', 'Fasching', 'Konfetti, Luftschlangen und Konfettikanonen.', 'Rosenmontag und Faschingsdienstag'],
+        ['ostern', 'Ostern', 'Der Osterhase hoppelt durchs Bild und versteckt Eier.', 'eine Woche vor den Osterferien bis Ostermontag'],
+        ['sommerferien', 'Letzter Schultag vor den Sommerferien', 'Sonne und Flugzeug mit Banner.', 'aus dem Ferienkalender'],
+        ['schulanfang', 'Erster Schultag nach den Sommerferien', 'Flugzeug mit „Willkommen zurück!“.', 'aus dem Ferienkalender, bis 12 Uhr'],
+    ].freeze
+    FEST_MODI = %w(auto eigen aus).freeze
+    # so weit um einen eigenen Zeitraum herum entfällt der automatische Termin (in anderen Jahren gilt wieder die Automatik)
+    FEST_EIGEN_UMKREIS = 90
+    FEST_EIGEN_MAX_TAGE = 31
+
+    # einstellungen: {'nikolaus' => {:modus => 'eigen', :von => 'JJJJ-MM-TT', :bis => 'JJJJ-MM-TT' oder ''}, …}
+    def self.fest(datum = Date.today, ferien = [], zeit = nil, einstellungen = {})
+        einstellungen ||= {}
+        eigene = {}
+        einstellungen.each do |key, e|
+            next unless e[:modus] == 'eigen'
+            von = (Date.parse(e[:von].to_s) rescue nil)
+            bis = e[:bis].to_s.empty? ? von : (Date.parse(e[:bis].to_s) rescue nil)
+            eigene[key] = [von, bis] if von && bis
+        end
+        # ein eigener Tag/Zeitraum gilt immer an seinen Tagen
+        FESTE_UEBERSICHT.each do |key, *_|
+            von, bis = eigene[key]
+            return {:fest => key, :nah => true} if von && datum >= von && datum <= bis
+        end
+        f = fest_automatisch(datum, ferien, zeit)
+        return f unless f
+        e = einstellungen[f[:fest]]
+        return nil if e && e[:modus] == 'aus'
+        if eigene[f[:fest]]
+            von, bis = eigene[f[:fest]]
+            return nil if datum >= von - FEST_EIGEN_UMKREIS && datum <= bis + FEST_EIGEN_UMKREIS
+        end
+        f
+    end
+
+    # Für die Übersicht: je Fest der nächste Zeitraum (ab heute), an dem es auf den Monitoren läuft – mit den Einstellungen
+    def self.feste_uebersicht(heute, ferien, einstellungen = {})
+        einstellungen ||= {}
+        naechste = {}
+        (0..400).each do |i|
+            d = heute + i
+            f = fest(d, ferien, nil, einstellungen)
+            FESTE_UEBERSICHT.each do |key, *_|
+                n = naechste[key]
+                next if n && n[:fertig]
+                if f && f[:fest] == key
+                    if n then n[:bis] = d else naechste[key] = {:von => d, :bis => d} end
+                elsif n
+                    n[:fertig] = true
+                end
+            end
+            break if naechste.size == FESTE_UEBERSICHT.size && naechste.values.all? { |n| n[:fertig] }
+        end
+        FESTE_UEBERSICHT.map do |key, name, zeigt, regel|
+            e = einstellungen[key] || {}
+            n = naechste[key]
+            {:fest => key, :name => name, :zeigt => zeigt, :regel => regel,
+             :modus => FEST_MODI.include?(e[:modus]) ? e[:modus] : 'auto',
+             :eigen_von => e[:von].to_s, :eigen_bis => e[:bis].to_s,
+             :von => n ? n[:von].to_s : nil, :bis => n ? n[:bis].to_s : nil,
+             :heute => !!(n && n[:von] == heute)}
+        end
+    end
+
+    def self.fest_automatisch(datum = Date.today, ferien = [], zeit = nil)
         # Nikolaus (Stiefel mit Süßigkeiten) geht der Adventsdeko vor
         return {:fest => 'nikolaus', :nah => true} if datum == nikolaustag(datum.year)
-        if datum.month == 12 && datum.day <= 26
-            return {:fest => 'weihnachten', :nah => datum.day >= 16}
+        # Advent erst ab dem 16. Dezember (Jonas, 29.11.: die Lichterkette ab 1.12. war zu lang); dann mit Weihnachtsmann
+        if datum.month == 12 && datum.day >= 16 && datum.day <= 26
+            return {:fest => 'weihnachten', :nah => true}
         end
-        return {:fest => 'valentinstag', :nah => true} if datum.month == 2 && datum.day == 14
+        return {:fest => 'valentinstag', :nah => true} if datum == valentinstag(datum.year)
         ostern = ostersonntag(datum.year)
         return {:fest => 'fasching', :nah => true} if datum == ostern - 48 || datum == ostern - 47
         return {:fest => 'sommerferien', :nah => true} if datum == letzter_schultag_vor_sommerferien(datum.year, ferien)
@@ -439,6 +557,13 @@ module MonitorEffekte
 
     # Nikolaus am 6. Dezember; fällt er aufs Wochenende, der nächstgelegene Schultag
     # (Samstag → Freitag davor, Sonntag → Montag danach)
+    # Valentinstag; fällt der 14. Februar aufs Wochenende, der Freitag davor (Jonas, 29.11.)
+    def self.valentinstag(jahr)
+        tag = Date.new(jahr, 2, 14)
+        tag -= 1 while tag.saturday? || tag.sunday?
+        tag
+    end
+
     def self.nikolaustag(jahr)
         tag = Date.new(jahr, 12, 6)
         return tag - 1 if tag.saturday?

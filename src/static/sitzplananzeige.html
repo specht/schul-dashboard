@@ -85,8 +85,15 @@ body.dark .spa-card-name {
 .spa-card-name span {
     display: block;
 }
-.spa-name-choice {
+.spa-name-choice, .spa-turn-choice {
     margin-top: 0.3em;
+}
+.spa-turn-choice {
+    margin-left: 0.5em;
+}
+/* Gedreht (Sicht vom Pult): Die Tafel steht unter den Plätzen. */
+.spa-turned .spa-tafel {
+    margin: 0 auto 1.5em auto;
 }
 .spa-empty-hint {
     color: #666;
@@ -153,8 +160,17 @@ body.dark .spa-card-name {
         <button type="button" class="btn btn-outline-secondary" id="bu_spa_names_full" data-mode="full">Ganze Namen</button>
         <button type="button" class="btn btn-outline-secondary" id="bu_spa_names_first" data-mode="first" title="Nur der Vorname; haben zwei denselben Vornamen, steht bei ihnen der Nachname">Nur Vornamen</button>
     </div>
-    <span class="spa-tafel">Tafel</span>
-    <div class="spa-seat-scroll"><div id="spa_seats"></div></div>
+    <!-- Wer vorne am Pult steht und den Plan vor sich liegen hat, hat die
+         Tafel im Rücken: gedreht steht sie unten und die Plätze liegen so,
+         wie die Lehrkraft die Klasse sieht. Gilt auch für den Ausdruck. -->
+    <div class="btn-group btn-group-sm spa-turn-choice spa-no-print" role="group" aria-label="Ausrichtung" id="spa_turn_choice" style="display: none;">
+        <button type="button" class="btn btn-outline-secondary" id="bu_spa_tafel_top" data-turned="no" title="Sicht der Klasse, wie am Beamer">Tafel oben</button>
+        <button type="button" class="btn btn-outline-secondary" id="bu_spa_tafel_bottom" data-turned="yes" title="Sicht vom Pult: der Plan ist gedreht, wie die Lehrkraft die Klasse vor sich sieht">Tafel unten</button>
+    </div>
+    <div class="spa-room">
+        <span class="spa-tafel">Tafel</span>
+        <div class="spa-seat-scroll"><div id="spa_seats"></div></div>
+    </div>
     <p class="spa-empty-hint" id="spa_empty_hint" style="display: none;">Für diese Klasse/diesen Raum wurde noch kein Sitzplan gespeichert.</p>
 </div>
 
@@ -205,6 +221,13 @@ document.addEventListener('DOMContentLoaded', function () {
             try { localStorage.setItem('sitzplananzeige_names', name_mode); } catch (err) {}
             render_seats(printing);
         });
+        $('#spa_turn_choice').show();
+        set_turned(turned);
+        $('#spa_turn_choice button').click(function (e) {
+            set_turned($(e.currentTarget).data('turned') === 'yes');
+            try { localStorage.setItem('sitzplananzeige_turned', turned ? 'yes' : 'no'); } catch (err) {}
+            render_seats(printing);
+        });
         render_seats(false);
         // Für den Ausdruck auf eine Querformat-Seite zugeschnitten zeichnen,
         // danach wieder in Bildschirmgröße.
@@ -231,6 +254,22 @@ var printing = false;
 // Vornamen in der Klasse der Nachname.
 var name_mode = 'full';
 try { if (localStorage.getItem('sitzplananzeige_names') === 'first') name_mode = 'first'; } catch (err) {}
+// Gedreht: Tafel unten, der Plan um 180° gedreht (Sicht vom Pult).
+var turned = false;
+try { if (localStorage.getItem('sitzplananzeige_turned') === 'yes') turned = true; } catch (err) {}
+
+function set_turned(on) {
+    turned = !!on;
+    $('#spa_turn_choice button').each(function () {
+        let active = ($(this).data('turned') === 'yes') === turned;
+        $(this).toggleClass('active', active).attr('aria-pressed', active ? 'true' : 'false');
+    });
+    // Die Tafel steht dann unter den Plätzen.
+    let room = $('.spa-room');
+    room.toggleClass('spa-turned', turned);
+    if (turned) room.find('.spa-tafel').appendTo(room);
+    else room.find('.spa-tafel').prependTo(room);
+}
 
 function set_name_mode(mode) {
     name_mode = mode === 'first' ? 'first' : 'full';
@@ -306,7 +345,9 @@ function render_seats(for_print) {
         // werden große Räume eben klein (die Namen passen sich an).
         let container_width = $('.spa-container').width() || 900;
         let top = container.offset().top;
-        let height = Math.max(window.innerHeight * 0.5, window.innerHeight - Math.max(top, 0) - 90);
+        // Gedreht steht die Tafel unter den Plätzen und braucht dort Platz.
+        let below = turned ? $('.spa-tafel').outerHeight(true) : 0;
+        let height = Math.max(window.innerHeight * 0.5, window.innerHeight - Math.max(top, 0) - 90 - below);
         scale = Math.max(10, Math.min(130, container_width / w, height / h));
     }
     container.css('height', `${h * scale}px`).css('width', `${w * scale}px`);
@@ -315,8 +356,11 @@ function render_seats(for_print) {
     for (let place of places) {
         let seat = seats[place.seat_index];
         if (!seat) continue;
+        // Gedreht: links und rechts, vorne und hinten vertauscht.
+        let x = turned ? w - 1 - seat[0] : seat[0];
+        let y = turned ? h - 1 - seat[1] : seat[1];
         let div = $('<div>').addClass('place')
-            .css('left', `${seat[0] * scale}px`).css('top', `${seat[1] * scale}px`)
+            .css('left', `${x * scale}px`).css('top', `${y * scale}px`)
             .css('width', `${size}px`).css('height', `${size}px`);
         // Wie im Sitzplan der Klassenleitung: Foto im Quadrat, darunter der
         // ganze Name, Vor- und Nachname je in einer Zeile.

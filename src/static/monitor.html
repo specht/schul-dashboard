@@ -981,7 +981,13 @@
                     if (timestamp >= config.timestamp)
                         config.phase = 0;
                 }
-                $(klassen_animation_config[klasse].table).css('top', `-${config.position}vw`);
+                // per transform statt top: die Grafikkarte verschiebt die fertige Tabelle, die Seite muss nicht neu
+                // berechnet werden (spart auf älteren Monitor-Rechnern viel); in den Pausen oben/unten nichts schreiben
+                const verschiebung = `translateY(-${config.position.toFixed(3)}vw)`;
+                if (config.zuletzt !== verschiebung) {
+                    config.table.style.transform = verschiebung;
+                    config.zuletzt = verschiebung;
+                }
             } else if (config.type === 'continuous') {
                 if (config.phase == 0) {
                     if (timestamp >= config.timestamp) {

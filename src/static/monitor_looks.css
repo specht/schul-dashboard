@@ -55,17 +55,18 @@ body.look-klotzchen .klasse > h3 {
 body.look-klotzchen .klasse > h3::after {
     content: ""; position: absolute; left: 50%; top: -.05vw; width: .5vw; height: .5vw; margin-left: -.25vw; background: #7d8790;
 }
-/* Laufschrift als Holzbalken */
+/* Laufschrift: durchsichtig wie im normalen Monitor (Jonas, 29.11.) – ein deckender Balken verdeckt am Schulmonitor mit
+   27 Klassen die unterste Kachelreihe; nur ein schmaler Holzbalken aus Pixelquadraten an der Oberkante */
 body.look-klotzchen .ticker,
 body.look-klotzchen .ticker.ticker-photo-bg {
-    background: repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 .3vw, transparent .3vw 1.5vw), #8a5a2b !important;
-    border: .3vw solid #3b2713;
-    box-shadow: inset .3vw .3vw 0 rgba(255,255,255,.25), inset -.3vw -.3vw 0 rgba(0,0,0,.3);
+    border-top: .35vw solid #8a5a2b;
+    border-image: repeating-linear-gradient(90deg, #8a5a2b 0 1.1vw, #74481f 1.1vw 2.2vw) 1;
+    border-image-width: .35vw 0 0 0;
 }
 body.look-klotzchen .ticker .ticker-message,
 body.look-klotzchen .ticker-photo-bg .ticker-message {
     color: #fff4d6;
-    text-shadow: none;
+    text-shadow: .13vw 0 0 #2b1a0a, -.13vw 0 0 #2b1a0a, 0 .13vw 0 #2b1a0a, 0 -.13vw 0 #2b1a0a;
 }
 
 /* Hintergrund-Schmuck (wird von monitor_effekte.js als eigene Ebene hinter die Kacheln gesetzt) */
@@ -100,3 +101,267 @@ body.look-klotzchen .ticker-photo-bg .ticker-message {
 .fx-look-deko .lk-fackel { bottom: 6.3vw; width: .6vw; height: 2.6vw; background: #6b4423; border: .1vw solid #3b2713; }
 .fx-look-deko .lk-fackel::before { content: ""; position: absolute; left: -.22vw; top: -1.3vw; width: 1vw; height: 1.3vw; background: #ffb321;
     box-shadow: inset .22vw .22vw 0 #ffe45e, 0 0 1.4vw .5vw rgba(255,190,60,.55); }
+
+/* ------------------------------------------------------------------
+   Kreidetafel-Tag (Jonas, 28.11.): jede Kachel ist eine grüne, verschmierte Schultafel mit Holzrahmen; die Schrift sieht
+   nach Kreide aus (körnig, leicht stäubend). Immer wieder kommt ein Kind auf einer Hebebühne, wischt eine Tafel ab und
+   schreibt sie neu (monitor_effekte.js). Schrift und Feldgrößen bleiben die des Monitors – nur die Oberfläche ändert sich. */
+
+body.look-kreide .embed-responsive-item {
+    /* die Wand reicht bis zur Laufschrift (Kreideablage); kein zweiter brauner Streifen darüber (Jonas) */
+    background: linear-gradient(#e9e2d0 0, #ded5bf 100%) !important;
+}
+body.look-kreide .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-radius: .25vw;
+    border: .38vw solid #8a5a2b;
+    color: #f4f1e8;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M10 70 Q80 10 150 60 T290 40' stroke-width='26' stroke-opacity='.06'/%3E%3Cpath d='M30 95 Q120 40 210 85' stroke-width='18' stroke-opacity='.05'/%3E%3Cpath d='M180 15 Q230 50 295 20' stroke-width='14' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+        radial-gradient(ellipse at 22% 30%, rgba(255,255,255,.08), transparent 45%),
+        radial-gradient(ellipse at 75% 70%, rgba(255,255,255,.06), transparent 50%),
+        #2f4c3c;
+    box-shadow: inset 0 0 1.2vw rgba(0,0,0,.35), 0 .15vw .3vw rgba(0,0,0,.25);
+    transition: none;
+}
+body.look-kreide .klasse.kt-v2 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 30 Q90 90 170 40 T300 75' stroke-width='30' stroke-opacity='.055'/%3E%3Cpath d='M60 10 Q140 55 250 12' stroke-width='16' stroke-opacity='.06'/%3E%3Cpath d='M200 95 Q250 60 300 90' stroke-width='12' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 60% 25%, rgba(255,255,255,.08), transparent 45%), #2e4a3b; }
+body.look-kreide .klasse.kt-v3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 50 Q60 5 110 50 T200 50 T290 50' stroke-width='22' stroke-opacity='.06'/%3E%3Cpath d='M0 90 Q150 60 300 95' stroke-width='14' stroke-opacity='.05'/%3E%3Cpath d='M240 5 Q260 40 300 30' stroke-width='18' stroke-opacity='.06'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 35% 75%, rgba(255,255,255,.08), transparent 50%), #304d3d; }
+body.look-kreide .klasse.highlight { border-color: #c9922f; }
+/* Kreideschrift: die Buchstaben selbst sind körnig (dunkle Pünktchen in der Farbe), dazu etwas Kreidestaub drumherum */
+body.look-kreide .klasse .content b,
+body.look-kreide .klasse .content s,
+body.look-kreide .klasse .content span {
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 .12vw rgba(255,255,255,.25);
+    letter-spacing: .01em;
+}
+body.look-kreide .klasse .content b { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #fff3c4; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide .klasse .content span { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #cde9ff; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide .klasse .content s { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, rgba(244,241,232,.6); -webkit-background-clip: text; background-clip: text; text-decoration-color: rgba(244,241,232,.55); text-shadow: none; }
+body.look-kreide .klasse .content { color: #f4f1e8; }
+body.look-kreide .klasse .content tr { border-color: rgba(255,255,255,.2) !important; }
+/* Klassenschild: mit Kreide auf ein kleines Tafelrund gemalt */
+body.look-kreide .klasse > h3 {
+    background: #2f4c3c;
+    color: #f4f1e8;
+    border: .2vw solid rgba(244,241,232,.85);
+    box-shadow: 0 0 0 .2vw #8a5a2b;
+    text-shadow: 0 0 .18vw rgba(255,255,255,.45);
+}
+/* Laufschrift: durchsichtig wie im normalen Monitor – sonst verdeckt sie die unterste Kachelreihe (am Schulmonitor mit
+   27 Klassen ragt sie unter das Band); nur eine schmale Kreideablage als Leiste an der Oberkante */
+body.look-kreide .ticker,
+body.look-kreide .ticker.ticker-photo-bg {
+    border-top: .35vw solid #8a5a2b;
+}
+body.look-kreide .ticker .ticker-message,
+body.look-kreide .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow: 0 0 .25vw #fff, 0 0 .1vw #fff; }
+
+/* ------------------------------------------------------------------
+   Bahnhofs-Tag (Jonas, 29.11.): jede Kachel eine Anzeigetafel wie am Bahnsteig (dunkelblau, weiße Schrift, Änderungen gelb),
+   das Klassenschild ein Gleisschild, darüber ein weißes Laufband mit Bahnansagen zu den echten Änderungen.
+   Eigene Gestaltung: kein Logo, keine Hausschrift und keine Zugnamen eines Bahnunternehmens. Schrift: Barlow Semi Condensed
+   (frei, SIL Open Font License, siehe fonts/BarlowSemiCondensed-OFL.txt). Die Zeilen laufen wie immer hoch und runter. */
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url(/fonts/BarlowSemiCondensed-Medium.ttf) format('truetype'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(/fonts/BarlowSemiCondensed-SemiBold.ttf) format('truetype'); }
+@font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url(/fonts/BarlowSemiCondensed-Bold.ttf) format('truetype'); }
+body.look-bahnhof .embed-responsive-item {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 24.4vw, rgba(40,44,50,.5) 24.4vw 25vw),
+        linear-gradient(180deg, #5d646c 0, #7b838b 8%, #8c949c 70%, #6d747b 88%) !important;
+}
+body.look-bahnhof .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: linear-gradient(180deg, #0d2a5c 0, #0a2250 100%);
+    border: .22vw solid #2b3138;
+    border-radius: .25vw;
+    box-shadow: 0 0 0 .08vw #9aa3ad inset, 0 .25vw .5vw rgba(0,0,0,.45);
+    color: #f4f6fa;
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    transition: none;
+}
+body.look-bahnhof .klasse.highlight { background: linear-gradient(180deg, #17428a 0, #12387a 100%); transition: none; }
+/* Aufhängung an der Hallendecke */
+body.look-bahnhof .klasse::before, body.look-bahnhof .klasse::after {
+    content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #3a4048;
+}
+body.look-bahnhof .klasse::before { left: 22%; }
+body.look-bahnhof .klasse::after { right: 22%; }
+/* Gleisschild statt Kiesel */
+body.look-bahnhof .klasse > h3 {
+    position: absolute; left: .3vw; top: .3vw;
+    width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .25vw 0;
+    border-radius: .15vw; box-shadow: none;
+    background: #f4f6fa; color: #0d2a5c;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
+}
+/* Laufband oben (wird von monitor_effekte.js eingesetzt) */
+body.look-bahnhof .klasse > .fx-bh-band {
+    position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 3.25vw;
+    background: #f4f6fa; color: #0d2a5c; overflow: hidden; white-space: nowrap;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-bahnhof .klasse > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+    will-change: transform;          /* läuft auf der Grafikkarte, auch auf älteren Rechnern flüssig */
+}
+body.look-bahnhof.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+/* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.); hat die Kachel Zeilen, nie zeigen */
+body.look-bahnhof .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-bahnhof .klasse > .fx-bh-ruhe {
+    position: absolute; top: .3vw; left: 3.4vw; right: .6vw; bottom: .3vw; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
+}
+@keyframes fx-bh-lauf { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+body.look-bahnhof .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-bahnhof .main .klasse .content table { margin-top: 0; }
+body.look-bahnhof .klasse .content table td { color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; }
+body.look-bahnhof .klasse .content table tr { border-top-color: rgba(255,255,255,.14) !important; }
+body.look-bahnhof .klasse .content table td s { opacity: .55; font-weight: 500; }
+body.look-bahnhof .klasse .content table td b { font-weight: 700; }
+/* was sich geändert hat, ist gelb wie eine geänderte Abfahrt */
+body.look-bahnhof .klasse .content table td s + b { color: #ffd400; }
+body.look-bahnhof .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-bahnhof .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+/* Laufschrift: durchsichtig, läuft vorn am Bahnsteig */
+body.look-bahnhof .ticker,
+body.look-bahnhof .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+/* gleiche Schriftgröße, nur tiefer: die Schrift läuft vorn auf dem Bahnsteig, darüber fahren die Züge */
+body.look-bahnhof .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-bahnhof .ticker .ticker-message,
+body.look-bahnhof .ticker-photo-bg .ticker-message {
+    color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
+    text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
+}
+body.look-bahnhof .attribution { color: #e9ecef; }
+.fx-look-deko.fx-bh canvas { position: absolute; left: 0; width: 100%; top: 0; }
+.fx-look-deko.fx-bh { overflow: hidden; }
+
+/* ------------------------------------------------------------------
+   Flughafen-Tag (Jonas, 29.11.): jede Kachel eine schwarze Fluganzeige mit Klappschildern (jedes Zeichen auf einem eigenen
+   Plättchen mit Trennfuge – reines CSS über der Schrift, der Inhalt bleibt unverändert; es klappt nichts, Jonas: „verwirrend“), die Klasse auf einem gelben
+   Gate-Schild, ein dunkles Laufband mit oranger Leuchtschrift. Eigene Gestaltung, kein Flughafen- oder Airline-Design. */
+@font-face { font-family: 'PT Mono'; src: url(/fonts/PTMono-Regular.ttf) format('truetype'); }
+body.look-flughafen .embed-responsive-item {
+    background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 .15vw, transparent .15vw 2vw),
+        linear-gradient(180deg, #d9dee3 0, #c4cad0 60%, #aeb5bc 100%) !important;
+}
+body.look-flughafen .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: #0b0f14; border: .22vw solid #3a4048; border-radius: .3vw;
+    box-shadow: 0 .25vw .6vw rgba(0,0,0,.35);
+    color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; transition: none;
+}
+body.look-flughafen .klasse.highlight { background: #1b2430; transition: none; }
+body.look-flughafen .klasse::before, body.look-flughafen .klasse::after {
+    content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #6b737b;
+}
+body.look-flughafen .klasse::before { left: 22%; }
+body.look-flughafen .klasse::after { right: 22%; }
+/* Gate-Schild statt Kiesel */
+body.look-flughafen .klasse > h3 {
+    position: absolute; left: .3vw; top: .3vw;
+    width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .3vw 0 .25vw;
+    border-radius: .15vw; box-shadow: none; background: #ffcc00; color: #111;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
+}
+body.look-flughafen .klasse > h3::before { content: "GATE "; font-size: .6vw; font-weight: 700; opacity: .75; vertical-align: .15vw; }
+body.look-flughafen .klasse > .fx-bh-band {
+    position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 4.3vw;
+    background: #1c232b; color: #ffb000; overflow: hidden; white-space: nowrap; border-radius: .08vw;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-flughafen .klasse > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%; will-change: transform;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+}
+body.look-flughafen.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-flughafen .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-flughafen .klasse > .fx-bh-ruhe {
+    position: absolute; top: 2.2vw; left: 1vw; right: .6vw; bottom: .3vw; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
+}
+body.look-flughafen .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-flughafen .main .klasse .content table { margin-top: 0; }
+body.look-flughafen .klasse .content table td { color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; white-space: nowrap; padding: 0 .3vw; }
+body.look-flughafen .klasse .content table tr { border-top-color: rgba(255,255,255,.1) !important; }
+/* Klappschilder */
+body.look-flughafen .klasse .content table td b,
+body.look-flughafen .klasse .content table td s {
+    display: inline-block; font-family: 'PT Mono', monospace; font-weight: 400; font-size: .92vw; letter-spacing: 0; padding: .05vw 0;
+    background:
+        linear-gradient(180deg, rgba(255,255,255,.07) 0 47%, #000 47% 53%, rgba(0,0,0,.18) 53% 100%),
+        repeating-linear-gradient(90deg, #3a424c 0 calc(1ch - .12vw), #05080b calc(1ch - .12vw) 1ch);
+    border-radius: .06vw; text-decoration-thickness: .12vw;
+}
+body.look-flughafen .klasse .content table td s { opacity: .55; margin-right: .25vw; }
+body.look-flughafen .klasse .content table td.vertretungs_text { white-space: normal; }
+body.look-flughafen .klasse .content table td s + b { color: #ffcc00; }
+body.look-flughafen .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-flughafen .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+/* Laufschrift: durchsichtig, gleiche Größe, etwas tiefer (wie am Bahnhofs-Tag) */
+body.look-flughafen .ticker, body.look-flughafen .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-flughafen .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-flughafen .ticker .ticker-message, body.look-flughafen .ticker-photo-bg .ticker-message {
+    color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
+    text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
+}
+
+/* ------------------------------------------------------------------
+   Adventskonzert (Jonas, 29.11.; nur am Schultermin Adventskonzert, andere Konzerte bekommen eigene Bildschirme): Samtvorhänge, Programmblätter mit Goldrahmen,
+   Eintrittskarten als Klassenschilder, ein weinrotes Programm-Laufband, unten die Bühne mit Chor und Schild. */
+body.look-adventskonzert .embed-responsive-item {
+    background:
+        repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) left / 2vw 100% no-repeat,
+        repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) right / 2vw 100% no-repeat,
+        radial-gradient(ellipse 60% 70% at 50% 35%, #4a2a1a 0, #21130c 70%, #140b07 100%) !important;
+}
+body.look-adventskonzert .klasse {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: #f7f1e3; border: .16vw solid #c9a227; outline: .08vw solid #c9a227; outline-offset: -.4vw;
+    border-radius: .25vw; box-shadow: 0 .25vw .6vw rgba(0,0,0,.5); color: #2b1d12; transition: none;
+}
+body.look-adventskonzert .klasse.highlight { background: #fff6d6; transition: none; }
+/* Eintrittskarte statt Kiesel */
+body.look-adventskonzert .klasse > h3 {
+    position: absolute; left: .35vw; top: .35vw;
+    width: auto; min-width: 2.8vw; height: 1.65vw; padding: .18vw .45vw 0;
+    border-radius: .15vw; box-shadow: none; background: linear-gradient(135deg, #e2c25a, #c9a227); color: #6d0f1f;
+    font-size: 1.3vw; font-weight: 700; line-height: 1.35vw;
+    -webkit-mask: radial-gradient(circle .3vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .3vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle .3vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .3vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+body.look-adventskonzert .klasse > .fx-bh-band {
+    position: absolute; top: .45vw; height: 1.25vw; right: .5vw; left: 3.6vw;
+    background: #6d0f1f; color: #f3d77a; overflow: hidden; white-space: nowrap; border-radius: .12vw;
+    font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-adventskonzert .klasse > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%; will-change: transform;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+}
+body.look-adventskonzert.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-adventskonzert .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-adventskonzert .klasse > .fx-bh-ruhe {
+    position: absolute; top: 2.1vw; left: .8vw; right: .8vw; bottom: .4vw; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: #2b1d12; font-size: 1.15vw; font-weight: 500; font-style: italic; line-height: 1.25;
+}
+body.look-adventskonzert .main .klasse .content { top: 2.05vw; left: .4vw; right: .5vw; bottom: .25vw; }
+body.look-adventskonzert .main .klasse .content table { margin-top: 0; }
+body.look-adventskonzert .klasse .content table td { color: #2b1d12; }
+body.look-adventskonzert .klasse .content table tr { border-top-color: rgba(201,162,39,.45) !important; }
+body.look-adventskonzert .klasse .content table td s { opacity: .5; }
+body.look-adventskonzert .klasse .content table td s + b { color: #6d0f1f; }
+body.look-adventskonzert .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-adventskonzert .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; }
+body.look-adventskonzert .ticker, body.look-adventskonzert .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-adventskonzert .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-adventskonzert .ticker .ticker-message, body.look-adventskonzert .ticker-photo-bg .ticker-message {
+    color: #fff6dc; font-weight: 700; text-shadow: 0 0 .2vw #000, 0 0 .1vw #000;
+}
+body.look-adventskonzert .attribution { color: #e9d9b0; }

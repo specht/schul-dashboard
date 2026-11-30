@@ -7,7 +7,7 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 
 const EFFEKTE = ['schnee', 'regen', 'gewitter', 'hitze', 'sturm', 'glatteis', 'frost',
   'weihnachten', 'nikolaus', 'ostern', 'valentinstag', 'fasching', 'sommerferien', 'schulanfang',
-  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'klotzchen', 'rundgang'];
+  'adventskonzert', 'forschertag', 'roehre', 'kiesel', 'rohrbruch', 'gondel', 'spinne', 'schief', 'taube', 'maus', 'raupe', 'ballon', 'blasen', 'heissluft', 'ufo', 'abflug', 'brand', 'kran', 'bienen', 'diebstahl', 'brom', 'ballspiel', 'strom', 'schatz', 'umzug', 'graffiti', 'nixe', 'handys', 'flieger', 'foto', 'elster', 'tausch', 'kaugummi', 'flurrennen', 'horde', 'schwaenzen', 'naschen', 'sechssieben', 'klotzchen', 'kreide', 'bahnhof', 'flughafen', 'rundgang'];
 
 for (const effekt of EFFEKTE) {
   test(`Monitor-Effekt ${effekt}: läuft hinter den Kästen, die Einträge bleiben lesbar`, async ({ page }) => {
@@ -196,7 +196,7 @@ test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Lo
   expect(stand.look).toBe('klotzchen');
   expect(stand.look_termine.length).toBe(1);
   // the preview window shows the look, the real monitors stay as they are
-  await page.locator('.bu_fx_look_vorschau').click();
+  await page.locator('.bu_fx_look_vorschau[data-look="klotzchen"]').click();
   await expect(page.locator('.if_monitor_vorschau')).toHaveAttribute('src', '/monitor?effekt=klotzchen');
   // on the monitor itself the look is switched on for the day (no preview parameter needed)
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -244,4 +244,128 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
   expect((await page.request.post('/api/add_monitor_schultermin', { data: { datum: '2099-01-01', motiv: 'adventskonzert' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/delete_monitor_schultermin', { data: { id: 'x' } })).status()).not.toBe(200);
   expect((await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'sturm' } })).status()).not.toBe(200);
+  expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 3 } })).status()).not.toBe(200);
+  expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'aus' } })).status()).not.toBe(200);
+});
+
+test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // in the preview, design and story together
+  await page.goto('/monitor?effekt=ufo,klotzchen');
+  await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
+  await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
+  // on the monitor: the day's design is on, a test of a story in the school shows the story and keeps the design
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await page.request.post('/api/add_monitor_look_termin', { data: { look: 'klotzchen', datum: iso(new Date()), bis: '' } });
+  try {
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
+    const stand = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(stand.story).toBe('ufo');
+    expect(stand.look).toBe('klotzchen');
+    // on design days there are no stories in the day plan (only the design); a weather test takes precedence over the design
+    expect(stand.storys_ruhen).toBe(true);
+    expect(stand.storyplan).toEqual([]);
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'gewitter' } });
+    const wetter = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(wetter.wetter.effekt).toBe('gewitter');
+    expect(wetter.look ?? null).toBeNull();
+    // a special day (feast, school event) also takes precedence over the design
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'nikolaus' } });
+    const fest = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(fest.fest.fest).toBe('nikolaus');
+    expect(fest.look ?? null).toBeNull();
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
+    await page.goto('/monitor');
+    await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
+    await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
+  } finally {
+    await page.request.post('/api/monitor_effekte_test', { data: { effekt: '' } });
+    const t = (await (await page.request.get('/api/monitor_effekte')).json()).look_termine || [];
+    for (const x of t) await page.request.post('/api/delete_monitor_look_termin', { data: { id: x.id } });
+  }
+});
+
+test('Monitor-Effekte: Storys außerhalb der Pausen einstellen', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/manage_monitor');
+  const feld = page.locator('.ti_fx_ausserhalb');
+  await expect(feld).toBeVisible();
+  try {
+    await feld.fill('5');
+    await page.locator('.bu_fx_ausserhalb_speichern').click();
+    await expect(page.locator('.fx-ausserhalb-status')).toHaveText('Gespeichert.');
+    const stand = await (await page.request.get('/api/monitor_effekte')).json();
+    expect(stand.storys_ausserhalb).toBe(5);
+    expect((await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 99 } })).status()).not.toBe(200);
+  } finally {
+    await page.request.post('/api/set_monitor_storys_ausserhalb', { data: { anzahl: 0 } });
+  }
+});
+
+test('Monitor-Effekte: Feste und besondere Tage – Übersicht und eigener Termin', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/manage_monitor');
+  const zeile = page.getByTestId('monitor-fest-nikolaus');
+  await expect(zeile).toBeVisible();
+  await expect(page.getByTestId('monitor-feste').locator('tbody tr')).toHaveCount(7);
+  try {
+    await zeile.locator('.ti_fx_fest_modus').selectOption('eigen');
+    const tag = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+    const [j, m, t] = tag.split('-');
+    await zeile.locator('.ti_fx_fest_von').fill(tag);
+    await zeile.locator('.bu_fx_fest_speichern').click();
+    await expect(page.getByTestId('monitor-fest-nikolaus').locator('.fx-fest-wann')).toContainText(`${t}.${m}.${j}`);
+    await page.getByTestId('monitor-fest-nikolaus').locator('.ti_fx_fest_modus').selectOption('aus');
+    await page.getByTestId('monitor-fest-nikolaus').locator('.bu_fx_fest_speichern').click();
+    await expect(page.getByTestId('monitor-fest-nikolaus').locator('.fx-fest-wann')).toContainText('ausgeschaltet');
+    expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'eigen', von: '2099-12-01', bis: '2099-03-01' } })).status()).not.toBe(200);
+    expect((await page.request.post('/api/set_monitor_fest', { data: { fest: 'gibtsnicht', modus: 'aus' } })).status()).not.toBe(200);
+  } finally {
+    await page.request.post('/api/set_monitor_fest', { data: { fest: 'nikolaus', modus: 'auto' } });
+  }
+});
+
+test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel steht', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/monitor?look=bahnhof');
+  await expect(page.locator('body.look-bahnhof')).toHaveCount(1);
+  await expect(page.locator('.klasse .fx-bh-band, .klasse .fx-bh-ruhe').first()).toBeAttached({ timeout: 10000 });
+  // Einträge wie im Vertretungsplan (alt durchgestrichen, neu fett) in zwei Kacheln legen
+  const namen = await page.evaluate(() => {
+    const L = (a: string | null, n: string | null) => (a ? `<s>${a}</s>` : '') + (n ? `<b>${n}</b>` : '');
+    const zeile = (st: string, f: (string | null)[], l: (string | null)[], r: (string | null)[], text = '') =>
+      `<tr><td><b>${st}</b></td><td></td><td>${L(f[0], f[1])}</td><td>${L(l[0], l[1])}</td><td>${L(r[0], r[1])}</td></tr>` +
+      (text ? `<tr><td></td><td class="vertretungs_text" colspan="4"><span>${text}</span></td></tr>` : '');
+    const k = Array.from(document.querySelectorAll('.main .klasse')).slice(0, 2);
+    const inhalt = [
+      zeile('5.', ['Ge', null], ['Kr', null], ['204', null], 'Entfall'),
+      zeile('2.', ['Ma', 'Ma'], ['Cl', 'Ha'], ['112', '112'], 'Aufgaben im Lernraum') + zeile('3.', [null, 'Bio'], [null, 'Wn'], ['301', '118']),
+    ];
+    k.forEach((el, i) => {
+      let c = el.querySelector('.content');
+      if (!c) { c = document.createElement('div'); c.className = 'content'; el.appendChild(c); }
+      c.innerHTML = `<table>${inhalt[i]}</table>`;
+    });
+    return k.map((el) => el.querySelector('h3')!.textContent!.trim());
+  });
+  const band = (name: string) => page.locator('.main .klasse', { has: page.locator('h3', { hasText: name }) }).locator('.fx-bh-band');
+  // kommt der Plan an, verschwindet der Werbetext sofort (nicht erst nach Sekunden über den Zeilen)
+  const kachel0 = page.locator('.main .klasse', { has: page.locator('h3', { hasText: namen[0] }) });
+  await expect(kachel0.locator('.fx-bh-ruhe')).toHaveCount(0, { timeout: 1500 });
+  await expect(band(namen[0])).toHaveAttribute('data-text', /^Fällt aus: Ge in der 5\. Stunde\. Grund: [^.]+\.$/, { timeout: 10000 });
+  await expect(band(namen[1])).toHaveAttribute('data-text',
+    'Ersatzverkehr in der 2. Stunde: Ma mit Ha statt Cl. Hinweis: Aufgaben im Lernraum.   +++   Gleiswechsel! Bio in der 3. Stunde heute in Raum 118 statt 301.');
+  // nie eine erfundene Verspätung
+  const alle = await page.locator('.main .klasse .fx-bh-band').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.text || ''));
+  for (const t of alle) expect(t).not.toMatch(/Verspätung|Minuten/);
+  // Kacheln ohne Änderung: kein Laufband, ein fester Hinweis
+  const ohne = page.locator('.main .klasse:not(:has(table)) ');
+  if (await ohne.count()) {
+    await expect(ohne.first().locator('.fx-bh-band')).toHaveCount(0);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Bordrestaurant|Bahnlounge/);
+  }
+  // die Züge haben eine eigene Leinwand unter den Kacheln
+  await expect(page.locator('.fx-look-deko.fx-bh canvas')).toHaveCount(1);
 });

@@ -1290,6 +1290,24 @@ test('Neues Design: Seite steht hinter offenem Sheet still', async ({ page }, te
   }
 });
 
+// the old design's unread badge beside the menu button stays away: the tab
+// bar's »Nachrichten« carries the count
+test('Neues Design: kein alter Nachrichten-Zähler oben rechts am Handy', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'nur am Handy');
+  await login(page, ACCOUNTS.admin);
+  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
+  try {
+    await page.goto('/');
+    await expect(page.locator('.pv-tabbar .pv-tab', { hasText: 'Nachrichten' })).toBeVisible();
+    // as with unread messages (the template shows it then)
+    await page.evaluate(() => (window as any).update_new_messages_indicators(['a', 'b', 'c']));
+    await expect(page.locator('.new-messages-indicator-mini')).not.toHaveAttribute('hidden');
+    expect(await page.locator('.new-messages-indicator-mini').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  } finally {
+    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
+  }
+});
+
 test('Neues Design: Plan wählen am Handy', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'am Desktop das Menü im Kopf (eigener Test)');
   await login(page, ACCOUNTS.admin);

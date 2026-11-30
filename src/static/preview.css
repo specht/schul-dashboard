@@ -294,6 +294,12 @@ html {
     }
 }
 
+/* the old design's unread badge beside the menu button: the tab bar's
+   »Nachrichten« carries the count (the sidebar its entry) */
+.ui-preview .new-messages-indicator-mini {
+    display: none !important;
+}
+
 /* the tab bar exists only on phones */
 .pv-tabbar {
     display: none;

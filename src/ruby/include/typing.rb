@@ -14,6 +14,9 @@ class Main < Sinatra::Base
     TYPING_LEVELS = TypingRules::LEVELS
     TYPING_GOOD_ROUNDS = TypingRules::GOOD_ROUNDS
     TYPING_GOOD_ACCURACY = TypingRules::GOOD_ACCURACY
+    # minutes a day, set by a teacher on the student's page
+    TYPING_GOALS = [10, 15, 20, 30, 45, 60].freeze
+    TYPING_DEFAULT_GOAL = 30
 
     def typing_allowed?
         user_with_role_logged_in?(:can_use_typing) || teacher_logged_in?
@@ -53,6 +56,14 @@ class Main < Sinatra::Base
         typing_level_since(email).first
     end
 
+    def typing_goal(email)
+        goal = (neo4j_query(<<~END_OF_QUERY, :email => email).first || {})['goal'].to_i
+            MATCH (u:User {email: $email})
+            RETURN u.typing_goal AS goal;
+        END_OF_QUERY
+        TYPING_GOALS.include?(goal) ? goal : TYPING_DEFAULT_GOAL
+    end
+
     def set_typing_level(email, level)
         neo4j_query(<<~END_OF_QUERY, :email => email, :level => level, :since => Time.now.to_i)
             MATCH (u:User {email: $email})
@@ -70,9 +81,12 @@ class Main < Sinatra::Base
         assert(typing_allowed?)
         {
             :levels => TYPING_LEVELS,
+            :stages => TypingRules::STAGES,
+            :targets => (1..TYPING_LEVELS.size).map { |l| TypingRules.target(l) },
             :good_rounds => TYPING_GOOD_ROUNDS,
             :good_accuracy => TYPING_GOOD_ACCURACY,
             :first_name => @session_user[:first_name],
+            :goal => typing_goal(@session_user[:email]),
             :state => typing_state(@session_user[:email]),
         }.to_json.gsub('</', '<\/')
     end
@@ -86,7 +100,7 @@ class Main < Sinatra::Base
                                   :max_value_lengths => { :mode => 10 })
         level, since = typing_level_since(@session_user[:email])
         assert(data[:level] == level, 'level changed')
-        assert(%w(drill words).include?(data[:mode]))
+        assert(%w(intro practice syllables words text review drill).include?(data[:mode]))
         assert(data[:chars].between?(1, 2000) && data[:ms].between?(500, 30 * 60_000) && data[:first_ok].between?(0, data[:chars]))
         # per key: a character (or ' '), small numbers only
         errors = data[:errors].select { |k, v| k.to_s.size.between?(1, 2) && v.is_a?(Integer) && v.between?(0, 2000) }
@@ -106,13 +120,22 @@ class Main < Sinatra::Base
         respond(:ok => true, :level_up => up, :state => TypingRules.summary(rounds, level, Date.today, since))
     end
 
-    # a teacher sets a student's level (the student's page)
+    # a teacher sets a student's level and daily goal (the student's page);
+    # the same level again keeps the good rounds so far
     post '/api/typing/set_level' do
         require_teacher!
-        data = parse_request_data(:required_keys => [:email, :level], :types => { :level => Integer })
+        data = parse_request_data(:required_keys => [:email, :level], :optional_keys => [:goal],
+                                  :types => { :level => Integer, :goal => Integer })
         assert(@@user_info[data[:email]] && !@@user_info[data[:email]][:teacher])
         assert(data[:level].between?(1, TYPING_LEVELS.size))
-        set_typing_level(data[:email], data[:level])
+        set_typing_level(data[:email], data[:level]) if data[:level] != typing_level(data[:email])
+        if data.include?(:goal)
+            assert(TYPING_GOALS.include?(data[:goal]))
+            neo4j_query(<<~END_OF_QUERY, :email => data[:email], :goal => data[:goal])
+                MATCH (u:User {email: $email})
+                SET u.typing_goal = $goal;
+            END_OF_QUERY
+        end
         respond(:ok => true)
     end
 
@@ -153,13 +176,37 @@ class Main < Sinatra::Base
             end
             io.puts "</tbody></table></div>"
         end
-        io.puts "<p class='sp-typing-facts'>Freie Tasten: #{h.(typing_keys_label(level))}#{has_role ? '' : ' (ohne die Rolle »Tipptrainer« lässt sich der Trainer nicht öffnen)'}</p>"
+        # the way: every step with its keys, where she is, how it went
+        io.puts "<p class='sp-typing-facts'>Lernweg#{has_role ? '' : ' (ohne die Rolle »Tipptrainer« lässt sich der Trainer nicht öffnen)'}:</p>"
+        io.puts "<div class='sp-scroll'><table class='table table-sm sp-typing-way'>"
+        io.puts "<thead><tr><th class='sp-num'>Stufe</th><th>Tasten</th><th>Stand</th><th class='sp-num'>Runden</th><th class='sp-num'>Minuten</th><th class='sp-num'>Beste Anschläge/Min.</th><th class='sp-num'>Richtig</th></tr></thead><tbody>"
+        TypingRules::STAGES.each do |name, first, last|
+            io.puts "<tr class='sp-typing-stage'><td></td><td colspan='6'>#{h.(name)}</td></tr>"
+            (first..last).each do |lv|
+                keys = TYPING_LEVELS[lv - 1].map { |k| k == '⇧' ? 'Großbuchstaben' : k }.join(' ')
+                st = s[:levels][lv]
+                state = if lv < level
+                    'geschafft'
+                elsif lv == level
+                    "jetzt: #{s[:good_in_a_row]} von #{TYPING_GOOD_ROUNDS} guten Runden, Ziel #{TypingRules.target(lv)} Anschläge/Min."
+                else
+                    'kommt noch'
+                end
+                io.puts "<tr class='sp-typing-#{lv < level ? 'done' : (lv == level ? 'now' : 'later')}'><td class='sp-num'>#{lv}</td><td>#{h.(keys)}</td><td>#{h.(state)}</td>" +
+                        "<td class='sp-num'>#{st ? st[:rounds] : ''}</td><td class='sp-num'>#{st ? st[:minutes].to_s.sub('.', ',') : ''}</td>" +
+                        "<td class='sp-num'>#{st ? st[:best_apm] : ''}</td><td class='sp-num'>#{st ? "#{(st[:accuracy] * 100).round} %" : ''}</td></tr>"
+            end
+        end
+        io.puts "</tbody></table></div>"
         io.puts "<div class='sp-typing-level'><label for='ti_sp_typing_level'>Stufe</label><select class='form-control' id='ti_sp_typing_level'>"
         TYPING_LEVELS.each_with_index do |keys, i|
             label = keys.map { |k| k == '⇧' ? 'Großbuchstaben' : k }.join(' ')
             io.puts "<option value='#{i + 1}'#{i + 1 == level ? ' selected' : ''}>#{i + 1}: #{h.(label)}</option>"
         end
-        io.puts "</select><button type='button' class='btn btn-secondary' id='bu_sp_typing_level'>Stufe setzen</button></div>"
+        goal = typing_goal(email)
+        io.puts "</select><label for='ti_sp_typing_goal'>Tagesziel</label><select class='form-control' id='ti_sp_typing_goal'>"
+        TYPING_GOALS.each { |m| io.puts "<option value='#{m}'#{m == goal ? ' selected' : ''}>#{m} Minuten</option>" }
+        io.puts "</select><button type='button' class='btn btn-secondary' id='bu_sp_typing_level'>Übernehmen</button></div>"
         io.puts "</div>"
     end
 end

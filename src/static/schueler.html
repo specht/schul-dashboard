@@ -31,6 +31,11 @@
     .sp-typing-facts { margin: 0.3em 0; }
     .sp-typing-days { width: auto; min-width: 100%; }
     .sp-typing-days .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sp-typing-way { width: auto; min-width: 100%; }
+    .sp-typing-way .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sp-typing-way .sp-typing-stage td { font-weight: 700; padding-top: 0.8em; border-top: 0; }
+    .sp-typing-way .sp-typing-now td { font-weight: 600; background: var(--acc-soft, #e8f0fe); }
+    .sp-typing-way .sp-typing-later td { color: var(--pv-muted, #8a8f98); }
     .sp-typing-level { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.8em; margin-top: 0.6em; }
     .sp-typing-level label { margin: 0; font-weight: 600; }
     .sp-typing-level select { width: auto; max-width: 100%; }
@@ -54,7 +59,8 @@
             var button = e.currentTarget;
             var box = button.closest('.sp-typing');
             button.disabled = true;
-            api_call('/api/typing/set_level', { email: box.dataset.email, level: parseInt(document.getElementById('ti_sp_typing_level').value, 10) }, function (data) {
+            api_call('/api/typing/set_level', { email: box.dataset.email, level: parseInt(document.getElementById('ti_sp_typing_level').value, 10),
+                goal: parseInt(document.getElementById('ti_sp_typing_goal').value, 10) }, function (data) {
                 if (data.success) window.location.reload();
                 else button.disabled = false;
             });

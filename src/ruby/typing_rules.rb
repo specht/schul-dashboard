@@ -5,21 +5,33 @@ require 'date'
 require 'json'
 
 module TypingRules
-    # the keys in the order they open: the home row first, then pairs that
-    # give many German words; '⇧' is the shift key (capitals)
+    # the keys in the order they open (the curriculum): the home row first,
+    # then the most frequent letters, so that real words come early – capitals
+    # after h (German nouns), full stop and comma after u g (sentences), then
+    # the rarer letters; '⇧' is the shift key
     LEVELS = [
         %w(f j), %w(d k), %w(s l), %w(a ö),
-        %w(e i), %w(r n), %w(t h), %w(u g),
-        %w(o c), %w(m w), %w(z b), %w(p v),
-        %w(ü ä), %w(ß y), %w(x q),
-        %w(⇧), %w(, .), %w(- ? !),
+        %w(e i), %w(r n), %w(t h), %w(⇧),
+        %w(u g), %w(. ,), %w(o c), %w(m w),
+        %w(z b), %w(p v), %w(ü ä), %w(ß y),
+        %w(x q), %w(- ? !),
+    ].freeze
+    # the way through the keys in stages: [name, first level, last level]
+    STAGES = [
+        ['Grundreihe', 1, 4],
+        ['Erste Wörter', 5, 8],
+        ['Sätze', 9, 12],
+        ['Weitere Buchstaben', 13, 16],
+        ['Seltene Zeichen', 17, 18],
     ].freeze
     GOOD_ROUNDS = 3
     GOOD_ACCURACY = 0.93
 
-    # characters per minute a round needs to count as good on a level
+    # characters per minute a round needs to count as good on a level: low
+    # and rising slowly – accuracy comes first, speed follows (a slow but
+    # steady typist moves on)
     def self.target(level)
-        [40 + 4 * (level - 1), 120].min
+        [25 + 3 * (level - 1), 90].min
     end
 
     # a round's numbers from the database: {:ts, :date, :level, :mode,
@@ -94,18 +106,37 @@ module TypingRules
             streak += 1
             day -= 1
         end
+        levels = {}
+        rounds.each do |r|
+            l = (levels[r[:level]] ||= { :rounds => 0, :ms => 0, :chars => 0, :first_ok => 0, :best_apm => 0 })
+            l[:rounds] += 1
+            l[:ms] += r[:ms]
+            l[:chars] += r[:chars]
+            l[:first_ok] += r[:first_ok]
+            l[:best_apm] = [l[:best_apm], apm(r).round].max
+        end
+        level_stats = levels.to_h do |lv, l|
+            [lv, { :rounds => l[:rounds], :minutes => (l[:ms] / 60_000.0).round(1), :best_apm => l[:best_apm],
+                   :accuracy => l[:chars] > 0 ? (l[:first_ok].to_f / l[:chars]).round(3) : 0 }]
+        end
         on_level = rounds.select { |r| r[:level] == level && r[:ts] >= since }
         good_in_a_row = on_level.take_while { |r| good?(r, level) }.size
         {
             :level => level,
             :target => target(level),
             :good_in_a_row => [good_in_a_row, GOOD_ROUNDS].min,
+            # rounds on this level since it was set: the first one introduces its keys
+            :rounds_on_level => on_level.size,
+            # her own speed of late (the last ten rounds): the third star and
+            # »schneller als dein Schnitt« measure against it
+            :recent_apm => rounds.first(10).empty? ? 0 : (rounds.first(10).sum { |r| apm(r) } / rounds.first(10).size).round,
             :best_apm => rounds.map { |r| apm(r) }.max.to_i,
             :rounds => rounds.size,
             :today_minutes => ((days[today.strftime('%Y-%m-%d')] || { :ms => 0 })[:ms] / 60_000.0).round(1),
             :streak => streak,
             :keys => key_stats,
             :days => day_list,
+            :levels => level_stats,
         }
     end
 end

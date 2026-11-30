@@ -3,11 +3,18 @@
 // on-screen keyboard on the iPad; /typing_test showed that every key arrives
 // there, accents as finished characters on Safari, as dead keys elsewhere).
 //
-// A round: letter drills or real words from the keys open so far, more of the
-// newest keys and of the ones someone misses or is slow on. A wrong key is
-// marked, the right one has to follow. Measured: time between right keys
-// (pauses count at most 3 s), right at the first try, errors and time per key.
-// Sent after the round: numbers only, never the text.
+// The curriculum: the keys in steps (include/typing_rules.rb: home row,
+// frequent letters, capitals, full stop and comma, the rarer ones). Each step
+// begins with an introduction (the new keys from the finger's home key and
+// back, the first words with them); then real words and, once capitals and
+// full stop are open, sentences – from the subject chosen (typing_texts.js)
+// or the base vocabulary (typing_words_de.js), more of the new keys and of
+// the ones missed or slow; every fourth round a review of the keys missed
+// most. Ordered alternations only on the first steps (no vowel yet),
+// pronounceable syllables only while there are too few words. Three good
+// rounds in a row (accuracy first, then speed) open the next step.
+// A wrong key is marked, the right one has to follow. Sent after a round:
+// numbers only, never the text.
 (function () {
     'use strict';
     var D = window.typing_data;
@@ -34,6 +41,7 @@
         r1: 'rechten Zeigefinger', r2: 'rechten Mittelfinger', r3: 'rechten Ringfinger', r4: 'rechten kleinen Finger', t: 'Daumen',
     };
     var HOME = { f: true, j: true };
+    var REST = { a: 1, s: 1, d: 1, f: 1, j: 1, k: 1, l: 1, 'ö': 1 };
     // characters typed with shift: on which key
     var SHIFTED = { '!': '1', '?': 'ß' };
     var LEFT = { l4: 1, l3: 1, l2: 1, l1: 1 };
@@ -50,27 +58,13 @@
     function shift_for(key) { return LEFT[FINGER[key]] ? '⇧R' : '⇧L'; }
 
     // ---------- words ----------
-    // common German words; nouns with their capital (they come once capitals
-    // are open – never written small)
-    var WORDS = ('ab aber acht alle allein alles als also alt am an andere anders auch auf aus bald bei beide bis bitte blau ' +
-        'da dabei dafür damit danke dann darf das dass dein dem den denn der des dich die dies dir doch dort drei du durch ' +
-        'eben ein eine einen einer eins elf ende er erst es essen etwas euch fall falls fast fein fertig fest finden fragen frei froh früh für ' +
-        'gab ganz gar geben gegen gehen gelb genau gern gestern gibt ging glas gleich groß gut haben hallo halt hat hatte heiß heißen helfen her heute hier hin hoch hören ' +
-        'ich ihm ihn ihr ihre im immer in ins ist ja jede jeder jetzt kalt kam kann kaum kein keine klar klein kommen können kurz ' +
-        'lachen lang lange lass lassen laut leben legen leicht leise lesen lieb lies los machen mal man mehr mein mich mir mit morgen müde muss ' +
-        'nach nah nein neu neun nicht nichts nie noch nun nur ob oder oft ohne rad rasch rot ruhig sagen sah sehr sein seit selbst sich sie sieben sind so sofort soll ' +
-        'spielen still sitzen schon schnell schön schreiben sehen sechs süß tag tief toll tun über um und uns unten viel vier vom von vor wahr ' +
-        'wann war warm was weil weit welche wenn wer wie wieder will wir wo wohl zehn zu zum zur zwei zwölf ' +
-        'als lass das fall falls all las saß ja da kalk lad sad öl aal ss dad salsa alfa ' +
-        'Affe Angst Apfel Arm Auto Ball Baum Berg Bett Bild Blatt Blume Boot Brief Brot Buch Bus Dach Dorf Ei Eis Ende Ente Erde Essen Fahrrad Farbe Feld Fenster Feuer Film Fisch Frage Frau Freund Fuß ' +
-        'Garten Gast Geld Glas Glück Gras Haar Hals Hand Haus Heft Herbst Herz Himmel Hof Hose Hund Hut Insel Jahr Junge Kaffee Kakao Katze Kind Kino Klasse Kopf Kuchen Kuh ' +
-        'Lamm Land Laus Lehrer Licht Lied Löwe Luft Mädchen Maus Meer Milch Mond Mund Musik Mutter Nacht Nase Nest Obst Ohr Onkel Papa Pferd Pizza Platz Rad Regen Rose ' +
-        'Saft Salz Satz Schaf Schiff Schuh Schule See Sonne Spiel Stadt Stein Stern Stift Straße Stuhl Sturm Tag Tante Tasche Tee Tier Tisch Tor Turm Uhr Vater Vogel Wald Wasser Weg Wind Winter Wolke Wort Zahl Zeit Zug').split(' ');
+    // frequent German words (typing_words_de.js); nouns with their capital –
+    // they come once capitals are open, never written small
+    var WORDS = window.TYPING_WORDS_DE || [];
 
     // ---------- state ----------
     var state = D.state;
     var level = state.level;
-    var mode_turn = 0;
     var round = null;      // {text, pos, mode, missed:Set, errors:{}, times:{}, first_ok, ms, last, started}
     var busy = false;
     var dead = null;       // a dead key waiting (Chrome, Firefox): ´ ^ `
@@ -88,7 +82,7 @@
     }
     function $id(id) { return document.getElementById(id); }
     // Tabler in the new design, Fork Awesome in today's
-    var FA = { star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy', 'arrow-up': 'fa-arrow-up',
+    var FA = { bolt: 'fa-bolt', check: 'fa-check', list: 'fa-list', x: 'fa-times', star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy', 'arrow-up': 'fa-arrow-up',
         'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress' };
     function icon(name) {
         var preview = document.body.classList.contains('ui-preview');
@@ -144,26 +138,124 @@
         return keys[keys.length - 1];
     }
 
-    // letter drill: groups of 2 to 5 letters, no letter three times in a row
-    function drill_text() {
-        var w = weights();
-        var letters = {};
-        Object.keys(w).forEach(function (k) { if (/[a-zäöüß]/.test(k)) letters[k] = w[k]; });
-        var out = [];
-        var len = 0;
-        while (len < ROUND_CHARS) {
-            var n = 2 + Math.floor(Math.random() * 4);
-            var g = '';
-            while (g.length < n) {
-                var c = pick(letters);
-                if (g.length >= 2 && g[g.length - 1] === c && g[g.length - 2] === c) continue;
-                g += c;
-            }
-            if (capitals_open() && Math.random() < 0.15) g = g[0].toUpperCase() + g.slice(1);
-            out.push(g);
-            len += g.length + 1;
+    // ---------- the rounds of a step (the curriculum) ----------
+    // Einführung: the new keys from the finger's home key and back, then
+    //   with each other and with the keys before, then the first real words
+    // Grundübung: only while no vowel is open (f j, d k, s l): alternations
+    //   of the open keys, ordered, never a random string
+    // Silben: while there are too few words: pronounceable syllables
+    // Wörter, Sätze: real ones, more of the new and the missed keys
+    // Wiederholung: words with the keys missed most so far
+    var HOME_OF = { l4: 'a', l3: 's', l2: 'd', l1: 'f', r1: 'j', r2: 'k', r3: 'l', r4: 'ö' };
+    var VOWELS = 'aeiouäöü';
+    function fill(groups, limit) {
+        var out = [], len = 0, i = 0;
+        if (!groups.length) return '';
+        while (len < (limit || ROUND_CHARS)) {
+            out.push(groups[i % groups.length]);
+            len += groups[i % groups.length].length + 1;
+            i += 1;
         }
-        return finish(out);
+        return out.join(' ');
+    }
+    function shuffle(a) {
+        for (var i = a.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
+    function new_letters() { return newest_keys().filter(function (k) { return /[a-zäöüß]/.test(k); }); }
+    function words_with(keys, list) {
+        return words_available(list).filter(function (w) {
+            return keys.some(function (k) { return w.toLowerCase().indexOf(k) >= 0; });
+        });
+    }
+
+    function intro_text() {
+        var fresh = new_letters();
+        // capitals: nouns, the shift key with the other hand's little finger
+        if (newest_keys().indexOf(SHIFT) >= 0) {
+            var nouns = shuffle(words_available().filter(function (w) { return w[0] !== w[0].toLowerCase(); }));
+            return fill(nouns.slice(0, 14));
+        }
+        // full stop and comma: short words, a comma, a full stop and a capital after it
+        if (!fresh.length) return words_text();
+        var groups = [];
+        fresh.forEach(function (k) {
+            var h = HOME_OF[FINGER[k]];
+            if (h && h !== k) {
+                groups.push(h + k + h, h + k + h, k + k + h, h + k + k);
+            } else {
+                groups.push(k + k + k, k + k + k);
+            }
+        });
+        if (fresh.length === 2) {
+            var a = fresh[0], b = fresh[1];
+            groups.push(a + b + a, b + a + b, a + a + b, b + b + a);
+        }
+        // with the keys before (home row first)
+        var before = letters_open().filter(function (k) { return fresh.indexOf(k) < 0; });
+        if (before.length) {
+            fresh.forEach(function (k) {
+                for (var i = 0; i < 2; i++) {
+                    var o = before[Math.floor(Math.random() * before.length)];
+                    groups.push(o + k + o, k + o + k);
+                }
+            });
+        }
+        var words = shuffle(words_with(fresh)).slice(0, 8);
+        return fill(groups.concat(words));
+    }
+
+    // steps 1–3: ordered alternations of the open keys
+    function practice_text() {
+        var open = letters_open();
+        var w = weights();
+        var groups = [];
+        for (var i = 0; i < 24; i++) {
+            var a = pick(w), b = pick(w);
+            if (a === b) b = open[(open.indexOf(a) + 1) % open.length];
+            var forms = [a + a + b, a + b + a, a + b + b + a, b + a + a + b, a + a + b + b];
+            groups.push(forms[Math.floor(Math.random() * forms.length)]);
+        }
+        return fill(groups);
+    }
+
+    // pronounceable syllables (consonant–vowel(–consonant)) plus the words there are
+    function syllables_text() {
+        var open = letters_open();
+        var vowels = open.filter(function (k) { return VOWELS.indexOf(k) >= 0; });
+        var cons = open.filter(function (k) { return VOWELS.indexOf(k) < 0; });
+        if (!vowels.length || !cons.length) return practice_text();
+        var w = weights();
+        var cw = {}, vw = {};
+        cons.forEach(function (k) { cw[k] = w[k] || 1; });
+        vowels.forEach(function (k) { vw[k] = w[k] || 1; });
+        var groups = [];
+        for (var i = 0; i < 18; i++) {
+            var syl = pick(cw) + pick(vw);
+            if (Math.random() < 0.5) syl += pick(cw);
+            if (Math.random() < 0.3) syl += pick(cw) + pick(vw);
+            groups.push(syl);
+        }
+        var words = words_available();
+        words.forEach(function (x) { groups.splice(Math.floor(Math.random() * groups.length), 0, x); });
+        return fill(groups);
+    }
+
+    // the keys missed most (with enough tries), at most three
+    function weak_keys() {
+        var stats = state.keys || {};
+        return Object.keys(stats).filter(function (k) {
+            return k !== ' ' && stats[k].n >= 10 && stats[k].error_rate >= 0.04 && letters_open().indexOf(k) >= 0;
+        }).sort(function (a, b) { return stats[b].error_rate - stats[a].error_rate; }).slice(0, 3);
+    }
+    function review_text() {
+        var keys = weak_keys();
+        var list = shuffle(words_with(keys));
+        if (list.length < 6) return words_text();
+        return finish(fill(list.slice(0, 20)).split(' '));
     }
 
     function word_ok(word) {
@@ -175,14 +267,73 @@
         }
         return true;
     }
-    function words_available() {
+    function words_available(list) {
         var seen = {};
-        return WORDS.filter(function (x) { if (seen[x] || !word_ok(x)) return false; seen[x] = true; return true; });
+        return (list || WORDS).filter(function (x) { if (seen[x] || !word_ok(x)) return false; seen[x] = true; return true; });
+    }
+
+    // ---------- subjects: Deutsch, Gewi, Latein, Englisch (typing_texts.js) ----------
+    var TEXTS = window.TYPING_TEXTS || {};
+    var STORE_SUBJECT = 'pv_typing_subject';
+    var subject = 'mixed';
+    try { subject = localStorage.getItem(STORE_SUBJECT) || 'mixed'; } catch (e) {}
+    if (subject !== 'mixed' && !TEXTS[subject]) subject = 'mixed';
+    var MIN_SUBJECT_WORDS = 8;
+    function subject_words() {
+        if (subject === 'mixed') return null;
+        var list = words_available(TEXTS[subject].words);
+        return list.length >= MIN_SUBJECT_WORDS ? TEXTS[subject].words : null;
+    }
+    // a sentence fits when every character is on an open key
+    function sentence_ok(text) {
+        var letters = letters_open();
+        var signs = signs_open();
+        for (var i = 0; i < text.length; i++) {
+            var c = text[i];
+            if (c === ' ') continue;
+            var low = c.toLowerCase();
+            if (low !== c.toUpperCase()) {
+                if (letters.indexOf(low) < 0) return false;
+                if (c !== low && !capitals_open()) return false;
+            } else if (signs.indexOf(c) < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+    function sentences_available() {
+        var keys = subject === 'mixed' ? Object.keys(TEXTS) : [subject];
+        var list = [];
+        keys.forEach(function (k) { (TEXTS[k].sentences || []).forEach(function (t) { if (sentence_ok(t)) list.push(t); }); });
+        return list;
+    }
+    function sentences_text() {
+        var list = sentences_available().slice();
+        var out = [];
+        var len = 0;
+        while (len < ROUND_CHARS * 0.8 && list.length) {
+            var i = Math.floor(Math.random() * list.length);
+            out.push(list[i]);
+            len += list[i].length + 1;
+            list.splice(i, 1);
+        }
+        return out.join(' ');
+    }
+    function render_subjects() {
+        Array.prototype.forEach.call(document.querySelectorAll('.ty-subject'), function (b) {
+            var on = b.dataset.subject === subject;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+        var note = $id('ty_subject_note');
+        note.textContent = (subject !== 'mixed' && !subject_words())
+            ? 'Für ' + TEXTS[subject].label + ' fehlen noch Tasten – bis dahin gemischte Wörter.'
+            : '';
     }
     // words: the ones with the keys that need practice more often
     function words_text() {
         var w = weights();
-        var list = words_available();
+        var list = words_available(subject_words());
         var scored = {};
         list.forEach(function (word) {
             var s = 0;
@@ -216,41 +367,115 @@
 
     // ---------- a round ----------
     function new_round() {
-        // first only drills; once there are enough real words, every other round
-        var can_words = words_available().length >= 12;
-        var mode = (can_words && mode_turn % 2 === 1) ? 'words' : 'drill';
-        mode_turn += 1;
+        // the first round of a step introduces its keys; then words and
+        // sentences when there are enough, every fourth round a review
+        var r = state.rounds_on_level || 0;
+        var has_words = words_available().length >= 12;
+        var has_text = sentences_available().length >= 3;
+        var cycle;
+        if (has_words) cycle = has_text ? ['words', 'text', 'words', 'review'] : ['words', 'words', 'words', 'review'];
+        else if (letters_open().some(function (k) { return VOWELS.indexOf(k) >= 0; })) cycle = ['syllables', 'intro'];
+        else cycle = ['practice', 'intro'];
+        var mode = r === 0 ? 'intro' : cycle[(r - 1) % cycle.length];
+        if (mode === 'review' && !weak_keys().length) mode = 'words';
+        var text = { intro: intro_text, practice: practice_text, syllables: syllables_text, words: words_text,
+            text: sentences_text, review: review_text }[mode]();
         round = {
-            text: mode === 'words' ? words_text() : drill_text(), pos: 0, mode: mode,
+            text: text, pos: 0, mode: mode, combo: 0, best_combo: 0,
             missed: {}, errors: {}, times: {}, first_ok: 0, ms: 0, last: null, started: false,
         };
-        $id('ty_kind').textContent = mode === 'words' ? 'Wörter' : 'Buchstaben';
+        var from = subject !== 'mixed' && (mode === 'text' || ((mode === 'words' || mode === 'review') && subject_words())) ? ': ' + TEXTS[subject].label : '';
+        var fresh = newest_keys().map(function (k) { return k === SHIFT ? 'Großbuchstaben' : k; }).join(' ');
+        $id('ty_kind').textContent = {
+            intro: 'Neue Tasten: ' + fresh, practice: 'Grundübung', syllables: 'Silben',
+            words: 'Wörter' + from, text: 'Sätze' + from, review: 'Wiederholung: ' + weak_keys().join(', '),
+        }[mode];
+        render_subjects();
         $id('ty_card').hidden = false;
         $id('ty_result').hidden = true;
-        $id('ty_start').hidden = false;
         render_text();
         render_keyboard();
     }
 
+    function reduced_motion() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // the text: built once per round, then only the changed characters
     function render_text() {
         var box = $id('ty_text');
         box.textContent = '';
+        round.spans = [];
         for (var i = 0; i < round.text.length; i++) {
             var ch = round.text[i];
-            var s = el('span', null, ch === ' ' ? ' ' : ch);
-            if (i < round.pos) s.className = 'ty-done' + (round.missed[i] ? ' ty-missed' : '');
-            else if (i === round.pos) s.className = 'ty-now' + (ch === ' ' ? ' ty-space' : '');
-            box.appendChild(s);
+            var sp = el('span', null, ch === ' ' ? '\u00a0' : ch);
+            round.spans.push(sp);
+            box.appendChild(sp);
         }
+        mark_now();
+        render_hint();
+        render_round_progress();
+        render_combo(false);
+    }
+    function mark_now() {
+        var sp = round.spans[round.pos];
+        if (sp) sp.className = 'ty-now' + (round.text[round.pos] === ' ' ? ' ty-space' : '');
+    }
+    // a character done: quiet (red if it was missed), the next one marked;
+    // a word typed without a mistake lights up for a moment
+    function update_text(prev) {
+        round.spans[prev].className = 'ty-done' + (round.missed[prev] ? ' ty-missed' : '');
+        mark_now();
+        if (round.text[prev] === ' ' || prev === round.text.length - 1) {
+            var end = round.text[prev] === ' ' ? prev - 1 : prev;
+            var start = end;
+            while (start > 0 && round.text[start - 1] !== ' ') start -= 1;
+            var clean = true;
+            for (var i = start; i <= end; i++) if (round.missed[i]) clean = false;
+            if (clean && end >= start) {
+                for (var j = start; j <= end; j++) {
+                    var w = round.spans[j];
+                    w.classList.add('ty-flash');
+                    (function (x) { setTimeout(function () { x.classList.remove('ty-flash'); }, 700); })(w);
+                }
+            }
+        }
+        render_hint();
+        render_round_progress();
+    }
+    function render_hint() {
         var next = round.text[round.pos];
         var hint = $id('ty_hint');
         hint.textContent = '';
-        if (next !== undefined) {
+        if (next !== undefined && !round.started && round.pos === 0) {
+            hint.classList.add('ty-hint-start');
+            hint.appendChild(document.createTextNode('Leg die Finger auf a s d f und j k l ö – die Striche auf F und J kannst du fühlen. Dann tipp das markierte '));
+            hint.appendChild(el('b', null, next === ' ' ? 'Leerzeichen' : next));
+            hint.appendChild(document.createTextNode(' mit dem ' + FINGER_NAME[FINGER[key_of(next).key]] + '.'));
+        } else if (next !== undefined) {
+            hint.classList.remove('ty-hint-start');
             var k = key_of(next);
-            var b = el('b', null, next === ' ' ? 'Leertaste' : next);
-            hint.appendChild(b);
+            hint.appendChild(el('b', null, next === ' ' ? 'Leertaste' : next));
             hint.appendChild(document.createTextNode(' mit dem ' + FINGER_NAME[FINGER[k.key]] +
                 (k.shift ? ', dazu die Umschalttaste mit dem ' + (shift_for(k.key) === '⇧R' ? 'rechten' : 'linken') + ' kleinen Finger' : '')));
+        }
+    }
+    function render_round_progress() {
+        $id('ty_roundbar').firstChild.style.width = Math.round(round.pos / round.text.length * 100) + '%';
+    }
+    // right at the first try in a row: from 5 on, in colours that grow with it
+    function render_combo(bump) {
+        var c = $id('ty_combo');
+        var n = round.combo || 0;
+        c.hidden = n < 5;
+        if (n < 5) return;
+        c.textContent = '';
+        c.appendChild(icon('bolt'));
+        c.appendChild(document.createTextNode(n + ' richtig in Folge'));
+        c.className = 'ty-combo ty-combo-' + (n >= 60 ? 4 : n >= 30 ? 3 : n >= 15 ? 2 : 1);
+        if (bump && n % 5 === 0 && !reduced_motion()) {
+            void c.offsetWidth;
+            c.classList.add('ty-bump');
         }
     }
 
@@ -296,6 +521,8 @@
             var is_next = !!(nk && (name === nk.key || (nk.shift && name === shift_for(nk.key))));
             key.classList.toggle('ty-next', is_next);
             key.classList.toggle('ty-quiet', is_next && name !== ' ' && mastered(name));
+            // before the first key: where the fingers rest
+            key.classList.toggle('ty-rest', !!(round && !round.started && REST[name]));
         });
     }
 
@@ -317,7 +544,6 @@
         if (!round.started) {
             round.started = true;
             round.last = now;
-            $id('ty_start').hidden = true;
         }
         var key = expected === ' ' ? ' ' : expected;
         if (ch === expected) {
@@ -331,14 +557,22 @@
             }
             round.last = now;
             press(ch);
-            if (!round.missed[round.pos]) round.first_ok += 1;
+            if (!round.missed[round.pos]) {
+                round.first_ok += 1;
+                round.combo = (round.combo || 0) + 1;
+                round.best_combo = Math.max(round.best_combo || 0, round.combo);
+            }
             round.pos += 1;
+            update_text(round.pos - 1);
+            render_combo(true);
             if (round.pos >= round.text.length) { finish_round(); return; }
-            render_text();
             render_keyboard();
         } else {
             if (!round.missed[round.pos]) round.errors[key] = (round.errors[key] || 0) + 1;
             round.missed[round.pos] = true;
+            // the streak starts again, quietly
+            round.combo = 0;
+            render_combo(false);
             var now_span = $id('ty_text').querySelector('.ty-now');
             if (now_span) {
                 now_span.classList.remove('ty-wrong');
@@ -348,11 +582,48 @@
         }
     }
 
-    function stars(apm, acc) {
-        var target = state.target;
-        if (acc >= 0.97 && apm >= target) return 3;
+    // stars: accuracy first; the third one for being at least as fast as
+    // her own speed of late (she measures against herself)
+    function stars(apm, acc, recent) {
+        if (acc >= 0.97 && (!recent || apm >= recent * 0.95)) return 3;
         if (acc >= D.good_accuracy) return 2;
         return 1;
+    }
+    var TITLES = {
+        3: ['Stark!', 'Spitze!', 'Klasse!', 'Super!'],
+        2: ['Gut gemacht!', 'Weiter so!', 'Genau so!', 'Prima!'],
+        1: ['Geschafft!', 'Dranbleiben!', 'Schritt für Schritt!', 'Gut, weiter!'],
+    };
+    function one_of(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+    // a number counts up to its value
+    function count_up(el2, to, suffix) {
+        if (reduced_motion()) { el2.textContent = to + (suffix || ''); return; }
+        var start = performance.now();
+        function step(t) {
+            var p = Math.min(1, (t - start) / 700);
+            el2.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))) + (suffix || '');
+            if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    }
+
+    // confetti in the fingers' colours: new keys, the daily goal
+    function confetti() {
+        if (reduced_motion()) return;
+        var app = $id('ty_app');
+        var colours = ['#9b6dd6', '#3f8fe0', '#2fae6a', '#f0a030', '#e5484d', '#f5c542'];
+        for (var i = 0; i < 70; i++) {
+            var c = el('span', 'ty-confetti');
+            c.style.left = (Math.random() * 100) + '%';
+            c.style.background = colours[i % colours.length];
+            c.style.setProperty('--ty-drift', (Math.random() * 30 - 15) + 'vw');
+            c.style.setProperty('--ty-spin', (Math.random() * 720 - 360) + 'deg');
+            c.style.animationDelay = (Math.random() * 0.4) + 's';
+            c.style.animationDuration = (1.8 + Math.random() * 1.2) + 's';
+            app.appendChild(c);
+            (function (x) { setTimeout(function () { x.remove(); }, 3600); })(c);
+        }
     }
 
     function finish_round() {
@@ -362,7 +633,9 @@
         var apm = Math.round(chars * 60000 / ms);
         var acc = round.first_ok / chars;
         var best_before = state.best_apm || 0;
+        var recent_before = state.recent_apm || 0;
         var level_before = level;
+        var minutes_before = state.today_minutes;
         api_call('/api/typing/round', {
             level: level, mode: round.mode, chars: chars, ms: ms, first_ok: round.first_ok,
             errors: round.errors, times: round.times,
@@ -371,15 +644,16 @@
             if (!data.success || !data.ok) return;
             state = data.state;
             level = state.level;
-            show_result(apm, acc, best_before, level > level_before);
+            var goal = D.goal || 30;
+            show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal);
             render_head();
         });
     }
 
-    function show_result(apm, acc, best_before, level_up) {
+    function show_result(apm, acc, best_before, recent, level_up, goal_reached) {
         $id('ty_card').hidden = true;
         $id('ty_result').hidden = false;
-        var n = stars(apm, acc);
+        var n = stars(apm, acc, recent);
         var sbox = $id('ty_stars');
         sbox.textContent = '';
         for (var i = 0; i < 3; i++) {
@@ -387,12 +661,16 @@
             if (i < n) st.classList.add('ty-star-on');
             sbox.appendChild(st);
         }
-        $id('ty_result_title').textContent = n === 3 ? 'Super!' : (n === 2 ? 'Gut gemacht!' : 'Geschafft!');
-        $id('ty_apm').textContent = apm;
-        $id('ty_acc').textContent = Math.round(acc * 100) + ' %';
+        $id('ty_result').dataset.stars = String(n);
+        $id('ty_result_title').textContent = one_of(TITLES[n]);
+        count_up($id('ty_apm'), apm);
+        count_up($id('ty_acc'), Math.round(acc * 100), ' %');
         var praise = [];
         if (best_before > 0 && apm > best_before) praise.push('Neue Bestleistung!');
+        else if (recent > 0 && apm > recent) praise.push((apm - recent) + ' Anschläge pro Minute schneller als dein Schnitt!');
         if (acc >= 0.99) praise.push('Fast ohne Fehler!');
+        if ((round.best_combo || 0) >= 10) praise.push('Längste Serie: ' + round.best_combo + ' richtig in Folge.');
+        if (goal_reached) praise.push('Tagesziel geschafft!');
         $id('ty_praise').textContent = praise.join(' ');
         // the keys she missed most in this round
         var missed = Object.keys(round.errors).sort(function (a, b) { return round.errors[b] - round.errors[a]; }).slice(0, 3);
@@ -407,13 +685,13 @@
         } else {
             lu.hidden = true;
         }
-        $id('bu_ty_next').focus();
+        if (level_up || goal_reached) confetti();
         render_keyboard();
     }
 
     // ---------- the head: today, days in a row, best, the way to the next keys ----------
     function render_head() {
-        set_fact('ty_today', 'keyboard', 'Heute ' + String(state.today_minutes).replace('.', ',') + ' Min.');
+        render_goal();
         set_fact('ty_streak', 'flame', state.streak > 1 ? state.streak + ' Tage in Folge' : '');
         set_fact('ty_best', 'trophy', state.best_apm > 0 ? 'Beste: ' + state.best_apm + ' Anschläge/Min.' : '');
         var total = 0, open = 0;
@@ -434,6 +712,25 @@
             dots.appendChild(el('span', null, state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden hintereinander'));
         }
     }
+    // today's practice against the daily goal (set by the teacher)
+    function render_goal() {
+        var box = $id('ty_goal');
+        var goal = D.goal || 30;
+        var done = state.today_minutes >= goal;
+        box.textContent = '';
+        box.classList.toggle('ty-goal-done', done);
+        box.appendChild(icon(done ? 'trophy' : 'keyboard'));
+        // the goal is no limit: past it, the minutes go on counting
+        box.appendChild(el('span', null, done ? 'Tagesziel geschafft, heute ' + Math.floor(state.today_minutes) + ' Min.' : 'Heute ' + Math.floor(state.today_minutes) + ' von ' + goal + ' Min.'));
+        if (!done) {
+            var bar = el('span', 'ty-goal-bar');
+            var fill = el('span');
+            fill.style.width = Math.min(100, Math.round(state.today_minutes / goal * 100)) + '%';
+            bar.appendChild(fill);
+            box.appendChild(bar);
+        }
+    }
+
     function set_fact(id, name, text) {
         var e = $id(id);
         e.textContent = '';
@@ -446,9 +743,14 @@
     // ---------- keys ----------
     document.addEventListener('keydown', function (e) {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
-        // after a round: space or Enter for the next one
+        if (way_open()) {
+            if (e.key === 'Escape') { e.preventDefault(); close_way(); }
+            return;
+        }
+        // after a round: only a tap on »Nächste Runde« goes on (space is part
+        // of the exercise – a key typed on must not skip the result)
         if (!$id('ty_result').hidden) {
-            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!busy) new_round(); }
+            e.preventDefault();
             return;
         }
         if (e.key === 'Dead') {
@@ -467,6 +769,72 @@
         typed(ch);
     });
     $id('bu_ty_next').addEventListener('click', function () { if (!busy) new_round(); });
+    Array.prototype.forEach.call(document.querySelectorAll('.ty-subject'), function (b) {
+        b.addEventListener('click', function (e) {
+            subject = e.currentTarget.dataset.subject;
+            try { localStorage.setItem(STORE_SUBJECT, subject); } catch (err) {}
+            // the keys go to the trainer, not to the button
+            e.currentTarget.blur();
+            // nothing typed yet: a round from the new subject right away
+            if (round && !round.started && !$id('ty_card').hidden && ['words', 'text', 'review'].indexOf(round.mode) >= 0) new_round();
+            else render_subjects();
+        });
+    });
+
+    // ---------- the way: all steps, where she is, how it went ----------
+    function render_way() {
+        var box = $id('ty_way_list');
+        box.textContent = '';
+        var stats = state.levels || {};
+        (D.stages || []).forEach(function (stage) {
+            box.appendChild(el('h4', null, stage[0]));
+            for (var lv = stage[1]; lv <= stage[2]; lv++) {
+                var status = lv < level ? 'done' : (lv === level ? 'now' : 'later');
+                var row = el('div', 'ty-step ty-step-' + status);
+                row.dataset.level = String(lv);
+                var mark = el('span', 'ty-step-mark');
+                if (status === 'done') mark.appendChild(icon('check')); else mark.textContent = String(lv);
+                row.appendChild(mark);
+                var body = el('div', 'ty-step-body');
+                var keys = el('div', 'ty-step-keys');
+                D.levels[lv - 1].forEach(function (k) {
+                    var cap = el('span', 'ty-mini-key ty-f-' + (k === SHIFT ? 'l4' : (FINGER[k] || (SHIFTED[k] ? FINGER[SHIFTED[k]] : 't'))));
+                    if (k === SHIFT) { cap.appendChild(icon('arrow-up')); cap.appendChild(document.createTextNode(' Großbuchstaben')); }
+                    else cap.textContent = k;
+                    keys.appendChild(cap);
+                });
+                body.appendChild(keys);
+                var st = stats[String(lv)];
+                var text = '';
+                if (status === 'now') {
+                    text = 'Hier bist du: ' + state.good_in_a_row + ' von ' + D.good_rounds + ' guten Runden – ab ' + (D.targets[lv - 1]) + ' Anschlägen pro Minute und wenig Fehlern';
+                } else if (status === 'later') {
+                    text = 'kommt noch';
+                }
+                if (st) {
+                    var facts = st.rounds + (st.rounds === 1 ? ' Runde' : ' Runden') + ', beste ' + st.best_apm + ' Anschläge/Min., ' + Math.round(st.accuracy * 100) + ' % gleich richtig';
+                    text = text ? text + '. ' + facts : facts;
+                }
+                if (text) body.appendChild(el('div', 'ty-step-text', text));
+                row.appendChild(body);
+                box.appendChild(row);
+            }
+        });
+    }
+    function way_open() { return !$id('ty_way').hidden; }
+    function open_way() {
+        render_way();
+        $id('ty_way').hidden = false;
+        var now = $id('ty_way_list').querySelector('.ty-step-now');
+        if (now) now.scrollIntoView({ block: 'center' });
+        $id('bu_ty_way_close').focus();
+    }
+    function close_way() {
+        $id('ty_way').hidden = true;
+        $id('bu_ty_way').blur();
+    }
+    $id('bu_ty_way').addEventListener('click', open_way);
+    $id('bu_ty_way_close').addEventListener('click', close_way);
 
     // ---------- distraction free ----------
     // the trainer covers the dashboard; »Vollbild« hides the browser's bars

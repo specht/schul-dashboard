@@ -167,7 +167,7 @@ class Main < Sinatra::Base
                     else
                         "<a href='/directory/#{h.(CGI.escape(klasse))}'>Klasse #{h.(tr_klasse(klasse))}</a>"
                     end
-                    io.puts "<tr data-lesson='#{h.(r[:key])}'><td>#{chip}<span class='sp-fach'>#{h.(r[:fach])}</span></td><td>#{teachers.empty? ? '–' : teachers.join(', ')}</td><td class='sp-num'>#{r[:hours] > 0 ? r[:hours] : '–'}</td><td>#{group}</td></tr>"
+                    io.puts "<tr data-lesson='#{h.(r[:key])}'><td><div class='sp-fach-zelle'>#{chip}<span class='sp-fach'>#{h.(r[:fach])}</span></div></td><td>#{teachers.empty? ? '–' : teachers.join(', ')}</td><td class='sp-num'>#{r[:hours] > 0 ? r[:hours] : '–'}</td><td>#{group}</td></tr>"
                 end
                 io.puts "</tbody></table></div>"
             end

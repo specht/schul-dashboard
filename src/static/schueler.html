@@ -22,6 +22,10 @@
     .sp-lessons .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
     /* the new design: the subject's chip before its name, the name top-aligned with the picture */
     .sp-lessons .pv-dir-lk { margin-right: 0.5em; }
+    /* the names in one column, whatever the code's length (De, Nawi, StrAnf):
+       the chip and the name side by side in a grid, the chips' column as wide as the widest */
+    .ui-preview .sp-fach-zelle { display: grid; grid-template-columns: var(--sp-chip-w, auto) minmax(0, 1fr); align-items: baseline; column-gap: 0.5em; }
+    .ui-preview .sp-fach-zelle .pv-dir-lk { margin-right: 0; justify-self: start; }
     /* the new design gives page titles room above (!important there) */
     .ui-preview .sp-page .sp-title h2 { margin-top: 0.2rem !important; margin-bottom: 4px !important; }
     .ui-preview .sp-facts .pv-copy { max-width: 26em; }
@@ -89,6 +93,13 @@
 <script>
     // the new design: the addresses as its copy fields (pv_copy, preview.js)
     document.addEventListener('DOMContentLoaded', function () {
+        // the subjects' names in one column: the chips' column as wide as the widest chip
+        var table = document.querySelector('.sp-lessons');
+        if (table) {
+            var widest = 0;
+            table.querySelectorAll('.sp-fach-zelle .pv-dir-lk').forEach(function (c) { widest = Math.max(widest, c.getBoundingClientRect().width); });
+            if (widest > 0) table.style.setProperty('--sp-chip-w', Math.ceil(widest) + 'px');
+        }
         // the typing trainer: a teacher sets the level
         var level_button = document.getElementById('bu_sp_typing_level');
         if (level_button) level_button.addEventListener('click', function (e) {

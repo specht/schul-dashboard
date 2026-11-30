@@ -12,6 +12,7 @@ class DesignSwitchTest < Minitest::Test
             require_app 'cling'
             require_app 'design_tokens'
             require_app 'include/design_preview'
+            require_app 'include/monitor_neu'
         end
         @day = Main::NEW_DESIGN_FOR_ALL_FROM
     end
@@ -34,5 +35,26 @@ class DesignSwitchTest < Minitest::Test
         refute Main.ui_preview_for_account({ :ui_preview => false, :ui_preview_ts => (@day + 1).to_time.to_i }, true, @day + 2)
         # an admin's switch-off from before doesn't count either
         assert Main.ui_preview_for_account({ :ui_preview => false, :ui_preview_ts => (@day - 1).to_time.to_i }, true, @day)
+    end
+
+    # without an account: the login pages by choice before the day, every page from it
+    def test_without_an_account
+        refute Main.ui_preview_logged_out?(true, false, @day - 1)
+        assert Main.ui_preview_logged_out?(true, true, @day - 1)
+        refute Main.ui_preview_logged_out?(false, true, @day - 1)
+        assert Main.ui_preview_logged_out?(false, false, @day)
+        assert Main.ui_preview_logged_out?(true, false, @day)
+    end
+
+    # the monitors: before the day the parameter or an account with the new
+    # design; from it every screen, the monitor accounts too, »alt« only for admins
+    def test_monitors
+        refute Main.monitor_neu_without_choice?(nil, true, false, @day - 1) { true }
+        assert Main.monitor_neu_without_choice?(nil, false, false, @day - 1) { true }
+        refute Main.monitor_neu_without_choice?(nil, false, false, @day - 1) { false }
+        refute Main.monitor_neu_without_choice?('alt', false, true, @day - 1) { true }
+        assert Main.monitor_neu_without_choice?(nil, true, false, @day) { false }
+        assert Main.monitor_neu_without_choice?('alt', true, false, @day) { false }
+        refute Main.monitor_neu_without_choice?('alt', false, true, @day) { true }
     end
 end

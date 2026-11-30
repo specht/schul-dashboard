@@ -33,6 +33,14 @@ class Main < Sinatra::Base
         !(fields[:ui_preview] == false && fields[:ui_preview_ts].to_i >= NEW_DESIGN_FOR_ALL_FROM.to_time.to_i)
     end
 
+    # without an account (login pages, help, a library device before its
+    # login …): from the day on every page, before it the login pages for
+    # whoever chose the new design in this browser (cookie)
+    def self.ui_preview_logged_out?(public_page, cookie_on, today = Date.today)
+        return true if new_design_for_all?(today)
+        public_page && cookie_on
+    end
+
     def ui_preview_allowed?
         return user_logged_in? if Main.new_design_for_all?
         # test persons an admin chose (/design_feedback), whatever the stage
@@ -49,8 +57,7 @@ class Main < Sinatra::Base
         # (manage_monitor embeds them with the admin's session)
         return false if ((request.path rescue '') || '').start_with?('/monitor')
         return ui_preview_account? if user_logged_in?
-        return false unless ui_preview_public_page?
-        Main.new_design_for_all? || UI_PREVIEW_COOKIE_VALUES.include?(ui_preview_cookie)
+        Main.ui_preview_logged_out?(ui_preview_public_page?, UI_PREVIEW_COOKIE_VALUES.include?(ui_preview_cookie))
     end
 
     # the account's own setting (logged in)

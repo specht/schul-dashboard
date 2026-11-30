@@ -5066,13 +5066,24 @@ body.ui-preview:has(.container-fluid.solid)::before {
     opacity: 0.5;
 }
 
-/* the search at the top of "Mehr" on phones (preview.js) */
-.pv-more-search {
+/* the search and »Problem melden« at the top of "Mehr" on phones (preview.js) */
+.pv-more-search,
+.pv-more-report {
     display: none;
 }
 
 @media (max-width: 767px) {
-    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-search {
+    /* the report as the button at the top, not as a tile */
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .nav-report-item {
+        display: none;
+    }
+
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-report {
+        color: var(--pv-ink);
+    }
+
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-search,
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-report {
         display: flex;
         grid-column: 1 / -1;
         order: -2;
@@ -6140,7 +6151,8 @@ body.ui-preview:has(.container-fluid.solid)::before {
         order: 20;
     }
 
-    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-search {
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-search,
+    .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-more-report {
         order: 0;
     }
 

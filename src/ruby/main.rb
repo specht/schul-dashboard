@@ -137,6 +137,7 @@ require './include/development.rb'
 require './include/directory.rb'
 require './include/schueler_seite.rb'
 require './include/typing.rb'
+require './include/problem_report.rb'
 require './include/email.rb'
 require './include/event.rb'
 require './include/ext_user.rb'
@@ -2749,6 +2750,8 @@ class Main < Sinatra::Base
                 end
                 # nav_items << :advent_calendar #if advents_calendar_date_today > 0
                 # second to last, right before the profile menu
+                # a problem to report, for everyone (include/problem_report.rb)
+                nav_items << :problem_report
                 nav_items << :quick_search if teacher_logged_in?
                 nav_items << :profile
                 if user_with_role_logged_in?(:can_receive_messages)
@@ -2855,6 +2858,8 @@ class Main < Sinatra::Base
                         io.puts "<a class='bu-launch-adventskalender nav-link nav-icon'><div class='icon'><i class='fa fa-snowflake-o'></i></div>Adventskalender</a>"
                         io.puts "</li>"
                     end
+                elsif x == :problem_report
+                    io.puts problem_report_nav_item
                 elsif x == :quick_search
                     io.puts "<li class='nav-item nav-quick-search-item'><a href='#' role='button' id='bu_quick_search' class='nav-link nav-icon nav-quick-search' title='Suchen (/ oder Strg+K)'><div class='icon'><i class='fa fa-search'></i></div><span class='nav-quick-search-label'>Suchen</span></a></li>"
                 elsif x == :profile
@@ -4425,6 +4430,12 @@ class Main < Sinatra::Base
                 original_path = path.dup
 
                 path = File::join('/static', path) + '.html'
+                # a page that doesn't exist: a page that says so (in the
+                # template, with the navigation for whoever is logged in)
+                unless File::exist?(path)
+                    path = '/static/404.html'
+                    status 404
+                end
                 if File::exist?(path)
                     content = File::read(path, :encoding => 'utf-8')
 

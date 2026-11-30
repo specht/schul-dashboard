@@ -813,7 +813,9 @@
             var foot = document.createElement('ul');
             foot.className = 'navbar-nav pv-nav-foot';
             var search_item = main_nav.querySelector('.nav-quick-search-item');
+            var report_item = main_nav.querySelector('.nav-report-item');
             var profile_toggle = document.getElementById('navbarDropdownProfile');
+            if (report_item) foot.appendChild(report_item);
             if (search_item) foot.appendChild(search_item);
             if (profile_toggle) foot.appendChild(profile_toggle.closest('.nav-item'));
             if (foot.children.length) collapse.appendChild(foot);
@@ -881,6 +883,18 @@
         b.innerHTML = "<i class='fa fa-search'></i><span>Suchen</span>";
         b.addEventListener('click', function() { if (window.pv_menu_hide_now) window.pv_menu_hide_now(); });
         nav.insertBefore(b, nav.firstChild);
+    }
+    // phones: »Problem melden« at the top of "Mehr", after the search (a
+    // button over the whole width instead of one more tile)
+    function more_report() {
+        var nav = document.querySelector('.ui-preview #navbarTogglerDemo02 > .navbar-nav');
+        if (!nav || !document.getElementById('bu_report_problem') || nav.querySelector('.pv-more-report')) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pv-more-report pv-search-button bu-report-problem';
+        b.innerHTML = "<i class='ti ti-bug' aria-hidden='true'></i><span>Problem melden</span>";
+        var search = nav.querySelector('.pv-more-search');
+        nav.insertBefore(b, search ? search.nextSibling : nav.firstChild);
     }
     // "Mo. 23.11.2026" in table cells: the weekday at a fixed width
     function weekday_columns() {
@@ -1246,7 +1260,7 @@
         if (document.body) watch_body(); else document.addEventListener('DOMContentLoaded', watch_body);
     })();
 
-    function later() { more_search(); weekday_columns(); help_tile(); legal_line(); balance_tiles(); }
+    function later() { more_search(); more_report(); weekday_columns(); help_tile(); legal_line(); balance_tiles(); }
     if (document.readyState === 'complete') later(); else window.addEventListener('load', function() { later(); setTimeout(weekday_columns, 1500); });
 })();
 

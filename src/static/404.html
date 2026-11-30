@@ -1,0 +1,17 @@
+<style>
+    /* the page for an address that doesn't exist (main.rb renders it with status 404) */
+    .nf-page { max-width: 40em; padding-block: 2.5em 3em; }
+    .nf-page h2 { margin: 0 0 0.5em; }
+    .nf-text { color: var(--pv-muted, #5f6368); font-size: 1.05em; }
+    .nf-path { font-family: var(--pv-mono, ui-monospace, Menlo, Consolas, monospace); overflow-wrap: anywhere; color: var(--pv-ink, #212529); }
+    .nf-actions { display: flex; flex-wrap: wrap; gap: 0.6em; margin-top: 1.4em; }
+</style>
+<div class='container nf-page' data-testid='nicht-gefunden'>
+    <h2>Diese Seite gibt es nicht</h2>
+    <p class='nf-path'>#{CGI.escapeHTML(request.path)}</p>
+    <p class='nf-text'>Vielleicht hat sich die Adresse geändert, oder ein Link ist veraltet.#{user_logged_in? ? ' Wenn du über einen Link im Dashboard hierher gekommen bist, sag gern Bescheid.' : ''}</p>
+    <div class='nf-actions'>
+        <a class='btn btn-primary' href='/' id='bu_nf_home'>Zur Startseite</a>
+        #{user_logged_in? ? "<button type='button' class='btn btn-secondary bu-report-problem' id='bu_nf_report'>Problem melden</button>" : ''}
+    </div>
+</div>

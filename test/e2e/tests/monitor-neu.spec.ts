@@ -510,6 +510,46 @@ async function monitorMitPlan(page: Page, url: string, heuteLehrer: Record<strin
   await expect(page.getByTestId('monitor-neu')).toBeVisible();
 }
 
+// The Lehrerzimmer with as many teachers as the school has: every shorthand
+// in view at once, none to scroll to – the chips wrap and get smaller until
+// they fit in at most 15 % of the screen's height (preview/monitor/monitor.js)
+test('Lehrerzimmer, neues Design: alle Kürzel ohne Scrollen zu sehen', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  const url = '/monitor/lz?design=neu';
+  const kuerzel = await kuerzelDerSeite(page, url);
+  const viele = [...kuerzel, ...Array.from({ length: 90 - kuerzel.length }, (_, i) => `X${String(i).padStart(2, '0')}`)];
+  await page.route(/\/monitor\/lz\?design=neu$/, async (route) => {
+    const r = await route.fetch();
+    const html = (await r.text()).replace(/(id='monitor_neu_daten'>)([\s\S]*?)(<\/script>)/, (_, a: string, json: string, c: string) => {
+      const d = JSON.parse(json.replace(/<\\\//g, '</'));
+      d.kuerzel = viele;
+      return a + JSON.stringify(d).replace(/<\//g, '<\\/') + c;
+    });
+    await route.fulfill({ response: r, body: html });
+  });
+  await monitorMitPlan(page, url, { [kuerzel[0]]: 3 }, { [kuerzel[0]]: 1 });
+  for (const i of [0, 1]) {
+    const box = page.locator('.mn-spalte2').nth(i).locator('.mn-chips');
+    await expect(box.locator('.mn-chip')).toHaveCount(90);
+    const m = await box.evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const chips = Array.from(b.querySelectorAll('.mn-chip')).map((c) => c.getBoundingClientRect());
+      return {
+        height: r.height, vh: window.innerHeight, down: b.scrollHeight - b.clientHeight, sideways: b.scrollWidth - b.clientWidth,
+        outside: chips.filter((c) => c.bottom > r.bottom + 1 || c.right > r.right + 1 || c.left < r.left - 1 || c.top < r.top - 1).length,
+        font: parseFloat(getComputedStyle(b.querySelector('.mn-chip')!).fontSize),
+      };
+    });
+    expect(m.outside, JSON.stringify(m)).toBe(0);
+    expect(m.down).toBeLessThanOrEqual(1);
+    expect(m.sideways).toBeLessThanOrEqual(1);
+    expect(m.height).toBeLessThanOrEqual(m.vh * 0.15 + 2);
+    // still readable on the screen
+    expect(m.font).toBeGreaterThanOrEqual(10);
+  }
+  await page.screenshot({ path: test.info().outputPath('lehrerzimmer-kuerzel.png') });
+});
+
 // The Lehrerzimmer: today and tomorrow side by side, the teachers' cards run
 // on without an end as before; the shorthands above each day: only the ones
 // with entries take a tap – to the nearest card, highlighted for 5 s, the

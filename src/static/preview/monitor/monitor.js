@@ -21,7 +21,9 @@
 // - Lehrerzimmer und Silentium: heute und morgen nebeneinander, die Karten der
 //   Lehrkräfte laufen ohne Ende durch wie bisher; über jeder Spalte die
 //   Kürzel zum Antippen (springt zur nächsten Karte, hebt sie 5 s hervor,
-//   hält 5 s an). Sekretariat: links die Klassen, rechts die Lehrkräfte.
+//   hält 5 s an), alle auf einmal zu sehen: in Zeilen, so klein, dass sie in
+//   höchstens 15 % der Bildschirmhöhe passen. Sekretariat: links die
+//   Klassen, rechts die Lehrkräfte.
 (function () {
     'use strict';
 
@@ -326,6 +328,19 @@
             .map((k) => { const c = karteBauen(k, plan.lehrer[k], true); c.dataset.kuerzel = k; return c; }), 'Keine Vertretungen');
     }
 
+    // every shorthand in view, none to scroll to: the chips wrap and get
+    // smaller until all of them fit in at most KUERZEL_MAX_VH of the screen
+    const KUERZEL_MAX_VH = 15;
+    function chipsEinpassen(chips) {
+        const max = window.innerHeight * KUERZEL_MAX_VH / 100;
+        let f = 1.05;
+        chips.style.setProperty('--mn-chip-f', f + 'vw');
+        while (chips.scrollHeight > max && f > 0.5) {
+            f -= 0.05;
+            chips.style.setProperty('--mn-chip-f', f.toFixed(2) + 'vw');
+        }
+    }
+
     // a day of the Lehrerzimmer: every teacher's shorthand to tap (only the
     // ones with entries take a tap), their cards below
     function spalteMitKuerzeln(sp, tag, lehrer) {
@@ -343,6 +358,7 @@
                 sp.chips.appendChild(h('span', 'mn-chip', k));
             }
         }
+        chipsEinpassen(sp.chips);
         inhaltSetzen(sp, mit.map((k) => { const c = karteBauen(k, lehrer[k], true); c.dataset.kuerzel = k; return c; }),
             tag ? 'Keine Vertretungen' : '');
     }

@@ -21,8 +21,8 @@
 // - Lehrerzimmer und Silentium: heute und morgen nebeneinander, die Karten der
 //   Lehrkräfte laufen ohne Ende durch wie bisher; über jeder Spalte die
 //   Kürzel zum Antippen (springt zur nächsten Karte, hebt sie 5 s hervor,
-//   hält 5 s an), alle auf einmal zu sehen: in Zeilen, so klein, dass sie in
-//   höchstens 15 % der Bildschirmhöhe passen. Sekretariat: links die
+//   hält 5 s an), alle auf einmal zu sehen: dicht gepackt wie auf dem alten
+//   Monitor, so groß, wie es in 10 % der Bildschirmhöhe geht. Sekretariat: links die
 //   Klassen, rechts die Lehrkräfte.
 (function () {
     'use strict';
@@ -328,12 +328,12 @@
             .map((k) => { const c = karteBauen(k, plan.lehrer[k], true); c.dataset.kuerzel = k; return c; }), 'Keine Vertretungen');
     }
 
-    // every shorthand in view, none to scroll to: the chips wrap and get
-    // smaller until all of them fit in at most KUERZEL_MAX_VH of the screen
-    const KUERZEL_MAX_VH = 15;
+    // every shorthand in view, none to scroll to, packed tightly: the largest
+    // size at which all of them fit in KUERZEL_MAX_VH of the screen
+    const KUERZEL_MAX_VH = 10;
     function chipsEinpassen(chips) {
         const max = window.innerHeight * KUERZEL_MAX_VH / 100;
-        let f = 1.05;
+        let f = 1.3;
         chips.style.setProperty('--mn-chip-f', f + 'vw');
         while (chips.scrollHeight > max && f > 0.5) {
             f -= 0.05;

@@ -520,15 +520,17 @@ body.mn-aktiv.mn-dunkel-seite {
     font-variant-numeric: tabular-nums;
 }
 
-/* the shorthands: all in view, in rows; monitor.js makes them smaller
-   (--mn-chip-f) until all fit in at most 15 % of the screen's height */
+/* the shorthands: all in view, packed tightly as on the old monitor – an
+   even grid over the whole width; monitor.js picks the largest size
+   (--mn-chip-f) at which all of them fit in 10 % of the screen's height */
 .mn-chips {
     flex: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3vw;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.3em, 1fr));
+    gap: 0.12vw;
     overflow: hidden;
-    padding: 0.1vw 0 0.35vw;
+    padding: 0.1vw 0 0.3vw;
+    font-size: var(--mn-chip-f, 1.05vw);
 }
 
 .mn-chips::-webkit-scrollbar {
@@ -536,14 +538,15 @@ body.mn-aktiv.mn-dunkel-seite {
 }
 
 .mn-chip {
-    flex: none;
-    min-width: 2.75em;
+    min-width: 0;
     box-sizing: border-box;
-    padding: 0.45em 0.5em;
+    padding: 0.25em 0.1em;
     border: 1px solid transparent;
-    border-radius: 0.6em;
+    border-radius: 0.4em;
     background: transparent;
-    font: 700 var(--mn-chip-f, 1.05vw)/1 var(--mn-mono);
+    font: 700 1em/1 var(--mn-mono);
+    white-space: nowrap;
+    overflow: hidden;
     text-align: center;
     color: var(--mn-muted);
     opacity: 0.5;

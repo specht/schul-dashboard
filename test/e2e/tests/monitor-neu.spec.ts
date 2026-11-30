@@ -511,8 +511,8 @@ async function monitorMitPlan(page: Page, url: string, heuteLehrer: Record<strin
 }
 
 // The Lehrerzimmer with as many teachers as the school has: every shorthand
-// in view at once, none to scroll to – the chips wrap and get smaller until
-// they fit in at most 15 % of the screen's height (preview/monitor/monitor.js)
+// in view at once, none to scroll to, packed tightly as on the old monitor –
+// as large as they fit in 10 % of the screen's height (preview/monitor/monitor.js)
 test('Lehrerzimmer, neues Design: alle Kürzel ohne Scrollen zu sehen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
   const url = '/monitor/lz?design=neu';
@@ -543,9 +543,9 @@ test('Lehrerzimmer, neues Design: alle Kürzel ohne Scrollen zu sehen', async ({
     expect(m.outside, JSON.stringify(m)).toBe(0);
     expect(m.down).toBeLessThanOrEqual(1);
     expect(m.sideways).toBeLessThanOrEqual(1);
-    expect(m.height).toBeLessThanOrEqual(m.vh * 0.15 + 2);
-    // still readable on the screen
-    expect(m.font).toBeGreaterThanOrEqual(10);
+    expect(m.height).toBeLessThanOrEqual(m.vh * 0.10 + 2);
+    // packed tightly, still readable: larger than the old monitor's 0.7vw
+    expect(m.font).toBeGreaterThanOrEqual(13);
   }
   await page.screenshot({ path: test.info().outputPath('lehrerzimmer-kuerzel.png') });
 });

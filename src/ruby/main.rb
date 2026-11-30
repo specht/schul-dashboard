@@ -2709,6 +2709,11 @@ class Main < Sinatra::Base
                 if user_is_eligible_for_tresor?
                     nav_items << :tresor
                 end
+                # the typing trainer (include/typing.rb) for who has the role
+                # (teachers may open /typing without it, but get no entry)
+                if user_with_role_logged_in?(:can_use_typing)
+                    nav_items << ['/typing', 'Tipptrainer', 'fa fa-keyboard-o']
+                end
                 # if schueler_logged_in? && @session_user[:klassenstufe] <= 6
                 #     nav_items << ['/mittagessen', 'Mittagessen', 'fa fa-cutlery']
                 # end

@@ -38,6 +38,9 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   const href = await teacher.locator('.quick-search-row', { hasText: 'Mallory' }).locator('.quick-search-main').getAttribute('href');
   expect((await teacher.request.post('/api/typing/set_level', { data: { email: MALLORY, level: 1 } })).status()).toBe(200);
 
+  // her menu has the trainer
+  await page.goto('/');
+  await expect(page.locator('a[href="/typing"]').first()).toBeAttached();
   await page.goto('/typing');
   await expect(page.locator('#ty_keys_label')).toHaveText(/^2 von \d+ Tasten$/);
   // only f, j and the space in the first round, the keys she types highlighted
@@ -84,6 +87,8 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
 
 test('Tipptrainer: nur mit der Rolle (oder als Lehrkraft), der Tastatur-Test für alle', async ({ page }) => {
   await login(page, ACCOUNTS.schueler);
+  await page.goto('/');
+  await expect(page.locator('a[href="/typing"]')).toHaveCount(0);
   await page.goto('/typing');
   await expect(page).not.toHaveURL(/\/typing$/);
   const r = await page.request.post('/api/typing/round', { data: { level: 1, mode: 'drill', chars: 10, ms: 5000, first_ok: 10, errors: {}, times: {} } });

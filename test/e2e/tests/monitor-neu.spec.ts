@@ -591,6 +591,15 @@ test('Lehrerzimmer, neues Design: heute und morgen, Kürzel antippen', async ({ 
     return k.top - l.top;
   });
   expect(Math.abs(nah)).toBeLessThan(40);
+  // the browser's smooth scrolling runs on real time, not on the test's
+  // clock: wait until it has come to rest (under load it takes longer)
+  let vorher = -1;
+  await expect.poll(async () => {
+    const jetzt = await lauf.evaluate((e) => e.scrollTop);
+    const ruhig = jetzt === vorher;
+    vorher = jetzt;
+    return ruhig;
+  }, { intervals: [250], timeout: 10_000 }).toBe(true);
   const still = await lauf.evaluate((e) => e.scrollTop);
   await page.clock.runFor(2000);
   expect(await lauf.evaluate((e) => e.scrollTop)).toBe(still);

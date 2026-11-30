@@ -891,7 +891,8 @@
         if (!nav || !document.getElementById('bu_report_problem') || nav.querySelector('.pv-more-report')) return;
         var b = document.createElement('button');
         b.type = 'button';
-        b.className = 'pv-more-report pv-search-button bu-report-problem';
+        // not .pv-search-button: that class opens the search (code.js)
+        b.className = 'pv-more-report bu-report-problem';
         b.innerHTML = "<i class='ti ti-bug' aria-hidden='true'></i><span>Problem melden</span>";
         var search = nav.querySelector('.pv-more-search');
         nav.insertBefore(b, search ? search.nextSibling : nav.firstChild);

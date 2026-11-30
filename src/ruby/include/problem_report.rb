@@ -76,16 +76,30 @@ class Main < Sinatra::Base
         name.empty? ? WEBSITE_MAINTAINER_NAME_AKKUSATIV : name
     end
 
+    # not on the monitors (their screens log in, nobody reports there)
+    def problem_report_here?
+        return false unless user_logged_in?
+        return false if (@session_user || {})[:is_monitor]
+        !((request.path rescue '') || '').start_with?('/monitor')
+    end
+
+    # an icon: Tabler in the new design, Fork Awesome in the old one (admins
+    # comparing until it goes)
+    def problem_report_icon(tabler, fork, cls = '')
+        name = ui_preview? ? "ti ti-#{tabler}" : "fa fa-#{fork}"
+        "<i class='#{name}#{cls.empty? ? '' : ' ' + cls}' aria-hidden='true'></i>"
+    end
+
     # the entry in the navigation (next to the search)
     def problem_report_nav_item
-        return '' unless user_logged_in?
+        return '' unless problem_report_here?
         "<li class='nav-item nav-report-item'><a href='#' role='button' id='bu_report_problem' class='nav-link nav-icon' title='Problem melden'><div class='icon'><i class='fa fa-bug'></i></div><span class='nav-report-label'>Problem melden</span></a></li>"
     end
 
     # the dialog (every page, logged in); in the new design also the bubble
     # that points at the entry
     def problem_report_html
-        return '' unless user_logged_in?
+        return '' unless problem_report_here?
         h = ->(x) { CGI.escapeHTML(x.to_s) }
         to = h.(problem_report_to)
         name = h.(@session_user[:display_name] || @session_user[:email])
@@ -107,22 +121,37 @@ class Main < Sinatra::Base
                 .pr-to { margin-bottom: 0.3em; }
                 .pr-from { color: var(--pv-muted, #6c757d); margin-bottom: 0.9em; }
                 .pr-label { font-weight: 600; margin-bottom: 0.3em; }
-                .pr-shot { display: flex; gap: 1em; align-items: flex-start; margin-top: 0.9em; }
-                .pr-shot-preview { flex: none; width: 11rem; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--pv-hover, #eef0f3); display: flex; align-items: center; justify-content: center; color: var(--pv-muted, #6c757d); font-size: 0.85em; text-align: center; padding: 0.4em; box-shadow: inset 0 0 0 1px var(--pv-line, #dee2e6); }
-                .pr-shot-preview { flex-direction: column; gap: 0.45rem; }
+                /* the screenshot in full above its tools; pen and eraser draw on a layer of their own */
+                .pr-shot { margin-top: 0.9em; }
+                .pr-shot-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-bottom: 0.5rem; }
+                .pr-shot-bar .form-check { margin: 0; }
+                .pr-tools { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--pv-hover, #eef0f3); }
+                .pr-tool { display: inline-flex; align-items: center; gap: 0.3rem; border: 0; border-radius: 8px; padding: 0.25rem 0.6rem; background: transparent; color: var(--pv-muted, #5f6368); font-weight: 600; font-size: 0.88rem; cursor: pointer; }
+                .pr-tool i { font-size: 1.05rem; }
+                .pr-tool.active { background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+                .pr-tool:disabled { opacity: 0.45; cursor: default; }
+                .pr-shot-bar #bu_problem_file { margin-left: auto; }
+                .pr-shot-preview { min-height: 9rem; border-radius: 10px; background: var(--pv-hover, #eef0f3); display: flex; flex-direction: column; gap: 0.45rem; align-items: center; justify-content: center; color: var(--pv-muted, #6c757d); font-size: 0.9em; text-align: center; padding: 0.4em; box-shadow: inset 0 0 0 1px var(--pv-line, #dee2e6); }
+                .pr-shot-preview.pr-has-image { padding: 0; background: transparent; box-shadow: none; }
+                .pr-canvas { position: relative; display: inline-block; max-width: 100%; line-height: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--pv-line, #dee2e6), 0 4px 14px rgba(0, 0, 0, 0.12); }
+                .pr-canvas canvas { display: block; }
+                #pr_base { max-width: 100%; max-height: min(40vh, calc(100vh - 32rem)); width: auto; height: auto; }
+                #pr_draw { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+                /* a tool chosen: the finger draws (else it scrolls the dialog) */
+                .pr-shot-preview.pr-drawing #pr_draw { touch-action: none; cursor: crosshair; }
+                .pr-shot-preview.pr-off .pr-canvas { opacity: 0.25; }
+                .pr-shot-preview.pr-off #pr_draw { pointer-events: none; }
                 /* the dialog lies outside the page's container: calm like the page's secondary buttons */
                 .ui-preview #problemReportModal .modal-body .btn-secondary { background-color: var(--pv-hover); border-color: var(--pv-line); color: var(--pv-ink); }
-                .pr-spin { font-size: 1.7rem; line-height: 1; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
+                /* a square box, the glyph in its middle: it turns on the spot */
+                .pr-spin { display: inline-flex; align-items: center; justify-content: center; width: 1.8rem; height: 1.8rem; font-size: 1.7rem; line-height: 1; transform-origin: 50% 50%; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
+                .pr-spin::before { display: block; line-height: 1; }
                 @keyframes pr-spin { to { transform: rotate(360deg); } }
                 @media (prefers-reduced-motion: reduce) { .pr-spin { animation-duration: 2.5s; } }
-                .pr-shot-preview img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
-                .pr-shot-preview.pr-off img { opacity: 0.25; }
-                .pr-shot-side { min-width: 0; }
-                .pr-shot-side .form-check { margin-bottom: 0.3em; }
-                .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin-bottom: 0.5em; }
+                .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin: 0.5em 0 0; }
                 .pr-thanks { font-weight: 600; }
                 .pr-thanks[hidden], .pr-form[hidden], .pr-bubble[hidden] { display: none; }
-                @media (max-width: 575px) { .pr-shot { flex-direction: column; } .pr-shot-preview { width: 100%; aspect-ratio: auto; height: 9rem; } }
+                @media (max-width: 575px) { .pr-tool span { display: none; } #pr_base { max-height: none; width: 100%; } .pr-canvas { display: block; } }
                 .pr-bubble { position: fixed; z-index: 8030; width: min(22rem, calc(100vw - 1.5rem)); display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 0.7rem; padding: 0.85rem 0.95rem; border-radius: 16px; background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.24), 0 0 0 2px var(--acc, #1a73e8); }
                 .pr-bubble-arrow { flex: none; font-size: 1.5rem; line-height: 1; color: var(--acc, #1a73e8); animation: pr-nudge 1.2s ease-in-out infinite; }
                 .pr-bubble.pr-bubble-below .pr-bubble-arrow { order: 3; margin-left: auto; }
@@ -136,7 +165,7 @@ class Main < Sinatra::Base
                 @media (prefers-reduced-motion: reduce) { .pr-bubble-arrow { animation: none; } }
             </style>
             <div class="modal" id="problemReportModal" tabindex="-1" role="dialog" aria-labelledby="problemReportTitle">
-                <div class="modal-dialog" role="document">
+                <div class="modal-dialog modal-lg" role="document">
                     <div class="modal-content">
                         <div class="modal-header"><h5 class="modal-title" id="problemReportTitle">Problem melden</h5></div>
                         <div class="modal-body">
@@ -144,18 +173,23 @@ class Main < Sinatra::Base
                                 <p class="pr-to">Deine Meldung geht an #{to}, die Antwort kommt per E-Mail.</p>
                                 <p class="pr-from">Von: #{name}, #{email}</p>
                                 <label class="pr-label" for="ti_problem_text">Was ist passiert?</label>
-                                <textarea class="form-control" id="ti_problem_text" rows="4" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
+                                <textarea class="form-control" id="ti_problem_text" rows="3" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
                                 <div class="pr-shot">
-                                    <div class="pr-shot-preview" id="pr_shot_preview" aria-live="polite"><i class="ti ti-loader-2 pr-spin" aria-hidden="true"></i><span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
-                                    <div class="pr-shot-side">
+                                    <div class="pr-shot-bar">
                                         <div class="form-check">
                                             <input class="form-check-input" type="checkbox" id="ti_problem_shot" checked disabled>
                                             <label class="form-check-label" for="ti_problem_shot">Bildschirmfoto mitschicken</label>
                                         </div>
-                                        <p class="pr-hint">Darauf ist zu sehen, was gerade auf der Seite steht. Nimm das Häkchen heraus, wenn etwas Privates darauf ist.</p>
+                                        <div class="pr-tools" role="group" aria-label="Auf dem Bild markieren">
+                                            <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil', 'pencil')}<span>Stift</span></button>
+                                            <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser', 'eraser')}<span>Radierer</span></button>
+                                            <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up', 'undo')}<span>Rückgängig</span></button>
+                                        </div>
                                         <button type="button" class="btn btn-secondary btn-sm" id="bu_problem_file">Anderes Bild wählen</button>
                                         <input type="file" id="ti_problem_file" accept="image/png,image/jpeg,image/*" hidden>
                                     </div>
+                                    <div class="pr-shot-preview" id="pr_shot_preview" aria-live="polite">#{problem_report_icon('loader-2', 'spinner', 'pr-spin')}<span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
+                                    <p class="pr-hint">Mit dem Stift zeigst du auf dem Bild, wo das Problem ist. Auf dem Bild ist zu sehen, was gerade auf der Seite steht: nimm das Häkchen heraus, wenn etwas Privates darauf ist.</p>
                                 </div>
                             </div>
                             <p class="pr-thanks" id="pr_thanks" hidden>Danke! Deine Meldung ist bei #{to} angekommen. Eine Antwort bekommst du per E-Mail an #{email}.</p>
@@ -173,35 +207,135 @@ class Main < Sinatra::Base
                 window.addEventListener('load', function () {
                     var modal = $('#problemReportModal');
                     var shot = null;
-                    var MAX_SIDE = 1600;
-                    // busy: the picture is being taken (a turning icon above the text)
+                    var MAX_SIDE = 2000;
+                    // phones: the "Mehr" sheet was open – it stays out of the picture
+                    var without_menu = false;
+                    // touch screens: no tool at first, the finger scrolls; a mouse: the pen
+                    var COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+                    var base = null, draw = null, tool = COARSE ? null : 'pen', undo = [];
+                    function set_undo() { document.getElementById('bu_pr_undo').disabled = !undo.length; }
+                    // busy: the picture is being taken (a turning icon above the text);
+                    // a picture: in full on a canvas, a second one above it to draw on
                     function set_shot(data_url, text, busy) {
                         shot = data_url;
+                        base = draw = null;
+                        undo = [];
+                        set_undo();
                         var box = document.getElementById('pr_shot_preview');
                         box.textContent = '';
                         box.setAttribute('aria-busy', busy ? 'true' : 'false');
-                        if (busy) {
-                            var spin = document.createElement('i');
-                            spin.className = 'ti ti-loader-2 pr-spin';
-                            spin.setAttribute('aria-hidden', 'true');
-                            box.appendChild(spin);
-                        }
-                        if (data_url) {
-                            var img = document.createElement('img');
-                            img.src = data_url;
-                            img.alt = 'Bildschirmfoto';
-                            box.appendChild(img);
-                        } else {
-                            var s = document.createElement('span');
-                            s.textContent = text || 'Kein Bild';
-                            box.appendChild(s);
-                        }
+                        box.classList.toggle('pr-has-image', !!data_url);
+                        box.classList.remove('pr-off');
+                        box.classList.toggle('pr-drawing', !!tool);
                         var check = document.getElementById('ti_problem_shot');
                         check.disabled = !data_url;
                         check.checked = !!data_url;
-                        box.classList.remove('pr-off');
+                        ['bu_pr_pen', 'bu_pr_eraser'].forEach(function (id) { document.getElementById(id).disabled = !data_url; });
+                        if (busy) {
+                            var spin = document.createElement('i');
+                            spin.className = #{(ui_preview? ? 'ti ti-loader-2 pr-spin' : 'fa fa-spinner pr-spin').to_json};
+                            spin.setAttribute('aria-hidden', 'true');
+                            box.appendChild(spin);
+                        }
+                        if (!data_url) {
+                            var s = document.createElement('span');
+                            s.textContent = text || 'Kein Bild';
+                            box.appendChild(s);
+                            return;
+                        }
+                        var img = new Image();
+                        img.onload = function () {
+                            if (shot !== data_url) return;
+                            var wrap = document.createElement('div');
+                            wrap.className = 'pr-canvas';
+                            base = document.createElement('canvas');
+                            base.id = 'pr_base';
+                            base.width = img.naturalWidth;
+                            base.height = img.naturalHeight;
+                            base.getContext('2d').drawImage(img, 0, 0);
+                            base.setAttribute('role', 'img');
+                            base.setAttribute('aria-label', 'Bildschirmfoto');
+                            draw = document.createElement('canvas');
+                            draw.id = 'pr_draw';
+                            draw.width = img.naturalWidth;
+                            draw.height = img.naturalHeight;
+                            wrap.appendChild(base);
+                            wrap.appendChild(draw);
+                            box.appendChild(wrap);
+                            drawing(draw);
+                        };
+                        img.src = data_url;
                     }
-                    // a picture as JPEG, at most 1600 px on its longer side (also
+                    // pen (red) and eraser (takes away only what was drawn), the
+                    // same width on screen whatever the picture's size
+                    function drawing(c) {
+                        var ctx = c.getContext('2d');
+                        var last = null;
+                        var at = function (e) {
+                            var r = c.getBoundingClientRect();
+                            return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height, f: c.width / r.width };
+                        };
+                        c.addEventListener('pointerdown', function (e) {
+                            if (!tool) return;
+                            e.preventDefault();
+                            c.setPointerCapture(e.pointerId);
+                            undo.push(ctx.getImageData(0, 0, c.width, c.height));
+                            if (undo.length > 20) undo.shift();
+                            set_undo();
+                            last = at(e);
+                            ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+                            ctx.strokeStyle = '#e5484d';
+                            ctx.lineCap = ctx.lineJoin = 'round';
+                            ctx.lineWidth = (tool === 'eraser' ? 26 : 5) * last.f;
+                            ctx.beginPath();
+                            ctx.moveTo(last.x, last.y);
+                            ctx.lineTo(last.x + 0.01, last.y);
+                            ctx.stroke();
+                        });
+                        c.addEventListener('pointermove', function (e) {
+                            if (!last) return;
+                            var p = at(e);
+                            ctx.beginPath();
+                            ctx.moveTo(last.x, last.y);
+                            ctx.lineTo(p.x, p.y);
+                            ctx.stroke();
+                            last = p;
+                        });
+                        var end = function () { last = null; };
+                        c.addEventListener('pointerup', end);
+                        c.addEventListener('pointercancel', end);
+                    }
+                    function pick_tool(t) {
+                        // touch screens: the same tool again puts it away (scrolling again)
+                        if (COARSE && t && t === tool) t = null;
+                        tool = t;
+                        document.getElementById('pr_shot_preview').classList.toggle('pr-drawing', !!t);
+                        [['bu_pr_pen', 'pen'], ['bu_pr_eraser', 'eraser']].forEach(function (x) {
+                            var b = document.getElementById(x[0]);
+                            b.classList.toggle('active', x[1] === t);
+                            b.setAttribute('aria-pressed', x[1] === t ? 'true' : 'false');
+                        });
+                    }
+                    document.getElementById('bu_pr_pen').addEventListener('click', function () { pick_tool('pen'); });
+                    document.getElementById('bu_pr_eraser').addEventListener('click', function () { pick_tool('eraser'); });
+                    document.getElementById('bu_pr_undo').addEventListener('click', function () {
+                        if (!draw || !undo.length) return;
+                        draw.getContext('2d').putImageData(undo.pop(), 0, 0);
+                        set_undo();
+                    });
+                    // the picture as sent: the screenshot with what was drawn on it
+                    function picture() {
+                        if (!shot) return '';
+                        if (!base) return shot;
+                        var c = document.createElement('canvas');
+                        c.width = base.width;
+                        c.height = base.height;
+                        var ctx = c.getContext('2d');
+                        ctx.drawImage(base, 0, 0);
+                        ctx.drawImage(draw, 0, 0);
+                        return c.toDataURL('image/jpeg', 0.85);
+                    }
+                    // a picture as JPEG, at most 2000 px on its longer side (also
                     // leaves out what a photo knows besides: place, camera)
                     function as_jpeg(source, w, h) {
                         var f = Math.min(1, MAX_SIDE / Math.max(w, h));
@@ -212,7 +346,7 @@ class Main < Sinatra::Base
                         ctx.fillStyle = '#fff';
                         ctx.fillRect(0, 0, c.width, c.height);
                         ctx.drawImage(source, 0, 0, c.width, c.height);
-                        return c.toDataURL('image/jpeg', 0.82);
+                        return c.toDataURL('image/jpeg', 0.85);
                     }
                     function load_library(done) {
                         if (window.modernScreenshot) { done(); return; }
@@ -226,13 +360,19 @@ class Main < Sinatra::Base
                     function take_shot() {
                         set_shot(null, 'Bildschirmfoto wird aufgenommen …', true);
                         var w = window.innerWidth, h = window.innerHeight, y = window.scrollY || 0;
-                        load_library(function () {
+                        // with the page's fonts loaded (else lines measure differently and wrap)
+                        var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+                        load_library(function () { fonts.then(function () {
                             window.modernScreenshot.domToCanvas(document.body, {
                                 width: w, height: h, backgroundColor: getComputedStyle(document.body).backgroundColor || '#fff',
                                 // shifted up by the scrolling; the page's box at least as high as
                                 // scrolling plus window, or it cuts off what lies below
                                 style: { marginTop: (-y) + 'px', minHeight: (y + h) + 'px' },
                                 filter: function (node) {
+                                    // what the page hides stays hidden (the search's panel is »hidden«
+                                    // and »show« at once – the copy would draw it)
+                                    if (node.hidden) return false;
+                                    if (without_menu && (node.id === 'navbarTogglerDemo02' || (node.classList && node.classList.contains('pv-menu-veil')))) return false;
                                     return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-bubble')));
                                 },
                             }).then(function (canvas) {
@@ -240,16 +380,27 @@ class Main < Sinatra::Base
                             }).catch(function () {
                                 set_shot(null, 'Kein Bildschirmfoto möglich – du kannst ein Bild wählen.');
                             });
-                        });
+                        }); });
                     }
                     function open_report() {
+                        // phones: from the open "Mehr" sheet – the picture shows the page, so
+                        // it is taken once the sheet has closed
+                        var menu_open = !!document.querySelector('#navbarTogglerDemo02.show');
+                        without_menu = menu_open && !(window.matchMedia && window.matchMedia('(min-width: 768px)').matches);
                         if (window.pv_menu_hide_now) window.pv_menu_hide_now();
                         document.getElementById('pr_form').hidden = false;
                         document.getElementById('pr_thanks').hidden = true;
                         document.getElementById('bu_send_problem').hidden = false;
                         document.getElementById('bu_problem_close').textContent = 'Abbrechen';
+                        tool = null;
+                        pick_tool(COARSE ? null : 'pen');
                         modal.modal('show');
-                        take_shot();
+                        if (menu_open) {
+                            set_shot(null, 'Bildschirmfoto wird aufgenommen …', true);
+                            setTimeout(take_shot, 700);
+                        } else {
+                            take_shot();
+                        }
                     }
                     window.pv_open_problem_report = open_report;
                     $(document).on('click', '#bu_report_problem, .bu-report-problem', function (e) {
@@ -285,7 +436,7 @@ class Main < Sinatra::Base
                             text: text,
                             page: location.pathname,
                             device: window.innerWidth + '×' + window.innerHeight + ', ' + navigator.userAgent.slice(0, 300),
-                            image: document.getElementById('ti_problem_shot').checked && shot ? shot : '',
+                            image: document.getElementById('ti_problem_shot').checked && shot ? picture() : '',
                         }, function (data) {
                             button.disabled = false;
                             if (!data.success) return;

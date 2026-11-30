@@ -58,8 +58,31 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   await expect(modal).toContainText('Deine Meldung geht an Herrn Müller, die Antwort kommt per E-Mail.');
   await expect(modal.locator('.pr-from')).toContainText(ACCOUNTS.admin);
   // a screenshot of the page, to be sent unless taken out
-  await expect(modal.locator('#pr_shot_preview img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/, { timeout: 20_000 });
+  await expect(modal.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
   await expect(modal.locator('#ti_problem_shot')).toBeChecked();
+  // the whole dialog in the window: the picture doesn't push »Senden« out
+  await expect(modal.locator('#bu_send_problem')).toBeInViewport();
+  // marked with the pen; undone; marked again
+  const draw = async () => {
+    const c = (await modal.locator('#pr_draw').boundingBox())!;
+    await page.mouse.move(c.x + c.width * 0.3, c.y + c.height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width * 0.6, c.y + c.height * 0.5, { steps: 8 });
+    await page.mouse.up();
+  };
+  await expect(modal.locator('#bu_pr_undo')).toBeDisabled();
+  await draw();
+  await expect(modal.locator('#bu_pr_undo')).toBeEnabled();
+  const painted = () => modal.locator('#pr_draw').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+    return n;
+  });
+  expect(await painted()).toBeGreaterThan(0);
+  await modal.locator('#bu_pr_undo').click();
+  expect(await painted()).toBe(0);
+  await draw();
   // while it was taken a turning icon showed; with the picture it is gone
   await expect(modal.locator('#pr_shot_preview .pr-spin')).toHaveCount(0);
   await expect(modal.locator('#pr_shot_preview')).toHaveAttribute('aria-busy', 'false');
@@ -96,7 +119,7 @@ test('Problem melden: als Schüler, ein eigenes Bild, oder ganz ohne Bild', asyn
   await expect(modal).toBeVisible();
   // a picture of one's own instead of the screenshot
   await modal.locator('#ti_problem_file').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: PNG });
-  await expect(modal.locator('#pr_shot_preview img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await expect(modal.locator('#pr_base')).toBeVisible();
   await modal.locator('#ti_problem_text').fill('Mit eigenem Bild.');
   await modal.locator('#bu_send_problem').click();
   await expect(modal.locator('#pr_thanks')).toBeVisible();
@@ -138,11 +161,33 @@ test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag'
     await expect(page.locator('#bu_pr_hint_report')).toHaveCount(0);
     await page.locator('#bu_pr_hint_ok').click();
     await expect(hint).toBeHidden();
+    // the picture over the whole width; nothing drawn until the pen is chosen
+    // (a finger on the picture scrolls), then it draws
+    await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
+    await expect(page.locator('#problemReportModal')).toBeHidden();
+    await page.evaluate(() => (window as any).pv_open_problem_report());
+    await expect(page.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
+    const w = (await page.locator('#pr_base').boundingBox())!.width;
+    const sheet = (await page.locator('#problemReportModal .modal-body').boundingBox())!.width;
+    expect(w).toBeGreaterThan(sheet * 0.85);
+    await expect(page.locator('#bu_pr_pen')).not.toHaveClass(/active/);
+    await page.locator('#bu_pr_pen').click();
+    await expect(page.locator('#bu_pr_pen')).toHaveClass(/active/);
+    const c = (await page.locator('#pr_draw').boundingBox())!;
+    await page.mouse.move(c.x + 40, c.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(c.x + 160, c.y + 90, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('#bu_pr_undo')).toBeEnabled();
+    await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
+    await expect(page.locator('#problemReportModal')).toBeHidden();
     // and at the top of "Mehr" (a button, not a tile)
     await page.locator('#bu_pv_more').click();
     await expect(page.locator('.pv-more-report')).toBeVisible();
     await expect(page.locator('#bu_report_problem')).toBeHidden();
     await page.locator('.pv-more-report').click();
+    // only the report, not the search too
+    await expect(page.locator('#quick_search_panel')).toHaveCount(0);
     await expect(page.locator('#problemReportModal')).toBeVisible();
   } finally {
     await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });

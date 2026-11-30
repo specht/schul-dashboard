@@ -190,6 +190,8 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   await page.keyboard.press('Escape');
   await expect(page.locator('#ty_settings')).toBeHidden();
   const text = (await page.locator('#ty_text').textContent())!;
+  // nothing moves on the first key (the start hint is the longest)
+  const top = (await page.locator('#ty_text').boundingBox())!.y;
   const bad = text[0] === 'f' ? 'j' : 'f';
   await press(bad);
   await expect(page.locator('#ty_text .ty-wrongs')).toHaveText(bad);
@@ -202,6 +204,7 @@ test('Tipptrainer: Einstellungen, Spiele, Test, Diktat', async ({ page, browser 
   await expect(page.locator('#ty_text .ty-wrongs')).toHaveCount(0);
   await press(text[0]);
   await expect(page.locator('#ty_text .ty-done')).toHaveCount(1);
+  expect((await page.locator('#ty_text').boundingBox())!.y).toBe(top);
   // the hands: the finger for the next key lights up
   await expect(page.locator('.ty-hand')).toHaveCount(2);
   await expect(page.locator('.ty-hf.ty-hf-on')).not.toHaveCount(0);

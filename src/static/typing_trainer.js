@@ -244,7 +244,7 @@
     function fit_soon() {
         if (fit_pending) return;
         fit_pending = true;
-        requestAnimationFrame(function () { fit_pending = false; fit(); });
+        requestAnimationFrame(function () { fit_pending = false; fit(); lock_hint(); });
     }
     window.addEventListener('resize', fit_soon);
     window.addEventListener('orientationchange', fit_soon);
@@ -688,11 +688,20 @@
             box.appendChild(sp);
             paint(i);
         }
+        // the hint before the first key is the longest: its height stays for
+        // the round (set after fitting), so that nothing moves on the first key
+        $id('ty_hint').style.minHeight = '';
         render_hint();
         render_round_progress();
         render_combo(false);
         render_budget();
         fit_soon();
+    }
+    function lock_hint() {
+        if (!round || round.started) return;
+        var hb = $id('ty_hint');
+        hb.style.minHeight = '';
+        hb.style.minHeight = hb.offsetHeight + 'px';
     }
     // a character's look: done (red if missed), now, hidden (dictation),
     // shown after two tries, where the ghost is (race)

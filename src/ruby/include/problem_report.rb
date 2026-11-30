@@ -118,8 +118,7 @@ class Main < Sinatra::Base
         END_OF_HTML
         <<~END_OF_HTML
             <style>
-                .pr-to { margin-bottom: 0.3em; }
-                .pr-from { color: var(--pv-muted, #6c757d); margin-bottom: 0.9em; }
+                .pr-to { color: var(--pv-muted, #6c757d); margin-bottom: 0.8em; }
                 .pr-label { font-weight: 600; margin-bottom: 0.3em; }
                 /* the screenshot in full above its tools; pen and eraser draw on a layer of their own */
                 .pr-shot { margin-top: 0.9em; }
@@ -130,7 +129,12 @@ class Main < Sinatra::Base
                 .pr-tool i { font-size: 1.05rem; }
                 .pr-tool.active { background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
                 .pr-tool:disabled { opacity: 0.45; cursor: default; }
-                .pr-shot-bar #bu_problem_file { margin-left: auto; }
+                .pr-shot-bar .pr-file { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
+                .pr-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0 0.5rem; }
+                .pr-tools-label { font-weight: 600; font-size: 0.9rem; }
+                /* touch screens, no tool chosen: how to mark, on the picture */
+                .pr-draw-tip { position: absolute; left: 50%; top: 0.6rem; transform: translateX(-50%); max-width: calc(100% - 1.2rem); padding: 0.35rem 0.8rem; border-radius: 999px; background: rgba(20, 24, 29, 0.82); color: #fff; font-size: 0.85rem; font-weight: 600; line-height: 1.3; text-align: center; pointer-events: none; }
+                .pr-shot-preview.pr-drawing .pr-draw-tip, .pr-shot-preview.pr-off .pr-draw-tip { display: none; }
                 .pr-shot-preview { min-height: 9rem; border-radius: 10px; background: var(--pv-hover, #eef0f3); display: flex; flex-direction: column; gap: 0.45rem; align-items: center; justify-content: center; color: var(--pv-muted, #6c757d); font-size: 0.9em; text-align: center; padding: 0.4em; box-shadow: inset 0 0 0 1px var(--pv-line, #dee2e6); }
                 .pr-shot-preview.pr-has-image { padding: 0; background: transparent; box-shadow: none; }
                 .pr-canvas { position: relative; display: inline-block; max-width: 100%; line-height: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--pv-line, #dee2e6), 0 4px 14px rgba(0, 0, 0, 0.12); }
@@ -148,10 +152,10 @@ class Main < Sinatra::Base
                 .pr-spin::before { display: block; line-height: 1; }
                 @keyframes pr-spin { to { transform: rotate(360deg); } }
                 @media (prefers-reduced-motion: reduce) { .pr-spin { animation-duration: 2.5s; } }
-                .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin: 0.5em 0 0; }
+                .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin: 0.35em 0 0; }
                 .pr-thanks { font-weight: 600; }
                 .pr-thanks[hidden], .pr-form[hidden], .pr-bubble[hidden] { display: none; }
-                @media (max-width: 575px) { .pr-tool span { display: none; } #pr_base { max-height: none; width: 100%; } .pr-canvas { display: block; } }
+                @media (max-width: 575px) { #pr_base { max-height: none; width: 100%; } .pr-canvas { display: block; } }
                 .pr-bubble { position: fixed; z-index: 8030; width: min(22rem, calc(100vw - 1.5rem)); display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 0.7rem; padding: 0.85rem 0.95rem; border-radius: 16px; background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.24), 0 0 0 2px var(--acc, #1a73e8); }
                 .pr-bubble-arrow { flex: none; font-size: 1.5rem; line-height: 1; color: var(--acc, #1a73e8); animation: pr-nudge 1.2s ease-in-out infinite; }
                 .pr-bubble.pr-bubble-below .pr-bubble-arrow { order: 3; margin-left: auto; }
@@ -170,8 +174,7 @@ class Main < Sinatra::Base
                         <div class="modal-header"><h5 class="modal-title" id="problemReportTitle">Problem melden</h5></div>
                         <div class="modal-body">
                             <div class="pr-form" id="pr_form">
-                                <p class="pr-to">Deine Meldung geht an #{to}, die Antwort kommt per E-Mail.</p>
-                                <p class="pr-from">Von: #{name}, #{email}</p>
+                                <p class="pr-to">Von #{name} an #{to}. Die Antwort kommt per E-Mail an #{email}.</p>
                                 <label class="pr-label" for="ti_problem_text">Was ist passiert?</label>
                                 <textarea class="form-control" id="ti_problem_text" rows="3" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
                                 <div class="pr-shot">
@@ -180,16 +183,19 @@ class Main < Sinatra::Base
                                             <input class="form-check-input" type="checkbox" id="ti_problem_shot" checked disabled>
                                             <label class="form-check-label" for="ti_problem_shot">Bildschirmfoto mitschicken</label>
                                         </div>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-file" id="bu_problem_file">#{problem_report_icon('photo', 'picture-o')} Anderes Bild</button>
+                                        <input type="file" id="ti_problem_file" accept="image/png,image/jpeg,image/*" hidden>
+                                    </div>
+                                    <p class="pr-hint">Darauf ist zu sehen, was gerade auf der Seite steht. Nimm das Häkchen heraus, wenn etwas Privates darauf ist.</p>
+                                    <div class="pr-tools-row">
+                                        <span class="pr-tools-label">Markieren:</span>
                                         <div class="pr-tools" role="group" aria-label="Auf dem Bild markieren">
                                             <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil', 'pencil')}<span>Stift</span></button>
                                             <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser', 'eraser')}<span>Radierer</span></button>
                                             <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up', 'undo')}<span>Rückgängig</span></button>
                                         </div>
-                                        <button type="button" class="btn btn-secondary btn-sm" id="bu_problem_file">Anderes Bild wählen</button>
-                                        <input type="file" id="ti_problem_file" accept="image/png,image/jpeg,image/*" hidden>
                                     </div>
                                     <div class="pr-shot-preview" id="pr_shot_preview" aria-live="polite">#{problem_report_icon('loader-2', 'spinner', 'pr-spin')}<span id="pr_shot_state">Bildschirmfoto wird aufgenommen …</span></div>
-                                    <p class="pr-hint">Mit dem Stift zeigst du auf dem Bild, wo das Problem ist. Auf dem Bild ist zu sehen, was gerade auf der Seite steht: nimm das Häkchen heraus, wenn etwas Privates darauf ist.</p>
                                 </div>
                             </div>
                             <p class="pr-thanks" id="pr_thanks" hidden>Danke! Deine Meldung ist bei #{to} angekommen. Eine Antwort bekommst du per E-Mail an #{email}.</p>
@@ -261,6 +267,12 @@ class Main < Sinatra::Base
                             draw.height = img.naturalHeight;
                             wrap.appendChild(base);
                             wrap.appendChild(draw);
+                            if (COARSE) {
+                                var tip = document.createElement('span');
+                                tip.className = 'pr-draw-tip';
+                                tip.textContent = 'Tipp auf »Stift« und zeig, wo das Problem ist.';
+                                wrap.appendChild(tip);
+                            }
                             box.appendChild(wrap);
                             drawing(draw);
                         };

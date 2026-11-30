@@ -55,8 +55,7 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   await page.locator('#bu_report_problem').click();
   const modal = page.locator('#problemReportModal');
   await expect(modal).toBeVisible();
-  await expect(modal).toContainText('Deine Meldung geht an Herrn Müller, die Antwort kommt per E-Mail.');
-  await expect(modal.locator('.pr-from')).toContainText(ACCOUNTS.admin);
+  await expect(modal.locator('.pr-to')).toContainText('an Herrn Müller. Die Antwort kommt per E-Mail an ' + ACCOUNTS.admin);
   // a screenshot of the page, to be sent unless taken out
   await expect(modal.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
   await expect(modal.locator('#ti_problem_shot')).toBeChecked();
@@ -171,7 +170,9 @@ test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag'
     const sheet = (await page.locator('#problemReportModal .modal-body').boundingBox())!.width;
     expect(w).toBeGreaterThan(sheet * 0.85);
     await expect(page.locator('#bu_pr_pen')).not.toHaveClass(/active/);
+    await expect(page.locator('.pr-draw-tip')).toBeVisible();
     await page.locator('#bu_pr_pen').click();
+    await expect(page.locator('.pr-draw-tip')).toBeHidden();
     await expect(page.locator('#bu_pr_pen')).toHaveClass(/active/);
     const c = (await page.locator('#pr_draw').boundingBox())!;
     await page.mouse.move(c.x + 40, c.y + 60);

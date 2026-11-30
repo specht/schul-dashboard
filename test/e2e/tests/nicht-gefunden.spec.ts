@@ -18,5 +18,5 @@ test('Adresse gibt es nicht: Seite mit Weg zurück, ohne und mit Anmeldung', asy
   await expect(box.locator('.nf-path b')).toHaveCount(0);
   await page.locator('#bu_nf_report').click();
   await expect(page.locator('#problemReportModal')).toBeVisible();
-  await expect(page.locator('#problemReportModal')).toContainText('Deine Meldung geht an');
+  await expect(page.locator('#problemReportModal')).toContainText('Die Antwort kommt per E-Mail');
 });

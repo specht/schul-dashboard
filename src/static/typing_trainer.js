@@ -516,21 +516,43 @@
         render_hint();
         render_round_progress();
     }
+    // keys in the hint: small keycaps in their finger's colour, labelled
+    // like the keyboard below
+    function hint_caps(hint, keys) {
+        keys.forEach(function (k, i) {
+            if (i > 0) hint.appendChild(document.createTextNode(' '));
+            hint.appendChild(el('span', 'ty-mini-key ty-f-' + (FINGER[k] || 't'), cap_label(k)));
+        });
+    }
+    function hint_next(hint, next) {
+        if (next === ' ') hint.appendChild(el('span', 'ty-mini-key ty-mini-space ty-f-t', 'Leertaste'));
+        else hint.appendChild(el('span', 'ty-mini-key ty-f-' + (FINGER[key_of(next).key] || 't'), cap_label(next)));
+    }
     function render_hint() {
         var next = round.text[round.pos];
         var hint = $id('ty_hint');
         hint.textContent = '';
-        if (next !== undefined && !round.started && round.pos === 0) {
+        var text = function (t) { hint.appendChild(document.createTextNode(t)); };
+        if (next === undefined) return;
+        var k = key_of(next);
+        if (!round.started && round.pos === 0) {
             hint.classList.add('ty-hint-start');
-            hint.appendChild(document.createTextNode('Leg die Finger auf a s d f und j k l ö – die Striche auf F und J kannst du fühlen. Dann tipp das markierte '));
-            hint.appendChild(el('b', null, next === ' ' ? 'Leerzeichen' : next));
-            hint.appendChild(document.createTextNode(' mit dem ' + FINGER_NAME[FINGER[key_of(next).key]] + '.'));
-        } else if (next !== undefined) {
+            text('Leg die Finger auf ');
+            hint_caps(hint, ['a', 's', 'd', 'f']);
+            text(' und ');
+            hint_caps(hint, ['j', 'k', 'l', 'ö']);
+            text(' – die Striche auf ');
+            hint_caps(hint, ['f']);
+            text(' und ');
+            hint_caps(hint, ['j']);
+            text(' kannst du fühlen. Dann tipp ');
+            hint_next(hint, next);
+            text(' mit dem ' + FINGER_NAME[FINGER[k.key]] + '.');
+        } else {
             hint.classList.remove('ty-hint-start');
-            var k = key_of(next);
-            hint.appendChild(el('b', null, next === ' ' ? 'Leertaste' : next));
-            hint.appendChild(document.createTextNode(' mit dem ' + FINGER_NAME[FINGER[k.key]] +
-                (k.shift ? ', dazu die Umschalttaste mit dem ' + (shift_for(k.key) === '⇧R' ? 'rechten' : 'linken') + ' kleinen Finger' : '')));
+            hint_next(hint, next);
+            text(' mit dem ' + FINGER_NAME[FINGER[k.key]] +
+                (k.shift ? ', dazu die Umschalttaste mit dem ' + (shift_for(k.key) === '⇧R' ? 'rechten' : 'linken') + ' kleinen Finger' : ''));
         }
     }
     function render_round_progress() {

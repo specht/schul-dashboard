@@ -51,7 +51,10 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(page.locator('.ty-key.ty-next')).toHaveCount(1);
   // no veil: before the first key, where the fingers rest and what comes first
   await expect(page.locator('#ty_start')).toHaveCount(0);
-  await expect(page.locator('#ty_hint')).toContainText('Leg die Finger auf a s d f und j k l ö');
+  await expect(page.locator('#ty_hint')).toContainText('Leg die Finger auf');
+  // the home keys, the two with bumps and the next one as keycaps
+  await expect(page.locator('#ty_hint .ty-mini-key')).toHaveCount(11);
+  await expect(page.locator('#ty_hint .ty-mini-key').first()).toHaveText('A');
   await expect(page.locator('.ty-key.ty-rest')).toHaveCount(8);
   // the daily goal (30 minutes unless the teacher set another)
   await expect(page.locator('#ty_goal')).toContainText(/\d+\/\d+ Min\.heute geübt|Tagesziel geschafft/);

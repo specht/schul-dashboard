@@ -123,8 +123,9 @@
     .ty-text .ty-now.ty-space { background: var(--ty-acc-soft); box-shadow: inset 0 -0.14em 0 var(--ty-acc), 0 0 0 0.08em var(--ty-acc-soft); }
     .ty-text .ty-now.ty-wrong { animation: ty-shake 0.25s; background: var(--ty-bad); box-shadow: 0 0 0 0.08em var(--ty-bad); }
     @keyframes ty-shake { 25% { transform: translateX(-0.08em); } 75% { transform: translateX(0.08em); } }
-    .ty-hint { margin-top: 0.6rem; min-height: 1.5em; color: var(--ty-muted); font-size: 1.05rem; }
-    .ty-hint b { color: var(--ty-ink); font-family: var(--ty-mono); }
+    .ty-hint { margin-top: 0.6rem; min-height: 2.2em; line-height: 2.2; color: var(--ty-muted); font-size: 1.05rem; }
+    .ty-hint .ty-mini-key { min-width: 1.7rem; height: 1.7rem; font-size: 0.9rem; vertical-align: 0.05em; }
+    .ty-hint .ty-mini-key.ty-mini-space { padding: 0 0.6rem; font: 600 0.85rem/1 var(--pv-text, inherit); }
     .ty-card[hidden], .ty-result[hidden], .ty-way[hidden] { display: none; }
     /* the way through the keys: a drawer from the right, the trainer dimmed
        behind it (a tap there or Escape closes it) */

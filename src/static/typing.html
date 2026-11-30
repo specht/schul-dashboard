@@ -1,144 +1,185 @@
 #{this_is_a_page_for_typing}
 <style>
-    /* Tipptrainer (include/typing.rb, typing_trainer.js). One surface: the
-       head with the progress, the text to type, the keyboard below with the
-       next key in its finger's colour; after a round the result in its place. */
+    /* Tipptrainer (include/typing.rb, typing_trainer.js): distraction free –
+       the trainer covers the whole screen (the dashboard's bars stay below
+       it), »Vollbild« hides the browser's bars too. The text to type, the
+       keyboard with square keycaps in the fingers' colours; after a round the
+       result in the text's place. Font: 0xProto Nerd Font Mono (fonts/,
+       subset, OFL). */
+    @font-face { font-family: 'Ty 0xProto'; font-weight: 400; font-display: swap; src: url(/fonts/0xProtoNerdFontMono-Regular.woff2) format('woff2'); }
+    @font-face { font-family: 'Ty 0xProto'; font-weight: 700; font-display: swap; src: url(/fonts/0xProtoNerdFontMono-Bold.woff2) format('woff2'); }
+
+    body.ty-focus { overflow: hidden; }
     .ty-app {
-        max-width: 62rem;
-        padding-block: 1rem 2.5rem;
-        /* the fingers: the same colour left and right (pinky, ring, middle,
-           index), mixed with the surface so that it reads light and dark */
-        --ty-f-pinky: color-mix(in srgb, #9b6dd6 38%, var(--ty-surface));
-        --ty-f-ring: color-mix(in srgb, #3f8fe0 38%, var(--ty-surface));
-        --ty-f-middle: color-mix(in srgb, #2fae6a 38%, var(--ty-surface));
-        --ty-f-index: color-mix(in srgb, #f0a030 42%, var(--ty-surface));
-        --ty-f-thumb: color-mix(in srgb, #8a8f98 28%, var(--ty-surface));
         --ty-ink: var(--pv-ink, #1f2328);
         --ty-muted: var(--pv-muted, #5f6368);
         --ty-line: var(--pv-line, #d8dce1);
         --ty-acc: var(--acc, #1a73e8);
+        --ty-acc-ink: var(--acc-ink, #fff);
         --ty-acc-soft: var(--acc-soft, #e8f0fe);
+        --ty-ok: var(--pv-ok, #2f8a46);
         --ty-bad: #d43f3a;
         --ty-surface: var(--pv-surface, #fff);
-        --ty-card: var(--pv-hover, #f3f4f6);
+        --ty-mono: 'Ty 0xProto', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+        /* one keycap: as large as the screen allows, 13 keys and a gap side by side */
+        --ty-k: min(6.4vw, 8.2vh, 4.6rem);
+        --ty-gap: calc(var(--ty-k) * 0.12);
+        /* the fingers: the same colour left and right, mixed with the surface
+           so that it reads light and dark */
+        --ty-f-pinky: color-mix(in srgb, #9b6dd6 40%, var(--ty-surface));
+        --ty-f-ring: color-mix(in srgb, #3f8fe0 40%, var(--ty-surface));
+        --ty-f-middle: color-mix(in srgb, #2fae6a 40%, var(--ty-surface));
+        --ty-f-index: color-mix(in srgb, #f0a030 46%, var(--ty-surface));
+        --ty-f-thumb: color-mix(in srgb, #8a8f98 26%, var(--ty-surface));
+        position: fixed;
+        inset: 0;
+        /* above the dashboard's bars (new design: up to 8001), below its
+           dialogs (8050 and up) */
+        z-index: 8040;
+        display: flex;
+        flex-direction: column;
+        padding: max(1.2vh, env(safe-area-inset-top, 0px)) 2.5vw max(1.6vh, env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
         color: var(--ty-ink);
+        background:
+            radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--ty-acc) 16%, transparent), transparent 70%),
+            var(--ty-surface);
+        font-family: var(--pv-text, inherit);
     }
     body.dark .ty-app { --ty-bad: #ff7b72; }
     /* today's design in dark has no tokens: its own colours */
     body.dark:not(.ui-preview) .ty-app {
-        --ty-ink: #e6e8eb;
-        --ty-muted: #a3a9b1;
-        --ty-line: #4a5058;
-        --ty-surface: #15191e;
-        --ty-card: #1f242a;
-        --ty-acc-soft: #1d3557;
+        --ty-ink: #e6e8eb; --ty-muted: #a3a9b1; --ty-line: #3a4048;
+        --ty-surface: #14181d; --ty-acc-soft: #1d3557;
     }
 
-    .ty-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 1.5rem; margin-bottom: 1.2rem; }
-    .ty-head h2 { margin: 0; flex: 1 1 auto; color: var(--ty-ink); }
-    .ty-facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; color: var(--ty-muted); font-variant-numeric: tabular-nums; }
-    .ty-facts i { margin-right: 0.3rem; }
-    .ty-progress { margin: 0 0 1.2rem; }
-    .ty-progress-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; margin-bottom: 0.35rem; font-weight: 600; }
-    .ty-progress-sub { color: var(--ty-muted); font-weight: 400; }
-    .ty-bar { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ty-ink) 10%, transparent); overflow: hidden; }
-    .ty-bar > span { display: block; height: 100%; background: var(--ty-acc); border-radius: 5px; transition: width 0.4s; }
-    .ty-dots { display: flex; gap: 6px; margin-top: 0.5rem; align-items: center; color: var(--ty-muted); font-size: 0.9rem; }
-    .ty-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: color-mix(in srgb, var(--ty-ink) 15%, transparent); }
-    .ty-dot.ty-dot-on { background: var(--pv-ok, #2f8a46); }
+    /* the bar at the top: back, the progress, today, fullscreen */
+    .ty-top { display: flex; align-items: center; gap: 0.8rem 1.4rem; flex-wrap: wrap; }
+    .ty-iconbtn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.8rem; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ty-ink) 7%, transparent); color: var(--ty-ink); font-weight: 600; font-size: 0.95rem; text-decoration: none; cursor: pointer; }
+    .ty-iconbtn:hover, .ty-iconbtn:focus-visible { background: color-mix(in srgb, var(--ty-ink) 13%, transparent); color: var(--ty-ink); text-decoration: none; }
+    .ty-title { font-family: var(--ty-mono); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.02em; }
+    .ty-progress { flex: 1 1 16rem; min-width: 12rem; }
+    .ty-progress-line { display: flex; justify-content: space-between; gap: 0.4rem 1rem; flex-wrap: wrap; font-size: 0.9rem; margin-bottom: 0.3rem; }
+    .ty-progress-line b { font-family: var(--ty-mono); }
+    .ty-progress-sub { color: var(--ty-muted); }
+    .ty-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ty-ink) 10%, transparent); overflow: hidden; }
+    .ty-bar > span { display: block; height: 100%; background: var(--ty-acc); border-radius: 4px; transition: width 0.5s; }
+    .ty-facts { display: flex; gap: 0.4rem 1.1rem; flex-wrap: wrap; color: var(--ty-muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+    .ty-facts i { margin-right: 0.25rem; }
 
-    /* the text to type */
-    .ty-card { position: relative; padding: 1.2rem 1.4rem; border-radius: 16px; background: var(--ty-card); }
-    .ty-kind { color: var(--ty-muted); font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
-    .ty-text { font: 500 2rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.03em; overflow-wrap: anywhere; min-height: 3.4em; user-select: none; -webkit-user-select: none; }
-    .ty-text span { border-radius: 5px; }
-    .ty-text .ty-done { color: color-mix(in srgb, var(--ty-ink) 35%, transparent); }
+    /* the middle: the text, then the keyboard */
+    .ty-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 3vh; padding-block: 2vh; }
+    /* centred while it fits, from the top when taller (never under the bar) */
+    .ty-stage > :first-child { margin-top: auto; }
+    .ty-stage > :last-child { margin-bottom: auto; }
+    .ty-card { position: relative; width: min(100%, calc(var(--ty-k) * 15.5)); }
+    .ty-kind { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--ty-muted); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.6rem; }
+    .ty-dots { display: inline-flex; gap: 5px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 500; }
+    .ty-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: color-mix(in srgb, var(--ty-ink) 15%, transparent); }
+    .ty-dot.ty-dot-on { background: var(--ty-ok); }
+    .ty-text { font: 400 calc(var(--ty-k) * 0.62)/1.65 var(--ty-mono); letter-spacing: 0.02em; overflow-wrap: anywhere; min-height: 3.3em; user-select: none; -webkit-user-select: none; font-variant-ligatures: none; }
+    .ty-text span { border-radius: 0.18em; padding: 0 0.02em; }
+    .ty-text .ty-done { color: color-mix(in srgb, var(--ty-ink) 32%, transparent); }
     .ty-text .ty-done.ty-missed { color: var(--ty-bad); }
-    .ty-text .ty-now { background: var(--ty-acc); color: var(--acc-ink, #fff); box-shadow: 0 0 0 3px var(--ty-acc); }
-    .ty-text .ty-now.ty-space { background: var(--ty-acc-soft); box-shadow: inset 0 -4px 0 var(--ty-acc), 0 0 0 3px var(--ty-acc-soft); }
-    .ty-text .ty-now.ty-wrong { animation: ty-shake 0.25s; background: var(--ty-bad); box-shadow: 0 0 0 3px var(--ty-bad); }
-    @keyframes ty-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-    .ty-hint { margin-top: 0.7rem; min-height: 1.5em; color: var(--ty-muted); font-size: 1.05rem; }
-    .ty-hint b { color: var(--ty-ink); }
-    .ty-start { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: color-mix(in srgb, var(--ty-card) 80%, transparent); font-size: 1.3rem; font-weight: 700; text-align: center; padding: 1rem; }
-    .ty-start[hidden] { display: none; }
+    .ty-text .ty-now { background: var(--ty-acc); color: var(--ty-acc-ink); box-shadow: 0 0 0 0.08em var(--ty-acc); font-weight: 700; }
+    .ty-text .ty-now.ty-space { background: var(--ty-acc-soft); box-shadow: inset 0 -0.14em 0 var(--ty-acc), 0 0 0 0.08em var(--ty-acc-soft); }
+    .ty-text .ty-now.ty-wrong { animation: ty-shake 0.25s; background: var(--ty-bad); box-shadow: 0 0 0 0.08em var(--ty-bad); }
+    @keyframes ty-shake { 25% { transform: translateX(-0.08em); } 75% { transform: translateX(0.08em); } }
+    .ty-hint { margin-top: 0.6rem; min-height: 1.5em; color: var(--ty-muted); font-size: 1.05rem; }
+    .ty-hint b { color: var(--ty-ink); font-family: var(--ty-mono); }
+    .ty-start { position: absolute; inset: -0.5rem; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem; border-radius: 18px; background: color-mix(in srgb, var(--ty-surface) 82%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); font-size: 1.35rem; font-weight: 700; }
+    .ty-start[hidden], .ty-card[hidden], .ty-result[hidden] { display: none; }
 
-    /* the keyboard: QWERTZ, each key in its finger's colour */
-    .ty-kb { margin-top: 1.4rem; display: flex; flex-direction: column; gap: 0.35rem; user-select: none; -webkit-user-select: none; }
-    .ty-row { display: flex; gap: 0.35rem; justify-content: center; }
-    .ty-key { flex: 0 0 3.1rem; height: 3.1rem; display: flex; align-items: center; justify-content: center; border-radius: 8px; font: 600 1.15rem/1 ui-monospace, Menlo, Consolas, monospace; color: var(--ty-ink); background: var(--ty-f, var(--ty-f-thumb)); border: 2px solid transparent; position: relative; transition: transform 0.1s; }
-    .ty-key.ty-wide { flex-basis: 4.6rem; font-size: 0.85rem; }
-    .ty-key.ty-space-key { flex-basis: 18rem; }
-    .ty-key.ty-locked { background: transparent; border-color: var(--ty-line); color: color-mix(in srgb, var(--ty-ink) 30%, transparent); }
-    .ty-key.ty-home::after { content: ''; position: absolute; bottom: 0.45rem; width: 0.8rem; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.6; }
-    .ty-key.ty-next { border-color: var(--ty-ink); transform: translateY(-2px); box-shadow: 0 4px 0 color-mix(in srgb, var(--ty-ink) 30%, transparent); }
-    .ty-key.ty-next.ty-quiet { border-color: transparent; transform: none; box-shadow: none; }
-    .ty-key.ty-new { outline: 2px dashed var(--ty-acc); outline-offset: 2px; }
+    /* the keyboard: square keycaps with a little depth, the fingers' colours */
+    .ty-kb { display: flex; flex-direction: column; gap: var(--ty-gap); user-select: none; -webkit-user-select: none; transition: opacity 0.3s; }
+    /* after a round: the result in front, the keyboard quiet */
+    .ty-result:not([hidden]) ~ .ty-kb { opacity: 0.35; }
+    .ty-row { display: flex; gap: var(--ty-gap); justify-content: center; }
+    .ty-key {
+        flex: none; width: var(--ty-k); aspect-ratio: 1; box-sizing: border-box;
+        display: flex; align-items: center; justify-content: center; position: relative;
+        border-radius: calc(var(--ty-k) * 0.18);
+        font: 700 calc(var(--ty-k) * 0.38)/1 var(--ty-mono); color: var(--ty-ink);
+        background: linear-gradient(180deg, color-mix(in srgb, #fff 18%, var(--ty-f, var(--ty-f-thumb))), var(--ty-f, var(--ty-f-thumb)));
+        box-shadow: inset 0 calc(var(--ty-k) * -0.07) 0 color-mix(in srgb, #000 14%, transparent), 0 calc(var(--ty-k) * 0.03) calc(var(--ty-k) * 0.08) color-mix(in srgb, #000 16%, transparent);
+        transition: transform 0.09s, box-shadow 0.09s, background-color 0.2s;
+    }
+    .ty-key i { font-size: 0.95em; }
+    .ty-key.ty-wide { width: calc(var(--ty-k) * 1.5 + var(--ty-gap) * 0.5); aspect-ratio: auto; height: var(--ty-k); }
+    .ty-key.ty-space-key { width: calc(var(--ty-k) * 6 + var(--ty-gap) * 5); aspect-ratio: auto; height: var(--ty-k); }
+    .ty-key.ty-locked { background: transparent; box-shadow: inset 0 0 0 2px var(--ty-line); color: color-mix(in srgb, var(--ty-ink) 28%, transparent); font-weight: 400; }
+    /* the bumps on f and j */
+    .ty-key.ty-home::after { content: ''; position: absolute; bottom: 18%; width: 24%; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.55; }
+    .ty-key.ty-next { transform: translateY(calc(var(--ty-k) * -0.05)); box-shadow: 0 0 0 3px var(--ty-surface), 0 0 0 6px var(--ty-acc), 0 calc(var(--ty-k) * 0.1) calc(var(--ty-k) * 0.22) color-mix(in srgb, var(--ty-acc) 45%, transparent); z-index: 1; }
+    .ty-key.ty-next.ty-quiet { transform: none; box-shadow: inset 0 calc(var(--ty-k) * -0.07) 0 color-mix(in srgb, #000 14%, transparent), 0 0 0 2px color-mix(in srgb, var(--ty-acc) 45%, transparent); }
+    .ty-key.ty-new::before { content: ''; position: absolute; inset: -5px; border-radius: calc(var(--ty-k) * 0.22); border: 2px dashed var(--ty-acc); }
+    .ty-key.ty-press { transform: translateY(calc(var(--ty-k) * 0.05)); box-shadow: inset 0 calc(var(--ty-k) * -0.02) 0 color-mix(in srgb, #000 14%, transparent); }
     .ty-f-l4, .ty-f-r4 { --ty-f: var(--ty-f-pinky); }
     .ty-f-l3, .ty-f-r3 { --ty-f: var(--ty-f-ring); }
     .ty-f-l2, .ty-f-r2 { --ty-f: var(--ty-f-middle); }
     .ty-f-l1, .ty-f-r1 { --ty-f: var(--ty-f-index); }
     .ty-f-t { --ty-f: var(--ty-f-thumb); }
 
-    /* the result of a round, in the card's place */
-    .ty-result { text-align: center; padding: 1.4rem 1rem; }
-    .ty-result[hidden] { display: none; }
-    .ty-stars { font-size: 2.6rem; letter-spacing: 0.3rem; color: color-mix(in srgb, var(--ty-ink) 18%, transparent); }
-    .ty-stars .ty-star-on { color: #f0a030; }
-    .ty-result h3 { margin: 0.4rem 0 0.8rem; }
-    .ty-numbers { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2.5rem; margin: 0.6rem 0 1rem; }
-    .ty-number b { display: block; font-size: 2rem; font-variant-numeric: tabular-nums; }
+    /* the result of a round */
+    .ty-result { width: min(100%, 40rem); text-align: center; }
+    .ty-stars { font-size: calc(var(--ty-k) * 0.9); display: flex; justify-content: center; gap: 0.3em; color: color-mix(in srgb, var(--ty-ink) 16%, transparent); }
+    .ty-stars .ty-star-on { color: #f0a030; animation: ty-pop 0.45s backwards; }
+    .ty-stars .ty-star-on:nth-child(2) { animation-delay: 0.12s; }
+    .ty-stars .ty-star-on:nth-child(3) { animation-delay: 0.24s; }
+    @keyframes ty-pop { 0% { transform: scale(0.2); opacity: 0; } 70% { transform: scale(1.25); } 100% { transform: scale(1); opacity: 1; } }
+    .ty-result h3 { margin: 0.3rem 0 0.8rem; font-family: var(--ty-mono); font-weight: 700; }
+    .ty-numbers { display: flex; justify-content: center; gap: 1rem 3rem; flex-wrap: wrap; margin: 0.4rem 0 0.8rem; }
+    .ty-number b { display: block; font: 700 calc(var(--ty-k) * 0.75)/1.1 var(--ty-mono); font-variant-numeric: tabular-nums; }
     .ty-number span { color: var(--ty-muted); }
-    .ty-praise { font-weight: 700; color: var(--pv-ok, #2f8a46); min-height: 1.5em; }
+    .ty-praise { font-weight: 700; color: var(--ty-ok); min-height: 1.5em; }
     .ty-practice { color: var(--ty-muted); min-height: 1.5em; }
-    .ty-levelup { margin: 1rem auto 0; max-width: 28rem; padding: 0.9rem 1.2rem; border-radius: 14px; background: var(--ty-acc-soft); color: var(--acc-text, var(--ty-acc)); font-size: 1.2rem; font-weight: 700; }
+    .ty-levelup { margin: 0.8rem auto 0; padding: 0.8rem 1.2rem; border-radius: 14px; background: var(--ty-acc-soft); color: var(--acc-text, var(--ty-acc)); font-size: 1.2rem; font-weight: 700; animation: ty-pop 0.5s; }
     .ty-levelup[hidden] { display: none; }
-    .ty-next-button { margin-top: 1.2rem; }
+    .ty-next-button { margin-top: 1rem; padding: 0.7rem 1.6rem; border-radius: 999px; font-weight: 700; }
+    .ty-result .ty-hint { margin-top: 0.4rem; }
 
-    @media (max-width: 900px) {
-        .ty-key { flex-basis: 2.45rem; height: 2.7rem; font-size: 1rem; }
-        .ty-key.ty-wide { flex-basis: 3.4rem; }
-        .ty-key.ty-space-key { flex-basis: 13rem; }
-        .ty-text { font-size: 1.6rem; }
-    }
     @media (max-width: 600px) {
         .ty-kb { display: none; }
+        .ty-text { font-size: 1.5rem; }
     }
 </style>
-<div class='container ty-app' id='ty_app'>
-    <div class='ty-head'>
-        <h2>Tipptrainer</h2>
+<div class='ty-app' id='ty_app'>
+    <div class='ty-top'>
+        <a class='ty-iconbtn' href='/' id='bu_ty_back' title='Zurück zum Dashboard'><i class='ti ti-arrow-left' aria-hidden='true'></i><span>Zurück</span></a>
+        <span class='ty-title'>Tipptrainer</span>
+        <div class='ty-progress'>
+            <div class='ty-progress-line'><b id='ty_keys_label'></b><span class='ty-progress-sub' id='ty_target_label'></span></div>
+            <div class='ty-bar' role='progressbar' id='ty_bar' aria-valuemin='0'><span></span></div>
+        </div>
         <div class='ty-facts'>
             <span id='ty_today'></span>
             <span id='ty_streak'></span>
             <span id='ty_best'></span>
         </div>
+        <button type='button' class='ty-iconbtn' id='bu_ty_fullscreen'><i class='ti ti-arrows-maximize' aria-hidden='true'></i><span>Vollbild</span></button>
     </div>
-    <div class='ty-progress'>
-        <div class='ty-progress-line'><span id='ty_keys_label'></span><span class='ty-progress-sub' id='ty_target_label'></span></div>
-        <div class='ty-bar' role='progressbar' id='ty_bar' aria-valuemin='0'><span></span></div>
-        <div class='ty-dots' id='ty_dots'></div>
-    </div>
-    <div class='ty-card' id='ty_card'>
-        <div class='ty-kind' id='ty_kind'></div>
-        <div class='ty-text' id='ty_text' aria-live='off'></div>
-        <div class='ty-hint' id='ty_hint'></div>
-        <div class='ty-start' id='ty_start'>Leg die Finger auf die Grundreihe und tipp los.</div>
-    </div>
-    <div class='ty-result' id='ty_result' hidden>
-        <div class='ty-stars' id='ty_stars' aria-hidden='true'></div>
-        <h3 id='ty_result_title'></h3>
-        <div class='ty-numbers'>
-            <div class='ty-number'><b id='ty_apm'></b><span>Anschläge pro Minute</span></div>
-            <div class='ty-number'><b id='ty_acc'></b><span>gleich richtig</span></div>
+    <div class='ty-stage'>
+        <div class='ty-card' id='ty_card'>
+            <div class='ty-kind'><span id='ty_kind'></span><span class='ty-dots' id='ty_dots'></span></div>
+            <div class='ty-text' id='ty_text' aria-live='off'></div>
+            <div class='ty-hint' id='ty_hint'></div>
+            <div class='ty-start' id='ty_start'>Finger auf die Grundreihe – und los!</div>
         </div>
-        <div class='ty-praise' id='ty_praise'></div>
-        <div class='ty-practice' id='ty_practice'></div>
-        <div class='ty-levelup' id='ty_levelup' hidden></div>
-        <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_next'>Nächste Runde</button>
-        <div class='ty-hint'>oder Leertaste drücken</div>
+        <div class='ty-result' id='ty_result' hidden>
+            <div class='ty-stars' id='ty_stars' aria-hidden='true'></div>
+            <h3 id='ty_result_title'></h3>
+            <div class='ty-numbers'>
+                <div class='ty-number'><b id='ty_apm'></b><span>Anschläge pro Minute</span></div>
+                <div class='ty-number'><b id='ty_acc'></b><span>gleich richtig</span></div>
+            </div>
+            <div class='ty-praise' id='ty_praise'></div>
+            <div class='ty-practice' id='ty_practice'></div>
+            <div class='ty-levelup' id='ty_levelup' hidden></div>
+            <button type='button' class='btn btn-success btn-lg ty-next-button' id='bu_ty_next'>Nächste Runde</button>
+            <div class='ty-hint'>oder Leertaste drücken</div>
+        </div>
+        <div class='ty-kb' id='ty_kb' aria-hidden='true'></div>
     </div>
-    <div class='ty-kb' id='ty_kb' aria-hidden='true'></div>
     <div class='api_messages' style='display: none;'></div>
 </div>
 <script>

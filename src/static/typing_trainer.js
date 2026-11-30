@@ -88,7 +88,8 @@
     }
     function $id(id) { return document.getElementById(id); }
     // Tabler in the new design, Fork Awesome in today's
-    var FA = { star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy' };
+    var FA = { star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy', 'arrow-up': 'fa-arrow-up',
+        'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress' };
     function icon(name) {
         var preview = document.body.classList.contains('ui-preview');
         var i = el('i', preview ? 'ti ti-' + name : 'fa ' + (FA[name] || ''));
@@ -259,31 +260,53 @@
         return !!(s && s.n >= 40 && s.error_rate < 0.03);
     }
 
-    function render_keyboard() {
+    // the keyboard: built once, then only its classes change (so that a key
+    // can be seen going down)
+    var key_els = {};
+    function build_keyboard() {
         var kb = $id('ty_kb');
         kb.textContent = '';
-        var open = open_keys();
-        var fresh = newest_keys();
-        var next = round ? round.text[round.pos] : undefined;
-        var nk = next !== undefined ? key_of(next) : null;
         ROWS.forEach(function (row) {
             var r = el('div', 'ty-row');
             row.forEach(function (k) {
                 var name = k[0];
-                var label = name === '⇧L' || name === '⇧R' ? '⇧' : (name === ' ' ? '' : name);
-                var key = el('div', 'ty-key ty-f-' + k[1] + (k[2] === 'wide' ? ' ty-wide' : '') + (k[2] === 'space' ? ' ty-space-key' : ''), label);
-                var is_open = name === ' ' || open.indexOf(name) >= 0 || ((name === '⇧L' || name === '⇧R') && open.indexOf(SHIFT) >= 0) ||
-                    Object.keys(SHIFTED).some(function (s) { return SHIFTED[s] === name && open.indexOf(s) >= 0; });
-                if (!is_open) key.classList.add('ty-locked');
+                var key = el('div', 'ty-key ty-f-' + k[1] + (k[2] === 'wide' ? ' ty-wide' : '') + (k[2] === 'space' ? ' ty-space-key' : ''));
+                if (name === '⇧L' || name === '⇧R') key.appendChild(icon('arrow-up'));
+                else if (name !== ' ') key.textContent = name;
                 if (HOME[name]) key.classList.add('ty-home');
-                if (fresh.indexOf(name) >= 0 || (fresh.indexOf(SHIFT) >= 0 && label === '⇧')) key.classList.add('ty-new');
-                if (nk && (name === nk.key || (nk.shift && name === shift_for(nk.key)))) {
-                    key.classList.add('ty-next');
-                    if (name !== ' ' && mastered(name)) key.classList.add('ty-quiet');
-                }
+                key_els[name] = key;
                 r.appendChild(key);
             });
             kb.appendChild(r);
+        });
+    }
+
+    function render_keyboard() {
+        var open = open_keys();
+        var fresh = newest_keys();
+        var next = round ? round.text[round.pos] : undefined;
+        var nk = next !== undefined && !$id('ty_card').hidden ? key_of(next) : null;
+        Object.keys(key_els).forEach(function (name) {
+            var key = key_els[name];
+            var is_shift = name === '⇧L' || name === '⇧R';
+            var is_open = name === ' ' || open.indexOf(name) >= 0 || (is_shift && open.indexOf(SHIFT) >= 0) ||
+                Object.keys(SHIFTED).some(function (s) { return SHIFTED[s] === name && open.indexOf(s) >= 0; });
+            key.classList.toggle('ty-locked', !is_open);
+            key.classList.toggle('ty-new', fresh.indexOf(name) >= 0 || (is_shift && fresh.indexOf(SHIFT) >= 0));
+            var is_next = !!(nk && (name === nk.key || (nk.shift && name === shift_for(nk.key))));
+            key.classList.toggle('ty-next', is_next);
+            key.classList.toggle('ty-quiet', is_next && name !== ' ' && mastered(name));
+        });
+    }
+
+    // a right key goes down for a moment
+    function press(ch) {
+        var k = key_of(ch);
+        [k.key, k.shift ? shift_for(k.key) : null].forEach(function (name) {
+            var key = name && key_els[name];
+            if (!key) return;
+            key.classList.add('ty-press');
+            setTimeout(function () { key.classList.remove('ty-press'); }, 110);
         });
     }
 
@@ -307,6 +330,7 @@
                 t[1] += 1;
             }
             round.last = now;
+            press(ch);
             if (!round.missed[round.pos]) round.first_ok += 1;
             round.pos += 1;
             if (round.pos >= round.text.length) { finish_round(); return; }
@@ -444,6 +468,35 @@
     });
     $id('bu_ty_next').addEventListener('click', function () { if (!busy) new_round(); });
 
+    // ---------- distraction free ----------
+    // the trainer covers the dashboard; »Vollbild« hides the browser's bars
+    // (Safari on the iPad: the webkit names)
+    document.body.classList.add('ty-focus');
+    var root = document.documentElement;
+    var fs_button = $id('bu_ty_fullscreen');
+    function in_fullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+    function fullscreen_label() {
+        fs_button.textContent = '';
+        fs_button.appendChild(icon(in_fullscreen() ? 'arrows-minimize' : 'arrows-maximize'));
+        fs_button.appendChild(el('span', null, in_fullscreen() ? 'Vollbild beenden' : 'Vollbild'));
+    }
+    if (!(root.requestFullscreen || root.webkitRequestFullscreen)) {
+        fs_button.hidden = true;
+    } else {
+        fs_button.addEventListener('click', function () {
+            if (in_fullscreen()) {
+                (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            } else {
+                var r = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+                if (r && r.catch) r.catch(function () {});
+            }
+            fs_button.blur();
+        });
+        ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (t) { document.addEventListener(t, fullscreen_label); });
+        fullscreen_label();
+    }
+
+    build_keyboard();
     render_head();
     new_round();
 })();

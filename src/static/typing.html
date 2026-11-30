@@ -1,0 +1,272 @@
+#{this_is_a_page_for_logged_in_users}
+<style>
+    /* Tastatur-Test (/typing): before a typing trainer, check on the device
+       (an iPad with a keyboard case) how its keys reach the page – in a text
+       field and without one. Nothing is stored. */
+    .ty-page { max-width: 52em; padding-block: 1em 3em; }
+    .ty-lead { color: var(--pv-muted, #5f6368); }
+    .ty-target { font: 600 1.35rem/1.6 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; margin: 0.4em 0 0.6em; overflow-wrap: anywhere; }
+    .ty-target span { border-radius: 4px; padding: 0 1px; }
+    .ty-target .ty-ok { color: var(--pv-ok, #2f8a46); }
+    .ty-target .ty-bad { background: rgba(212, 63, 58, 0.18); color: #b42318; text-decoration: line-through; }
+    .ty-target .ty-next { background: var(--acc-soft, #e8f0fe); outline: 2px solid var(--acc, #1a73e8); }
+    body.dark .ty-target .ty-bad { color: #ff8f8f; }
+    .ty-field { width: 100%; font: 1.15rem/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0.5em 0.7em; border-radius: 10px; }
+    .ty-pad { min-height: 4.2em; padding: 0.8em 1em; border: 2px dashed var(--pv-line, #c7ccd1); border-radius: 12px; font: 1.15rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--pv-ink, inherit); cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ty-pad.ty-active { border-style: solid; border-color: var(--acc, #1a73e8); }
+    .ty-pad:empty::before { content: attr(data-hint); color: var(--pv-muted, #8a8f98); }
+    .ty-buttons { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 0.7em 0 0; }
+    .ty-section { margin-top: 2em; }
+    .ty-results { list-style: none; padding: 0; margin: 0.6em 0 0; }
+    .ty-results li { display: flex; gap: 0.6em; align-items: flex-start; padding: 0.3em 0; border-bottom: 1px solid var(--pv-line, #e1e4e8); }
+    .ty-mark { flex: none; width: 1.6em; text-align: center; font-weight: 700; }
+    .ty-mark-ok { color: var(--pv-ok, #2f8a46); }
+    .ty-mark-bad { color: #b42318; }
+    .ty-mark-open { color: var(--pv-muted, #8a8f98); }
+    body.dark .ty-mark-bad { color: #ff8f8f; }
+    .ty-log { max-height: 16em; overflow: auto; font: 0.8rem/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--pv-hover, #f3f4f6); border-radius: 10px; padding: 0.6em 0.8em; white-space: pre; }
+    .ty-summary { width: 100%; min-height: 9em; font: 0.85rem/1.4 ui-monospace, Menlo, Consolas, monospace; border-radius: 10px; padding: 0.6em 0.8em; }
+    .ty-device { font-size: 0.85rem; color: var(--pv-muted, #5f6368); overflow-wrap: anywhere; }
+</style>
+<div class='container ty-page'>
+    <h2>Tastatur-Test</h2>
+    <p class='ty-lead'>Für den Tipptrainer: Kommt jede Taste so an, wie sie gedrückt wird? Bitte auf dem iPad mit der Tastatur-Hülle ausprobieren. Es wird nichts gespeichert.</p>
+
+    <div class='ty-section'>
+        <h4>1. Im Eingabefeld</h4>
+        <p class='ty-lead'>Tippe die Zeile genau so ab, auch die kleinen Anfangsbuchstaben. Für »é« erst ´ drücken, dann e; für »^« erst ^, dann die Leertaste.</p>
+        <div class='ty-target' id='ty_target_a'></div>
+        <textarea id='ti_ty_field' class='form-control ty-field' rows='2' autocomplete='off' autocorrect='off' autocapitalize='off' spellcheck='false' aria-label='Hier tippen'></textarea>
+        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_reset_a'>Von vorn</button></div>
+    </div>
+
+    <div class='ty-section'>
+        <h4>2. Ohne Eingabefeld</h4>
+        <p class='ty-lead'>Tippe auf das Feld unten und dann dieselbe Zeile. Hier liest die Seite die Tasten direkt, ohne Eingabefeld: So würde der Trainer keine Bildschirmtastatur und keine Autokorrektur auslösen.</p>
+        <div class='ty-target' id='ty_target_b'></div>
+        <div class='ty-pad' id='ty_pad' tabindex='0' role='textbox' aria-label='Hier tippen (ohne Eingabefeld)' data-hint='Hier tippen, dann lostippen'></div>
+        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_reset_b'>Von vorn</button></div>
+    </div>
+
+    <div class='ty-section'>
+        <h4>Ergebnis</h4>
+        <ul class='ty-results' id='ty_results'></ul>
+        <p class='ty-device' id='ty_device'></p>
+        <label for='ti_ty_summary'>Zum Weitergeben (kopieren und schicken):</label>
+        <textarea id='ti_ty_summary' class='form-control ty-summary' readonly></textarea>
+        <div class='ty-buttons'><button type='button' class='btn btn-secondary' id='bu_ty_copy'>Kopieren</button></div>
+    </div>
+
+    <div class='ty-section'>
+        <h4>Was ankommt</h4>
+        <p class='ty-lead'>Jedes Ereignis der Tastatur, das neueste oben.</p>
+        <div class='ty-log' id='ty_log'></div>
+    </div>
+</div>
+<script>
+(function () {
+    // the line covers what the trainer needs: the home rows (the drill she
+    // does now), umlauts and ß, capitals, an accent and ^ (both dead keys on
+    // a German keyboard: a character only with the next key), punctuation
+    var TARGET = 'öjö jöj asdf jklö äüß Äpfel Übung Café ^ ja, so!';
+    var seen = { keydown: false, beforeinput: false, dead: false, shift: false, autocap: false, replaced: false,
+                 keyboard: false, pad_keys: 0, field_done: false, pad_done: false };
+    var field = document.getElementById('ti_ty_field');
+    var pad = document.getElementById('ty_pad');
+    var log_el = document.getElementById('ty_log');
+    var lines = [];
+
+    function log(where, e, extra) {
+        var parts = [where, e.type];
+        if (e.key !== undefined) parts.push('key=' + JSON.stringify(e.key));
+        if (e.code) parts.push('code=' + e.code);
+        if (e.inputType) parts.push('inputType=' + e.inputType);
+        if (e.data !== undefined && e.data !== null) parts.push('data=' + JSON.stringify(e.data));
+        if (e.isComposing) parts.push('composing');
+        if (e.shiftKey) parts.push('shift');
+        if (extra) parts.push(extra);
+        lines.unshift(parts.join('  '));
+        if (lines.length > 80) lines.pop();
+        log_el.textContent = lines.join('\n');
+    }
+
+    // the target line, character by character: done ones green or crossed
+    // out, the next one framed
+    function show_target(id, typed) {
+        var el = document.getElementById(id);
+        el.textContent = '';
+        for (var i = 0; i < TARGET.length; i++) {
+            var s = document.createElement('span');
+            s.textContent = TARGET[i] === ' ' ? ' ' : TARGET[i];
+            if (i < typed.length) s.className = typed[i] === TARGET[i] ? 'ty-ok' : 'ty-bad';
+            else if (i === typed.length) s.className = 'ty-next';
+            el.appendChild(s);
+        }
+    }
+
+    // ---------- 1. in a text field ----------
+    field.addEventListener('keydown', function (e) {
+        seen.keydown = true;
+        if (e.key === 'Dead') seen.dead = true;
+        if (e.shiftKey) seen.shift = true;
+        log('Feld', e);
+    });
+    field.addEventListener('beforeinput', function (e) {
+        seen.beforeinput = true;
+        // autocorrect replaces a word (insertReplacementText) or takes back
+        // what was typed without the backspace key
+        if (e.inputType === 'insertReplacementText') seen.replaced = true;
+        log('Feld', e);
+    });
+    field.addEventListener('input', function (e) {
+        log('Feld', e);
+        var v = field.value;
+        // a capital at the start nobody typed with shift: the iPad's own
+        if (v.length >= 1 && v[0] === 'Ö' && !seen.shift) seen.autocap = true;
+        show_target('ty_target_a', v);
+        if (v === TARGET) seen.field_done = true;
+        results();
+    });
+    ['compositionstart', 'compositionend'].forEach(function (t) {
+        field.addEventListener(t, function (e) { log('Feld', e); });
+    });
+    document.getElementById('bu_ty_reset_a').addEventListener('click', function () {
+        field.value = '';
+        seen.field_done = false;
+        seen.autocap = false;
+        seen.replaced = false;
+        show_target('ty_target_a', '');
+        results();
+        field.focus();
+    });
+
+    // the on-screen keyboard: the visible area shrinks noticeably
+    var base_height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+            if (window.visualViewport.height < base_height * 0.8) {
+                seen.keyboard = true;
+                log('Seite', { type: 'Bildschirmtastatur' }, 'sichtbare Höhe ' + Math.round(window.visualViewport.height) + ' statt ' + Math.round(base_height));
+                results();
+            }
+        });
+    }
+
+    // ---------- 2. without a text field: keys read directly ----------
+    var pad_text = '';
+    var pad_dead = null;
+    var pad_active = false;
+    // a dead key (´ ^ `) waits for the next one: e + ´ is é, a space gives the accent itself
+    var COMBINE = {
+        '´': { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', A: 'Á', E: 'É', ' ': '´' },
+        '^': { a: 'â', e: 'ê', i: 'î', o: 'ô', u: 'û', ' ': '^' },
+        '`': { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù', ' ': '`' },
+    };
+    var DEAD_BY_CODE = { Equal: '´', Backquote: '^' };
+    function pad_set(active) {
+        pad_active = active;
+        pad.classList.toggle('ty-active', active);
+    }
+    pad.addEventListener('click', function () { pad_set(true); pad.focus(); });
+    pad.addEventListener('focus', function () { pad_set(true); });
+    pad.addEventListener('blur', function () { pad_set(false); });
+    document.addEventListener('keydown', function (e) {
+        if (document.activeElement === field || !pad_active) return;
+        seen.pad_keys += 1;
+        log('Ohne Feld', e);
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        var ch = null;
+        if (e.key === 'Dead') {
+            // which accent: from the key's position (German layout)
+            pad_dead = DEAD_BY_CODE[e.code] || '´';
+            seen.dead = true;
+            e.preventDefault();
+            return;
+        } else if (e.key === 'Backspace') {
+            pad_text = pad_text.slice(0, -1);
+        } else if (e.key && e.key.length === 1) {
+            ch = e.key;
+        } else {
+            return;
+        }
+        e.preventDefault();
+        if (ch !== null) {
+            if (pad_dead) {
+                var c = (COMBINE[pad_dead] || {})[ch];
+                ch = c !== undefined ? c : pad_dead + ch;
+                pad_dead = null;
+            }
+            pad_text += ch;
+        }
+        pad.textContent = pad_text;
+        show_target('ty_target_b', pad_text);
+        if (pad_text === TARGET) seen.pad_done = true;
+        results();
+    });
+    document.getElementById('bu_ty_reset_b').addEventListener('click', function () {
+        pad_text = '';
+        pad_dead = null;
+        seen.pad_done = false;
+        pad.textContent = '';
+        show_target('ty_target_b', '');
+        results();
+        pad.focus();
+    });
+
+    // ---------- the result in plain words ----------
+    function results() {
+        var a = field.value;
+        var list = [
+            [seen.field_done ? 'ok' : (a.length ? 'bad' : 'open'), 'Eingabefeld: die Zeile kommt genau so an',
+                seen.field_done ? 'ja' : (a.length ? 'noch nicht gleich (rote Zeichen oben)' : 'noch nicht getippt')],
+            [seen.autocap ? 'bad' : (a.length ? 'ok' : 'open'), 'Eingabefeld: keine automatische Großschreibung',
+                seen.autocap ? 'das iPad schreibt den Anfang groß' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
+            [seen.replaced ? 'bad' : (a.length ? 'ok' : 'open'), 'Eingabefeld: keine Autokorrektur',
+                seen.replaced ? 'das iPad hat Wörter ersetzt' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
+            [seen.keyboard ? 'bad' : (a.length ? 'ok' : 'open'), 'Keine Bildschirmtastatur über der Seite',
+                seen.keyboard ? 'sie erscheint (die sichtbare Fläche wird kleiner)' : (a.length ? 'keine bemerkt' : 'noch nicht getippt')],
+            [seen.pad_done ? 'ok' : (seen.pad_keys ? 'bad' : 'open'), 'Ohne Eingabefeld: jede Taste kommt an',
+                seen.pad_done ? 'ja, die ganze Zeile' : (seen.pad_keys ? seen.pad_keys + ' Tasten angekommen, Zeile noch nicht gleich' : 'noch nicht getippt')],
+            [seen.dead ? 'ok' : 'open', 'Akzent-Tasten (´ und ^) werden erkannt', seen.dead ? 'ja' : 'noch nicht gedrückt'],
+        ];
+        var ul = document.getElementById('ty_results');
+        ul.textContent = '';
+        var summary = ['Tastatur-Test ' + new Date().toLocaleString('de-DE')];
+        list.forEach(function (r) {
+            var li = document.createElement('li');
+            var m = document.createElement('span');
+            m.className = 'ty-mark ty-mark-' + r[0];
+            m.textContent = r[0] === 'ok' ? '✓' : (r[0] === 'bad' ? '✗' : '–');
+            m.setAttribute('aria-label', r[0] === 'ok' ? 'in Ordnung' : (r[0] === 'bad' ? 'Problem' : 'offen'));
+            var t = document.createElement('span');
+            t.textContent = r[1] + ': ' + r[2];
+            li.appendChild(m);
+            li.appendChild(t);
+            ul.appendChild(li);
+            summary.push((r[0] === 'ok' ? '[ok] ' : (r[0] === 'bad' ? '[!!] ' : '[--] ')) + r[1] + ': ' + r[2]);
+        });
+        summary.push('Feld: ' + JSON.stringify(a));
+        summary.push('Ohne Feld: ' + JSON.stringify(pad_text));
+        summary.push('Gerät: ' + navigator.userAgent);
+        summary.push('Letzte Ereignisse:');
+        summary = summary.concat(lines.slice(0, 25));
+        document.getElementById('ti_ty_summary').value = summary.join('\n');
+    }
+
+    document.getElementById('bu_ty_copy').addEventListener('click', function (e) {
+        var b = e.currentTarget;
+        var text = document.getElementById('ti_ty_summary').value;
+        var done = function () { b.textContent = 'Kopiert'; setTimeout(function () { b.textContent = 'Kopieren'; }, 1600); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, function () { document.getElementById('ti_ty_summary').select(); });
+        } else {
+            document.getElementById('ti_ty_summary').select();
+        }
+    });
+
+    document.getElementById('ty_device').textContent = 'Gerät: ' + navigator.userAgent;
+    show_target('ty_target_a', '');
+    show_target('ty_target_b', '');
+    results();
+})();
+</script>

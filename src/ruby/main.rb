@@ -4458,6 +4458,8 @@ class Main < Sinatra::Base
                     compiled_js_sha1 = @@compiled_files[:js][:sha1]
                     compiled_css_sha1 = @@compiled_files[:css][:sha1]
                     meta_tags = ''
+                    # the typing trainer: its own manifest (before the site's – the first counts)
+                    meta_tags = "<link href=\"/typing.webmanifest\" rel=\"manifest\">" if path == '/static/typing.html'
 
                     # Shared sub-templates are part of the page source; then every #{...}
                     # is evaluated once, never its output (see page_template.rb).

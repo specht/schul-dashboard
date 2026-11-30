@@ -98,4 +98,22 @@ class TypingTest < Minitest::Test
         assert_equal ((test[:chars] + good[:chars]) * 60_000.0 / (TypingRules::TEST_MS + fast)).round, s[:days].first[:apm]
         assert TypingRules::MODES.include?('g_race') && TypingRules::MODES.all? { |m| m.size <= 10 }
     end
+
+    # practice time: the time at the trainer (reading, thinking, the result),
+    # not only the typing; older rounds without it count their typing time
+    def test_practice_time_counts_the_time_at_the_trainer
+        busy = round(3, ms: 60_000).merge(:active_ms => 150_000)
+        old = round(3, ms: 60_000)
+        s = TypingRules.summary([busy, old], 3)
+        assert_in_delta 3.5, s[:today_minutes], 0.01
+        assert_in_delta 3.5, s[:days].first[:minutes], 0.01
+        assert_in_delta 3.5, s[:levels][3][:minutes], 0.01
+        # the speed stays the typing's
+        assert_equal 80, s[:days].first[:apm]
+        assert_equal 1.0, s[:recent_accuracy]
+        # from the database: never less than the typing time
+        r = TypingRules.round({ :ts => Time.now.to_i, :level => 1, :mode => 'words', :chars => 80, :ms => 60_000, :active_ms => 1000, :first_ok => 80 })
+        assert_equal 60_000, r[:active_ms]
+        assert_equal 60_000, TypingRules.round({ :ts => Time.now.to_i, :level => 1, :mode => 'words', :chars => 80, :ms => 60_000, :first_ok => 80 })[:active_ms]
+    end
 end

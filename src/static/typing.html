@@ -71,6 +71,9 @@
     .ty-path-line b { font-family: var(--ty-mono); font-size: 0.95rem; }
     .ty-next { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ty-muted); }
     .ty-next .ty-mini-key { min-width: 1.6rem; height: 1.6rem; font-size: 0.85rem; }
+    .ty-next { white-space: nowrap; }
+    /* not much room (an iPad across): the record waits for the result */
+    @media (max-width: 1300px) { .ty-stat.ty-stat-best { display: none; } }
     .ty-steps { display: flex; gap: 3px; align-items: center; }
     .ty-seg { flex: 1 1 0; height: 9px; border-radius: 5px; background: color-mix(in srgb, var(--ty-ink) 10%, transparent); }
     .ty-seg.ty-seg-stage { margin-left: 6px; }
@@ -313,6 +316,27 @@
     /* in a game: a smaller keyboard, so that field and keys fit */
     .ty-app.ty-playing { --ty-k: min(4.6vw, 6.2vh, 3.6rem); }
     .ty-games:not([hidden]) ~ .ty-kb, .ty-panel:not([hidden]) ~ .ty-kb { opacity: 0.35; }
+    /* what a good round needs: the errors allowed, the flag at the target speed */
+    .ty-budget { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--ty-muted); }
+    .ty-budget[hidden], .ty-pacer[hidden], .ty-check[hidden] { display: none; }
+    .ty-budget.ty-budget-last { color: #c57a10; }
+    .ty-budget.ty-budget-over { color: var(--ty-bad); }
+    .ty-roundbar-box { position: relative; }
+    .ty-roundbar { position: relative; }
+    .ty-roundbar > span:first-child { position: relative; z-index: 1; }
+    .ty-roundbar .ty-pace { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: color-mix(in srgb, var(--ty-ink) 18%, transparent); transition: width 0.15s linear; }
+    .ty-pacer { position: absolute; top: calc(-1.45rem + 3px); left: 0; width: 1.4rem; display: flex; justify-content: center; font-size: 1.1rem; color: var(--ty-muted); transition: left 0.15s linear; pointer-events: auto; }
+    /* after a round: the two conditions, ticked or not */
+    .ty-check { display: grid; gap: 0.4rem; width: min(100%, 30rem); margin: 0.2rem auto 0.6rem; text-align: left; }
+    .ty-check-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.8rem; border-radius: 12px; background: color-mix(in srgb, var(--ty-ink) 5%, transparent); }
+    .ty-check-mark { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; color: #fff; }
+    .ty-check-ok .ty-check-mark { background: var(--ty-ok); }
+    .ty-check-no .ty-check-mark { background: var(--ty-bad); }
+    .ty-check-text { flex: 1 1 auto; }
+    .ty-check-goal { flex: none; color: var(--ty-muted); font-size: 0.9rem; }
+    .ty-check-say { margin: 0.3rem 0 0; color: var(--ty-ink); font-weight: 600; text-align: center; }
+    .ty-check-say.ty-check-say-good { color: var(--ty-ok); }
+
     /* the hands beside the space bar */
     .ty-row:last-child { align-items: flex-start; }
     .ty-hand { flex: 1 1 0; display: flex; min-width: 0; }
@@ -386,9 +410,12 @@
                 <div class='ty-lane'><span class='ty-lane-name'>Du</span><span class='ty-lane-track'><span class='ty-runner ty-runner-me' id='ty_runner_me'><i class='ti ti-keyboard' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
                 <div class='ty-lane'><span class='ty-lane-name'>Geist</span><span class='ty-lane-track'><span class='ty-runner ty-runner-ghost' id='ty_runner_ghost'><i class='ti ti-ghost-2' aria-hidden='true'></i></span></span><i class='ti ti-flag-3 ty-finish' aria-hidden='true'></i></div>
             </div>
-            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-kind-right'><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
+            <div class='ty-kind'><span class='ty-kind-left'><span id='ty_kind'></span><span class='ty-combo' id='ty_combo' hidden></span></span><span class='ty-kind-right'><span class='ty-budget' id='ty_budget' hidden></span><span class='ty-dots' id='ty_dots'></span><span class='ty-clock' id='ty_clock' hidden></span><button type='button' class='btn btn-secondary btn-sm' id='bu_ty_say' hidden><i class='ti ti-volume' aria-hidden='true'></i> Nochmal hören</button></span></div>
             <div class='ty-text' id='ty_text' aria-live='off'></div>
-            <div class='ty-roundbar' id='ty_roundbar' aria-hidden='true'><span></span></div>
+            <div class='ty-roundbar-box'>
+                <div class='ty-roundbar' id='ty_roundbar' aria-hidden='true'><span></span><span class='ty-pace' id='ty_pace'></span></div>
+                <span class='ty-pacer' id='ty_pacer' title='Ziel-Tempo: bleib vor der Fahne' hidden><i class='ti ti-flag-3' aria-hidden='true'></i></span>
+            </div>
             <div class='ty-hint' id='ty_hint'></div>
         </div>
         <div class='ty-result' id='ty_result' hidden>
@@ -398,6 +425,7 @@
                 <div class='ty-number'><b id='ty_apm'></b><span id='ty_apm_label'>Anschläge pro Minute</span></div>
                 <div class='ty-number'><b id='ty_acc'></b><span id='ty_acc_label'>gleich richtig</span></div>
             </div>
+            <div class='ty-check' id='ty_check' hidden></div>
             <div class='ty-praise' id='ty_praise'></div>
             <div class='ty-practice' id='ty_practice'></div>
             <div class='ty-levelup' id='ty_levelup' hidden></div>

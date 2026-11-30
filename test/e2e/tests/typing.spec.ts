@@ -17,6 +17,8 @@ async function typeRound(page: Page, wrong = -1) {
       const bad = text[i] === 'f' ? 'j' : 'f';
       await page.keyboard.press(bad);
       await expect(page.locator('#ty_text .ty-now')).toHaveClass(/ty-wrong/);
+      // the errors a good round allows, while typing
+      if (await page.locator('#ty_budget').isVisible()) await expect(page.locator('#ty_budget')).toHaveText(/^Fehler: 1 von \d+ erlaubten$/);
     }
     await page.keyboard.press(text[i] === ' ' ? 'Space' : text[i]);
     // without a mistake: the streak from 5 on
@@ -45,6 +47,10 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(page.locator('a[href="/typing"]').first()).toBeAttached();
   await page.goto('/typing');
   await expect(page.locator('#ty_keys_label')).toHaveText(/^2 von \d+ Tasten$/);
+  // on the iPad's home screen: an app of its own that opens the trainer
+  await expect(page.locator('link[rel="manifest"]').first()).toHaveAttribute('href', '/typing.webmanifest');
+  const manifest = await (await page.request.get('/typing.webmanifest')).json();
+  expect([manifest.start_url, manifest.display]).toEqual(['/typing', 'standalone']);
   // only f, j and the space in the first round, the keys she types highlighted
   const first = (await page.locator('#ty_text').textContent())!.replace(/\u00a0/g, ' ');
   expect(first).toMatch(/^[fj ]+$/);
@@ -65,12 +71,17 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await expect(page.locator('.ty-key.ty-rest')).toHaveCount(0);
   const body = (await saved).request().postDataJSON();
   // numbers only, never the text
-  expect(Object.keys(body).sort()).toEqual(['chars', 'errors', 'first_ok', 'level', 'mode', 'ms', 'times']);
+  expect(Object.keys(body).sort()).toEqual(['active_ms', 'chars', 'errors', 'first_ok', 'level', 'mode', 'ms', 'times']);
+  // the time at the trainer: at least the typing time
+  expect(body.active_ms).toBeGreaterThanOrEqual(0);
   expect(body.chars).toBe(text.length);
   expect(body.first_ok).toBe(text.length - 1);
   expect(Object.values(body.errors as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(1);
   await expect(page.locator('#ty_acc')).toHaveText(`${Math.round((text.length - 1) / text.length * 100)} %`);
   await expect(page.locator('#ty_dots .ty-dot-on')).toHaveCount(1);
+  // why it counted: both conditions ticked, what comes next
+  await expect(page.locator('#ty_check .ty-check-ok')).toHaveCount(2);
+  await expect(page.locator('#ty_check')).toContainText('Gute Runde! Noch 2 gute Runden hintereinander, dann kommen d und k.');
 
   // the round's result stays until »Nächste Runde« is tapped – space is
   // part of the exercise and must not skip it
@@ -108,6 +119,12 @@ test('Tipptrainer: Runden, Fehler, neue Tasten, die Lehrkraft sieht und setzt di
   await teacher.goto(href!);
   const section = teacher.locator('.sp-typing');
   await expect(section).toContainText('Runden in diesem Schuljahr');
+  // the overview: the numbers, the way, two charts of the last 14 days
+  await expect(section.locator('.sp-ty-fig')).not.toHaveCount(0);
+  await expect(section.locator('.sp-ty-seg-now')).toHaveCount(1);
+  await expect(section.locator('svg.sp-ch')).toHaveCount(2);
+  await expect(section.locator('svg.sp-ch .sp-ch-bar')).not.toHaveCount(0);
+  await expect(section).toContainText('eine gute Runde: höchstens 7 % Fehler');
   await expect(section.locator('.sp-typing-days tbody tr').first()).toContainText(/\d+ %/);
   await expect(section.locator('#ti_sp_typing_level')).toHaveValue('2');
   // the way on her page: step 1 done, step 2 now

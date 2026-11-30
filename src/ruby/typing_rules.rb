@@ -74,12 +74,18 @@ module TypingRules
     end
 
     # a round's numbers from the database: {:ts, :date, :level, :mode,
-    # :chars, :ms, :first_ok, :errors => {key => n}, :times => {key => [ms, n]}}
+    # :chars, :ms, :active_ms, :first_ok, :errors => {key => n}, :times => {key => [ms, n]}}
+    # ms: the typing time (pauses count up to 3 s – for the speed); active_ms:
+    # the time at the trainer since the round before (reading, thinking, the
+    # result – breaks over 90 s left out; for the practice time). Older rounds
+    # have no active_ms: their typing time stands in.
     def self.round(r)
+        ms = r[:ms].to_i
+        active = r[:active_ms].to_i
         {
             :ts => r[:ts].to_i, :date => Time.at(r[:ts].to_i).strftime('%Y-%m-%d'),
             :level => r[:level].to_i, :mode => r[:mode].to_s,
-            :chars => r[:chars].to_i, :ms => r[:ms].to_i, :first_ok => r[:first_ok].to_i,
+            :chars => r[:chars].to_i, :ms => ms, :active_ms => [active, ms].max, :first_ok => r[:first_ok].to_i,
             :errors => (JSON.parse(r[:errors] || '{}') rescue {}),
             :times => (JSON.parse(r[:times] || '{}') rescue {}),
         }
@@ -131,7 +137,7 @@ module TypingRules
         all_rounds.each do |r|
             d = (days[r[:date]] ||= { :date => r[:date], :rounds => 0, :ms => 0, :all_ms => 0, :chars => 0, :first_ok => 0, :extra => 0 })
             d[:rounds] += 1
-            d[:all_ms] += r[:ms]
+            d[:all_ms] += r[:active_ms] || r[:ms]
             if measured?(r)
                 d[:ms] += r[:ms]
                 d[:chars] += r[:chars]
@@ -154,9 +160,10 @@ module TypingRules
         end
         levels = {}
         rounds.each do |r|
-            l = (levels[r[:level]] ||= { :rounds => 0, :ms => 0, :chars => 0, :first_ok => 0, :best_apm => 0 })
+            l = (levels[r[:level]] ||= { :rounds => 0, :ms => 0, :active_ms => 0, :chars => 0, :first_ok => 0, :best_apm => 0 })
             l[:rounds] += 1
             l[:ms] += r[:ms]
+            l[:active_ms] += r[:active_ms] || r[:ms]
             l[:chars] += r[:chars]
             l[:first_ok] += r[:first_ok]
             l[:best_apm] = [l[:best_apm], apm(r).round].max
@@ -171,7 +178,7 @@ module TypingRules
         end
         dictations = all_rounds.select { |r| r[:mode] == DICTATION_MODE }
         level_stats = levels.to_h do |lv, l|
-            [lv, { :rounds => l[:rounds], :minutes => (l[:ms] / 60_000.0).round(1), :best_apm => l[:best_apm],
+            [lv, { :rounds => l[:rounds], :minutes => (l[:active_ms] / 60_000.0).round(1), :best_apm => l[:best_apm],
                    :accuracy => l[:chars] > 0 ? (l[:first_ok].to_f / l[:chars]).round(3) : 0 }]
         end
         on_level = rounds.select { |r| practice?(r) && r[:level] == level && r[:ts] >= since }
@@ -185,6 +192,7 @@ module TypingRules
             # her own speed of late (the last ten rounds): the third star and
             # »schneller als dein Schnitt« measure against it
             :recent_apm => rounds.first(10).empty? ? 0 : (rounds.first(10).sum { |r| apm(r) } / rounds.first(10).size).round,
+            :recent_accuracy => rounds.first(10).sum { |r| r[:chars] } > 0 ? (rounds.first(10).sum { |r| r[:first_ok] }.to_f / rounds.first(10).sum { |r| r[:chars] }).round(3) : 0,
             :best_apm => rounds.map { |r| apm(r) }.max.to_i,
             :rounds => all_rounds.size,
             :today_minutes => ((days[today.strftime('%Y-%m-%d')] || { :all_ms => 0 })[:all_ms] / 60_000.0).round(1),

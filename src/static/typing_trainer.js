@@ -126,6 +126,29 @@
         Object.keys(settings).forEach(function (k) { $id('ti_ty_' + k).checked = settings[k]; });
     }
 
+    // ---------- time at the trainer (the daily goal) ----------
+    // every key and tap counts the time since the one before – reading,
+    // thinking, looking at the result – up to 90 s (longer is a break)
+    var IDLE_MS = 90000;
+    var active = { ms: 0, last: performance.now() };
+    function touch() {
+        var now = performance.now();
+        active.ms += Math.min(IDLE_MS, now - active.last);
+        active.last = now;
+    }
+    function pending_active() { return active.ms + Math.min(IDLE_MS, performance.now() - active.last); }
+    function take_active() {
+        touch();
+        var ms = Math.round(active.ms);
+        active.ms = 0;
+        return ms;
+    }
+    document.addEventListener('keydown', touch, true);
+    document.addEventListener('pointerdown', touch, true);
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) touch(); else active.last = performance.now();
+    });
+
     // ---------- sounds (off unless switched on) ----------
     var audio = null;
     function tone(freq, start, dur, type, gain, to_freq) {
@@ -592,6 +615,13 @@
             wrong: [], wrong_el: null, hide: false, shown: {}, revealed: {}, tries: {}, ghost: -1,
         };
         Object.keys(extra || {}).forEach(function (k) { round[k] = extra[k]; });
+        // practice: what a good round needs, while typing
+        round.guide = activity === 'practice';
+        if (round.guide) round.on_start = start_pace;
+        $id('ty_budget').hidden = !round.guide;
+        $id('ty_pacer').hidden = !round.guide;
+        $id('ty_pace').style.width = '0';
+        $id('ty_pacer').style.left = '0';
         $id('ty_kind').textContent = label;
         $id('ty_dots').hidden = activity !== 'practice';
         $id('ty_text').classList.toggle('ty-scroll', !!round.scroll);
@@ -632,6 +662,7 @@
         render_hint();
         render_round_progress();
         render_combo(false);
+        render_budget();
     }
     // a character's look: done (red if missed), now, hidden (dictation),
     // shown after two tries, where the ghost is (race)
@@ -759,6 +790,34 @@
             text(' mit dem ' + FINGER_NAME[FINGER[k.key]] +
                 (k.shift ? ', dazu die Umschalttaste mit dem ' + (shift_for(k.key) === '⇧R' ? 'rechten' : 'linken') + ' kleinen Finger' : ''));
         }
+    }
+    // the speed a good round needs on this step (after the last key: the next milestone)
+    function pace_target() {
+        if (D.levels[level]) return state.target;
+        var reached = state.milestones || [];
+        return (D.milestones || []).filter(function (m) { return reached.indexOf(m) < 0; })[0] || 0;
+    }
+    function allowed_errors(len) { return Math.floor(len * (1 - D.good_accuracy) + 1e-9); }
+    // the flag on the bar moves at that speed (pauses count as in the result:
+    // up to three seconds) – staying ahead of it is fast enough
+    function start_pace() {
+        var target = pace_target();
+        if (!target) { $id('ty_pacer').hidden = true; return; }
+        every(function () {
+            if (!round || !round.guide || round.pos >= round.text.length) return;
+            var ms = round.ms + Math.min(PAUSE_CAP_MS, performance.now() - round.last);
+            var p = Math.min(1, ms * target / 60000 / round.text.length);
+            $id('ty_pace').style.width = (p * 100).toFixed(2) + '%';
+            $id('ty_pacer').style.left = 'calc(' + (p * 100).toFixed(2) + '% - 0.7rem)';
+        }, 150);
+    }
+    function render_budget() {
+        var b = $id('ty_budget');
+        if (!round.guide) return;
+        var n = Object.keys(round.missed).length;
+        var max = allowed_errors(round.text.length);
+        b.textContent = n > max ? 'Zu viele Fehler für eine gute Runde – mach ruhig weiter' : 'Fehler: ' + n + ' von ' + max + ' erlaubten';
+        b.className = 'ty-budget' + (n > max ? ' ty-budget-over' : (n === max ? ' ty-budget-last' : ''));
     }
     function render_round_progress() {
         $id('ty_roundbar').firstChild.style.width = Math.round(round.pos / round.text.length * 100) + '%';
@@ -955,6 +1014,7 @@
         } else {
             if (!round.missed[round.pos]) round.errors[key] = (round.errors[key] || 0) + 1;
             round.missed[round.pos] = true;
+            render_budget();
             // the streak starts again, quietly
             round.combo = 0;
             render_combo(false);
@@ -1037,9 +1097,12 @@
         var level_before = level;
         var minutes_before = state.today_minutes;
         var milestones_before = (state.milestones || []).slice();
+        var exact_apm = chars * 60000 / ms;
+        var target_before = pace_target();
+        var errors_n = Object.keys(round.missed).length;
         api_call('/api/typing/round', {
             level: level, mode: round.mode, chars: chars, ms: ms, first_ok: round.first_ok,
-            errors: round.errors, times: round.times,
+            errors: round.errors, times: round.times, active_ms: take_active(),
         }, function (data) {
             busy = false;
             if (!data.success || !data.ok) return;
@@ -1048,6 +1111,8 @@
             var goal = D.goal || 30;
             var new_ms = (state.milestones || []).filter(function (m) { return milestones_before.indexOf(m) < 0; });
             show_result(apm, acc, best_before, recent_before, level > level_before, minutes_before < goal && state.today_minutes >= goal, new_ms);
+            render_check({ apm: exact_apm, acc: acc, target: target_before, errors: errors_n, allowed: allowed_errors(chars),
+                at_end: !D.levels[level_before], level_up: level > level_before, good: level > level_before || state.good_in_a_row > 0 });
             render_head();
         });
     }
@@ -1095,6 +1160,46 @@
     }
 
 
+    // after a practice round: the two conditions of a good round, ticked or
+    // not, and what it means for the next keys
+    function render_check(c) {
+        var box = $id('ty_check');
+        box.textContent = '';
+        box.hidden = false;
+        var acc_ok = c.acc >= D.good_accuracy;
+        var apm_ok = c.target > 0 && c.apm >= c.target;
+        function row(ok, label, value, goal) {
+            var r = el('div', 'ty-check-row' + (ok ? ' ty-check-ok' : ' ty-check-no'));
+            var mark = el('span', 'ty-check-mark');
+            mark.appendChild(icon(ok ? 'check' : 'x'));
+            r.appendChild(mark);
+            var t = el('span', 'ty-check-text');
+            t.appendChild(el('b', null, label + ': '));
+            t.appendChild(document.createTextNode(value));
+            r.appendChild(t);
+            r.appendChild(el('span', 'ty-check-goal', goal));
+            box.appendChild(r);
+        }
+        row(acc_ok, 'Genau', c.errors + (c.errors === 1 ? ' Fehler' : ' Fehler'), 'erlaubt: ' + c.allowed);
+        if (c.target > 0) row(apm_ok, 'Tempo', Math.floor(c.apm) + ' Anschläge pro Minute', 'Ziel: ' + c.target);
+        var say = '';
+        if (c.level_up) {
+            say = '';
+        } else if (c.at_end) {
+            say = acc_ok && apm_ok ? 'Meilenstein geschafft!' : (acc_ok ? 'Bis zum nächsten Meilenstein fehlen noch ' + Math.ceil(c.target - c.apm) + ' Anschläge pro Minute.' : 'Für einen Meilenstein: höchstens ' + c.allowed + ' Fehler.');
+        } else if (c.good) {
+            var left = D.good_rounds - state.good_in_a_row;
+            var keys = (D.levels[level] || []).map(function (k) { return k === SHIFT ? 'die Großbuchstaben' : k; }).join(' und ');
+            say = 'Gute Runde! ' + (left === 1 ? 'Noch eine gute Runde' : 'Noch ' + left + ' gute Runden') + ' hintereinander, dann kommen ' + keys + '.';
+        } else {
+            var why = !acc_ok && !apm_ok ? 'zu viele Fehler und noch etwas zu langsam' : (!acc_ok ? 'mehr als ' + c.allowed + ' Fehler' : 'noch ' + Math.ceil(c.target - c.apm) + ' Anschläge pro Minute zu langsam');
+            say = 'Diese Runde zählt noch nicht: ' + why + '. Die Reihe fängt wieder bei 0 an – die nächste kann schon eine gute sein. ' +
+                (!acc_ok ? 'Tipp: lieber etwas langsamer und dafür genau.' : 'Tipp: gleichmäßig weitertippen und vor der Fahne auf dem Balken bleiben.');
+        }
+        var v = el('p', 'ty-check-say' + (c.good ? ' ty-check-say-good' : ''), say);
+        if (say) box.appendChild(v);
+    }
+
     // ---------- the result of a test, a game, a dictation ----------
     var result_next = null, result_other = null;
     function result_buttons(next_label, on_next, other_label, on_other) {
@@ -1129,6 +1234,7 @@
         $id('ty_praise').textContent = praise.join(' ');
         $id('ty_practice').textContent = o.note || '';
         $id('ty_levelup').hidden = true;
+        $id('ty_check').hidden = true;
         result_buttons(o.next[0], o.next[1], o.other && o.other[0], o.other && o.other[1]);
         if (o.stars === 3 || goal_reached) confetti();
         sound(o.win === false ? 'lose' : 'win');
@@ -1143,6 +1249,7 @@
             level: level, mode: mode, chars: Math.min(2000, chars),
             ms: Math.max(500, Math.min(30 * 60000, Math.round(ms))),
             first_ok: Math.max(0, Math.min(first_ok, chars)), errors: errors, times: times,
+            active_ms: take_active(),
         }, function (data) {
             busy = false;
             if (!data.success || !data.ok) { done(before, false); return; }
@@ -1778,8 +1885,9 @@
     function render_goal() {
         var box = $id('ty_goal');
         var goal = D.goal || 30;
-        var minutes = Math.floor(state.today_minutes);
-        var done = state.today_minutes >= goal;
+        var today = state.today_minutes + pending_active() / 60000;
+        var minutes = Math.floor(today);
+        var done = today >= goal;
         box.textContent = '';
         box.classList.toggle('ty-goal-done', done);
         var ring = el('span', 'ty-ring');
@@ -1794,7 +1902,7 @@
             c.setAttribute('class', cls);
             if (cls === 'ty-ring-fill') {
                 c.setAttribute('stroke-dasharray', String(circ));
-                c.setAttribute('stroke-dashoffset', String(circ * (1 - Math.min(1, state.today_minutes / goal))));
+                c.setAttribute('stroke-dashoffset', String(circ * (1 - Math.min(1, today / goal))));
             }
             svg.appendChild(c);
         });
@@ -2042,15 +2150,30 @@
         fs_button.title = label;
         fs_button.setAttribute('aria-label', label);
     }
-    if (!(root.requestFullscreen || root.webkitRequestFullscreen)) {
+    // the iPad: Safari leaves full screen when keys are typed – the trainer as
+    // an app on the home screen instead (typing.webmanifest), there it has no bars
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    function home_screen_hint() {
+        dashboardAlert('Tippe in Safari auf das Teilen-Symbol und dann auf »Zum Home-Bildschirm«. ' +
+            'Dort erscheint der Tipptrainer als eigenes Symbol: Wenn du ihn darüber öffnest, ist er ganz ohne Safari-Leisten zu sehen. ' +
+            'Beim ersten Mal meldest du dich dort einmal an.', 'Vollbild auf dem iPad');
+    }
+    if (standalone) {
         fs_button.hidden = true;
+    } else if (ios || !(root.requestFullscreen || root.webkitRequestFullscreen)) {
+        fs_button.addEventListener('click', function () {
+            fs_button.blur();
+            home_screen_hint();
+        });
+        fullscreen_label();
     } else {
         fs_button.addEventListener('click', function () {
             if (in_fullscreen()) {
                 (document.exitFullscreen || document.webkitExitFullscreen).call(document);
             } else {
                 var r = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
-                if (r && r.catch) r.catch(function () {});
+                if (r && r.catch) r.catch(home_screen_hint);
             }
             fs_button.blur();
         });
@@ -2062,4 +2185,6 @@
     build_keyboard();
     render_head();
     set_activity('practice');
+    // the time today goes on counting between the rounds
+    setInterval(render_goal, 15000);
 })();

@@ -29,7 +29,9 @@
     .sp-hint { margin-top: 0.25em; font-size: 0.85em; color: var(--pv-muted, #5f6368); }
     /* the typing trainer (include/typing.rb): practice, weak keys, the level */
     .sp-typing-facts { margin: 0.3em 0; }
-    .sp-typing-days, .sp-typing-tests { width: auto; min-width: 100%; }
+    .sp-typing-days { width: auto; min-width: 100%; }
+    .sp-typing-tests { width: auto; }
+    .sp-typing-tests th, .sp-typing-tests td { padding-right: 1.6em; }
     .sp-typing-tests .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
     .sp-typing-days .sp-num { text-align: right; font-variant-numeric: tabular-nums; }
     .sp-typing-way { width: auto; min-width: 100%; }
@@ -37,6 +39,39 @@
     .sp-typing-way .sp-typing-stage td { font-weight: 700; padding-top: 0.8em; border-top: 0; }
     .sp-typing-way .sp-typing-now td { font-weight: 600; background: var(--acc-soft, #e8f0fe); }
     .sp-typing-way .sp-typing-later td { color: var(--pv-muted, #8a8f98); }
+    .sp-typing-status { margin: 0.2em 0 0.8em; color: var(--pv-muted, #5f6368); }
+    /* the numbers that matter: large, without boxes, a hairline between */
+    .sp-ty-figures { display: flex; flex-wrap: wrap; gap: 0.8em 0; margin: 0 0 1.1em; }
+    .sp-ty-fig { display: flex; flex-direction: column; gap: 0.15em; padding: 0 1.4em; border-left: 1px solid var(--pv-line, #dee2e6); }
+    .sp-ty-fig:first-child { padding-left: 0; border-left: 0; }
+    .sp-ty-fig b { font-size: 1.7em; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .sp-ty-fig b small { font-size: 0.55em; font-weight: 600; color: var(--pv-muted, #5f6368); }
+    .sp-ty-fig span { font-size: 0.85em; color: var(--pv-muted, #5f6368); }
+    /* the way through the steps, as in the trainer */
+    .sp-ty-way { display: flex; gap: 3px; align-items: center; margin: 0.2em 0 0.5em; }
+    .sp-ty-seg { flex: 1 1 0; height: 8px; border-radius: 4px; background: var(--pv-hover, #e9ecef); }
+    .sp-ty-seg-stage { margin-left: 6px; }
+    .sp-ty-seg-done { background: var(--pv-ok, #2f8a46); }
+    .sp-ty-seg-now { background: var(--acc, #1a73e8); box-shadow: 0 0 0 3px var(--acc-soft, #e8f0fe); }
+    .sp-ty-key { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+    /* two charts of the last 14 days */
+    .sp-ty-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.6em 2em; margin: 1em 0 0.6em; }
+    .sp-ty-charts figure { margin: 0; min-width: 0; }
+    .sp-ty-charts figcaption { font-weight: 600; font-size: 0.9em; margin-bottom: 0.3em; }
+    .sp-ch { display: block; width: 100%; height: auto; overflow: visible; }
+    .sp-ch-grid { stroke: var(--pv-line, #dee2e6); stroke-width: 1; }
+    .sp-ch-text { fill: var(--pv-muted, #5f6368); font-size: 15px; }
+    .sp-ch-today { fill: var(--pv-ink, #212529); font-weight: 600; }
+    .sp-ch-bar { fill: var(--acc, #1a73e8); }
+    .sp-ch-line { fill: none; stroke: var(--acc, #1a73e8); stroke-width: 2; stroke-linejoin: round; }
+    .sp-ch-dot { fill: var(--acc, #1a73e8); stroke: var(--pv-surface, #fff); stroke-width: 2; }
+    .sp-ch-ref { stroke: var(--pv-muted, #5f6368); stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .sp-ch-reflabel { fill: var(--pv-ink, #212529); }
+    .sp-ch-hit { fill: transparent; }
+    .sp-ch-hit:hover { fill: var(--pv-hover, rgba(0, 0, 0, 0.05)); fill-opacity: 0.6; }
+    .sp-ty-more { margin: 0.4em 0; }
+    .sp-ty-more summary { cursor: pointer; font-weight: 600; color: var(--acc-text, #1a73e8); padding: 0.25em 0; }
+    .sp-ty-more[open] summary { margin-bottom: 0.4em; }
     .sp-typing-level { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.8em; margin-top: 0.6em; }
     .sp-typing-level label { margin: 0; font-weight: 600; }
     .sp-typing-level select { width: auto; max-width: 100%; }

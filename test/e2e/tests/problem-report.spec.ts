@@ -32,7 +32,9 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   await fetch(`${MAILPIT}/api/v1/search?query=${QUERY}`, { method: 'DELETE' });
   await login(page, ACCOUNTS.admin);
   await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
+  await page.request.post('/api/problem_hint_seen', { data: { seen: 0 } });
   await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
   // from the day of the switch: once a bubble that points at the entry (the
   // page starts it on its own from that day; here by hand)
   const hint = page.locator('#pr_hint');
@@ -46,6 +48,12 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   expect(Math.abs(bubble.y - entry.y)).toBeLessThan(120);
   await page.locator('#bu_pr_hint_ok').click();
   await expect(hint).toBeHidden();
+  await page.reload();
+  await page.evaluate(() => (window as any).pv_problem_hint_auto());
+  await expect(hint).toBeHidden();
+  // remembered with the account: switching accounts clears the browser's
+  // storage, the hint stays away all the same
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.evaluate(() => (window as any).pv_problem_hint_auto());
   await expect(hint).toBeHidden();

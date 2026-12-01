@@ -2410,6 +2410,7 @@ class Main < Sinatra::Base
                                         @session_user[:ui_preview_quick] = results.first['u'][:ui_preview_quick]
                                         @session_user[:ui_vividness] = results.first['u'][:ui_vividness]
                                         @session_user[:subject_colours] = results.first['u'][:subject_colours]
+                                        @session_user[:problem_hint_seen] = results.first['u'][:problem_hint_seen]
                                         @session_user[:ui_font] = results.first['u'][:ui_font]
                                         # light, dark or auto (the device's setting, which the
                                         # browser keeps in a cookie: preview.js / _template.html)

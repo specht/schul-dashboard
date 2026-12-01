@@ -11,6 +11,19 @@ class Main < Sinatra::Base
     PROBLEM_REPORT_MAX_IMAGE = 4 * 1024 * 1024
     PROBLEM_REPORTS_PER_HOUR = 10
 
+    # the hint bubble about »Problem melden« (new design): once »Verstanden«,
+    # never again for this person – on every device, after switching accounts
+    # (seen: 0 shows one's own hint again – for the tests)
+    post '/api/problem_hint_seen' do
+        require_user!
+        data = parse_request_data(:optional_keys => [:seen], :types => {:seen => Integer}, :max_body_length => 64)
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :ts => data[:seen] == 0 ? nil : Time.now.to_i)
+            MATCH (u:User {email: $email})
+            SET u.problem_hint_seen = $ts;
+        END_OF_QUERY
+        respond(:ok => true)
+    end
+
     post '/api/report_problem' do
         require_user!
         data = parse_request_data(:required_keys => [:text, :page], :optional_keys => [:image, :device],
@@ -118,7 +131,7 @@ class Main < Sinatra::Base
                     <button type="button" class="btn btn-sm pr-bubble-button" id="bu_pr_hint_ok">Verstanden</button>
                 </div>
             </div>
-            <script>window.PR_HINT_AUTO = #{Main.new_design_for_all? ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
+            <script>window.PR_HINT_AUTO = #{Main.new_design_for_all? ? 'true' : 'false'}; window.PR_HINT_SEEN = #{(@session_user || {})[:problem_hint_seen] ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
         END_OF_HTML
         <<~END_OF_HTML
             <style>
@@ -524,9 +537,13 @@ class Main < Sinatra::Base
                                 hint.style.bottom = (more ? window.innerHeight - more.top + 10 : 16) + 'px';
                             }
                         };
+                        // remembered with the account (switching accounts and logging
+                        // out clear the browser's storage), and here for this page
                         var done = function () {
                             hint.hidden = true;
                             try { localStorage.setItem(KEY, '1'); } catch (err) {}
+                            fetch('/api/problem_hint_seen', { method: 'POST', credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
                         };
                         // shows the bubble (tests call it directly; the page from the day on)
                         window.pv_show_problem_hint = function () {
@@ -534,8 +551,8 @@ class Main < Sinatra::Base
                             place();
                         };
                         window.pv_problem_hint_auto = function () {
-                            var seen = false;
-                            try { seen = localStorage.getItem(KEY) === '1'; } catch (err) {}
+                            var seen = !!window.PR_HINT_SEEN;
+                            try { seen = seen || localStorage.getItem(KEY) === '1'; } catch (err) {}
                             if (!seen) window.pv_show_problem_hint();
                         };
                         window.addEventListener('resize', place);

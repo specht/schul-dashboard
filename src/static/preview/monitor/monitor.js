@@ -110,7 +110,10 @@
 
     // the new value in full, the old one struck through behind it; an old
     // value with nothing new is gone: struck through (as on the old monitor)
-    function wert(klasse, neu, alt) {
+    // bleibt: an old value with nothing new stays as it is (the room of a
+    // lesson that takes place – Untis leaves the new one empty when only the
+    // teacher is missing, the timetable shows the room as it is)
+    function wert(klasse, neu, alt, bleibt) {
         const z = h('span', klasse);
         neu = neu || '';
         alt = alt || '';
@@ -118,7 +121,7 @@
             z.appendChild(h('b', null, neu));
             z.appendChild(document.createTextNode(' '));
             z.appendChild(h('s', 'mn-alt', alt));
-        } else if (!neu && alt) {
+        } else if (!neu && alt && !bleibt) {
             z.appendChild(h('s', 'mn-alt', alt));
         } else {
             z.appendChild(document.createTextNode(neu || alt));
@@ -144,7 +147,7 @@
         } else {
             const la = liste(e.lehrer_alt), ln = liste(e.lehrer_neu);
             z.appendChild(wert('mn-wer mn-z1', ln.join(', '), la.join(', ')));
-            z.appendChild(wert('mn-raum mn-z1', e.raum_neu, e.raum_alt));
+            z.appendChild(wert('mn-raum mn-z1', e.raum_neu, e.raum_alt, true));
         }
         // weitere Klassen derselben Stunde, dann der Text des Plans
         const teile = [];
@@ -298,7 +301,7 @@
             zelle.appendChild(h('span', 'mn-marke', m));
         } else {
             z.appendChild(wert('mn-wer mn-z1', liste(e.lehrer_neu).join(', '), liste(e.lehrer_alt).join(', ')));
-            z.appendChild(wert('mn-raum mn-z1', e.raum_neu, e.raum_alt));
+            z.appendChild(wert('mn-raum mn-z1', e.raum_neu, e.raum_alt, true));
         }
         let text = String(e.vertretungs_text || '').trim();
         if (m === 'Entfall') text = text.replace(/^(entf[äa]llt|f[äa]llt aus|entfall)\s*[.;,:–-]?\s*/i, '');
@@ -754,9 +757,23 @@
         if (DATEN.dunkel) document.body.classList.add('mn-dunkel-seite');
     }
 
+    // the mouse pointer only while the mouse moves (the screens hang in the
+    // hallway; a pointer left in the middle stays there for days)
+    function zeigerVerstecken() {
+        let ruhe = null;
+        const weg = () => document.documentElement.classList.add('mn-zeiger-weg');
+        document.addEventListener('mousemove', () => {
+            document.documentElement.classList.remove('mn-zeiger-weg');
+            clearTimeout(ruhe);
+            ruhe = setTimeout(weg, 3000);
+        });
+        ruhe = setTimeout(weg, 3000);
+    }
+
     function start() {
         const quelle = document.getElementById('monitor_neu_daten');
         if (!quelle) return;
+        zeigerVerstecken();
         DATEN = JSON.parse(quelle.textContent);
         KLASSEN_TR = DATEN.klassen_tr || {};
         KLASSEN = (DATEN.klassen || []).map(String);

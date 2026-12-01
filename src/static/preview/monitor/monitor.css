@@ -260,7 +260,8 @@ body.mn-aktiv.mn-dunkel-seite {
    Kacheln mit Änderungen herausstechen und der Name auch auf kräftigen
    Farben lesbar bleibt; der Name so groß wie in jeder Kachel */
 .mn-kachel.mn-still {
-    background-color: color-mix(in srgb, var(--mn-surface) 72%, transparent);
+    /* opaque enough that the name reads on the brightest backdrops too */
+    background-color: color-mix(in srgb, var(--mn-surface) 80%, transparent);
     -webkit-backdrop-filter: blur(0.6vw);
     backdrop-filter: blur(0.6vw);
     border-color: transparent;
@@ -268,7 +269,13 @@ body.mn-aktiv.mn-dunkel-seite {
 }
 
 .mn.mn-dunkel .mn-kachel.mn-still {
-    background-color: color-mix(in srgb, var(--mn-surface) 65%, transparent);
+    background-color: color-mix(in srgb, var(--mn-surface) 82%, transparent);
+}
+
+/* no pointer while the mouse rests (monitor.js) */
+html.mn-zeiger-weg,
+html.mn-zeiger-weg * {
+    cursor: none !important;
 }
 
 .mn-kachel.mn-still h2 {

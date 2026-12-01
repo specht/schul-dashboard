@@ -160,6 +160,15 @@ test('Monitor, neues Design: nur alte Werte ohne Wort sind kein »Entfall«', as
   await expect(zeile.locator('.mn-fach')).toHaveText('La');
   await expect(zeile.locator('.mn-wer s')).toHaveText('Se');
   await expect(zeile.locator('.mn-marke')).toHaveCount(0);
+  // the room stays as it is (as in the timetable): not struck through
+  await expect(zeile.locator('.mn-raum')).toHaveText('212');
+  await expect(zeile.locator('.mn-raum s')).toHaveCount(0);
+  // the mouse pointer goes after 3 s at rest, comes back when it moves
+  await page.mouse.move(200, 200);
+  await page.clock.runFor(4000);
+  await expect(page.locator('html')).toHaveClass(/mn-zeiger-weg/);
+  await page.mouse.move(300, 300);
+  await expect(page.locator('html')).not.toHaveClass(/mn-zeiger-weg/);
 });
 
 test('Flurmonitor, neues Design: Uhr, laufende Stunde, Kästen und Marken', async ({ page }) => {

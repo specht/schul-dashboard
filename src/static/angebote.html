@@ -4,7 +4,7 @@
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>AGs und Angebote</h2>
             <p>
-                Bitte tragen Sie hier AGs ein, die Sie als verantwortliche Lehrkraft anbieten und betreuen.
+                Bitte trag hier AGs ein, die du als verantwortliche Lehrkraft anbietest und betreust.
                 Ein Eintrag hat folgende Auswirkungen:
             </p>
             <ul style="list-style: unset; margin-left: 1em;">
@@ -14,11 +14,11 @@
                 <li>es werden automatisch <a href='/mailing_lists'>E-Mail-Verteiler</a> für diese Gruppen erstellt (für SuS und Eltern)</li>
             </ul>
             <p>
-                Bitte pflegen Sie die Einträge und aktualisieren Sie sie regelmäßig. Sie können gern auch weitere Angebote oder Gruppierungen eintragen,
+                Bitte pflege die Einträge und aktualisiere sie regelmäßig. Du kannst gern auch weitere Angebote oder Gruppierungen eintragen,
                 die keine AG im eigentlichen Sinne sind, z. B. die Teilnahme am Religionsunterricht oder das Amt des Klassensprechers.
             </p>
             <p>
-                Bitte beachten Sie, dass diese Einträge für alle Lehrkräfte sichtbar sind, aber nur von der erstellenden Lehrkraft bearbeitet werden können.
+                Bitte beachte, dass diese Einträge für alle Lehrkräfte sichtbar sind, aber nur von der erstellenden Lehrkraft bearbeitet werden können.
             </p>
             <button class='btn btn-success bu-new-angebot'><i class='fa fa-plus'></i>&nbsp;&nbsp;Neues Angebot</button>
             <hr />
@@ -50,7 +50,7 @@
                     <div class='col-md-12'>
                         <div class="form-group">
                             <label>Name</label>
-                            <input id='ti_name' class='form-control' type='text' placeholder='Bitte geben Sie den Namen des Angebotes ein, z. B. »Musical-AG«'></input>
+                            <input id='ti_name' class='form-control' type='text' placeholder='Bitte gib den Namen des Angebotes ein, z. B. »Musical-AG«'></input>
                         </div>
                     </div>
                 </div>
@@ -370,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     $('#bu_delete_angebot').click(function(e) {
         showTemplateModal('Angebot löschen',
-            'Sind Sie sicher, dass Sie dieses Angebot löschen möchten?',
+            'Bist du sicher, dass du dieses Angebot löschen möchtest?',
             "<i class='fa fa-trash'></i>&nbsp;&nbsp;Angebot löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 delete_angebot();

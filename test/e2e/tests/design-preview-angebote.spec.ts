@@ -51,7 +51,7 @@ test('Neues Design: AGs ansehen, suchen, teilen, zuweisen, löschen', async ({ p
     await expect(page.locator('.pv-agb-intro')).toContainText('Trag hier AGs');
     await expect(page.locator('.pv-agb-intro a[href="/mailing_lists"]')).toBeVisible();
     await expect(page.locator('.angebote-container')).toBeHidden();
-    await expect(page.getByText('Bitte tragen Sie hier AGs ein')).toBeHidden();
+    await expect(page.getByText('Bitte trag hier AGs ein')).toBeHidden();
     expect(await page.locator('.pv-agb-page').innerText()).not.toContain('·');
 
     // ---------- mine first, then all others by initial letter ----------

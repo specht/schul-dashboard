@@ -22,7 +22,7 @@ test('Neues Design: Verteiler suchen, Adresse kopieren, Empfänger zeigen', asyn
     // ---------- the page: a title, a quiet line, no yellow box, no table ----------
     await expect(page.locator('.pv-lhead h2')).toHaveText('E-Mail-Verteiler');
     await expect(page.locator('.pv-ml-intro')).toContainText('die du verwenden kannst');
-    await expect(page.locator('.alert-warning', { hasText: 'Hier sehen Sie alle E-Mail-Verteiler' })).toBeHidden();
+    await expect(page.locator('.alert-warning', { hasText: 'Hier siehst du alle E-Mail-Verteiler' })).toBeHidden();
     await expect(page.locator('.ml-table table')).toHaveCount(0);
     await expect(page.locator('.list_email_emails')).toHaveCount(0);
 
@@ -197,7 +197,7 @@ test('Altes Design: E-Mail-Verteiler als Tabelle wie bisher', async ({ page }) =
   await page.goto('/mailing_lists');
   await expect(page.locator('body')).not.toHaveClass(/ui-preview/);
   await expect(page.locator('h3', { hasText: 'E-Mail-Verteiler' })).toBeVisible();
-  await expect(page.locator('.alert-warning', { hasText: 'Hier sehen Sie alle E-Mail-Verteiler' })).toBeVisible();
+  await expect(page.locator('.alert-warning', { hasText: 'Hier siehst du alle E-Mail-Verteiler' })).toBeVisible();
   await expect(page.locator('.pv-ml-page')).toHaveCount(0);
   await expect(page.locator('.ml-table th', { hasText: 'Klasse 5a' })).toBeVisible();
   const label = page.locator('.list_email_label', { hasText: 'SuS der Klasse 5a' });

@@ -4,14 +4,14 @@
     <div class="w-full">
         <div id="connection-failed" style="display: none;">
             <p style="text-align: center;" class="alert alert-danger">
-            Der Datentresor konnte nicht erreicht werden. Bitte stellen Sie sicher, dass Sie sich in der Schule befinden und entweder an einem der Schulrechner oder im Schul-WLAN angemeldet sind.
+            Der Datentresor konnte nicht erreicht werden. Bitte stell sicher, dass du dich in der Schule befindest und entweder an einem der Schulrechner oder im Schul-WLAN angemeldet bist.
             </p>
         </div>
         <div style="display: #{second_factor_time_left.nil? ? 'block' : 'none'};">
             <div id="connection-established" style="display: none;">
                 <div id="div-login">
                     <p>
-                        Sie sind bereits per <strong>#{LOGIN_METHODS_SHORT[@used_session[:method].to_sym]}</strong> am Dashboard angemeldet. Um auf den Datentresor zugreifen zu können, müssen Sie sich mit einem weiteren Faktor ausweisen. Bitte wählen Sie aus den folgenden Möglichkeiten:
+                        Du bist bereits per <strong>#{LOGIN_METHODS_SHORT[@used_session[:method].to_sym]}</strong> am Dashboard angemeldet. Um auf den Datentresor zugreifen zu können, musst du dich mit einem weiteren Faktor ausweisen. Bitte wähle aus den folgenden Möglichkeiten:
                     </p>
                     <div style="display: flex; align-items: start; gap: 10px; justify-content: center; margin-bottom: 1em;">
                         <button style='display: #{@used_session[:method] == 'email' ? 'none' : 'block'}' id='bu_sf_email' type="button" class="btn btn-outline-secondary bu_second_login" data-method="email" disabled><i class='fa fa-envelope'></i>&nbsp;&nbsp;Code per E-Mail erhalten</button>
@@ -24,26 +24,26 @@
                         </em>
                     </div>
                     <p id="hint-no-good-telephone-number" style="display: none;">
-                        <b>Hinweis:</b> Da Sie die SMS-Anmeldung erst heute aktiviert haben, können Sie sich aus Sicherheitsgründen noch nicht damit anmelden. Ab morgen ist die Anmeldung dann möglich.
+                        <b>Hinweis:</b> Da du die SMS-Anmeldung erst heute aktiviert hast, kannst du dich aus Sicherheitsgründen noch nicht damit anmelden. Ab morgen ist die Anmeldung dann möglich.
                     </p>
                     <p id="hint-no-good-otp-token" style="display: none;">
-                        <b>Hinweis:</b> Da Sie die OTP-Anmeldung erst heute aktiviert haben, können Sie sich aus Sicherheitsgründen noch nicht damit anmelden. Ab morgen ist die Anmeldung dann möglich.
+                        <b>Hinweis:</b> Da du die OTP-Anmeldung erst heute aktiviert hast, kannst du dich aus Sicherheitsgründen noch nicht damit anmelden. Ab morgen ist die Anmeldung dann möglich.
                     </p>
                     <hr />
                     <p>
                         <em>
-                        Hinweis: Falls Sie eines der nicht verfügbaren Anmeldeverfahren freischalten möchten, können Sie dies <a href='/profil#anmeldung'>im Profil tun</a>, indem Sie eine Telefonnummer hinterlegen (Klick auf »Nummer hinterlegen«) oder einen OTP-Code einscannen (Klick auf »OTP aktivieren«). Bitte
-                        beachten Sie, dass Sie ein neu eingerichtetes Anmeldeverfahren aus Sicherheitsgründen erst ab dem darauffolgenden Tag 
-                        für den Zugang zum Datentresor verwenden können. 
+                        Hinweis: Falls du eines der nicht verfügbaren Anmeldeverfahren freischalten möchtest, kannst du dies <a href='/profil#anmeldung'>im Profil tun</a>, indem du eine Telefonnummer hinterlegen (Klick auf »Nummer hinterlegen«) oder einen OTP-Code einscannen (Klick auf »OTP aktivieren«). Bitte
+                        beachte, dass du ein neu eingerichtetes Anmeldeverfahren aus Sicherheitsgründen erst ab dem darauffolgenden Tag 
+                        für den Zugang zum Datentresor verwenden kannst. 
                         </em>
                     </p>
                     <p style="display: #{DATENTRESOR_HOTLINE.empty? ? 'none': 'block'};">
                         <em>
-                        Für den Fall, dass Sie alles versucht haben und nicht weiterkommen oder es dringend ist, können Sie auch <a id='hotline-2fa' href='#'>#{DATENTRESOR_HOTLINE} anrufen</a>. Sie werden dann telefonisch freigeschaltet.
+                        Für den Fall, dass du alles versucht hast und nicht weiterkommst oder es dringend ist, kannst du auch <a id='hotline-2fa' href='#'>#{DATENTRESOR_HOTLINE} anrufen</a>. Du wirst dann telefonisch freigeschaltet.
                         </em>
                     </p>
                     <p>
-                        Ein kleines Einführungsvideo können Sie <a href="https://youtu.be/a3x2rwFbOr0" target="_blank">hier</a> sehen.
+                        Ein kleines Einführungsvideo kannst du <a href="https://youtu.be/a3x2rwFbOr0" target="_blank">hier</a> sehen.
                     </p>
                     <div style="clear: both;"></div>
                 </div>
@@ -70,10 +70,10 @@
         </div>
         <div class="modal-body">
             <img src="/hotline.jpg" style="float: right; margin-left: 10px; margin-bottom: 10px; max-height: 210px; border-radius: 15px;"/>
-            <p><b>Schritt 1</b> &ndash; Bitte rufen Sie #{DATENTRESOR_HOTLINE_MIT_NUMMERN} an.</p>
-            <p><b>Schritt 2</b> &ndash; Klicken Sie auf »Anmeldung anfordern«, sobald das Gespräch hergestellt ist.</p>
+            <p><b>Schritt 1</b> &ndash; Bitte ruf #{DATENTRESOR_HOTLINE_MIT_NUMMERN} an.</p>
+            <p><b>Schritt 2</b> &ndash; Klick auf »Anmeldung anfordern«, sobald das Gespräch hergestellt ist.</p>
             <p><button id='bu_request_signin_ad_hoc' class="btn btn-success"><i class='fa fa-send'></i>&nbsp;&nbsp;Anmeldung anfordern</button></p>
-            <p><b>Schritt 3</b> &ndash; Klicken Sie auf »Anmelden«, sobald Sie die Freigabe erhalten haben.</p>
+            <p><b>Schritt 3</b> &ndash; Klick auf »Anmelden«, sobald du die Freigabe erhalten hast.</p>
             <p></p><button id='bu_perform_signin_ad_hoc' class="btn btn-success"><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Anmelden</button></p>
         </div>
         <div class="modal-footer">

@@ -167,7 +167,7 @@
         if (no_zeugnislisten()) here.after(note(EMPTY_LISTS, 'pv-tresor-empty'));
         // written once the values have come from the tresor
         new MutationObserver(function () {
-            retext(here, [['Sie haben bisher ', 'Du hast bisher '], [' benötigten Eintragungen vorgenommen.', ' nötigen Eintragungen gemacht.']]);
+            retext(here, [[' benötigten Eintragungen vorgenommen.', ' nötigen Eintragungen gemacht.']]);
         }).observe(here, { childList: true, subtree: true });
     }
 
@@ -214,13 +214,12 @@
 
     function page_sozialverhalten(panel) {
         retext(panel, [
-            ['Hinweis: Tragen Sie ein »x« ein, wenn', 'Hinweis: Trag ein »x« ein, wenn'],
-            ['Tipp: Nutzen Sie die Tasten', 'Tipp: Nutz die Tasten'],
-            ['Wählen Sie hier, ob Sie dabei von oben nach unten oder von links nach rechts springen möchten:', 'Wähl hier, ob du dabei von oben nach unten oder von links nach rechts springen möchtest:'],
-            ['Bitte wählen Sie eine Klasse, für die Sie Bewertungen eintragen möchten.', 'Wähl eine Klasse, für die du Bewertungen eintragen möchtest.'],
-            ['Hinweis: Nutzen Sie diese Schaltfläche, um die Tabelle vor versehentlichen Änderungen zu schützen. Sobald Sie Werte ändern, sind diese automatisch gespeichert',
+            ['Tipp: Nutze die Tasten', 'Tipp: Nutz die Tasten'],
+            ['Wähle hier, ob du dabei von oben nach unten oder von links nach rechts springen möchtest:', 'Wähl hier, ob du dabei von oben nach unten oder von links nach rechts springen möchtest:'],
+            ['Bitte wähle eine Klasse, für die du Bewertungen eintragen möchtest.', 'Wähl eine Klasse, für die du Bewertungen eintragen möchtest.'],
+            ['Hinweis: Nutze diese Schaltfläche, um die Tabelle vor versehentlichen Änderungen zu schützen. Sobald du Werte änderst, sind diese automatisch gespeichert',
              'Hinweis: Mit diesem Knopf schützt du die Tabelle vor versehentlichen Änderungen. Sobald du Werte änderst, sind sie automatisch gespeichert'],
-            ['dieser Schaltfläche abzuschließen. Sie müssen lediglich das Eingabefeld verlassen, um den eingetragenen Wert zu speichern.',
+            ['dieser Schaltfläche abzuschließen. Du musst lediglich das Eingabefeld verlassen, um den eingetragenen Wert zu speichern.',
              'dieses Knopfes abzuschließen. Du musst nur das Eingabefeld verlassen, um den eingetragenen Wert zu speichern.']
         ]);
         var notes = q('#noten_here');
@@ -306,9 +305,9 @@
         if (modal) {
             modal.classList.add('pv-sheet');
             retext(modal, [
-                ['Bitte rufen Sie ', 'Ruf bitte '],
-                ['Klicken Sie auf »Anmeldung anfordern«, sobald das Gespräch hergestellt ist.', 'Klick auf »Anmeldung anfordern«, sobald das Gespräch steht.'],
-                ['Klicken Sie auf »Anmelden«, sobald Sie die Freigabe erhalten haben.', 'Klick auf »Anmelden«, sobald du freigeschaltet bist.']
+                ['Bitte ruf ', 'Ruf bitte '],
+                ['Klick auf »Anmeldung anfordern«, sobald das Gespräch hergestellt ist.', 'Klick auf »Anmeldung anfordern«, sobald das Gespräch steht.'],
+                ['Klick auf »Anmelden«, sobald du die Freigabe erhalten hast.', 'Klick auf »Anmelden«, sobald du freigeschaltet bist.']
             ]);
             qa('.modal-body > p', modal).forEach(function (p) {
                 if (!p.textContent.trim() && !p.children.length) p.remove();

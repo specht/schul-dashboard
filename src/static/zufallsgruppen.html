@@ -790,7 +790,7 @@ function do_mix() {
 
 function store_result(result) {
     render_warnings(result);
-    $('#zg_result_info').text(`Gemischt am ${new Date().toLocaleString('de-DE')}. Nur Sie sehen diese Gruppen, wenn Sie die Seite wieder öffnen.`);
+    $('#zg_result_info').text(`Gemischt am ${new Date().toLocaleString('de-DE')}. Nur du siehst diese Gruppen, wenn du die Seite wieder öffnest.`);
     api_call('/api/zg_save_last', {klasse: klasse, groups: JSON.stringify(result.groups), settings: JSON.stringify(result.settings)}, function (data) {
         if (data.success === false) $('#zg_result_info').text('Die Gruppen konnten nicht gespeichert werden.');
     });
@@ -1184,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', function () {
             current_groups = (data.last.groups || []).map(g => g.filter(e => known.has(e))).filter(g => g.length > 0);
             if (current_groups.length > 0) {
                 render_groups(current_groups);
-                $('#zg_result_info').text(`Zuletzt gemischt am ${new Date(data.last.ts * 1000).toLocaleString('de-DE')}. Nur Sie sehen diese Gruppen.`);
+                $('#zg_result_info').text(`Zuletzt gemischt am ${new Date(data.last.ts * 1000).toLocaleString('de-DE')}. Nur du siehst diese Gruppen.`);
             }
         }
         render_presence();

@@ -56,13 +56,13 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   // subject room plans of one's own
   await expect(page.locator('#sitzplan_raum_info')).toContainText('Im Klassenraum gibt es einen Sitzplan für die ganze Klasse');
   await expect(page.locator('#sitzplan_raum_info')).toContainText('am Sitzplan des Klassenraums ändert er nichts');
-  await expect(page.locator(`.sitzplan-raum[data-raum="${FACHRAUM}"]`)).toContainText('Fachraum: Ihr eigener Sitzplan für Ihren Unterricht hier. Nur Sie sehen ihn.');
+  await expect(page.locator(`.sitzplan-raum[data-raum="${FACHRAUM}"]`)).toContainText('Fachraum: Dein eigener Sitzplan für deinen Unterricht hier. Nur du siehst ihn.');
   await expect(page.locator('.sitzplan-raum[data-raum="108"]')).toContainText('Klassenraum: Der Sitzplan der Klassenleitung, zum Ansehen.');
   await expect(page.locator(`a[href^="/sitzplanhelfer/${KLASSE}/"]`)).toHaveCount(1);
 
   // seat editor: take over Clarke's desks as a copy, then save them as own
   await page.goto(`/sitzplaneditor/${KLASSE}/${FACHRAUM}`);
-  await expect(page.locator('#spe_subtitle')).toContainText('Ihre eigenen Tische');
+  await expect(page.locator('#spe_subtitle')).toContainText('Deine eigenen Tische');
   await expect(page.locator('#spe_count')).toContainText('4 Sitzplätze');
   const copies = page.locator('#spe_copy_list .spe-copy-item');
   await expect(copies).toHaveCount(1);
@@ -79,7 +79,7 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
 
   // the seating plan page: own plan, only the tools for a subject room
   await page.goto(`/sitzplanhelfer/${KLASSE}/${FACHRAUM}`);
-  await expect(page.locator('#sph_fachraum_info')).toContainText('Ihr eigener Sitzplan');
+  await expect(page.locator('#sph_fachraum_info')).toContainText('Dein eigener Sitzplan');
   await expect(page.locator('#sph_room_info')).toHaveText(`Raum ${FACHRAUM}: 8 Plätze für 3 SuS`);
   await expect(page.locator('#sph_room_bar #sph_link_editor')).toBeVisible();
   await expect(page.locator('#sph_room_bar #sph_link_shuffler')).toBeEnabled();
@@ -91,7 +91,7 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   // who sits in front (no lists for spreading out in a subject room)
   await openVorgaben(page);
   await expect(page.locator('#sph_area_pairs, #sph_area_fixed')).toHaveCount(2);
-  await expect(page.locator('#sph_vorgaben_legend')).toContainText('Die Vorgaben der Klassenleitung sehen Sie hier nicht');
+  await expect(page.locator('#sph_vorgaben_legend')).toContainText('Die Vorgaben der Klassenleitung siehst du hier nicht');
   // only the class teacher may copy her own homeroom Vorgaben
   await expect(page.locator('#sph_copy_class_rules_row')).toBeHidden();
   const notAllowed = await page.request.post('/api/sph_copy_class_rules', { data: { klasse: KLASSE, raum: FACHRAUM } });
@@ -116,7 +116,7 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   await page.locator('#sph_bu_save').click();
   expect((await savedPlan).status()).toBe(200);
   await expect(page.locator('#sph_view_start')).toBeVisible();
-  await expect(page.locator('#sph_start_info')).toContainText('Diesen Plan sehen nur Sie.');
+  await expect(page.locator('#sph_start_info')).toContainText('Diesen Plan siehst nur du.');
   await expect(page.locator('#sph_unresolved_summary')).toContainText('Alle Vorgaben sind erfüllt.');
   await expect(page.locator('#sph_unresolved_summary')).not.toContainText('Wünsche');
   await page.locator('#sph_history_section > summary').click();
@@ -157,7 +157,7 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   await expect(clarke.locator('#sph_fachraum_info')).toBeVisible();
   await expect(clarke.locator('#sph_history_body [data-id="e2efachraumalt"]')).toHaveCount(2);
   await clarke.goto(`/directory/${KLASSE}`);
-  await expect(clarke.locator('.sitzplan-raum[data-raum="108"]')).toContainText('Klassenraum: Ihren Sitzplan hier sehen alle Lehrkräfte der Klasse.');
+  await expect(clarke.locator('.sitzplan-raum[data-raum="108"]')).toContainText('Klassenraum: Deinen Sitzplan hier sehen alle Lehrkräfte der Klasse.');
   await clarke.goto(`/sitzplanhelfer/${KLASSE}/108`);
   await expect(clarke.locator('#sph_fachraum_info')).toBeHidden();
   await expect(clarke.locator('#sph_klassenraum_info')).toContainText('alle Lehrkräfte der Klasse können ihn ansehen');

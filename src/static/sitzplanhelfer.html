@@ -519,15 +519,15 @@ body.dark .sph-group {
         <div class="sph-room-line"><i class="fa fa-th"></i>&nbsp;&nbsp;<span id="sph_room_info"></span></div>
         <div class="sph-tools">
             <a class="btn btn-outline-primary" id="sph_link_editor" href="#"><i class="fa fa-th"></i>&nbsp;&nbsp;Tische im Raum</a>
-            <button class="btn btn-outline-primary" id="sph_link_shuffler" title="Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis können Sie danach als Plan übernehmen und von Hand anpassen. Vorher zeigt die Seite seine Regeln."><i class="fa fa-random"></i>&nbsp;&nbsp;Shuffler</button>
-            <button class="btn btn-outline-primary" id="sph_bu_start_manual" title="Ohne Wünsche und ohne Würfeln: Sie setzen jede Person selbst auf ihren Platz."><i class="fa fa-hand-pointer-o"></i>&nbsp;&nbsp;Von Hand verteilen</button>
-            <button class="btn btn-outline-primary" id="sph_bu_start_spread" title="Ohne Umfrage und ohne Wünsche: Der Plan wird sofort nach Ihren Vorgaben im Raum verteilt. Danach können Sie von Hand umsetzen."><i class="fa fa-th-large"></i>&nbsp;&nbsp;Im Raum verteilen</button>
-            <button class="btn btn-outline-primary" id="sph_bu_wishes" title="Umfrage an die Klasse: Die SuS geben bis zu drei Wunschpartner an, danach erzeugen Sie den Plan."><i class="fa fa-comments"></i>&nbsp;&nbsp;Wunschrunde</button>
+            <button class="btn btn-outline-primary" id="sph_link_shuffler" title="Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis kannst du danach als Plan übernehmen und von Hand anpassen. Vorher zeigt die Seite seine Regeln."><i class="fa fa-random"></i>&nbsp;&nbsp;Shuffler</button>
+            <button class="btn btn-outline-primary" id="sph_bu_start_manual" title="Ohne Wünsche und ohne Würfeln: Du setzt jede Person selbst auf ihren Platz."><i class="fa fa-hand-pointer-o"></i>&nbsp;&nbsp;Von Hand verteilen</button>
+            <button class="btn btn-outline-primary" id="sph_bu_start_spread" title="Ohne Umfrage und ohne Wünsche: Der Plan wird sofort nach deinen Vorgaben im Raum verteilt. Danach kannst du von Hand umsetzen."><i class="fa fa-th-large"></i>&nbsp;&nbsp;Im Raum verteilen</button>
+            <button class="btn btn-outline-primary" id="sph_bu_wishes" title="Umfrage an die Klasse: Die SuS geben bis zu drei Wunschpartner an, danach erzeugst du den Plan."><i class="fa fa-comments"></i>&nbsp;&nbsp;Wunschrunde</button>
         </div>
         <div id="sph_new_choice" class="sph-section" style="display: none;">
             <div class="sph-choice">
                 <h5>Wunschrunde: Umfrage an die Klasse</h5>
-                <p class="sph-legend">Die SuS geben im Dashboard bis zu drei Wunschpartner an. Danach erzeugen Sie den Plan; Ihre Vorgaben (unten) gelten dabei weiter.</p>
+                <p class="sph-legend">Die SuS geben im Dashboard bis zu drei Wunschpartner an. Danach erzeugst du den Plan; deine Vorgaben (unten) gelten dabei weiter.</p>
                 <p><label for="sph_duration_days">Dauer der Umfrage:</label>
                     <input type="number" id="sph_duration_days" class="form-control sph-days" min="1" max="60" value="4"> Tage</p>
                 <button class="btn btn-primary" id="sph_bu_start_cycle">Wunschrunde starten</button>
@@ -538,7 +538,7 @@ body.dark .sph-group {
         <div id="sph_shuffler_box" class="sph-section" style="display: none;">
             <div class="sph-choice">
                 <h5>Regeln für den Shuffler</h5>
-                <p class="sph-legend">Diese Regeln gelten nur für den Shuffler, der vor der Klasse zufällig auslost und nichts speichert. Ihre Vorgaben für die anderen Werkzeuge bleiben davon unberührt.</p>
+                <p class="sph-legend">Diese Regeln gelten nur für den Shuffler, der vor der Klasse zufällig auslost und nichts speichert. Deine Vorgaben für die anderen Werkzeuge bleiben davon unberührt.</p>
                 <h6>Bereiche</h6>
                 <div class="form-inline">
                     <select class="form-control" id="sph_sh_rule_sus"></select>
@@ -598,9 +598,9 @@ body.dark .sph-group {
             <p class="sph-legend">🤝 wechselseitig · 🚫 zählt nicht wegen „Nicht neben“ · 🔒 zählt nicht wegen gleicher Verteilungsliste · 👑 Vorrang</p>
             <details class="sph-help">
                 <summary>Wie funktioniert das?</summary>
-                <p>Alle Wünsche fließen automatisch in die Planung ein. Mit dem Schalter neben einem Wunsch können Sie ihn deaktivieren: Er bleibt gespeichert, zählt aber nicht mehr. Ein weiterer Klick aktiviert ihn wieder. Ist schon ein Plan zu sehen, zeigt er die Auswirkung sofort; „Neu würfeln“ sucht dann einen passenden Plan.</p>
+                <p>Alle Wünsche fließen automatisch in die Planung ein. Mit dem Schalter neben einem Wunsch kannst du ihn deaktivieren: Er bleibt gespeichert, zählt aber nicht mehr. Ein weiterer Klick aktiviert ihn wieder. Ist schon ein Plan zu sehen, zeigt er die Auswirkung sofort; „Neu würfeln“ sucht dann einen passenden Plan.</p>
                 <p>Die bis zu drei Wunschpartner sind gleichberechtigt. Ein Wunsch gilt als erfüllt, wenn einer davon Tischnachbar wird. Wechselseitige Wünsche (🤝) werden bevorzugt erfüllt.</p>
-                <p>👑 Vorrang hat, wer im letzten Plan mit Wünschen keinen Wunschpartner als Tischnachbarn hatte. Diese SuS bekommen diesmal sicher einen, sofern kein „Nicht neben“ und keine Ihrer Vorgaben dagegen spricht.</p>
+                <p>👑 Vorrang hat, wer im letzten Plan mit Wünschen keinen Wunschpartner als Tischnachbarn hatte. Diese SuS bekommen diesmal sicher einen, sofern kein „Nicht neben“ und keine deiner Vorgaben dagegen spricht.</p>
             </details>
             <div class="table-responsive">
             <table class="table table-sm sph-wishes">
@@ -614,7 +614,7 @@ body.dark .sph-group {
 
         <details class="sph-section sph-panel" id="sph_vorgaben">
             <summary><h4>Vorgaben <span id="sph_vorgaben_count" class="sph-count"></span></h4></summary>
-            <p class="sph-legend" id="sph_vorgaben_legend">Ihre Eingaben gelten für alle Werkzeuge, bis Sie sie ändern; Wünsche treten hinter ihnen zurück. Ein ausgeschalteter Bereich bleibt gespeichert und fließt nur in diesem Werkzeug nicht in den Plan ein.</p>
+            <p class="sph-legend" id="sph_vorgaben_legend">Deine Eingaben gelten für alle Werkzeuge, bis du sie änderst; Wünsche treten hinter ihnen zurück. Ein ausgeschalteter Bereich bleibt gespeichert und fließt nur in diesem Werkzeug nicht in den Plan ein.</p>
             <!-- Nur im eigenen Fachraum und nur für die Klassenleitung der Klasse:
                  die eigenen Vorgaben aus dem Klassenraum als Kopie übernehmen -->
             <p id="sph_copy_class_rules_row" style="display: none;">
@@ -656,7 +656,7 @@ body.dark .sph-group {
                 <button class="btn btn-sm btn-outline-primary" id="sph_bu_add_rule" style="margin-left: 0.5em;">Bereich festlegen</button>
             </div>
             <div class="sph-rule-list" id="sph_rules_list"><span class="none-hint">keine festen Plätze</span></div>
-            <p class="sph-legend">Einen genauen Platz legen Sie im Plan fest: Person anklicken, dann „📌 Platz festhalten“. Feste Plätze sind im Plan mit 📌 markiert.</p>
+            <p class="sph-legend">Einen genauen Platz legst du im Plan fest: Person anklicken, dann „📌 Platz festhalten“. Feste Plätze sind im Plan mit 📌 markiert.</p>
 
             <div id="sph_spread_area">
             <h5 class="sph-area-head">Verteilung im Raum
@@ -665,7 +665,7 @@ body.dark .sph-group {
                     <label class="custom-control-label" for="sph_area_spread">berücksichtigen</label>
                 </span>
             </h5>
-            <p class="sph-legend">Wer auf derselben Liste steht, wird im Raum verteilt: nicht am selben Tisch, nicht direkt davor oder dahinter und nicht schräg daneben. Das wirkt auch ganz ohne Wünsche, mit „Im Raum verteilen“ oben. Gibt es Wünsche, zählen die innerhalb einer Liste nicht (🔒). „Muss zusammen“ geht vor. Die Listen sehen nur Sie.</p>
+            <p class="sph-legend">Wer auf derselben Liste steht, wird im Raum verteilt: nicht am selben Tisch, nicht direkt davor oder dahinter und nicht schräg daneben. Das wirkt auch ganz ohne Wünsche, mit „Im Raum verteilen“ oben. Gibt es Wünsche, zählen die innerhalb einer Liste nicht (🔒). „Muss zusammen“ geht vor. Die Listen siehst nur du.</p>
             <div id="sph_groups_list"></div>
             <button class="btn btn-sm btn-outline-primary" id="sph_bu_add_group"><i class="fa fa-plus"></i>&nbsp;&nbsp;Neue Liste</button>
             </div>
@@ -921,14 +921,14 @@ function sus_options() {
 // Liest zwei verschiedene Personen aus den Paar-Feldern; sonst Hinweis und null.
 function chosen_pair(id_a, id_b) {
     let a = $(id_a).val(), b = $(id_b).val();
-    if (!a || !b) { dashboardAlert('Bitte wählen Sie zuerst beide Personen aus.'); return null; }
-    if (a === b) { dashboardAlert('Bitte wählen Sie zwei unterschiedliche Personen.'); return null; }
+    if (!a || !b) { dashboardAlert('Bitte wähle zuerst beide Personen aus.'); return null; }
+    if (a === b) { dashboardAlert('Bitte wähle zwei unterschiedliche Personen.'); return null; }
     return [a, b];
 }
 
 function chosen_person(id) {
     let email = $(id).val();
-    if (!email) dashboardAlert('Bitte wählen Sie zuerst eine Person aus.');
+    if (!email) dashboardAlert('Bitte wähle zuerst eine Person aus.');
     return email || null;
 }
 
@@ -1163,7 +1163,7 @@ function toggle_pin(email) {
     let seat = seats[idx];
     let neighbor_rule = fixed_rules.find(r => rule_is_exact_seat(r) && r[0] !== email && r[2][0] === seat[1] && Math.abs(r[1][0] - seat[0]) === 1);
     if (neighbor_rule && pair_exists(forbidden_pairs, email, neighbor_rule[0])) {
-        dashboardAlert(`${display_name(email)} und ${display_name(neighbor_rule[0])} sind als „dürfen nicht zusammensitzen“ markiert. Bitte entfernen Sie das zuerst, bevor Sie beide auf Nachbarplätzen festhalten.`);
+        dashboardAlert(`${display_name(email)} und ${display_name(neighbor_rule[0])} sind als „dürfen nicht zusammensitzen“ markiert. Bitte entferne das zuerst, bevor du beide auf Nachbarplätzen festhältst.`);
         return;
     }
     api_call('/api/sph_set_fixed_rule', {...rules_target(), email: email, x_min: seat[0], x_max: seat[0], y_min: seat[1], y_max: seat[1]}, function (data) {
@@ -1576,7 +1576,7 @@ function load_state(after) {
     api_call('/api/sph_get_state', {klasse: klasse, raum: raum}, function (data) {
         if (data.success === false) {
             set_status('');
-            $('#sph_start_info, #sph_cycle_info').text('Der Stand konnte nicht geladen werden. Bitte laden Sie die Seite neu.');
+            $('#sph_start_info, #sph_cycle_info').text('Der Stand konnte nicht geladen werden. Bitte lade die Seite neu.');
             return;
         }
         stop_countdown();
@@ -1667,7 +1667,7 @@ function render_start_header(data) {
         let d = new Date(last_cycle.saved_at * 1000);
         let changed = last_cycle.updated_at ? `, geändert am ${new Date(last_cycle.updated_at * 1000).toLocaleDateString('de-DE')}` : '';
         $('#sph_start_info').text(`Aktueller Sitzplan vom ${d.toLocaleDateString('de-DE')}${changed}. ` +
-            (sph_fachraum ? 'Diesen Plan sehen nur Sie.' : 'So sehen ihn alle Lehrkräfte der Klasse.'));
+            (sph_fachraum ? 'Diesen Plan siehst nur du.' : 'So sehen ihn alle Lehrkräfte der Klasse.'));
     } else {
         $('#sph_start_info').text('Für diese Klasse und diesen Raum ist noch kein Sitzplan gespeichert.');
     }
@@ -1686,7 +1686,7 @@ function render_room_bar() {
     if (too_small) $('#sph_shuffler_box').hide();
     $('#sph_room_info').text(too_small
         ? `Raum ${raum} hat nur ${seats.length} Plätze, die Klasse aber ${sus.length} SuS. ` +
-          (sph_editor_allowed ? 'Legen Sie zuerst weitere Plätze an.' : 'Weitere Plätze kann nur die Administration anlegen.')
+          (sph_editor_allowed ? 'Leg zuerst weitere Plätze an.' : 'Weitere Plätze kann nur die Administration anlegen.')
         : `Raum ${raum}: ${seats.length} Plätze für ${sus.length} SuS`);
     $('#sph_room_bar').toggleClass('sph-room-warn', too_small).show();
     // Immer sichtbar; ist schon ein Plan offen, fragt der Klick nach (siehe unten).
@@ -1719,23 +1719,23 @@ function render_work_header(oc) {
     let edit_info = '';
     if (is_reopened_edit) {
         let d = new Date(oc.reopened_from * 1000);
-        edit_info = `Sie bearbeiten den gespeicherten Sitzplan vom ${d.toLocaleDateString('de-DE')}. ` +
-            '„Speichern“ überschreibt ihn mit Ihren Änderungen, „Verwerfen“ lässt ihn, wie er war. ';
+        edit_info = `Du bearbeitest den gespeicherten Sitzplan vom ${d.toLocaleDateString('de-DE')}. ` +
+            '„Speichern“ überschreibt ihn mit deinen Änderungen, „Verwerfen“ lässt ihn, wie er war. ';
     }
     if (open_mode === 'spread') {
         let n = (seating_groups || []).filter(g => g.length >= 2).length;
-        $('#sph_cycle_info').text((edit_info || 'Neuer Sitzplan, ohne Umfrage nach Ihren Vorgaben im Raum verteilt. ') +
+        $('#sph_cycle_info').text((edit_info || 'Neuer Sitzplan, ohne Umfrage nach deinen Vorgaben im Raum verteilt. ') +
             (!area_on('spread', 'spread')
                 ? 'Die Verteilung im Raum wird bei diesem Werkzeug nicht berücksichtigt (Schalter unter „Vorgaben“).'
                 : n > 0
-                ? `Berücksichtigt: ${n} Verteilungsliste${n === 1 ? '' : 'n'}, Paare und feste Plätze. Setzen Sie einzelne Personen von Hand um (Namen anklicken, dann den Platz). Wer danach direkt bei jemandem von derselben Liste sitzt, wird rot markiert.`
-                : 'Es gibt noch keine Verteilungsliste. Legen Sie sie unter „Vorgaben → Verteilung im Raum“ an und würfeln Sie dann neu.'));
+                ? `Berücksichtigt: ${n} Verteilungsliste${n === 1 ? '' : 'n'}, Paare und feste Plätze. Setz einzelne Personen von Hand um (Namen anklicken, dann den Platz). Wer danach direkt bei jemandem von derselben Liste sitzt, wird rot markiert.`
+                : 'Es gibt noch keine Verteilungsliste. Leg sie unter „Vorgaben → Verteilung im Raum“ an und würfle dann neu.'));
     } else if (open_mode === 'random') {
-        $('#sph_cycle_info').text(edit_info || 'Neuer Sitzplan, zufällig gewürfelt. Ihre Vorgaben sind berücksichtigt.');
+        $('#sph_cycle_info').text(edit_info || 'Neuer Sitzplan, zufällig gewürfelt. Deine Vorgaben sind berücksichtigt.');
     } else if (open_mode === 'manual' && oc.from_shuffle) {
-        $('#sph_cycle_info').text('Neuer Sitzplan, im Shuffler ausgelost. Zum Tauschen klicken Sie einen Namen an und dann einen Platz; dann speichern.');
+        $('#sph_cycle_info').text('Neuer Sitzplan, im Shuffler ausgelost. Zum Tauschen klickst du einen Namen an und dann einen Platz; dann speichern.');
     } else if (open_mode === 'manual') {
-        $('#sph_cycle_info').text((edit_info || 'Neuer Sitzplan von Hand: ') + 'Klicken Sie einen Namen an und dann einen Platz.');
+        $('#sph_cycle_info').text((edit_info || 'Neuer Sitzplan von Hand: ') + 'Klick einen Namen an und dann einen Platz.');
     } else if (oc.wishes_open) {
         $('#sph_bu_close_wishes').prop('disabled', false).text('Wunschrunde jetzt beenden');
         start_countdown(oc);
@@ -2072,7 +2072,7 @@ function generate_plan() {
         return;
     }
     if (manual_changes) {
-        dashboardConfirm('Neu würfeln ersetzt den Plan samt Ihren Änderungen von Hand. Trotzdem neu würfeln?',
+        dashboardConfirm('Neu würfeln ersetzt den Plan samt deinen Änderungen von Hand. Trotzdem neu würfeln?',
             function () { compute_plan(emails); },
             { confirm: 'Neu würfeln', danger: true });
         return;
@@ -2274,7 +2274,7 @@ function render_placement_raw(editable, preview) {
     }
     if (conflicts.length > 0) {
         let lines = conflicts.filter(f => f.summary).map(f => esc(f.summary));
-        rate_html = `<p class="sph-conflict-list">⚠ Widerspruch in Ihren Vorgaben (knallrot markiert):<br>${lines.join('<br>')}</p>` + rate_html;
+        rate_html = `<p class="sph-conflict-list">⚠ Widerspruch in deinen Vorgaben (knallrot markiert):<br>${lines.join('<br>')}</p>` + rate_html;
     }
     if (all_issues.length > 0) {
         let byEmail = {};
@@ -2288,14 +2288,14 @@ function render_placement_raw(editable, preview) {
     }
 
     if (editable) {
-        $('#sph_plan_info').text('Ziehen Sie eine Person auf einen anderen Platz, oder klicken Sie sie an und dann den Zielplatz. Farben und Quote passen sich sofort an.');
+        $('#sph_plan_info').text('Zieh eine Person auf einen anderen Platz, oder klick sie an und dann den Zielplatz. Farben und Quote passen sich sofort an.');
         attach_seat_handlers(container);
         render_unplaced();
         render_selection_bar();
     } else if (preview) {
         $('#sph_plan_info').text(Object.keys(current_placement).length > 0
-            ? 'Noch kein Plan gewürfelt. Zu sehen sind nur die festen Plätze (📌). „Plan würfeln“ verteilt alle anderen; danach können Sie nachbessern.'
-            : 'Noch kein Plan gewürfelt. „Plan würfeln“ verteilt alle; danach können Sie nachbessern.');
+            ? 'Noch kein Plan gewürfelt. Zu sehen sind nur die festen Plätze (📌). „Plan würfeln“ verteilt alle anderen; danach kannst du nachbessern.'
+            : 'Noch kein Plan gewürfelt. „Plan würfeln“ verteilt alle; danach kannst du nachbessern.');
         $('#sph_unplaced_box, #sph_selection_bar').hide();
     } else {
         $('#sph_plan_info').empty();
@@ -2347,7 +2347,7 @@ function render_selection_bar() {
         return;
     }
     let placed = current_placement[selected_email] !== undefined;
-    $('#sph_selection_text').text(`${display_name(selected_email)} ist ausgewählt. Klicken Sie jetzt den Zielplatz an.`);
+    $('#sph_selection_text').text(`${display_name(selected_email)} ist ausgewählt. Klick jetzt den Zielplatz an.`);
     let fixed_on = !current_area_mode() || area_on(current_area_mode(), 'fixed');
     $('#sph_bu_pin').toggle(placed && fixed_on).text(exact_rule_for(selected_email) ? '📌 Festen Platz lösen' : '📌 Platz festhalten');
     $('#sph_bu_unplace').toggle(placed);
@@ -2522,8 +2522,8 @@ function open_plan_loss() {
 // verworfen werden soll; then() läuft danach (oder sofort ohne offenen Plan).
 function replace_open_plan(title, confirm_label, then) {
     if (!open_cycle_id) { then(); return; }
-    dashboardConfirm(`Es ist schon ${open_plan_was()} offen. Wollen Sie stattdessen neu beginnen, wird der offene Plan verworfen` +
-        open_plan_loss() + ' Ihre Vorgaben bleiben erhalten.', function () {
+    dashboardConfirm(`Es ist schon ${open_plan_was()} offen. Willst du stattdessen neu beginnen, wird der offene Plan verworfen` +
+        open_plan_loss() + ' Deine Vorgaben bleiben erhalten.', function () {
         api_call('/api/sph_discard_open_cycle', {cycle_id: open_cycle_id}, function (data) {
             if (data.success === false) { dashboardAlert(data.error || 'Konnte nicht verworfen werden.'); return; }
             load_state(then);
@@ -2578,7 +2578,7 @@ function save_plan() {
         // gespeicherten Plan in der Startansicht.
         load_state(function () {
             set_status(data.overwritten
-                ? 'Sitzplan gespeichert. Der bearbeitete Plan ist mit Ihren Änderungen überschrieben.'
+                ? 'Sitzplan gespeichert. Der bearbeitete Plan ist mit deinen Änderungen überschrieben.'
                 : 'Sitzplan gespeichert. Er ist jetzt der aktuelle Plan.');
         });
         load_history();
@@ -2594,14 +2594,14 @@ document.addEventListener('DOMContentLoaded', function () {
     $('#sph_link_editor').attr('href', `/sitzplaneditor/${encodeURIComponent(klasse)}/${encodeURIComponent(raum)}`);
     $('#sph_link_editor').toggle(sph_editor_allowed);
     if (sph_fachraum) {
-        $('#sph_fachraum_info').text(`Fachraum: Ihr eigener Sitzplan für Ihren Unterricht mit der ganzen Klasse in Raum ${raum}. ` +
-            'Ihn und Ihre Tische sehen nur Sie; der Sitzplan der Klassenleitung im Klassenraum bleibt davon unberührt.').show();
+        $('#sph_fachraum_info').text(`Fachraum: Dein eigener Sitzplan für deinen Unterricht mit der ganzen Klasse in Raum ${raum}. ` +
+            'Ihn und deine Tische siehst nur du; der Sitzplan der Klassenleitung im Klassenraum bleibt davon unberührt.').show();
         // Wunschrunde und Verteilungslisten gibt es nur bei der Klassenleitung im
         // Klassenraum; den Shuffler ohne ihre Regeln.
         $('#sph_bu_start_spread, #sph_bu_wishes, #sph_new_choice, #sph_shuffler_box, #sph_spread_area').remove();
-        $('#sph_link_shuffler').attr('title', 'Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis können Sie danach als Plan übernehmen und von Hand anpassen.');
-        $('#sph_vorgaben_legend').text('Ihre eigenen Vorgaben für diesen Fachraum. Sie gelten für alle Werkzeuge hier, bis Sie sie ändern. ' +
-            'Die Vorgaben der Klassenleitung sehen Sie hier nicht, und Ihre gelten nicht im Klassenraum. ' +
+        $('#sph_link_shuffler').attr('title', 'Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis kannst du danach als Plan übernehmen und von Hand anpassen.');
+        $('#sph_vorgaben_legend').text('Deine eigenen Vorgaben für diesen Fachraum. Sie gelten für alle Werkzeuge hier, bis du sie änderst. ' +
+            'Die Vorgaben der Klassenleitung siehst du hier nicht, und deine gelten nicht im Klassenraum. ' +
             'Ein ausgeschalteter Bereich bleibt gespeichert und fließt nur in diesem Werkzeug nicht in den Plan ein.');
     }
     if (sph_klassenraum && !sph_fachraum) {
@@ -2614,9 +2614,9 @@ document.addEventListener('DOMContentLoaded', function () {
         $('#sph_view_start, #sph_view_work, #sph_plan_area, #sph_save_row, #sph_history_section').remove();
         $('#sph_label').text(`${klasse} – Raum ${raum}`);
         $('#sph_room_info').text(sph_fachraum
-            ? `Für Ihren Unterricht in Raum ${raum} haben Sie noch keine Tische angelegt. Bauen Sie sie auf oder übernehmen Sie vorhandene.`
+            ? `Für deinen Unterricht in Raum ${raum} hast du noch keine Tische angelegt. Bau sie auf oder übernimm vorhandene.`
             : sph_editor_allowed
-            ? `Für Raum ${raum} sind noch keine Tische angelegt. Legen Sie sie zuerst an.`
+            ? `Für Raum ${raum} sind noch keine Tische angelegt. Leg sie zuerst an.`
             : `Für Raum ${raum} sind noch keine Tische angelegt. Das kann nur die Administration.`);
         $('#sph_link_editor').text('Tische anlegen').removeClass('btn-outline-primary').addClass('btn-primary');
         $('#sph_link_shuffler, #sph_bu_start_manual, #sph_bu_start_spread, #sph_bu_wishes, #sph_new_choice, #sph_shuffler_box').remove();
@@ -2657,7 +2657,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let freq = parseInt($('#sph_sh_pair_freq').val(), 10);
         let taken = [a, b].find(e => shuffler_rules.bff.some(p => p.a === e || p.b === e));
         if (taken) {
-            dashboardAlert(`${display_name(taken)} ist beim Shuffler schon in einem Paar. Der Shuffler kennt je Person nur einen Partner; entfernen Sie das andere Paar zuerst.`);
+            dashboardAlert(`${display_name(taken)} ist beim Shuffler schon in einem Paar. Der Shuffler kennt je Person nur einen Partner; entferne das andere Paar zuerst.`);
             return;
         }
         save_shuffler_rules(shuffler_rules.rules, shuffler_rules.bff.concat([{a: a, b: b, freq: freq}]));
@@ -2698,9 +2698,9 @@ document.addEventListener('DOMContentLoaded', function () {
         // Es kann immer nur ein neuer Plan offen sein. Im offenen Plan lässt
         // sich schon von Hand umsetzen; ganz von vorn geht es nur, wenn er
         // verworfen wird.
-        dashboardConfirm(`Es ist schon ${open_plan_was()} offen. Darin können Sie direkt von Hand umsetzen: Person anklicken, dann den Platz. ` +
-            'Wollen Sie stattdessen ganz von vorn von Hand verteilen, wird der offene Plan verworfen' +
-            open_plan_loss() + ' Ihre Vorgaben bleiben erhalten.', function () {
+        dashboardConfirm(`Es ist schon ${open_plan_was()} offen. Darin kannst du direkt von Hand umsetzen: Person anklicken, dann den Platz. ` +
+            'Willst du stattdessen ganz von vorn von Hand verteilen, wird der offene Plan verworfen' +
+            open_plan_loss() + ' Deine Vorgaben bleiben erhalten.', function () {
             api_call('/api/sph_discard_open_cycle', {cycle_id: open_cycle_id}, function (data) {
                 if (data.success === false) { dashboardAlert(data.error || 'Konnte nicht verworfen werden.'); return; }
                 start_new_plan('manual');
@@ -2712,7 +2712,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     $('#sph_bu_close_wishes').click(function (e) {
         let button = $(e.currentTarget);
-        dashboardConfirm(`Die Umfrage verschwindet sofort bei den SuS. Die bisher abgegebenen Wünsche (${answered_count()} von ${sus.length} SuS) bleiben erhalten, und Sie arbeiten mit ihnen weiter. Wer noch nicht geantwortet hat, kann es danach nicht mehr.`, function () {
+        dashboardConfirm(`Die Umfrage verschwindet sofort bei den SuS. Die bisher abgegebenen Wünsche (${answered_count()} von ${sus.length} SuS) bleiben erhalten, und du arbeitest mit ihnen weiter. Wer noch nicht geantwortet hat, kann es danach nicht mehr.`, function () {
             button.prop('disabled', true).text('Wird beendet…');
             api_call('/api/sph_close_wishes', {cycle_id: open_cycle_id}, function (data) {
                 load_state();
@@ -2721,11 +2721,11 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     $('#sph_bu_discard_cycle').click(function () {
         let frage = is_reopened_edit
-            ? 'Ihre Änderungen verwerfen? Der gespeicherte Sitzplan bleibt, wie er ist.'
+            ? 'Deine Änderungen verwerfen? Der gespeicherte Sitzplan bleibt, wie er ist.'
             : (open_mode === 'wishes'
                 ? 'Diese Wunschrunde verwerfen? Die eingegangenen Wünsche gehen verloren, und die Umfrage verschwindet sofort bei den SuS. Der gespeicherte Sitzplan bleibt, wie er ist.'
                 : 'Diesen neuen Sitzplan verwerfen? Der gespeicherte Sitzplan bleibt, wie er ist.');
-        dashboardConfirm(frage + ' Ihre Vorgaben bleiben erhalten.', function () {
+        dashboardConfirm(frage + ' Deine Vorgaben bleiben erhalten.', function () {
             api_call('/api/sph_discard_open_cycle', {cycle_id: open_cycle_id}, function (data) {
                 if (data.success === false) { dashboardAlert(data.error || 'Konnte nicht verworfen werden.'); return; }
                 set_status('');
@@ -2741,7 +2741,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!pair) return;
         let [a, b] = pair;
         if (pair_exists(forbidden_pairs, a, b)) {
-            dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „dürfen nicht zusammensitzen“ gesetzt. Bitte entfernen Sie das zuerst.`);
+            dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „dürfen nicht zusammensitzen“ gesetzt. Bitte entferne das zuerst.`);
             return;
         }
         api_call('/api/sph_set_pair', {...rules_target(), email_a: a, email_b: b, kind: 'forced'}, function (data) {
@@ -2756,11 +2756,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!pair) return;
         let [a, b] = pair;
         if (pair_exists(forced_pairs, a, b)) {
-            dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „müssen zusammensitzen“ gesetzt. Bitte entfernen Sie das zuerst.`);
+            dashboardAlert(`${display_name(a)} und ${display_name(b)} sind bereits als „müssen zusammensitzen“ gesetzt. Bitte entferne das zuerst.`);
             return;
         }
         if (pinned_as_neighbors(a, b)) {
-            dashboardAlert(`${display_name(a)} und ${display_name(b)} sitzen über feste Plätze nebeneinander. Bitte lösen Sie zuerst einen der beiden festen Plätze.`);
+            dashboardAlert(`${display_name(a)} und ${display_name(b)} sitzen über feste Plätze nebeneinander. Bitte löse zuerst einen der beiden festen Plätze.`);
             return;
         }
         api_call('/api/sph_set_pair', {...rules_target(), email_a: a, email_b: b, kind: 'forbidden'}, function (data) {
@@ -2788,16 +2788,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
     $('#sph_bu_copy_class_rules').click(function () {
-        dashboardConfirm('Sie sind auch Klassenleitung dieser Klasse. Ihre Vorgaben aus dem Klassenraum werden als Kopie in Ihre Vorgaben für diesen Fachraum übernommen: ' +
-            'Paare und Bereiche wie „vorne“, umgerechnet auf Ihre Tische hier. Genaue Plätze werden nicht übernommen, und was Sie hier schon festgelegt haben, bleibt. ' +
+        dashboardConfirm('Du bist auch Klassenleitung dieser Klasse. Deine Vorgaben aus dem Klassenraum werden als Kopie in deine Vorgaben für diesen Fachraum übernommen: ' +
+            'Paare und Bereiche wie „vorne“, umgerechnet auf deine Tische hier. Genaue Plätze werden nicht übernommen, und was du hier schon festgelegt hast, bleibt. ' +
             'Danach sind beide getrennt: Änderungen hier betreffen den Klassenraum nicht und umgekehrt.', function () {
             api_call('/api/sph_copy_class_rules', {klasse: klasse, raum: raum}, function (data) {
                 if (data.success === false) { dashboardAlert(data.error || 'Konnte nicht übernommen werden.'); return; }
                 load_state(function () {
                     $('#sph_vorgaben').prop('open', true);
                     let msg = `Übernommen: ${data.pairs} ${data.pairs === 1 ? 'Paar' : 'Paare'} und ${data.areas} ${data.areas === 1 ? 'Bereich' : 'Bereiche'}.`;
-                    if (data.skipped > 0) msg += ` ${data.skipped} nicht übernommen: genaue Plätze oder Bereiche, die zu Ihren Tischen hier nicht passen.`;
-                    if (data.kept > 0) msg += ` ${data.kept} nicht übernommen, weil Sie hier für dieselben Personen schon etwas anderes festgelegt haben.`;
+                    if (data.skipped > 0) msg += ` ${data.skipped} nicht übernommen: genaue Plätze oder Bereiche, die zu deinen Tischen hier nicht passen.`;
+                    if (data.kept > 0) msg += ` ${data.kept} nicht übernommen, weil du hier für dieselben Personen schon etwas anderes festgelegt hast.`;
                     set_status(msg);
                 });
             });
@@ -2809,7 +2809,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     $('#sph_bu_save').click(function () {
         if (Object.keys(current_placement).length === 0) {
-            dashboardAlert('Setzen Sie mindestens eine Person auf einen Platz.');
+            dashboardAlert('Setz mindestens eine Person auf einen Platz.');
             return;
         }
         let open = unplaced_emails().length;

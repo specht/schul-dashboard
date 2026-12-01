@@ -442,7 +442,7 @@ class Main < Sinatra::Base
                     end
                     if raum
                         unless @@tablet_sets[x][:only_these_rooms].include?(raum)
-                            hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Dieser Tabletsatz ist weit vom Raum #{raum} entfernt. Bitte wählen Sie deshalb – falls möglich – einen anderen Tabletsatz."
+                            hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Dieser Tabletsatz ist weit vom Raum #{raum} entfernt. Bitte wähle deshalb – falls möglich – einen anderen Tabletsatz."
                         end
                     end
                 end
@@ -450,15 +450,15 @@ class Main < Sinatra::Base
             unless !@@tablet_sets[x][:is_tablet_set]
                 unless klasse5or6.nil?
                     if klasse5or6 && !@@tablet_sets[x][:prio_unterstufe]
-                        hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Sie buchen einen Tabletsatz für eine Unterstufenklasse, dieser Tabletsatz ist allerdings für die Unterstufe nicht so leicht zu transportieren. Bitte wählen Sie deshalb – falls möglich – einen anderen Tabletsatz."
+                        hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Du buchst einen Tabletsatz für eine Unterstufenklasse, dieser Tabletsatz ist allerdings für die Unterstufe nicht so leicht zu transportieren. Bitte wähle deshalb – falls möglich – einen anderen Tabletsatz."
                     elsif !klasse5or6 && @@tablet_sets[x][:prio_unterstufe]
-                        hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Sie buchen einen Tabletsatz für die Mittel- oder Oberstufe, dieser Tabletsatz ist allerdings für die Unterstufe besonders leicht zu transportieren. Bitte wählen Sie deshalb – falls möglich – einen anderen Tabletsatz."
+                        hints << "<span class='text-danger'><i class='fa fa-warning'></i></span>&nbsp;&nbsp;Du buchst einen Tabletsatz für die Mittel- oder Oberstufe, dieser Tabletsatz ist allerdings für die Unterstufe besonders leicht zu transportieren. Bitte wähle deshalb – falls möglich – einen anderen Tabletsatz."
                     end
                 end
             end
             if hints.empty?
                 if @@tablet_sets[x][:is_tablet_set] == true
-                    hints << "<span class='text-success'><i class='fa fa-check'></i></span>&nbsp;&nbsp;Dieser Tabletsatz ist eine gute Wahl für Ihre Unterrichtsstunde."
+                    hints << "<span class='text-success'><i class='fa fa-check'></i></span>&nbsp;&nbsp;Dieser Tabletsatz ist eine gute Wahl für deine Unterrichtsstunde."
                 end
             end
             if @@tablet_sets[x][:hint]

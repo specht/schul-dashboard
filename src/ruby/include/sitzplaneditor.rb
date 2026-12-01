@@ -208,7 +208,7 @@ class Main < Sinatra::Base
         end
         seats = JSON.parse(data[:seats]) rescue nil
         assert(seats.is_a?(Array) && seats.size <= 150, 'Ungültige Bestuhlung.')
-        sitzplan_fail!('Legen Sie mindestens einen Platz an.') if seats.empty?
+        sitzplan_fail!('Leg mindestens einen Platz an.') if seats.empty?
         seats.each do |s|
             assert(s.is_a?(Array) && [2, 3].include?(s.size) && s.all? { |v| v.is_a?(Integer) }, 'Ungültige Bestuhlung.')
             assert(s[0].between?(0, 60) && s[1].between?(0, 60) && (s[2].nil? || s[2].between?(-360, 360)), 'Ungültige Bestuhlung.')

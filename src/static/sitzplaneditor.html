@@ -56,7 +56,7 @@
 
     <div id="spe_half" class="alert alert-warning" style="display: none;">
         In diesem Raum stehen Plätze auf halben Positionen. Der Editor kann sie nicht darstellen,
-        deshalb lässt sich diese Bestuhlung hier nicht bearbeiten. Bitte wenden Sie sich an die Administration.
+        deshalb lässt sich diese Bestuhlung hier nicht bearbeiten. Bitte wende dich an die Administration.
         Sitzplan und Shuffler funktionieren für diesen Raum wie gewohnt.
         <div style="margin-top: 0.8em;"><a class="btn btn-outline-secondary" id="spe_half_back_link"><i class="fa fa-arrow-left"></i>&nbsp;&nbsp;Zurück zur Klasse</a></div>
     </div>
@@ -65,7 +65,7 @@
     <!-- Im eigenen Fachraum: Tische anderer übernehmen (als Kopie) -->
     <div id="spe_copy" class="spe-copy" style="display: none;">
         <h5>Tische übernehmen</h5>
-        <p class="text-muted">Für diesen Raum gibt es schon Tische. Übernehmen Sie sie als Ausgangspunkt: Danach sind es Ihre eigenen, und Änderungen betreffen nur Sie.</p>
+        <p class="text-muted">Für diesen Raum gibt es schon Tische. Übernimm sie als Ausgangspunkt: Danach sind es deine eigenen, und Änderungen betreffen nur dich.</p>
         <div class="spe-copy-list" id="spe_copy_list"></div>
     </div>
     <div class="spe-bar">
@@ -244,7 +244,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (side < 0) {
             var k = -side, old_cols = state.cols;
             if (any_seat(function (x) { return x < k || x >= old_cols - k; })) {
-                warn('Am linken oder rechten Rand stehen noch Plätze. Entfernen Sie diese zuerst.');
+                warn('Am linken oder rechten Rand stehen noch Plätze. Entferne diese zuerst.');
                 $(this).val(state.cols);
                 return;
             }
@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
     $('#spe_rows').on('change', function () {
         var target = Math.max(2, Math.min(16, parseInt($(this).val()) || state.rows));
         if (target < state.rows && any_seat(function (x, y) { return y >= target; })) {
-            warn('In der hintersten Reihe stehen noch Plätze. Entfernen Sie diese zuerst.');
+            warn('In der hintersten Reihe stehen noch Plätze. Entferne diese zuerst.');
             $(this).val(state.rows);
             return;
         }
@@ -285,15 +285,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     $('#spe_save').on('click', function () {
         if (state.seats.size === 0) {
-            warn('Legen Sie mindestens einen Platz an.');
+            warn('Leg mindestens einen Platz an.');
             return;
         }
         var changed = JSON.stringify(normalized()) !== saved_signature;
         if (!changed) {
             set_status('Keine Änderungen zum Speichern.');
         } else if (saved_signature !== '' && spe_saved_plans > 0) {
-            var text = $('<p>').text('Für Raum ' + raum + ' gibt es schon Sitzordnungen, die auf der bisherigen Bestuhlung beruhen. Wenn Sie Tische hinzufügen, entfernen oder verschieben, werden die Plätze neu durchnummeriert. Diese Sitzordnungen passen dann nicht mehr: Schülerinnen und Schüler säßen auf anderen oder nicht mehr vorhandenen Plätzen.').prop('outerHTML') +
-                $('<p>').text('Erstellen Sie nach dem Speichern bitte einen neuen Sitzplan.').prop('outerHTML');
+            var text = $('<p>').text('Für Raum ' + raum + ' gibt es schon Sitzordnungen, die auf der bisherigen Bestuhlung beruhen. Wenn du Tische hinzufügst, entfernst oder verschiebst, werden die Plätze neu durchnummeriert. Diese Sitzordnungen passen dann nicht mehr: Schülerinnen und Schüler säßen auf anderen oder nicht mehr vorhandenen Plätzen.').prop('outerHTML') +
+                $('<p>').text('Erstell nach dem Speichern bitte einen neuen Sitzplan.').prop('outerHTML');
             showTemplateModal('Bestuhlung wirklich ändern?', text,
                 "<i class='fa fa-check'></i>&nbsp;&nbsp;Speichern", 'btn-success',
                 'Abbrechen', 'btn-secondary', do_save);
@@ -336,8 +336,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     $('#spe_subtitle').text(spe_fachraum
-        ? 'Raum ' + raum + ' · Klasse ' + klasse + ' · Ihre eigenen Tische für Ihren Unterricht in diesem Raum. Sie gelten nur für Ihre Sitzpläne.'
-        : 'Raum ' + raum + ' · Klasse ' + klasse);
+        ? 'Raum ' + raum + ', Klasse ' + klasse + ': Deine eigenen Tische für deinen Unterricht in diesem Raum. Sie gelten nur für deine Sitzpläne.'
+        : 'Raum ' + raum + ', Klasse ' + klasse);
     $('#spe_back_link').attr('href', '/sitzplanhelfer/' + encodeURIComponent(klasse) + '/' + encodeURIComponent(raum));
     $('#spe_half_back_link').attr('href', '/directory/' + encodeURIComponent(klasse));
     var half = (seats_dict[raum] || []).some(function (s) { return s[0] % 1 !== 0 || s[1] % 1 !== 0; });
@@ -377,10 +377,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         $('#spe_cols').val(state.cols);
                         $('#spe_rows').val(state.rows);
                         render();
-                        set_status('Übernommen. Passen Sie die Tische bei Bedarf an und speichern Sie sie mit „Bestuhlung speichern“.');
+                        set_status('Übernommen. Pass die Tische bei Bedarf an und speichere sie mit „Bestuhlung speichern“.');
                     };
                     if (state.seats.size === 0) { take(); return; }
-                    dashboardConfirm('Ihre Tische hier im Editor werden durch diese ersetzt. Gespeichert wird erst mit „Bestuhlung speichern“.',
+                    dashboardConfirm('Deine Tische hier im Editor werden durch diese ersetzt. Gespeichert wird erst mit „Bestuhlung speichern“.',
                         take, { title: 'Tische übernehmen', confirm: 'Ersetzen' });
                 });
             item.appendTo('#spe_copy_list');

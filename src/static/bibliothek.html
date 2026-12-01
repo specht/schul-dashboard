@@ -6,17 +6,13 @@
                 style="font-size: 200%; position: relative; padding-right: 10px;"></i>
             <a class="pull-right btn btn-success" style='position: relative; margin-left: 10px;'
                 href="/bib_confirm"><i class='fa fa-angle-double-right'></i>&nbsp;&nbsp;Bücher bestätigen</a>
-            #{teacher_logged_in? ?
-                'Einige Ihrer geliehenen Bücher sind noch nicht bestätigt. Bitte scannen Sie die Barcodes Ihrer geliehenen Bücher, um zu bestätigen, dass Sie die richtigen Bücher bekommen haben.' :
-                'Einige deiner geliehenen Bücher sind noch nicht bestätigt. Bitte scanne die Barcodes deiner geliehenen Bücher, um zu bestätigen, dass du die richtigen Bücher bekommen hast.'}
+            Einige deiner geliehenen Bücher sind noch nicht bestätigt. Bitte scanne die Barcodes deiner geliehenen Bücher, um zu bestätigen, dass du die richtigen Bücher bekommen hast.
         </div>
         <hr />
     </div>
     <div id='book_list' class="w-full grid grid-cols-12 gap-4 mb-4"></div>
     <div id="no_books_hint" style="display: none;" class="alert alert-warning">
-        #{teacher_logged_in? ?
-            'Sie haben momentan keine Bücher ausgeliehen.' :
-            'Du hast momentan keine Bücher ausgeliehen.'}
+        Du hast momentan keine Bücher ausgeliehen.
     </div>
 </div>
 <script>

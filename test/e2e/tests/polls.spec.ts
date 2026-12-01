@@ -13,12 +13,12 @@ test('Lehrkraft erstellt eine Umfrage für 5a, Schüler:in beantwortet sie', asy
   await page.locator('#ti_title').fill(title);
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-radio').click();
-  const question = modal.locator('input[placeholder="Bitte geben Sie eine Frage ein"]').last();
+  const question = modal.locator('input[placeholder="Bitte gib eine Frage ein"]').last();
   await question.fill('Wie war die Stunde?');
   await question.press('Tab');
   // several answers at once, separated by semicolons (as the hint says)
   await modal.getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' }).click();
-  const answers = modal.locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+  const answers = modal.locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
   await answers.last().fill('Gut;Mittel;Schlecht');
   await answers.last().press('Tab');
   await expect(answers).toHaveCount(3);
@@ -77,11 +77,11 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
   await page.locator('#ti_title').fill(title);
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-radio').click();
-  const question = modal.locator('input[placeholder="Bitte geben Sie eine Frage ein"]').last();
+  const question = modal.locator('input[placeholder="Bitte gib eine Frage ein"]').last();
   await question.fill('Welcher Workshop?');
   await question.press('Tab');
   await modal.getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' }).click();
-  const answers = modal.locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+  const answers = modal.locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
   await answers.last().fill('Töpfern;Theater');
   await answers.last().press('Tab');
   await expect(answers).toHaveCount(2);
@@ -201,7 +201,7 @@ test('Antwortmöglichkeit hinzufügen: auch ein Klick auf das Symbol im Knopf', 
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-radio').click();
   const add = modal.getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' });
-  const answers = modal.locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+  const answers = modal.locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
   await add.locator('i').click();
   await expect(answers).toHaveCount(1);
   await add.locator('i').click();

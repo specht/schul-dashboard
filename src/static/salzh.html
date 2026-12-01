@@ -34,7 +34,7 @@
             <hr />
             <h2 style='margin-bottom: 30px;'>Freiwillige Testung</h2>
             <p>
-                Hier können Sie Eltern per E-Mail benachrichtigen, wenn ihr Kind heute nicht zur Testung erschienen ist.
+                Hier kannst du Eltern per E-Mail benachrichtigen, wenn ihr Kind heute nicht zur Testung erschienen ist.
             </p>
             <!-- <hr /> -->
             <div class="table-responsive" style="max-width: 100%; overflow-x: auto;">
@@ -405,7 +405,7 @@
 
         $('#bu_delete_message').click(function (e) {
             showTemplateModal('Nachricht löschen',
-                'Sind Sie sicher, dass Sie diese Nachricht löschen möchten?',
+                'Bist du sicher, dass du diese Nachricht löschen möchtest?',
                 "<i class='fa fa-trash'></i>&nbsp;&nbsp;Nachricht löschen", 'btn-danger',
                 'Abbrechen', 'btn-secondary', function () {
                     delete_message();
@@ -596,7 +596,7 @@
                 let name = row.data('name');
                 let email = row.data('email');
                 showTemplateModal('Eintrag löschen',
-                    `Sind Sie sicher, dass Sie den Eintrag für ${name} löschen möchten?`,
+                    `Bist du sicher, dass du den Eintrag für ${name} löschen möchtest?`,
                     "<i class='fa fa-trash'></i>&nbsp;&nbsp;Eintrag löschen", 'btn-danger',
                     'Abbrechen', 'btn-secondary', function () {
                         api_call('/api/delete_salzh_entry', { email: email }, function (data) {
@@ -627,7 +627,7 @@
                 let email = row.data('email');
                 let display_name = row.data('display_name');
                 showTemplateModal('Eltern benachrichtigen',
-                `Sind Sie sicher, dass Sie die Eltern von ${display_name} wegen einer nicht erfolgten Testung benachrichtigen möchten?`,
+                `Bist du sicher, dass du die Eltern von ${display_name} wegen einer nicht erfolgten Testung benachrichtigen möchtest?`,
                 "<i class='fa fa-check'></i>&nbsp;&nbsp;E-Mail senden", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
                     api_call('/api/notify_parents_of_skipped_voluntary_testing', {email: email}, function(data) {

@@ -24,7 +24,7 @@
                         <div class="form-group">
                             <!--                             <label>Titel</label> -->
                             <input id='ti_title' class='form-control' type='text'
-                                placeholder='Bitte geben Sie den Titel der Umfrage ein'></input>
+                                placeholder='Bitte gib den Titel der Umfrage ein'></input>
                         </div>
                     </div>
                 </div>
@@ -83,7 +83,7 @@
                         <div class="form-group">
                             <label>Titel</label>
                             <input id='ti_poll_run_poll_title' disabled readonly class='form-control' type='text'
-                                placeholder='Bitte geben Sie den Titel des Termins ein'></input>
+                                placeholder='Bitte gib den Titel des Termins ein'></input>
                         </div>
                     </div>
                     <div class='col-md-2' style="display: #{user_with_role_logged_in?(:developer) ? 'block' : 'none'}">
@@ -99,7 +99,7 @@
                 <div class='row pv-run-anon'>
                     <div class='col-md-12'>
                         <div class="form-group" style='margin-bottom: 0;'>
-                            <label><span class='float-right anonymous_hint text-danger'>Bitte wählen Sie die Art der
+                            <label><span class='float-right anonymous_hint text-danger'>Bitte wähle die Art der
                                     Erfassung. Sie kann später nicht mehr geändert werden.</span>Anonymität</label>
                         </div>
                     </div>
@@ -128,12 +128,12 @@
                         </div>
                         <div class='limited_places_config' style='display: none;'>
                             <div class='alert alert-info'>
-                                Tragen Sie ein, wie viele Personen eine Antwortmöglichkeit höchstens wählen können
+                                Trag ein, wie viele Personen eine Antwortmöglichkeit höchstens wählen können
                                 (leer = unbegrenzt). Ist eine Möglichkeit voll, kann sie niemand mehr wählen. In der
                                 Auswertung stehen die Namen in der Reihenfolge der Buchung. Ob die Plätze begrenzt
                                 sind, lässt sich nach dem Speichern nicht mehr ändern, die Platzzahlen schon.
                             </div>
-                            <p class='limited_places_hint text-danger' style='display: none;'>Bitte tragen Sie bei
+                            <p class='limited_places_hint text-danger' style='display: none;'>Bitte trag bei
                                 mindestens einer Antwortmöglichkeit eine Platzzahl ein.</p>
                             <div class='limited-places-items-here'></div>
                         </div>
@@ -211,17 +211,17 @@
                 <div class="form-group div_ext_users_for_poll_run_present">
                     <label style='width: 100%;'>Externe Teilnehmer</label>
                     <div class='alert alert-info'>
-                        Sie möchten externe Teilnehmer einladen, die sich nicht im Dashboard anmelden können. Diese
+                        Du möchtest externe Teilnehmer einladen, die sich nicht im Dashboard anmelden können. Diese
                         Teilnehmer benötigen deshalb einen Link per E-Mail, über den sie an der Umfrage teilnehmen
                         können.
                     </div>
                     <div class='alert alert-danger div_invites_missing' style='display: none;'>
-                        Noch nicht alle externen Teilnehmer haben eine Einladung erhalten. Gehen Sie bitte wie folgt
+                        Noch nicht alle externen Teilnehmer haben eine Einladung erhalten. Geh bitte wie folgt
                         vor:
                         <ol>
-                            <li>Klicken Sie, falls Sie ungespeicherte Änderungen vorgenommen haben, unten auf
+                            <li>Klick, falls du ungespeicherte Änderungen vorgenommen hast, unten auf
                                 »Speichern« oder »Änderungen speichern«</li>
-                            <li>Klicken Sie hier, um die fehlenden Einladungen per E-Mail zu versenden:</li>
+                            <li>Klick hier, um die fehlenden Einladungen per E-Mail zu versenden:</li>
                         </ol>
                         <div style='text-align: center;'>
                             <button class='btn btn-success' id='bu_send_missing_invitations' disabled><i
@@ -229,11 +229,11 @@
                         </div>
                     </div>
                     <div class='alert alert-warning div_invites_requested' style='display: none;'>
-                        Es werden momentan Einladungen versendet. Bitte schauen Sie später noch einmal nach, ob alle
+                        Es werden momentan Einladungen versendet. Bitte schau später noch einmal nach, ob alle
                         Einladungen versendet werden konnten.
                     </div>
                     <div class='alert alert-success div_invites_complete' style='display: none;'>
-                        Alle externen Teilnehmer haben eine Einladung erhalten. Sie können bei Bedarf einzelne
+                        Alle externen Teilnehmer haben eine Einladung erhalten. Du kannst bei Bedarf einzelne
                         Einladungen neu versenden.
                     </div>
                     <table class='table table-striped narrow'>
@@ -272,14 +272,14 @@
             </div>
             <div class="modal-body">
                 <p class='text-muted'>
-                    Fügen Sie externe Teilnehmer hinzu, indem Sie Nutzer im Format
-                    <code>Vorname Nachname &lt;E-Mail-Adresse&gt;</code> hinzufügen, also z. B.
-                    <code>Max Mustermann &lt;max@example.com&gt;</code>. Trennen Sie mehrere Teilnehmer durch ein Komma
-                    oder einen Zeilenumbruch. Die Teilnehmer, die Sie hier eintragen, können Sie für alle Ihre Termine
+                    Füge externe Teilnehmer hinzu, indem du Nutzer im Format
+                    <code>Vorname Nachname &lt;E-Mail-Adresse&gt;</code> hinzufügst, also z. B.
+                    <code>Max Mustermann &lt;max@example.com&gt;</code>. Trenne mehrere Teilnehmer durch ein Komma
+                    oder einen Zeilenumbruch. Die Teilnehmer, die du hier einträgst, kannst du zu allen deinen Terminen
                     und Umfragen einladen, sie müssen also nur einmal hinzugefügt werden.
                 </p>
                 <p class='text-muted'>
-                    Bitte beachten Sie, dass alle Teilnehmer, die hier aufgeführt sind, noch nicht unbedingt zu Ihrem
+                    Bitte beachte, dass alle Teilnehmer, die hier aufgeführt sind, noch nicht unbedingt zu deinem
                     Termin eingeladen sind. Sie müssen, wie reguläre Teilnehmer auch, über das Suchfeld hinzugefügt
                     werden.
                 </p>
@@ -1058,7 +1058,7 @@
                 let pid = $(e.target).closest('.poll-div').data('pid');
                 (function (pid) {
                     showTemplateModal('Umfrage löschen',
-                        'Sind Sie sicher, dass Sie diese Umfrage löschen möchten?',
+                        'Bist du sicher, dass du diese Umfrage löschen möchtest?',
                         "<i class='fa fa-trash'></i>&nbsp;&nbsp;Umfrage löschen", 'btn-danger',
                         'Abbrechen', 'btn-secondary', function () {
                             delete_poll(pid);
@@ -1153,7 +1153,7 @@
                         let pid = $(e.target).closest('.poll-run-div').data('pid');
                         let prid = $(e.target).closest('.poll-run-div').data('prid');
                         showTemplateModal('Umfrage stoppen',
-                            'Sind Sie sicher, dass Sie diese Umfrage stoppen möchten?',
+                            'Bist du sicher, dass du diese Umfrage stoppen möchtest?',
                             "<i class='fa fa-times'></i>&nbsp;&nbsp;Umfrage stoppen", 'btn-danger',
                             'Abbrechen', 'btn-secondary', function () {
                                 stop_poll_run(prid);
@@ -1165,7 +1165,7 @@
                         let pid = $(e.target).closest('.poll-run-div').data('pid');
                         let prid = $(e.target).closest('.poll-run-div').data('prid');
                         showTemplateModal('Durchführung löschen',
-                            'Sind Sie sicher, dass Sie diese Durchführung löschen möchten?',
+                            'Bist du sicher, dass du diese Durchführung löschen möchtest?',
                             "<i class='fa fa-trash'></i>&nbsp;&nbsp;Durchführung löschen", 'btn-danger',
                             'Abbrechen', 'btn-secondary', function () {
                                 delete_poll_run(prid);
@@ -1189,7 +1189,7 @@
             row.append($('<td>').append(bu_delete));
             bu_delete.click(function (e) {
                 showTemplateModal('Externen Teilnehmer löschen',
-                    'Sind Sie sicher, dass Sie diesen externen Teilnehmer aus Ihrem Adressbuch löschen möchten?',
+                    'Bist du sicher, dass du diesen externen Teilnehmer aus deinem Adressbuch löschen möchtest?',
                     "<i class='fa fa-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
                     'Abbrechen', 'btn-secondary', function () {
                         let email = $(e.target).closest('.btn').data('email');
@@ -1283,7 +1283,7 @@
                 target.append(header);
             }
             let row = $('<div>').addClass('row');
-            let ti_title = $('<input>').addClass('mb-2').addClass('form-control').attr('placeholder', ['paragraph', 'image'].indexOf(item.type) >= 0 ? 'Zwischenüberschrift (optional)' : 'Bitte geben Sie eine Frage ein').val(item.title).data('item-index', item_index);
+            let ti_title = $('<input>').addClass('mb-2').addClass('form-control').attr('placeholder', ['paragraph', 'image'].indexOf(item.type) >= 0 ? 'Zwischenüberschrift (optional)' : 'Bitte gib eine Frage ein').val(item.title).data('item-index', item_index);
             install_bold_font_if_not_empty(ti_title);
             ti_title.change(function (e) {
                 let item_index = $(e.target).data('item-index');
@@ -1315,7 +1315,7 @@
                     answer_index = parseInt(answer_index);
                     let answer = item.answers[answer_index];
                     let input_group = $('<div>').addClass('input-group');
-                    let ti = $('<input>').attr('placeholder', 'Bitte geben Sie eine Antwortmöglichkeit ein').addClass('form-control').val(answer).attr('data-item-index', item_index).attr('data-answer-index', answer_index);
+                    let ti = $('<input>').attr('placeholder', 'Bitte gib eine Antwortmöglichkeit ein').addClass('form-control').val(answer).attr('data-item-index', item_index).attr('data-answer-index', answer_index);
                     let button_div = $('<div>').addClass('input-group-append');
                     let bu_rm = $('<button>').attr('title', 'Antwortmöglichkeit löschen').addClass('btn').addClass('btn-outline-secondary').html("<i class='fa fa-trash'></i>").data('item-index', item_index).data('answer-index', answer_index);
                     let bu_up = $('<button>').attr('title', 'Antwortmöglichkeit nach oben verschieben').addClass('btn').addClass('btn-outline-secondary').html("<i class='fa fa-arrow-up'></i>").data('item-index', item_index).data('answer-index', answer_index);
@@ -1374,7 +1374,7 @@
                     $('input').filter(`[data-item-index='${item_index}']`).filter(`[data-answer-index='${current_poll.items[item_index].answers.length - 1}']`).focus();
                 });
                 bu_add_answer_div.append(bu_add_answer);
-                bu_add_answer_div.append($('<span>').addClass('pv-answer-hint').css('margin', '1em').text('Hinweis: Sie können mehrere Antwortmöglichkeiten auf einmal hinzufügen, indem Sie sie die einzelnen Antworten mit einem Semikolon (;) trennen.'));
+                bu_add_answer_div.append($('<span>').addClass('pv-answer-hint').css('margin', '1em').text('Hinweis: Du kannst mehrere Antwortmöglichkeiten auf einmal hinzufügen, indem du die einzelnen Antworten mit einem Semikolon (;) trennst.'));
                 target.append(bu_add_answer_div);
             } else if (item.type === 'textarea') {
                 let textarea = $('<textarea>').addClass('form-control');
@@ -1393,7 +1393,7 @@
                     let form = $(`<form action='/api/upload_poll_image' class='dropzone'></form>`);
                     target.append(form);
                     window.dropzone = new Dropzone(form[0], {
-                        dictDefaultMessage: 'Bitte hier klicken, um Bilder hochzuladen. Alternativ können Sie auch Bilder aus dem Datei-Browser hier hineinziehen.',
+                        dictDefaultMessage: 'Bitte hier klicken, um Bilder hochzuladen. Alternativ kannst du auch Bilder aus dem Datei-Browser hier hineinziehen.',
                         acceptedFiles: 'image/*',
                         autoProcessQueue: true,
                         // previewsContainer: '.preview',
@@ -1609,12 +1609,12 @@
                     .append($('<span>').addClass('pv-choice-text').append($('<b>').text(title)).append($('<small>').text(text))).html();
             };
             $('#bu_poll_run_anonymous').html(choice('user-secret', 'Anonym',
-                'Sie sehen die Antworten, aber nicht, wer sie gegeben hat.'));
+                'Du siehst die Antworten, aber nicht, wer sie gegeben hat.'));
             $('#bu_poll_run_non_anonymous').html(choice('user', 'Mit Namen',
-                'Sie sehen, wer welche Antworten gegeben hat.'));
+                'Du siehst, wer welche Antworten gegeben hat.'));
             $('#bu_poll_run_limited_places').html(choice('square-o', 'Begrenzte Plätze',
                 'Höchstzahl je Antwortmöglichkeit festlegen und die Reihenfolge der Anmeldungen erfassen.'));
-            $('#pollRunModal .anonymous_hint').text('Bitte wählen Sie – das lässt sich später nicht mehr ändern.');
+            $('#pollRunModal .anonymous_hint').text('Bitte wähle – das lässt sich später nicht mehr ändern.');
         }
         $('#summernote').summernote({
             placeholder: '#{ui_preview? ? 'Beschreibung der Umfrage (optional)' : 'Bitte geben Sie die Terminbeschreibung ein'}',

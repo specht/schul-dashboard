@@ -444,7 +444,7 @@ function pv_empty(box, searching) {
         div.append($('<p>').text('Nachrichten und Rückmeldungen aus dem Unterricht erscheinen hier.'));
     } else {
         div.append($('<p>').addClass('pv-mail-empty-title').text('Noch keine Nachrichten gesendet'));
-        div.append($('<p>').text('Mit »Neue Nachricht« schreiben Sie an Personen, Klassen oder Gruppen.'));
+        div.append($('<p>').text('Mit »Neue Nachricht« schreibst du an Personen, Klassen oder Gruppen.'));
     }
     return div;
 }
@@ -1211,7 +1211,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     $('#summernote').summernote({
-        placeholder: PV_MESSAGES ? 'Nachricht schreiben …' : 'Bitte geben Sie Ihre Nachricht ein',
+        placeholder: PV_MESSAGES ? 'Nachricht schreiben …' : 'Bitte gib deine Nachricht ein',
         callbacks: {
             onChange: function() {
                 update_buttons();
@@ -1291,7 +1291,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     $('#bu_delete_message').click(function(e) {
         showTemplateModal('Nachricht löschen',
-            'Sind Sie sicher, dass Sie diese Nachricht löschen möchten?',
+            'Bist du sicher, dass du diese Nachricht löschen möchtest?',
             "<i class='fa fa-trash'></i>&nbsp;&nbsp;Nachricht löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 delete_message();

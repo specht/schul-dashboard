@@ -136,7 +136,7 @@
                 </h5>
             </div>
             <div class="modal-body">
-                <div style="padding: 0.5em 0;">Bitte wählen Sie einen Grund für die E-Mail:</div>
+                <div style="padding: 0.5em 0;">Bitte wähle einen Grund für die E-Mail:</div>
                 <div class='mail-reason-select dropdown'>
                     <select id='ti_mail_reason' class='mail-reason-model' tabindex='-1' aria-hidden='true'>
                         #{lesson_mail_options_html}
@@ -160,7 +160,7 @@
                     </div>
                 </div>
                 <div id='mail_common_note_box'>
-                    <div style="padding: 0.3em 0;">Sie können eine Notiz hinzufügen, um das Problem zu konkretisieren; sie steht in der Mail an alle markierten Kinder:</div>
+                    <div style="padding: 0.3em 0;">Du kannst eine Notiz hinzufügen, um das Problem zu konkretisieren; sie steht in der Mail an alle markierten Kinder:</div>
                     <textarea id='ti_mail_details' class="form-control"></textarea>
                 </div>
                 <details id='mail_preview_section' class='lesson-mail-preview-details' style='display: none;'>
@@ -174,8 +174,8 @@
                         <div class='lesson-mail-preview-body' id='mail_preview_body'></div>
                     </div>
                 </details>
-                <div style="padding: 0.5em 0;">Die Mail geht an die Eltern, das Kind und Sie bekommen eine Kopie, Antworten gehen an Sie. Verschickt wird sie frühestens nach 10 Minuten – bis dahin können Sie sie hier abbrechen.</div>
-                <div style="padding: 0 0 0.5em 0;" id='mail_pick_hint'>Markieren Sie die Kinder, deren Eltern die Mail bekommen sollen.</div>
+                <div style="padding: 0.5em 0;">Die Mail geht an die Eltern, das Kind und du bekommen eine Kopie, Antworten gehen an dich. Verschickt wird sie frühestens nach 10 Minuten – bis dahin kannst du sie hier abbrechen.</div>
+                <div style="padding: 0 0 0.5em 0;" id='mail_pick_hint'>Markiere die Kinder, deren Eltern die Mail bekommen sollen.</div>
                 <div style='max-width: 100%; overflow-x: auto;'>
                     <table class='table table-sm table-striped' id='div_email_sus_table'>
                     </table>
@@ -272,8 +272,8 @@ function apply_mail_note_mode() {
     $('#mail_common_note_box').toggle(!individual);
     if (individual) $('#ti_mail_details').val('');
     $('#mail_pick_hint').text(individual
-        ? 'Markieren Sie die Kinder, deren Eltern die Mail bekommen sollen, und schreiben Sie zu jedem einen Kommentar.'
-        : 'Markieren Sie die Kinder, deren Eltern die Mail bekommen sollen.');
+        ? 'Markiere die Kinder, deren Eltern die Mail bekommen sollen, und schreib zu jedem einen Kommentar.'
+        : 'Markiere die Kinder, deren Eltern die Mail bekommen sollen.');
     for (let email of Object.keys(email_div_rows)) {
         let row = email_div_rows[email];
         if (!individual) row.comment.val('');

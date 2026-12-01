@@ -491,7 +491,7 @@ test('Nachrichten ohne Vorschau: unverändert', async ({ page }) => {
   await expect(modal).toBeVisible();
   await expect(modal.locator('.note-fontname')).toHaveCount(1);
   await expect(modal.locator('#ti_recipients')).toHaveAttribute('placeholder', 'Empfänger suchen…');
-  await expect(modal.locator('.note-placeholder')).toHaveText('Bitte geben Sie Ihre Nachricht ein');
+  await expect(modal.locator('.note-placeholder')).toHaveText('Bitte gib deine Nachricht ein');
   await modal.locator('#bu_close_message_modal').click();
   await expect(modal).toBeHidden();
   // the server hands over no times for the new design

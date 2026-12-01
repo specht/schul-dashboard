@@ -482,7 +482,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
                 if (data.needs_confirm) {
-                    dashboardConfirm('Sie haben in diesem Raum schon einen neuen Sitzplan angefangen. Soll das Ergebnis des Shufflers ihn ersetzen?',
+                    dashboardConfirm('Du hast in diesem Raum schon einen neuen Sitzplan angefangen. Soll das Ergebnis des Shufflers ihn ersetzen?',
                         function() { adopt_shuffle(true); },
                         {title: 'Angefangenen Plan ersetzen', confirm: 'Ersetzen', danger: true});
                     return;

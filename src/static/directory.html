@@ -185,14 +185,14 @@ document.addEventListener('DOMContentLoaded', function() {
                         (can_edit_room ? 'Weitere Plätze #{ui_preview? ? "legst du" : "legen Sie"} auf der Sitzplan-Seite unter „Tische im Raum ändern“ an.' : 'Die Tische dieses Raums kann nur die Administration ändern.');
                 if (buttons.length === 0 && !hint) continue;
                 let kind = is_klassenleitung
-                    ? 'Ihren Sitzplan hier sehen alle Lehrkräfte der Klasse.'
+                    ? 'Deinen Sitzplan hier sehen alle Lehrkräfte der Klasse.'
                     : 'Der Sitzplan der Klassenleitung, zum Ansehen.';
                 rows.push([raum, buttons, hint, 'Klassenraum', kind]);
             }
             for (let raum of fachraeume) {
                 rows.push([raum, [['Sitzplan', '/sitzplanhelfer', 'btn-primary']],
-                    fachraeume_mit_tischen.indexOf(raum) < 0 ? 'Die Tische legen Sie dort an oder übernehmen vorhandene.' : null,
-                    'Fachraum', 'Ihr eigener Sitzplan für Ihren Unterricht hier. Nur Sie sehen ihn.']);
+                    fachraeume_mit_tischen.indexOf(raum) < 0 ? 'Die Tische legst du dort an oder übernimmst vorhandene.' : null,
+                    'Fachraum', 'Dein eigener Sitzplan für deinen Unterricht hier. Nur du siehst ihn.']);
             }
             if (rows.length > 0) {
                 $(`<hr>`).appendTo('#additional_teacher_content');
@@ -242,7 +242,7 @@ document.addEventListener('DOMContentLoaded', function() {
             let state = `${button.data('state')}` === 'true';
             if (state === false) {
                 showTemplateModal(`Dashboard-Amt vergeben`,
-                    `Sind Sie sicher, dass Sie das Dashboard-Amt an <strong>${display_name}</strong> vergeben möchten? ${first_name} wird eine E-Mail bekommen und darüber informiert, dass ${pronoun} ab sofort die Hausaufgaben im Dashboard eintragen kann und ab morgen Dateien in die Nextcloud hochladen kann.`,
+                    `Bist du sicher, dass du das Dashboard-Amt an <strong>${display_name}</strong> vergeben möchtest? ${first_name} wird eine E-Mail bekommen und darüber informiert, dass ${pronoun} ab sofort die Hausaufgaben im Dashboard eintragen kann und ab morgen Dateien in die Nextcloud hochladen kann.`,
                     `<i class='fa fa-check'></i>&nbsp;&nbsp;Dashboard-Amt vergeben`, 'btn-success',
                     `<i class='fa fa-times'></i>&nbsp;&nbsp;Abbrechen`, 'btn-secondary', function () {
                         api_call('/api/set_sus_dashboard_amt', {email: email, flag: 'true'}, function(data) {
@@ -255,7 +255,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 );
             } else {
                 showTemplateModal(`Dashboard-Amt aufheben`,
-                    `Sind Sie sicher, dass Sie <strong>${display_name}</strong> das Dashboard-Amt entziehen möchten? ${first_name} wird eine E-Mail bekommen und darüber informiert, dass ${pronoun} die Hausaufgaben nicht mehr im Dashboard eintragen kann und keine Dateien mehr in die Nextcloud hochladen kann.`,
+                    `Bist du sicher, dass du <strong>${display_name}</strong> das Dashboard-Amt entziehen möchtest? ${first_name} wird eine E-Mail bekommen und darüber informiert, dass ${pronoun} die Hausaufgaben nicht mehr im Dashboard eintragen kann und keine Dateien mehr in die Nextcloud hochladen kann.`,
                     `<i class='fa fa-check'></i>&nbsp;&nbsp;Dashboard-Amt entziehen`, 'btn-danger',
                     `<i class='fa fa-times'></i>&nbsp;&nbsp;Abbrechen`, 'btn-secondary', function () {
                         api_call('/api/set_sus_dashboard_amt', {email: email, flag: 'false'}, function(data) {

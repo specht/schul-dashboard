@@ -646,7 +646,7 @@ test('Sitzplan: gespeicherten Plan bearbeiten, an derselben Stelle speichern, mi
   // reopened from the list, the plan continues in the tool it was made with
   await history.first().getByRole('button', { name: 'Bearbeiten' }).click();
   await expect(page.locator('#sph_bu_discard_cycle')).toBeVisible();
-  await expect(page.locator('#sph_cycle_info')).toContainText('Sie bearbeiten den gespeicherten Sitzplan');
+  await expect(page.locator('#sph_cycle_info')).toContainText('Du bearbeitest den gespeicherten Sitzplan');
   await expect(page.locator('#sph_room_bar #sph_bu_start_spread')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#sph_seats .place:not(.empty)')).toHaveCount(3);
   // discarding here throws away the changes only, and says so
@@ -678,7 +678,7 @@ test('Sitzplan: gespeicherten Plan bearbeiten, an derselben Stelle speichern, mi
 
   // discarding an edit leaves the saved plan as it was
   await history.first().getByRole('button', { name: 'Bearbeiten' }).click();
-  await expect(page.locator('#sph_cycle_info')).toContainText('Sie bearbeiten den gespeicherten Sitzplan');
+  await expect(page.locator('#sph_cycle_info')).toContainText('Du bearbeitest den gespeicherten Sitzplan');
   await discardOpenPlan(page);
   await expect(page.locator(`#sph_seats .place[data-seat-index="${freeSeat}"]`)).toContainText('Max');
   await expect(history).toHaveCount(count);

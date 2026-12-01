@@ -4,7 +4,7 @@
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>Meine Gruppen</h2>
             <p>
-                Hier können Sie Gruppen von Lehrkräften oder Schüler:innen anlegen, die Sie dann für <b>Nachrichten</b> oder <b>Termine</b> gebündelt unter diesem Gruppennamen adressieren können. Die Gruppen sind privat und haben keinen Einfluss für andere Nutzer:innen.
+                Hier kannst du Gruppen von Lehrkräften oder Schüler:innen anlegen, die du dann für <b>Nachrichten</b> oder <b>Termine</b> gebündelt unter diesem Gruppennamen adressieren kannst. Die Gruppen sind privat und haben keinen Einfluss für andere Nutzer:innen.
             </p>
             <button class='btn btn-success bu-new-group'><i class='fa fa-plus'></i>&nbsp;&nbsp;Neue Gruppe</button>
             <hr />
@@ -35,7 +35,7 @@
                     <div class='col-md-12'>
                         <div class="form-group">
                             <label>Name</label>
-                            <input id='ti_name' class='form-control' type='text' placeholder='Bitte geben Sie den Namen der Gruppe ein'></input>
+                            <input id='ti_name' class='form-control' type='text' placeholder='Bitte gib den Namen der Gruppe ein'></input>
                         </div>
                     </div>
                 </div>
@@ -73,10 +73,10 @@
             </div>
             <div class="modal-body">
                 <p class='text-muted'>
-                Fügen Sie externe Teilnehmer hinzu, indem Sie Nutzer im Format <code>Vorname Nachname &lt;E-Mail-Adresse&gt;</code> hinzufügen, also z. B. <code>Max Mustermann &lt;max@example.com&gt;</code>. Trennen Sie mehrere Teilnehmer durch ein Komma oder einen Zeilenumbruch. Die Teilnehmer, die Sie hier eintragen, können Sie für alle Ihre Termine und Umfragen einladen, sie müssen also nur einmal hinzugefügt werden.
+                Füge externe Teilnehmer hinzu, indem du Nutzer im Format <code>Vorname Nachname &lt;E-Mail-Adresse&gt;</code> hinzufügst, also z. B. <code>Max Mustermann &lt;max@example.com&gt;</code>. Trenne mehrere Teilnehmer durch ein Komma oder einen Zeilenumbruch. Die Teilnehmer, die du hier einträgst, kannst du zu allen deinen Terminen und Umfragen einladen, sie müssen also nur einmal hinzugefügt werden.
                 </p>
                 <p class='text-muted'>
-                Bitte beachten Sie, dass alle Teilnehmer, die hier aufgeführt sind, noch nicht unbedingt zu Ihrer Gruppe hinzugefügt sind. Sie müssen, wie reguläre Teilnehmer auch, über das Suchfeld hinzugefügt werden.
+                Bitte beachte, dass alle Teilnehmer, die hier aufgeführt sind, noch nicht unbedingt zu deiner Gruppe hinzugefügt sind. Sie müssen, wie reguläre Teilnehmer auch, über das Suchfeld hinzugefügt werden.
                 </p>
                 <!--<p><span style='padding: 0 5px; background-color: #f4c9c5; color: #d5291a'>Achtung:</span> Bitte beachten Sie, dass hierfür die Einwilligung zur Speicherung der E-Mail-Adresse für jeden Teilnehmer vorliegen muss.
                 </p>-->
@@ -338,7 +338,7 @@ function update_external_users_for_session_user() {
         row.append($('<td>').append(bu_delete));
         bu_delete.click(function(e) {
             showTemplateModal('Externen Teilnehmer löschen', 
-                'Sind Sie sicher, dass Sie diesen externen Teilnehmer aus Ihrem Adressbuch löschen möchten?',
+                'Bist du sicher, dass du diesen externen Teilnehmer aus deinem Adressbuch löschen möchtest?',
                 "<i class='fa fa-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
                 'Abbrechen', 'btn-secondary', function() {
                     let email = $(e.target).closest('.btn').data('email');
@@ -408,7 +408,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     $('#bu_delete_group').click(function(e) {
         showTemplateModal('Gruppe löschen', 
-            'Sind Sie sicher, dass Sie diese Gruppe löschen möchten?',
+            'Bist du sicher, dass du diese Gruppe löschen möchtest?',
             "<i class='fa fa-trash'></i>&nbsp;&nbsp;Gruppe löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 delete_group();

@@ -4,13 +4,13 @@
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>Elternvertreter:innen</h2>
             <p>
-                Hier können Sie alle Elternvertreter:innen (und ggfs. auch Kassenwarte) eintragen und ihnen somit das Recht einräumen,
+                Hier kannst du alle Elternvertreter:innen (und ggfs. auch Kassenwarte) eintragen und ihnen somit das Recht einräumen,
                 von ihrer schulischen Eltern-E-Mail-Adresse aus für ihre jeweiligen Klassen die
                 E-Mail-Verteiler zu verwenden.
             </p>
             <p>
-                Sobald Sie Eltern eintragen, werden sie per E-Mail informiert
-                und Sie bekommen eine Kopie der E-Mail. Dasselbe gilt, wenn Sie Eltern das das Recht wieder
+                Sobald du Eltern einträgst, werden sie per E-Mail informiert
+                und du bekommst eine Kopie der E-Mail. Dasselbe gilt, wenn du Eltern das das Recht wieder
                 entziehen, weil z. B. eine Neuwahl zum Beginn des neuen Schuljahres stattgefunden hat. Auch
                 hier werden die jeweiligen Eltern wieder informiert.
             </p>
@@ -66,7 +66,7 @@ function add_recipient(key) {
     let parent_email = key;
     let sus_email = key.replace('eltern.', '');
     showTemplateModal('Elternvertreter:in hinzufügen',
-                `Sind Sie sicher, dass Sie die <b>${recipients[parent_email].label} (${db_user_info[sus_email].klasse})</b> als Elternvertreter:in hinzufügen möchten? Die Eltern werden umgehend per E-Mail darüber informiert, dass sie nun die E-Mail-Verteiler benutzen können.`,
+                `Bist du sicher, dass du die <b>${recipients[parent_email].label} (${db_user_info[sus_email].klasse})</b> als Elternvertreter:in hinzufügen möchtest? Die Eltern werden umgehend per E-Mail darüber informiert, dass sie nun die E-Mail-Verteiler benutzen können.`,
                 "<i class='fa fa-check'></i>&nbsp;&nbsp;Elternvertreter:in hinzufügen", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
                     console.log(`adding: ${sus_email}`);
@@ -162,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let sus_email = $(e.target).closest('tr').data('email');
         let parent_email = 'eltern.' + sus_email;
         showTemplateModal('Elternvertreter:in löschen',
-                `Sind Sie sicher, dass Sie die <b>${recipients[parent_email].label} (${db_user_info[sus_email].klasse})</b> als Elternvertreter:in löschen möchten? Die Eltern werden umgehend per E-Mail darüber informiert, dass sie nun die E-Mail-Verteiler nicht mehr benutzen können.`,
+                `Bist du sicher, dass du die <b>${recipients[parent_email].label} (${db_user_info[sus_email].klasse})</b> als Elternvertreter:in löschen möchtest? Die Eltern werden umgehend per E-Mail darüber informiert, dass sie nun die E-Mail-Verteiler nicht mehr benutzen können.`,
                 "<i class='fa fa-trash'></i>&nbsp;&nbsp;Elternvertreter:in löschen", 'btn-danger',
                 'Abbrechen', 'btn-secondary', function () {
                     console.log(`removing: ${sus_email}`);

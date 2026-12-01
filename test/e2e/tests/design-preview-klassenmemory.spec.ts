@@ -223,7 +223,7 @@ test('Klassenmemory ohne Vorschau: wie bisher', async ({ page }) => {
   await expect(page.locator('#sus_here .sus-label.nodata').first()).toHaveText('(kein Name zugeordnet)');
   await expect(page.locator('#sus_here .sus-label.nodata').first()).toHaveCSS('color', 'rgb(204, 55, 41)');
   await page.locator('#sus_here .sus-label.nodata').first().click();
-  await expect(page.locator('#sus_here .sus-edit:visible')).toHaveAttribute('placeholder', 'Bitte geben Sie einen Namen ein');
+  await expect(page.locator('#sus_here .sus-edit:visible')).toHaveAttribute('placeholder', 'Bitte gib einen Namen ein');
   await page.locator('#sus_here .sus-edit:visible').blur();
   await quiz.click();
   const start = page.locator('#div_quiz_root');

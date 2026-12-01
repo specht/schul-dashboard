@@ -18,11 +18,11 @@ test('Schülerin mit der Rolle für Umfragen: eigene Umfrage, Teilnehmer finden'
   await page.locator('#ti_title').fill(title);
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-radio').click();
-  const question = modal.locator('input[placeholder="Bitte geben Sie eine Frage ein"]').last();
+  const question = modal.locator('input[placeholder="Bitte gib eine Frage ein"]').last();
   await question.fill('Wohin soll es gehen?');
   await question.press('Tab');
   await modal.getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' }).click();
-  const answers = modal.locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+  const answers = modal.locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
   await answers.last().fill('Ostsee;Harz');
   await answers.last().press('Tab');
   const saved = page.waitForResponse('**/api/save_poll');

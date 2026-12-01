@@ -581,7 +581,7 @@ class Main < Sinatra::Base
         StringIO.open do |io|
             io.puts "<hr />"
             io.puts "<div class='alert alert-warning'>"
-            io.puts "Falls Sie einschränken möchten, welche Kinder in Ihrem Unterricht am Streaming teilnehmen dürfen, können Sie dies hier tun. Standardmäßig ist der Stream, falls Sie ihn aktivieren, für alle Kinder aktiviert. Sie können zwei Einschränkungen vornehmen: a) nur für Kinder, die planmäßig gerade nicht in der Schule sind + Kinder, die dauerhaft zu Hause sind (»nicht für Wechselgruppe in Präsenz«) oder b) nur für Kinder, die dauerhaft zu Hause, also oben als »zu Hause« markiert sind (»nur für Dauer-saLzH«)."
+            io.puts "Falls du einschränken möchtest, welche Kinder in deinem Unterricht am Streaming teilnehmen dürfen, kannst du dies hier tun. Standardmäßig ist der Stream, falls du ihn aktivierst, für alle Kinder aktiviert. Du kannst zwei Einschränkungen vornehmen: a) nur für Kinder, die planmäßig gerade nicht in der Schule sind + Kinder, die dauerhaft zu Hause sind (»nicht für Wechselgruppe in Präsenz«) oder b) nur für Kinder, die dauerhaft zu Hause, also oben als »zu Hause« markiert sind (»nur für Dauer-saLzH«)."
             io.puts "</div>"
             io.puts "<div class='table-responsive'>"
             io.puts "<table class='table stream-restriction-table'>"

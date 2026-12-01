@@ -14,11 +14,11 @@ test('Umfragetitel mit #{…} erscheint als Text, nicht ausgewertet', async ({ p
   await page.locator('#ti_title').fill(title);
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-radio').click();
-  const question = modal.locator('input[placeholder="Bitte geben Sie eine Frage ein"]').last();
+  const question = modal.locator('input[placeholder="Bitte gib eine Frage ein"]').last();
   await question.fill('Wie war die Stunde?');
   await question.press('Tab');
   await modal.getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' }).click();
-  const answers = modal.locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+  const answers = modal.locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
   await answers.last().fill('Gut;Schlecht');
   await answers.last().press('Tab');
   const saved = page.waitForResponse('**/api/save_poll');
@@ -61,7 +61,7 @@ test('Freitext-Antworten erscheinen in der Auswertung als Text', async ({ page, 
   await page.locator('#ti_title').fill(title);
   await modal.getByRole('button', { name: 'Eintrag hinzufügen' }).click();
   await page.locator('.bu-poll-add-textarea').click();
-  const question = modal.locator('input[placeholder="Bitte geben Sie eine Frage ein"]').last();
+  const question = modal.locator('input[placeholder="Bitte gib eine Frage ein"]').last();
   await question.fill('Was möchtest du sagen?');
   await question.press('Tab');
   const saved = page.waitForResponse('**/api/save_poll');

@@ -34,11 +34,11 @@ test('Neues Design: Umfrage anlegen, durchführen, beantworten, auswerten', asyn
     await entries.nth(1).getByRole('button', { name: 'Eintrag nach oben verschieben' }).click();
     await expect(entries.nth(0).locator('.pv-entry-kind')).toContainText('Text');
     await expect(entries.nth(1).locator('.pv-entry-kind')).toContainText('Auswahl');
-    const question = entries.nth(1).locator('input[placeholder="Bitte geben Sie eine Frage ein"]');
+    const question = entries.nth(1).locator('input[placeholder="Bitte gib eine Frage ein"]');
     await question.fill('Wohin soll es gehen?');
     await question.press('Tab');
     await entries.nth(1).getByRole('button', { name: 'Antwortmöglichkeit hinzufügen' }).click();
-    const answers = entries.nth(1).locator('input[placeholder="Bitte geben Sie eine Antwortmöglichkeit ein"]');
+    const answers = entries.nth(1).locator('input[placeholder="Bitte gib eine Antwortmöglichkeit ein"]');
     await answers.last().fill('Grunewald;Tegeler See');
     await answers.last().press('Tab');
     await expect(answers).toHaveCount(2);

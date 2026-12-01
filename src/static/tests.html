@@ -269,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 $('#testModal').modal('show');
             } else {
                 showTemplateModal('Keine Berechtigung', 
-                    `Sie können in der Klasse ${klasse} keine Arbeiten eintragen, da Sie in dieser Klasse nicht unterrichten.`,
+                    `Du kannst in der Klasse ${klasse} keine Arbeiten eintragen, da du in dieser Klasse nicht unterrichtest.`,
                     "<i class='fa fa-times'></i>&nbsp;&nbsp;Schließen", 'btn-secondary',
                     null, null, function() {});
             }
@@ -353,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     $('#bu_delete_test').click(function(e) {
         showTemplateModal('Eintrag löschen', 
-            'Sind Sie sicher, dass Sie diesen Eintrag löschen möchten?',
+            'Bist du sicher, dass du diesen Eintrag löschen möchtest?',
             "<i class='fa fa-trash'></i>&nbsp;&nbsp;Eintrag löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 api_call('/api/delete_test', {id: stored_test_id}, function(data) {

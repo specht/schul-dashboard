@@ -297,7 +297,7 @@ test('Neues Design: im bisherigen Design bleibt die Startseite, wie sie war', as
     // the boxes in their column, with the texts as before
     const hint = page.locator('.side-panel .hint_poll', { hasText: title });
     await expect(hint).toBeVisible();
-    await expect(hint).toContainText('hat Sie zu einer Umfrage eingeladen');
+    await expect(hint).toContainText('hat dich zu einer Umfrage eingeladen');
     await expect(hint.locator('.bu-launch-poll')).toContainText('Zur Umfrage');
     await expect(page.locator('.side-panel .bu_open_ad_hoc_2fa_request', { hasText: 'Torsten' })).toBeVisible();
     await expect(page.locator('#adHoc2FaRequestModal')).toContainText('Sie können nun den Zugang');

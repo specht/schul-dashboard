@@ -745,9 +745,9 @@ class Main < Sinatra::Base
         else
             # Kein Fehler, sondern ein Hinweis: Der Shuffler zeigt ihn an.
             blocked = if open.first['src_id']
-                'Sie bearbeiten dort gerade einen gespeicherten Sitzplan. Speichern oder verwerfen Sie ihn zuerst im Sitzplanhelfer.'
+                'Du bearbeitest dort gerade einen gespeicherten Sitzplan. Speichere oder verwirf ihn zuerst im Sitzplanhelfer.'
             elsif open.first['sc'][:poll_run_id]
-                'In diesem Raum läuft gerade eine Wunschrunde. Speichern oder verwerfen Sie deren Plan zuerst im Sitzplanhelfer.'
+                'In diesem Raum läuft gerade eine Wunschrunde. Speichere oder verwirf deren Plan zuerst im Sitzplanhelfer.'
             end
             if blocked
                 respond(:ok => false, :error => blocked)
@@ -1103,7 +1103,7 @@ class Main < Sinatra::Base
             LIMIT 1;
         END_OF_QUERY
         unless existing_open.empty?
-            sph_fail!('Es ist bereits eine Wunschrunde oder eine Bearbeitung offen. Bitte diese zuerst speichern oder verwerfen, bevor Sie einen anderen Plan bearbeiten.')
+            sph_fail!('Es ist bereits eine Wunschrunde oder eine Bearbeitung offen. Bitte diese zuerst speichern oder verwerfen, bevor du einen anderen Plan bearbeitest.')
         end
 
         new_id = RandomTag.generate(12)

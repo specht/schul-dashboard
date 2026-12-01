@@ -468,7 +468,7 @@ function render_timetable(result, successCallback) {
                 } else {
                     s += `Für Dich heißt das, dass Du in dieser Woche ${user_group2 === result.switch_week ? 'in der Schule' : 'zu Hause'} unterrichtet wirst. `;
                     if (user_group2 === result.switch_week)
-                        s += `Wenn Deine Eltern entscheiden sollten, dass Du erst einmal noch weiter zu Hause bleiben sollst, müssen Sie dies Deiner Klassenleitung und dem Sekretariat mitteilen. Dann werden wir Dich als »zu Hause« markieren, so dass alle wissen, dass Du nicht in die Schule kommst und ggfs. von zu Hause am Jitsi-Unterricht teilnehmen kannst.`;
+                        s += `Wenn Deine Eltern entscheiden sollten, dass Du erst einmal noch weiter zu Hause bleiben sollst, müssen sie dies Deiner Klassenleitung und dem Sekretariat mitteilen. Dann werden wir Dich als »zu Hause« markieren, so dass alle wissen, dass Du nicht in die Schule kommst und ggfs. von zu Hause am Jitsi-Unterricht teilnehmen kannst.`;
                 }
             }
             let div = $('<div>').addClass('hint').html(s);
@@ -3010,10 +3010,10 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (event_data.booked_tablet_sets) {
                 if (`${event_data.booked_tablet_sets_total_count}` > 1) {
-                    let p = $('<p>').html(`Für diese Unterrichtsstunde wurden insgesamt <strong>${event_data.booked_tablet_sets_total_count} Geräte</strong> reserviert. Bitte bringen Sie sie gleich nach dem Unterricht wieder zurück.`);
+                    let p = $('<p>').html(`Für diese Unterrichtsstunde wurden insgesamt <strong>${event_data.booked_tablet_sets_total_count} Geräte</strong> reserviert. Bitte bring sie gleich nach dem Unterricht wieder zurück.`);
                     body.append(p);
                 } else {
-                    let p = $('<p>').html(`Für diese Unterrichtsstunde wurde insgesamt <strong>ein Gerät</strong> reserviert. Bitte bringen Sie es gleich nach dem Unterricht wieder zurück.`);
+                    let p = $('<p>').html(`Für diese Unterrichtsstunde wurde insgesamt <strong>ein Gerät</strong> reserviert. Bitte bring es gleich nach dem Unterricht wieder zurück.`);
                     body.append(p);
                 }
                 let list = $('<ul>');
@@ -3043,7 +3043,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     let p = $('<p>');
                     p.append('Für diese Unterrichtsstunde wird ein Jitsi Meet-Stream bereitgestellt. ');
                     if (event_data.booked_tablet) {
-                        p.append(`Das Tablet ${event_data.booked_tablet_label_long} ist für Sie reserviert. Bitte bringen Sie es gleich nach dem Unterricht wieder zurück.`);
+                        p.append(`Das Tablet ${event_data.booked_tablet_label_long} ist für dich reserviert. Bitte bring es gleich nach dem Unterricht wieder zurück.`);
                     }
                     body.append(p);
                 }
@@ -3109,7 +3109,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!event_data.lesson_jitsi) {
                     if (event.lesson_key !== 0) {
                         console.log(event);
-                        body.append($('<div>').addClass('alert').addClass('alert-warning').html("Diese Stunde ist bisher nicht als Jitsi-Stunde markiert. Sie können dies nun nachholen und den Raum betreten. Beachten Sie bitte, dass es eine Minute dauern kann, bis diese Änderung bei Ihren Schülerinnen und Schülern zu sehen ist (diese müssen dafür auch ihren Stundenplan neu laden). Bitte markieren Sie die Stunden &ndash; wenn möglich &ndash; mit etwas Vorlauf, damit die Information rechtzeitig bei Ihren Schülerinnen und Schülern angezeigt wird."));
+                        body.append($('<div>').addClass('alert').addClass('alert-warning').html("Diese Stunde ist bisher nicht als Jitsi-Stunde markiert. Du kannst dies nun nachholen und den Raum betreten. Beachte bitte, dass es eine Minute dauern kann, bis diese Änderung bei deinen Schülerinnen und Schülern zu sehen ist (diese müssen dafür auch ihren Stundenplan neu laden). Bitte markiere die Stunden &ndash; wenn möglich &ndash; mit etwas Vorlauf, damit die Information rechtzeitig bei deinen Schülerinnen und Schülern angezeigt wird."));
                         let button = $('<button>').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-microphone'></i>&nbsp;&nbsp;Jitsi für diese Stunde aktivieren und per Jitsi Meet beitreten&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>");
                         button.data('jitsi_link', jitsi_link);
                         button.data('lesson_key', event.lesson_key);
@@ -3124,7 +3124,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             });
                         });
                     } else {
-                        body.append($('<div>').addClass('alert').addClass('alert-warning').html("Für diese Stunde können Sie momentan leider kein Jitsi Meet aktivieren, da es sich um eine Vertretungsstunde handelt."));
+                        body.append($('<div>').addClass('alert').addClass('alert-warning').html("Für diese Stunde kannst du momentan leider kein Jitsi Meet aktivieren, da es sich um eine Vertretungsstunde handelt."));
                     }
                 }
             }
@@ -3585,7 +3585,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 1000);
     $('.bu-add-self-test').click(function(e) {
         showTemplateModal('Testung protokollieren',
-                'Falls Sie sich <strong>heute</strong> getestet haben oder getestet worden sind <strong>und der Test negativ war</strong>, protokollieren Sie dieses Ergebnis nun bitte.',
+                'Falls du dich <strong>heute</strong> getestet hast oder getestet worden bist <strong>und der Test negativ war</strong>, protokolliere dieses Ergebnis nun bitte.',
                 "<i class='fa fa-check'></i>&nbsp;&nbsp;Negativen Test protokollieren", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
                     api_call('/api/add_self_test_for_today', {}, function (data) {

@@ -482,7 +482,7 @@ class Main < Sinatra::Base
                     spans << "#{salzh_count}&nbsp;SuS im saLzH"
                 end
                 io.puts "<p>"
-                io.puts "Sie haben momentan #{spans.map { |x| '<strong>' + x + '</strong>'}.join(' und ')}."
+                io.puts "Du hast momentan #{spans.map { |x| '<strong>' + x + '</strong>'}.join(' und ')}."
                 io.puts "</p>"
                 io.puts "<div style='margin: 0 -10px 0 -10px; overflow-x: clip;'><table class='table table-sm narrow' style='width: 100%;'>"
                 io.puts "<tr><th>Klasse</th><th>Status</th></tr>"
@@ -1078,7 +1078,7 @@ class Main < Sinatra::Base
                 label = "bereits #{days.size}×"
                 days_label = " (am #{join_with_sep(days.map{ |x| x[:label] }, ', ', ' und ')})"
             end
-            io.puts "Sie haben sich in dieser Woche <strong>#{label}</strong> getestet#{days_label}."
+            io.puts "Du hast dich in dieser Woche <strong>#{label}</strong> getestet#{days_label}."
             io.puts "<hr />"
             io.puts "<button #{days.map { |x| x[:datum] }.include?(today) ? 'disabled' : ''} class='bu-add-self-test btn btn-success btn-sm float-right'><i class='fa fa-pencil'></i>&nbsp;&nbsp;Testung protokollieren…</button><div style='clear: both;'></div>"
             io.puts "</div>"

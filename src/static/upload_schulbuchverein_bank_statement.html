@@ -26,7 +26,7 @@
             <h2>Kontoauszug hochladen</h2>
             <div class="alert alert-white">
                 <p>
-                    Die Kontoauszüge, die Sie hier hochladen, werden in keiner Form auf dem Server gespeichert. Sie werden lediglich eingelesen und verarbeitet, wobei Auszahlungen übersprungen werden und nur die Einzahlungen betrachtet werden. Es wird nur bei den als erfolgreich markierten Geldeingängen vermerkt, dass der Beitrag für das jeweilige Schuljahr bezahlt worden ist.
+                    Die Kontoauszüge, die du hier hochlädst, werden in keiner Form auf dem Server gespeichert. Sie werden lediglich eingelesen und verarbeitet, wobei Auszahlungen übersprungen werden und nur die Einzahlungen betrachtet werden. Es wird nur bei den als erfolgreich markierten Geldeingängen vermerkt, dass der Beitrag für das jeweilige Schuljahr bezahlt worden ist.
                 </p>
             </div>
             <form class='dropzone' id='my-awesome-dropzone'></form>
@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function() {
     moment.locale('de');
     Dropzone.autoDiscover = false;
     window.dropzone = new Dropzone('#my-awesome-dropzone', {
-        dictDefaultMessage: 'Bitte hier klicken, um Kontoauszüge hochzuladen. Alternativ können Sie auch Dateien aus dem Datei-Browser hier hineinziehen.',
+        dictDefaultMessage: 'Bitte hier klicken, um Kontoauszüge hochzuladen. Alternativ kannst du auch Dateien aus dem Datei-Browser hier hineinziehen.',
         url: '/api/upload_schulbuchverein_bank_statement',
         acceptedFiles: 'text/csv',
         autoProcessQueue: true,

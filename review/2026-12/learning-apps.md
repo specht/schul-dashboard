@@ -1,7 +1,7 @@
-# Learning apps by teachers: a frame instead of free hosting
+# Learning apps by teachers: a fixed frame instead of free hosting
 
-Status: proposal, nothing built (2026-12-01). Draft of the public spec page:
-[doc/Lern-Apps.md](../../doc/Lern-Apps.md).
+Status: proposal, nothing built (2026-12-01). Draft of the public spec page
+for teachers and their AIs: [doc/Lern-Apps.md](../../doc/Lern-Apps.md).
 
 ## Problem
 
@@ -30,21 +30,32 @@ Two apps in the dashboard already show the two sides:
 
 ## Goal
 
-A place in the dashboard where teachers' apps run inside a small, fixed
-frame. The frame, not each app, defines what can be stored and who sees
-it. One description of the frame for the data protection records then
-covers every app, and teachers (and their AIs) build to a published spec.
+A place where teachers' apps run under fixed rules. The platform, not each
+app, defines what can be stored and who sees it. One description of the
+platform for the data protection records then covers every app, and
+teachers (and their AIs) build and deploy to a published spec.
 
 Non-goals: a general hosting service, apps with their own server logic,
 apps calling AI services or other outside services, grading.
+
+## Decisions (maintainer, 2026-12-01)
+
+- **Apps are linked, not embedded.** They run on their own domain, full
+  screen, with their own address; login comes from the dashboard through a
+  token scoped to one app (see »Login«). No iframe: microphone, MIDI,
+  fullscreen and audio work as on any page.
+- **Delivery through git.** A teacher registers a repository once; a version
+  is a git tag. No zip upload.
+- **Deployment is documented** in the spec page so that a teacher's AI agent
+  can build, check and publish an app on its own, up to the approval.
 
 ## Levels
 
 | Level | Stores | Who sees it | Login |
 |---|---|---|---|
-| 0 – static | nothing, or only on the device (`localStorage`) | nobody | none needed; may be public |
+| 0 – static | nothing, or only on the device (`localStorage`) | nobody | none |
 | 1 – private progress | one JSON object per app and student, ≤ 100 KB | the student only | dashboard |
-| 2 – teacher summary | level 1, plus a few declared numbers per week | the student and the teachers named at approval | dashboard |
+| 2 – teacher summary | level 1, plus up to 5 declared numbers per week | the student and the teachers named at approval | dashboard |
 
 Anything else (assignments set by teachers, several students together,
 tests) is not self-service: it is built into the dashboard by maintainers,
@@ -57,64 +68,64 @@ case by case.
 
 ### Hosting
 
-- Apps are served by nginx from a **separate origin**, never under the
-  dashboard's host name. A hole in an app's code then cannot touch dashboard
-  sessions or cookies.
-- Preferred: one subdomain per app, `<app>.apps.<school domain>` (wildcard
-  DNS and a wildcard certificate, i.e. Let's Encrypt with a DNS-01
-  challenge). Apps then cannot read each other's `localStorage` either.
-- Fallback for the start: one host `apps.<school domain>/<app>/`. Apps share
-  an origin; acceptable for level 0, and level 1/2 data does not live in the
-  app's origin anyway (see the bridge).
-- Files live under `internal/lernapps/<app>/<version>/` (not in the
-  repository, not in `data/`); nginx serves the approved version only. Old
-  versions are kept for a rollback.
+- Apps are served by nginx from **their own registrable domain**, one
+  subdomain per app: `<id>.<app domain>`. How the app hosts and the
+  dashboard keep their cookies apart: kept locally.
+- A wildcard certificate for `*.<app domain>` (Let's Encrypt, DNS-01).
+- Files: `internal/lernapps/<id>/<sha>/` (not in the repository, not in
+  `data/`). nginx serves the approved commit only; earlier approved commits
+  stay for a rollback. A preview of a checked, not yet approved commit at
+  `https://<id>.<app domain>/_vorschau/<random>/`.
+- All files of an app are readable by anyone who knows the address – the
+  login only guards the stored data. The spec says so (no solutions, no
+  personal data in the code).
 - Every response carries a fixed CSP:
 
   ```
   default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval';
   style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
-  media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';
-  form-action 'none'; frame-ancestors <dashboard origin>; base-uri 'none'
+  media-src 'self' data: blob:; font-src 'self' data:;
+  connect-src 'self' https://<dashboard host>; form-action 'none';
+  frame-ancestors 'none'; base-uri 'none'
   ```
 
   `'unsafe-inline'`/`'unsafe-eval'` because AI-written code uses them and the
   origin is separate; what matters is that nothing can be loaded from or
   sent to another host. The app's own origin is static only (nginx answers
-  GET/HEAD), so `connect-src 'self'` lets an app read its own JSON files and
-  nothing else.
-- `Permissions-Policy` off by default; microphone and MIDI only if the
-  manifest asks and the approval grants it (music apps: pitch from singing,
-  a keyboard over Web MIDI). Audio never leaves the device because of the
-  CSP.
+  GET/HEAD); the dashboard host only answers the learning-app endpoints for
+  that app (see below).
+- `Permissions-Policy`: microphone and MIDI only if the manifest asks and
+  the approval grants it (music apps: pitch from singing, a keyboard over
+  Web MIDI). Audio never leaves the device because of the CSP.
+- `/_lernapp/lernapp-1.js` is served by nginx on every app host from the
+  dashboard repository (the platform's copy wins over one in the app).
 
-### The frame and the bridge
+### Login (levels 1 and 2)
 
-- A dashboard page `/lernapp/<app>` (new design, full screen as the
-  Tipptrainer) embeds the app in an iframe and is the only thing that knows
-  who is logged in.
-- The app includes `/_lernapp/lernapp-1.js` (served by nginx on every app
-  origin). It talks to the frame with `postMessage`; the frame checks
-  `event.source === iframe.contentWindow` and the app's exact origin, and
-  takes the app id from its own URL, never from the message.
-- API for apps (details in the spec):
-  - `LernApp.ready()` → `{ level, role: 'student'|'teacher'|'guest', theme: 'light'|'dark' }`
-  - `LernApp.load()` / `LernApp.save(object)` / `LernApp.reset()` (level ≥ 1)
-  - `LernApp.report({ key: number, … })` (level 2, declared keys only)
-- No names, emails, classes or ids reach the app. (Open question: a first
-  name for a greeting.)
-- Outside the frame (opened directly, or locally while building) the script
-  falls back to `localStorage`, so the app behaves the same. A test frame
-  (`lernapp-test.html`, one file) simulates the dashboard locally: role,
-  dark mode, the stored JSON, the reported numbers.
-- `save()` calls are coalesced by the script (at most every few seconds,
-  and once when the page is hidden).
+1. `lernapp-1.js` has no token: it sends the browser to
+   `https://<dashboard>/lernapp/login?app=<id>`.
+2. The dashboard requires a login (as any page), checks the app is approved,
+   at level ≥ 1 and meant for this user (audience), and redirects to the
+   app's registered origin only (no open redirect) with
+   `#lernapp_token=…&theme=dark&role=student`.
+3. The script removes the fragment (`history.replaceState`), keeps the token
+   in `sessionStorage` and uses it as `Authorization: Bearer` for the API.
+   On 401 it starts again at 1.
 
-### Server
+The token is random (`RandomTag`), stored with user, app and expiry (12 h),
+valid only for that app's endpoints, and carries no name or email. Logging
+out of the dashboard deletes the user's tokens.
 
-- `POST /api/lernapp/<app>/load|save|reset|report`: user required, app
-  approved and at the right level, audience check, then `parse_request_data`
-  with lengths. `save` takes a JSON object ≤ 100 KB.
+### API
+
+- `GET|PUT|DELETE https://<dashboard>/api/lernapp/v1/state`,
+  `PUT …/v1/report` (level 2).
+- Authentication by the bearer token only; these routes never read cookies,
+  so cross-site requests are safe. CORS: `Access-Control-Allow-Origin` is
+  exactly the token's app origin, no credentials. The `before '*'` origin
+  check gets an exception for these routes (bearer, not cookie).
+- `PUT state`: a JSON object ≤ 100 KB. `PUT report`: numbers for the keys
+  declared in the manifest, nothing else.
 - Neo4j: `(:LernAppState {app, json, updated})-[:OF]->(:User)`;
   `(:LernAppReport {app, week, values})-[:OF]->(:User)`, one per ISO week,
   last value wins – no per-session timestamps by design.
@@ -126,27 +137,56 @@ case by case.
   support case). It shows the declared numbers per week – and the student
   sees exactly the same table with »Das sieht deine Lehrkraft«.
 
-### Upload and approval
+### Delivery through git
 
-- `/lernapps` (teachers): upload a zip. An automatic check runs at once and
-  reports in plain German, written so that a teacher can paste the result
-  to their AI:
-  - `lernapp.json` present and valid; `entry` exists
+- A teacher registers an app once in the dashboard (`/lernapps`): id,
+  repository URL (https, public, on an allowed host: Codeberg, GitHub,
+  GitLab), audience. Private repositories: open question.
+- **Check:** for every new commit on the default branch and every new tag
+  `v*`. The dashboard polls registered repositories (every 10 minutes), and
+  `POST /api/lernapp/<id>/fetch` (no login, rate-limited to once a minute,
+  fetches only the registered repository) lets an agent trigger it right
+  after a push.
+- **Fetching** (server side, untrusted content): `git init --bare` in a
+  temporary directory, `git fetch --depth 1 <url> <ref>` with
+  `system('git', …)` arguments, no submodules, no LFS, size limit; then
+  `git archive <sha>` and extract. Reject symlinks, hard links and files
+  outside the allowed types – nginx would otherwise serve whatever a
+  symlink points to.
+- **Checks** (plain German messages, written so a teacher can paste them to
+  their AI):
+  - `lernapp.json` valid; `entry` exists; tag equals `v` + `version`
   - only allowed file types (html, css, js, mjs, json, svg, png, jpg, webp,
     gif, ico, mp3, ogg, wav, m4a, mid, woff2, txt, md), total ≤ 20 MB
-  - no references to other hosts in `src`, `href` of stylesheets, `url()`,
-    `import`, `fetch`/`XMLHttpRequest`/`WebSocket` (links to other sites in
-    `<a href>` are allowed and listed for the reviewer)
+  - no references to other hosts in `src`, stylesheet `href`, `url()`,
+    `import`, `fetch`/`XMLHttpRequest`/`WebSocket`, except the dashboard API
+    through `lernapp-1.js` (links in `<a href>` are allowed and listed for
+    the reviewer)
+  - `lernapp-1.js` included when level ≥ 1
   - level 2: `teacher_view` keys declared with labels
-- Status: eingereicht → freigegeben / zurückgegeben (with a note). A new
-  version goes through the same steps; the approved one stays live until
-  then.
-- A new role `can_approve_lernapps` approves. Checklist for the reviewer:
-  the check report, a try-out in the preview, the purpose text for
-  level 1/2 (shown to students), requested permissions, audience,
-  licenses of included libraries and material.
-- App list in the dashboard for each audience (all, grades, classes,
-  courses); level 0 apps marked public also work without a login.
+- **Status for agents:** `https://<dashboard>/lernapps/<id>/status.json`
+  (public: id, latest commit, its check result, tags with status, live
+  version, preview URL of the latest checked tag – nothing personal).
+- **Submission** is the tag: a tag that passes the check is »eingereicht«.
+  The approver approves exactly that commit; later pushes never go live by
+  themselves. Rollback: the approver switches back to an earlier approved
+  commit.
+- A new role `can_approve_lernapps`. Checklist for the reviewer: the check
+  report, a try-out in the preview, the purpose text for level 1/2 (shown to
+  students), requested permissions, audience, licenses of included
+  libraries and material.
+
+### The link for teachers
+
+`https://<dashboard>/lernapps/anleitung.md` serves `doc/Lern-Apps.md` with
+the school's real addresses filled in (dashboard host, app domain). That is
+the one link a teacher gives their AI. A short `AGENTS.md` for app
+repositories (template in the spec) points agents there.
+
+### App list
+
+In the dashboard for each audience (all, grades, classes, courses). Level 0
+apps marked public also work without a login.
 
 ## Organisation (not code)
 
@@ -156,8 +196,10 @@ case by case.
 - The school's data protection officer: one entry in the records of
   processing for the platform (levels and data categories as above), plus a
   short information text for students and parents.
-- Who maintains an app when its author leaves: it stays as it is, the
-  approving person may withdraw it when it breaks.
+- Teachers need an account at a git host. Codeberg (EU, non-profit) as the
+  recommendation, GitHub allowed.
+- When an author leaves: the app stays as it is; the approving person may
+  withdraw it when it breaks.
 
 ## Existing apps
 
@@ -165,44 +207,47 @@ case by case.
   same »Das sieht deine Lehrkraft« box.
 - **Altgriechisch-App**: talk to its author first. Either reduce the
   teacher view to coarse weekly numbers (no »last activity«) and tell
-  students, or move the app onto the frame as level 2 if its logic can run
-  in the browser.
+  students, or move the app onto the platform as level 2 if its logic can
+  run in the browser.
 
 ## Phases
 
-1. **Level 0** – app host with CSP (nginx, config.rb optional setting, output
-   byte-identical without it), upload with checks, approval, app list,
-   `lernapp-1.js` (local storage only), test frame, spec page. Pilot: the
-   music trainer.
-2. **Level 1** – the bridge, the store, profile page »Meine Lern-App-Daten«,
-   deletion at the start of the school year.
+1. **Level 0** – app domain and nginx with CSP (`config.rb` optional setting,
+   output byte-identical without it), registration, git fetch with checks,
+   `status.json`, preview, approval, app list, `lernapp-1.js` (local mode
+   only), `anleitung.md`. Pilot: the music trainer.
+2. **Level 1** – login flow, token, API, profile page »Meine
+   Lern-App-Daten«, deletion at the start of the school year.
 3. **Level 2** – reports, teacher view, the Altgriechisch decision.
 
-Tests per phase (AGENTS.md): unit tests for the package check and the
-manifest; E2E for upload, approval, app list, the bridge (an example app in
-`test/e2e/fixtures/`), the CSP headers, and that nothing of level 1 is
-visible to teachers.
+Tests per phase (AGENTS.md): unit tests for the manifest and the package
+check (symlinks, file types, outside hosts); E2E for registration, check,
+approval, app list, the login redirect (only to the registered origin), the
+API with and without a token, CORS, the CSP headers, and that nothing of
+level 1 is visible to teachers. An example app as a local bare repository in
+the test stack, so the tests never fetch from the internet.
 
 ## Open questions
 
-1. Domain: a wildcard subdomain under the school's domain possible (DNS
-   provider with API for DNS-01)? Otherwise start with one app host.
+1. The app domain: which one, and does its DNS provider have an API for the
+   wildcard certificate?
 2. Who approves – only the maintainer, or a small group with the new role?
-3. Zip upload only, or also a git repository?
+3. Private repositories (with a read-only token stored in the dashboard), or
+   public only?
 4. Does an app get the student's first name (greeting), or nothing at all?
 5. Level 0 apps public without login – by default, or only on request?
 6. Level 2: who may be named as viewers (course teachers, Klassenleitung,
    one named teacher)?
 7. Microphone and MIDI: allowed at all, per app on request?
-8. Generic for other schools using the dashboard (host names in `env.rb`)
-   – yes, as everything else.
 
 ## Risks
 
-- Support load: teachers asking for help with their AI's code. The spec
-  and the check messages have to carry most of it.
+- Support load: teachers asking for help with their AI's code. The spec,
+  the check messages and `status.json` have to carry most of it.
 - Abandoned apps that break in a new browser: withdraw, don't fix.
 - Copyright of material in apps (sheet music, pictures): the teacher
-  confirms the rights at upload.
-- `'unsafe-inline'`: contained by the separate origin and the CSP; an app
+  confirms the rights at registration; public repositories make it visible.
+- Fetching untrusted repositories on the server: done as described above,
+  covered by unit tests.
+- `'unsafe-inline'`: contained by the separate domain and the CSP; an app
   can only harm itself.

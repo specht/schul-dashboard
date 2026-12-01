@@ -1,20 +1,24 @@
 # Lern-Apps im Dashboard
 
-> **Entwurf.** Diese Plattform ist noch nicht in Betrieb. Die Schnittstelle
-> kann sich bis zum Start noch ändern.
+> **Entwurf.** Diese Plattform ist noch nicht in Betrieb. Schnittstelle und
+> Ablauf können sich bis zum Start noch ändern.
 
 Lehrkräfte bauen kleine Übungs-Apps, oft mit Hilfe einer KI: Noten lesen,
-Intervalle hören, Vokabeln, Kopfrechnen. Im Dashboard laufen solche Apps in
-einem festen Rahmen. Der Rahmen legt fest, was gespeichert wird und wer es
-sieht. Darum braucht nicht jede App eine eigene Datenschutzprüfung, und die
-Schülerinnen und Schüler müssen sich nirgends neu anmelden.
+Intervalle hören, Vokabeln, Kopfrechnen. Das Dashboard bietet dafür einen
+festen Rahmen: Die Apps laufen auf einer eigenen Adresse, die Anmeldung
+kommt vom Dashboard, und die Plattform legt fest, was gespeichert wird und
+wer es sieht. Darum braucht nicht jede App eine eigene Datenschutzprüfung,
+und Schüler:innen müssen sich nirgends neu anmelden.
 
 Diese Seite hat zwei Teile:
 
 - **Für Lehrkräfte:** was möglich ist und wie eine App ins Dashboard kommt.
-- **Für die KI:** die genauen Vorgaben. Gib deiner KI den Link zu dieser
-  Seite und sag ihr, sie soll die App „nach den Vorgaben für Lern-Apps im
-  Dashboard“ bauen.
+- **Für die KI:** die genauen Vorgaben zum Bauen und Veröffentlichen. Gib
+  deiner KI den Link zu dieser Seite. Die Fassung mit den Adressen deiner
+  Schule findest du im Dashboard unter „Lern-Apps“.
+
+In den Beispielen steht `<dashboard>` für die Adresse des Dashboards und
+`<app-domain>` für die Adresse, unter der die Apps liegen.
 
 ---
 
@@ -24,9 +28,9 @@ Diese Seite hat zwei Teile:
 
 | Stufe | Was gespeichert wird | Wer es sieht |
 |---|---|---|
-| **0 – ohne Speichern** | nichts, höchstens auf dem Gerät | niemand |
-| **1 – eigener Fortschritt** | der Stand der App, je Schüler:in | nur die Schüler:in selbst |
-| **2 – Überblick für Lehrkräfte** | wie Stufe 1, dazu wenige Zahlen je Woche | die Schüler:in und die bei der Freigabe genannten Lehrkräfte |
+| **0: ohne Speichern** | nichts, höchstens auf dem Gerät | niemand |
+| **1: eigener Fortschritt** | der Stand der App, je Schüler:in | nur die Schüler:in selbst |
+| **2: Überblick für Lehrkräfte** | wie Stufe 1, dazu wenige Zahlen je Woche | die Schüler:in und die bei der Freigabe genannten Lehrkräfte |
 
 **Stufe 0 ist der Normalfall.** Die meisten Übungs-Apps brauchen nicht
 mehr. Stufe 1 lohnt sich, wenn die App sich merken soll, wo jemand steht,
@@ -48,56 +52,79 @@ Daten jederzeit selbst ansehen und löschen.
 - KI-Dienste aus der App heraus aufrufen.
 - Eigene Anmeldung, Namen, E-Mail-Adressen oder Klassen abfragen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
+- Geheimes in der App: Alle Dateien einer App sind für jeden lesbar, der
+  die Adresse kennt. Also keine Lösungen von Klassenarbeiten, keine
+  personenbezogenen Daten.
 
 Braucht deine Idee etwas davon, sprich mit der Dashboard-Administration.
 Manches lässt sich direkt ins Dashboard einbauen.
+
+### Was du brauchst
+
+- Ein Konto bei einem Git-Dienst: [Codeberg](https://codeberg.org)
+  (gemeinnützig, in der EU) oder GitHub. Dort liegt der Code deiner App in
+  einem öffentlichen Repository.
+- Eine KI, die mit Git umgehen kann (zum Beispiel ein Programmier-Assistent
+  auf deinem Rechner). Sie übernimmt das Bauen und Veröffentlichen.
 
 ### Ablauf
 
 1. **Idee klären:** Was sollen die Schüler:innen üben? Welche Stufe reicht?
 2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite und beschreibe
-   die App.
-3. **Ausprobieren:** Mit dem Testrahmen (siehe unten) auf deinem Rechner,
-   am besten auch auf dem Handy und dem Tablet.
-4. **Hochladen:** Unter „Lern-Apps“ im Dashboard als ZIP-Datei. Eine
-   Prüfung läuft sofort. Meldet sie Fehler, gib die Meldungen deiner KI.
-5. **Freigabe:** Jemand aus der Administration probiert die App aus und
-   gibt sie frei oder schreibt dir, was noch fehlt.
-6. **Fertig:** Die App erscheint im Dashboard für die Klassen oder Kurse,
-   die du angegeben hast. Neue Versionen gehen denselben Weg. Bis zur
-   Freigabe bleibt die bisherige Version in Betrieb.
-
-Mit dem Hochladen bestätigst du, dass du alle Inhalte (Noten, Bilder,
-Texte, Klänge) verwenden darfst. Mitgelieferte Bibliotheken müssen eine
-freie Lizenz haben.
+   die App. Sie legt das Repository an und baut die App nach den Vorgaben.
+3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet.
+4. **Einmal anmelden:** Unter „Lern-Apps“ im Dashboard trägst du die App
+   ein: Name (`id`), Adresse des Repositorys, für wen sie gedacht ist. Dabei
+   bestätigst du, dass du alle Inhalte (Noten, Bilder, Texte, Klänge)
+   verwenden darfst.
+5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
+   hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
+   liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
+   verbessert die App.
+6. **Freigabe:** Jemand aus der Administration probiert die Version in der
+   Vorschau aus und gibt sie frei oder schreibt dir, was noch fehlt.
+7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar und
+   erscheint im Dashboard für die Klassen oder Kurse, die du angegeben hast.
+   Neue Versionen gehen denselben Weg, bis zur Freigabe bleibt die bisherige
+   in Betrieb.
 
 ---
 
 ## Für die KI: Vorgaben
 
-Du baust eine Lern-App für das Schul-Dashboard einer Schule. Halte dich
-genau an diese Vorgaben. Bei Verstößen lehnt die Prüfung beim Hochladen das
-Paket ab.
+Du baust und veröffentlichst eine Lern-App für das Schul-Dashboard einer
+Schule. Halte dich genau an diese Vorgaben. Die automatische Prüfung lehnt
+Versionen ab, die dagegen verstoßen. Frag die Lehrkraft, wenn eine Vorgabe
+der gewünschten App im Weg steht, statt sie zu umgehen.
 
-### Paket
+### Repository
 
-Eine ZIP-Datei, im obersten Verzeichnis:
+Ein öffentliches Git-Repository auf Codeberg, GitHub oder GitLab, zum
+Beispiel:
 
 ```
-lernapp.json      Beschreibung der App (Pflicht)
-index.html        Einstieg (oder wie unter "entry" angegeben)
-…                 alle weiteren Dateien der App
-LICENSES.txt      Lizenzen mitgelieferter Bibliotheken und Inhalte (falls vorhanden)
+lernapp.json          Beschreibung der App (Pflicht)
+index.html            Einstieg (oder wie unter "entry" angegeben)
+…                     alle weiteren Dateien der App
+_lernapp/lernapp-1.js Kopie der Schnittstelle, nur zum lokalen Testen
+LICENSES.txt          Lizenzen mitgelieferter Bibliotheken und Inhalte
+AGENTS.md             Hinweise für KI-Agenten (Vorlage unten)
+README.md             optional
 ```
 
-- Erlaubte Dateitypen: `html css js mjs json svg png jpg jpeg webp gif ico
-  mp3 ogg wav m4a mid woff2 txt md`.
-- Höchstens 20 MB insgesamt.
-- Nur relative Pfade innerhalb des Pakets. Kein Build-Schritt auf dem
-  Server: Was im Paket liegt, wird so ausgeliefert. Wenn du ein Framework
-  oder einen Bundler verwendest, lade das fertige Ergebnis hoch.
+- Ausgeliefert wird der Ordner aus `"dir"` in `lernapp.json` (Standard: das
+  ganze Repository). Dateien und Ordner, die mit `.` beginnen, sowie
+  `README.md` und `AGENTS.md` werden nicht ausgeliefert.
+- Erlaubte Dateitypen im ausgelieferten Ordner: `html css js mjs json svg
+  png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md`. Keine
+  symbolischen Links. Höchstens 20 MB.
+- Kein Build-Schritt auf dem Server: Was im Repository liegt, wird so
+  ausgeliefert. Wenn du ein Framework oder einen Bundler verwendest, lege
+  das fertige Ergebnis in einen Ordner (zum Beispiel `dist/`), committe ihn
+  und trage ihn unter `"dir"` ein.
+- Nur relative Pfade innerhalb der App, außer `/_lernapp/lernapp-1.js`.
 - Bibliotheken (zum Beispiel für Notensatz oder Klang) gehören als Datei
-  ins Paket, nie per CDN.
+  ins Repository, nie per CDN.
 
 ### lernapp.json
 
@@ -110,7 +137,7 @@ LICENSES.txt      Lizenzen mitgelieferter Bibliotheken und Inhalte (falls vorhan
   "version": "1.0.0",
   "level": 1,
   "entry": "index.html",
-  "audience": ["klassenstufe:7", "klassenstufe:8"],
+  "dir": ".",
   "purpose": "Die App merkt sich, welche Intervalle du schon sicher erkennst, damit sie die anderen öfter übt.",
   "permissions": [],
   "teacher_view": []
@@ -119,30 +146,34 @@ LICENSES.txt      Lizenzen mitgelieferter Bibliotheken und Inhalte (falls vorhan
 
 | Feld | Bedeutung |
 |---|---|
-| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; bleibt über alle Versionen gleich |
+| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich |
 | `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
 | `subject` | Fach, ausgeschrieben |
-| `version` | `MAJOR.MINOR.PATCH`, bei jedem Hochladen höher |
+| `version` | `MAJOR.MINOR.PATCH`, bei jeder neuen Version höher |
 | `level` | `0`, `1` oder `2` (siehe oben) |
-| `entry` | die HTML-Datei, mit der die App startet |
-| `audience` | `"public"` (nur Stufe 0, ohne Anmeldung), `"school"`, oder eine Liste aus `klassenstufe:7`, `klasse:7a`, `kurs:<Kursname>` |
+| `entry` | die HTML-Datei, mit der die App startet, relativ zu `dir` |
+| `dir` | der Ordner, der ausgeliefert wird (Standard `"."`) |
 | `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
 | `permissions` | leer, oder `"microphone"` / `"midi"`, wenn die App das wirklich braucht; muss bei der Freigabe genehmigt werden |
 | `teacher_view` | nur Stufe 2: die Zahlen, die Lehrkräfte sehen (siehe unten) |
 
+Für wen die App gedacht ist (Klassen, Kurse, öffentlich), legt die
+Lehrkraft bei der Anmeldung im Dashboard fest, nicht in dieser Datei.
+
 ### Technische Rahmenbedingungen
 
-Die App läuft in einem eigenen Frame auf einer eigenen Adresse. Der Browser
-setzt diese Regeln durch (Content Security Policy):
+Die App läuft auf ihrer eigenen Adresse `https://<id>.<app-domain>/`. Der
+Browser setzt diese Regeln durch (Content Security Policy):
 
-- Alles wird vom eigenen Paket geladen. Anfragen an andere Server
-  scheitern, auch `fetch`, WebSockets, Schriften und Bilder.
-- `fetch` auf eigene Dateien im Paket (zum Beispiel `aufgaben.json`)
-  funktioniert.
+- Alles wird von der eigenen Adresse geladen. Anfragen an andere Server
+  scheitern, auch `fetch`, WebSockets, Schriften und Bilder. Nur
+  `lernapp-1.js` spricht mit dem Dashboard.
+- `fetch` auf eigene Dateien (zum Beispiel `aufgaben.json`) funktioniert.
 - Inline-`<script>` und `<style>` sind erlaubt.
+- Die App kann nicht in andere Seiten eingebettet werden.
 - Formulare werden nicht abgeschickt; behandle Eingaben in JavaScript.
-- Keine nativen Dialoge (`alert`, `confirm`, `prompt`): Sie funktionieren im
-  Frame nicht zuverlässig. Baue Rückmeldungen in die Seite ein.
+- Keine nativen Dialoge (`alert`, `confirm`, `prompt`). Baue Rückmeldungen
+  in die Seite ein.
 - Mikrofon und MIDI nur mit Eintrag unter `permissions`. Audio verlässt das
   Gerät nicht.
 
@@ -151,13 +182,16 @@ setzt diese Regeln durch (Content Security Policy):
 - Sprache Deutsch, Schüler:innen werden geduzt.
 - Muss am Handy (ab 360 px Breite), am Tablet und am Rechner funktionieren,
   mit Touch und mit Maus und Tastatur.
-- Hell und dunkel: Richte dich nach `LernApp.ready()` (`theme`), außerhalb
-  des Dashboards nach `prefers-color-scheme`.
+- Hell und dunkel: Richte dich nach `LernApp.ready()` (`theme`). Das Skript
+  setzt außerdem `data-theme` auf `<html>`.
 - Ruhig: wenige Farben, große Schaltflächen, keine Animationen, die vom Üben
-  ablenken. Schrift aus dem System (`system-ui`) oder als `woff2` im Paket.
+  ablenken. Schrift aus dem System (`system-ui`) oder als `woff2` im
+  Repository.
 - Ausreichender Kontrast und Bedienbarkeit per Tastatur.
+- Ein Link „Zum Dashboard“ (`https://<dashboard>/`) an gut sichtbarer
+  Stelle.
 
-### Die Schnittstelle zum Dashboard
+### Die Schnittstelle
 
 Binde in jede HTML-Seite der App dieses Skript ein, vor deinem eigenen Code:
 
@@ -165,20 +199,27 @@ Binde in jede HTML-Seite der App dieses Skript ein, vor deinem eigenen Code:
 <script src="/_lernapp/lernapp-1.js"></script>
 ```
 
-Es stellt das Objekt `LernApp` bereit. Alle Methoden geben Promises zurück.
+Auf dem Server liefert die Plattform immer ihre aktuelle Fassung aus. Für
+lokale Tests lade die Datei einmal von
+`https://<app-domain>/_lernapp/lernapp-1.js` herunter und lege sie unter
+`_lernapp/` in den ausgelieferten Ordner.
+
+Das Skript stellt das Objekt `LernApp` bereit. Alle Methoden geben Promises
+zurück.
 
 #### `LernApp.ready()` (alle Stufen)
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 1, role: 'student', theme: 'dark', inDashboard: true }
+// info = { level: 1, role: 'student', theme: 'dark', online: true }
 ```
 
-- `role`: `'student'`, `'teacher'` oder `'guest'` (öffentliche App ohne
-  Anmeldung).
-- `theme`: `'light'` oder `'dark'`. Das Skript setzt außerdem
-  `data-theme` auf `<html>`.
-- `inDashboard`: `false`, wenn die App direkt oder lokal geöffnet wurde.
+- Ab Stufe 1 meldet das Skript die Person beim ersten Aufruf über das
+  Dashboard an (eine kurze Weiterleitung, meist unsichtbar) und kehrt
+  zurück. Rufe `ready()` vor allem anderen auf.
+- `role`: `'student'`, `'teacher'` oder `'guest'` (Stufe 0 ohne Anmeldung).
+- `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
+- `online`: `false` beim lokalen Testen (siehe unten).
 - Die App erfährt **keine** Namen, E-Mail-Adressen, Klassen oder Kennungen.
   Frage auch nicht danach.
 
@@ -226,38 +267,127 @@ LernApp.report({ minuten: 23, stufe: 4 });
   Stufe), keine, die wie eine Note wirken (Fehlerquote einer einzelnen
   Übung).
 
-#### Außerhalb des Dashboards
+### Lokal testen
 
-Wird die App direkt oder lokal geöffnet, speichert `lernapp-1.js` im
-`localStorage` des Browsers und `report()` gibt die Werte in der Konsole
-aus. Die App muss sich dabei genauso verhalten wie im Dashboard.
-
-### Testrahmen
-
-Zum Ausprobieren gibt es eine einzelne Datei, `lernapp-test.html`, die das
-Dashboard nachahmt: Rolle und Hell/Dunkel umschalten, gespeicherten Stand
-ansehen und löschen, gemeldete Werte sehen. Lege sie neben den Ordner der
-App und starte einen lokalen Webserver, zum Beispiel:
+Starte im ausgelieferten Ordner einen Webserver, zum Beispiel:
 
 ```
 python3 -m http.server 8000
 ```
 
-Dann `http://localhost:8000/lernapp-test.html?app=<ordner>` öffnen.
+und öffne `http://localhost:8000/`. Lokal meldet das Skript niemanden an,
+speichert im `localStorage` des Browsers und gibt `report()` in der Konsole
+aus. Mit `?lernapp-debug` an der Adresse erscheint eine kleine Leiste:
+Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,
+gemeldete Werte sehen. Die App muss sich lokal genauso verhalten wie auf
+dem Server.
 
-### Prüfliste vor dem Hochladen
+### Veröffentlichen
 
-- [ ] `lernapp.json` vollständig, `id` und `version` richtig
+Voraussetzung: Die Lehrkraft hat die App mit derselben `id` und der Adresse
+des Repositorys im Dashboard angemeldet.
+
+1. **Prüfen lassen, ohne einzureichen:** Committe und pushe auf den
+   Hauptzweig. Das Dashboard prüft jeden neuen Commit, spätestens nach zehn
+   Minuten. Sofort geht es mit:
+
+   ```
+   curl -X POST https://<dashboard>/api/lernapp/<id>/fetch
+   ```
+
+   (höchstens einmal pro Minute; holt nur das angemeldete Repository).
+
+2. **Ergebnis lesen:**
+
+   ```
+   curl https://<dashboard>/lernapps/<id>/status.json
+   ```
+
+   ```json
+   {
+     "id": "intervalle-hoeren",
+     "latest": { "commit": "3f2a…", "check": "ok", "messages": [] },
+     "tags": [
+       { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "eingereicht",
+         "preview": "https://intervalle-hoeren.<app-domain>/_vorschau/…/" },
+       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "freigegeben" }
+     ],
+     "live": "v1.0.0"
+   }
+   ```
+
+   `check` ist `"ok"`, `"fehler"` oder `"läuft"`. Unter `messages` steht
+   bei Fehlern je Problem eine Meldung mit Datei und, wo möglich, Zeile.
+   Behebe alle und prüfe erneut.
+
+3. **Einreichen:** Erhöhe `version` in `lernapp.json`, committe, setze ein
+   Tag mit genau dieser Version und pushe es:
+
+   ```
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+
+   Ein Tag, das die Prüfung besteht, ist eingereicht. Ein Tag, das sie
+   nicht besteht, wird ignoriert: Behebe den Fehler und setze ein neues Tag
+   mit höherer Version (Tags nicht verschieben).
+
+4. **Freigabe abwarten:** Status `freigegeben` (live unter
+   `https://<id>.<app-domain>/`) oder `zurückgegeben` mit einer Notiz
+   unter `note`. Freigegeben wird genau der Commit des Tags. Spätere Pushes
+   gehen nie von selbst live.
+
+Sag der Lehrkraft nach dem Einreichen, dass die Version auf die Freigabe
+wartet, und nenne ihr die Vorschau-Adresse zum Ausprobieren.
+
+### Vorlage: AGENTS.md für das Repository
+
+```markdown
+# Lern-App für das Schul-Dashboard
+
+Diese App folgt den Vorgaben unter https://<dashboard>/lernapps/anleitung.md.
+Lies sie vor jeder Änderung. Kurz:
+
+- Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
+- /_lernapp/lernapp-1.js einbinden, LernApp.ready() zuerst abwarten.
+- Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
+- Deutsch, du-Form, Handy bis Rechner, hell und dunkel.
+- Version in lernapp.json erhöhen, Tag v<version> pushen, dann
+  https://<dashboard>/lernapps/<id>/status.json lesen.
+```
+
+### Prüfliste vor dem Einreichen
+
+- [ ] `lernapp.json` vollständig, `id` wie im Dashboard, `version` erhöht,
+      Tag `v<version>`
 - [ ] keine Adressen anderer Server in HTML, CSS oder JavaScript (außer
       in Links `<a href>`)
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, keine Freitexte, keine Zeitstempel
 - [ ] Stufe 2: nur deklarierte Zahlen
-- [ ] funktioniert am Handy, hell und dunkel, im Testrahmen
+- [ ] funktioniert lokal, am Handy, hell und dunkel
 - [ ] keine `alert`/`confirm`/`prompt`
+- [ ] Link „Zum Dashboard“ vorhanden
 - [ ] Lizenzen in `LICENSES.txt`
+- [ ] `status.json` meldet für den letzten Commit `"check": "ok"`
 
 ### Beispiel: kleinste App (Stufe 0)
+
+`lernapp.json`:
+
+```json
+{
+  "id": "kopfrechnen",
+  "title": "Kopfrechnen",
+  "description": "Das kleine Einmaleins üben.",
+  "subject": "Mathematik",
+  "version": "1.0.0",
+  "level": 0,
+  "entry": "index.html"
+}
+```
+
+`index.html`:
 
 ```html
 <!doctype html>
@@ -268,12 +398,14 @@ Dann `http://localhost:8000/lernapp-test.html?app=<ordner>` öffnen.
   <title>Kopfrechnen</title>
   <script src="/_lernapp/lernapp-1.js"></script>
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    :root[data-theme="dark"] { color-scheme: dark; }
     body { margin: 0; padding: 16px; }
     button { font-size: 1.2rem; padding: 12px 20px; }
   </style>
 </head>
 <body>
+  <p><a href="https://<dashboard>/">Zum Dashboard</a></p>
   <h1 id="aufgabe"></h1>
   <input id="antwort" inputmode="numeric" aria-label="Deine Antwort">
   <button id="pruefen">Prüfen</button>

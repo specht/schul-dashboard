@@ -29,7 +29,7 @@ class Main < Sinatra::Base
         h = ->(x) { CGI.escapeHTML(x.to_s) }
         teacher = @@user_info[@@shorthands[shorthand]]
         return h.(shorthand) if teacher.nil?
-        "<a href='/timetable/#{h.(teacher[:id])}'>#{h.(teacher[:display_name])}</a>"
+        "<a href='/timetable/#{h.(teacher[:public_id])}'>#{h.(teacher[:display_name])}</a>"
     end
 
     # a subject's short code as a chip in its colour (new design, as the LKs
@@ -75,7 +75,7 @@ class Main < Sinatra::Base
             line << "Klassenleitung #{leiter.join(', ')}" unless leiter.empty?
             io.puts "<p class='sp-sub'>#{line.join(', ')}</p>"
             io.puts "<div class='sp-actions'>"
-            io.puts "<a class='btn btn-secondary' id='bu_sp_timetable' href='/timetable/#{h.(user[:id])}'>Stundenplan</a>"
+            io.puts "<a class='btn btn-secondary' id='bu_sp_timetable' href='/timetable/#{h.(user[:public_id])}'>Stundenplan</a>"
             io.puts "<a class='btn btn-secondary' id='bu_sp_klasse' href='/directory/#{h.(CGI.escape(klasse))}#quick=#{h.(user[:id])}'>Klassenliste</a>"
             io.puts "</div>"
             io.puts "</div>"

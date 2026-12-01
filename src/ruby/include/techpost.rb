@@ -647,7 +647,7 @@ class Main < Sinatra::Base
                 display_name = @@user_info[technikamt][:display_name]
                 nc_login = @@user_info[technikamt][:nc_login]
                 klasse = tr_klasse(@@user_info[technikamt][:klasse])
-                id = @@user_info[technikamt][:id]
+                id = @@user_info[technikamt][:public_id]
                 io.puts "<tr><td><img src='#{NEXTCLOUD_URL}/index.php/avatar/#{nc_login}/256' class='icon avatar-md'>&nbsp;#{display_name} #{@@user_info[technikamt][:klasse] ? "(#{klasse})" : ""}</td>
                 <td><a class='btn btn-xs btn-primary' href='mailto:#{technikamt}'><i class='fa fa-envelope'></i>&nbsp;&nbsp;E-Mail schreiben</a>&nbsp;
                 <button class='btn btn-xs btn-success bu-send-single-welcome-mail' data-email='#{technikamt}'><i class='fa fa-envelope'></i>&nbsp;&nbsp;Willkommens-E-Mail versenden</button>&nbsp;

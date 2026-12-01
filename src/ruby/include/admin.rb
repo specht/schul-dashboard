@@ -188,7 +188,7 @@ class Main < Sinatra::Base
                     print_email_field(io, user[:email])
                     io.puts "</td>"
                 end
-                io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
+                io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
                 io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='fa fa-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                 # status and button on one line, the buttons aligned on the right
                 io.puts "<td class='teacher-2fa' style='white-space: nowrap;'><div class='d-flex align-items-center'>"
@@ -250,7 +250,7 @@ class Main < Sinatra::Base
                     io.print "<td>"
                     print_email_field(io, user[:email])
                     io.puts "</td>"
-                    io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
+                    io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
                     io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='fa fa-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                     # if all_homeschooling_users.include?(email)
                     #     io.puts "<td><button class='btn btn-info btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='fa fa-home'></i>&nbsp;&nbsp;zu Hause</button></td>"

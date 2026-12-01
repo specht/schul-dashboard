@@ -62,8 +62,10 @@ for (const preview of [false, true]) {
       const hours = (await page.locator('.sp-lessons tbody td.sp-num').allTextContents()).map((t) => parseInt(t, 10) || 0);
       expect(hours).toEqual([...hours].sort((a, b) => b - a));
       // the ways on: the timetable, the class list with the row marked
+      // the public timetable (without the student's own events), not the private one
       const id = page.url().split('/').pop();
-      await expect(page.locator('#bu_sp_timetable')).toHaveAttribute('href', `/timetable/${id}`);
+      await expect(page.locator('#bu_sp_timetable')).toHaveAttribute('href', /^\/timetable\/[0-9a-z]{8,}$/);
+      await expect(page.locator('#bu_sp_timetable')).not.toHaveAttribute('href', `/timetable/${id}`);
       await page.locator('#bu_sp_klasse').click();
       await page.waitForURL(/\/directory\/5a#quick=/);
       await expect(page.locator('tr.quick-search-highlight')).toContainText('Mallory');

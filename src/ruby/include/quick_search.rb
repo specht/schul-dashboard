@@ -43,7 +43,7 @@ class Main < Sinatra::Base
                 :sub => sub.join(', '),
                 :terms => [user[:first_name], user[:last_name], user[:display_name]].join(' '),
                 :shorthand => user[:shorthand],
-                :href => "/timetable/#{user[:id]}",
+                :href => "/timetable/#{user[:public_id]}",
             }
         end
 
@@ -57,7 +57,7 @@ class Main < Sinatra::Base
                     :sub => "Klasse #{tr_klasse(klasse)}",
                     :terms => [user[:first_name], user[:last_name], user[:display_name]].join(' '),
                     :href => "/schueler/#{user[:id]}",
-                    :actions => [['Klassenliste', "/directory/#{CGI.escape(klasse)}#quick=#{user[:id]}"], ['Stundenplan', "/timetable/#{user[:id]}"]],
+                    :actions => [['Klassenliste', "/directory/#{CGI.escape(klasse)}#quick=#{user[:id]}"], ['Stundenplan', "/timetable/#{user[:public_id]}"]],
                 }
             end
         end

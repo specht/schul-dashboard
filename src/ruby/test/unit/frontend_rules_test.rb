@@ -38,6 +38,23 @@ class FrontendRulesTest < Minitest::Test
     # A block left open (a missing "}" after an @media) silently moves every
     # rule below it into that block – e.g. desktop styles that only apply on
     # phones. Our own stylesheets (not include/) must close what they open.
+    # The monitors' browsers (TV sets) can be older than color-mix(): a rule
+    # they don't know is dropped whole, and a background drawn with it alone
+    # is gone. Every color-mix() in the monitors' stylesheets comes right
+    # after the same property without it.
+    def test_monitor_colour_mix_has_a_fallback
+        Dir[File.join(STATIC_DIR, 'preview', 'monitor', '*.css')].each do |path|
+            lines = File.readlines(path).map(&:strip).reject { |l| l.start_with?('/*') || l.start_with?('*') || l.empty? }
+            lines.each_with_index do |line, i|
+                next unless line.include?('color-mix(')
+                property = line.split(':').first
+                before = i > 0 ? lines[i - 1] : ''
+                assert before.start_with?(property + ':') && !before.include?('color-mix('),
+                       "#{File.basename(path)}: #{line} needs a fallback line before it"
+            end
+        end
+    end
+
     def test_stylesheets_close_every_block
         offenders = []
         Dir[File.join(STATIC_DIR, '**', '*.css')].reject { |path| path.include?('/include/') }.each do |path|

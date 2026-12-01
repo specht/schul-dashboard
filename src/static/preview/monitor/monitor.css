@@ -261,6 +261,8 @@ body.mn-aktiv.mn-dunkel-seite {
    Farben lesbar bleibt; der Name so groß wie in jeder Kachel */
 .mn-kachel.mn-still {
     /* opaque enough that the name reads on the brightest backdrops too */
+    /* the TV sets' browsers may not know color-mix(): the same as rgba first */
+    background-color: rgba(255, 255, 255, 0.8);
     background-color: color-mix(in srgb, var(--mn-surface) 80%, transparent);
     -webkit-backdrop-filter: blur(0.6vw);
     backdrop-filter: blur(0.6vw);
@@ -269,6 +271,7 @@ body.mn-aktiv.mn-dunkel-seite {
 }
 
 .mn.mn-dunkel .mn-kachel.mn-still {
+    background-color: rgba(22, 29, 39, 0.82);
     background-color: color-mix(in srgb, var(--mn-surface) 82%, transparent);
 }
 

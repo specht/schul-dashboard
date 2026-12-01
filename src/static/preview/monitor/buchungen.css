@@ -100,6 +100,7 @@ body.mn-buchungen .bm-col-count {
 }
 
 body.mn-buchungen .bm-col-track {
+    background-color: rgba(128, 140, 160, 0.16);
     background-color: color-mix(in srgb, var(--mn-sunken) 55%, transparent);
     border-radius: 0 0 0.7vw 0.7vw;
 }
@@ -109,10 +110,12 @@ body.mn-buchungen .bm-gridline {
 }
 
 body.mn-buchungen .bm-gridline.bm-gridline-hour {
+    border-top-color: rgba(128, 128, 128, 0.3);
     border-top-color: color-mix(in srgb, var(--mn-ink) 18%, transparent);
 }
 
 body.mn-buchungen .bm-break {
+    background-color: rgba(128, 128, 128, 0.08);
     background-color: color-mix(in srgb, var(--mn-ink) 5%, transparent);
 }
 

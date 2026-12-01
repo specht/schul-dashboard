@@ -695,6 +695,7 @@ function render_preview_agenda_inner() {
     document.body.classList.add('pv-agenda-on');
     box.removeAttr('hidden').empty();
     install_preview_agenda_swipe();
+    install_preview_strip_swipe();
     // the tab "Woche": all school days of the week as compact lists
     if (location.hash === '#woche') {
         render_preview_week_agenda(box);
@@ -1933,6 +1934,68 @@ function install_preview_agenda_swipe() {
     };
     box.addEventListener('touchend', finish);
     box.addEventListener('touchcancel', function() { if (start) { start = null; dragging = false; cancel(); } });
+}
+
+// swiping the day strip (phones): a week back or ahead, the same weekday
+// chosen; the strip follows the finger, slides out and the other week slides
+// in from the other side (the agenda below shows the new day). A tap on a
+// day stays a tap.
+function install_preview_strip_swipe() {
+    let strip = document.getElementById('pv_day_strip');
+    if (!strip || strip.dataset.swipe) return;
+    strip.dataset.swipe = '1';
+    strip.style.touchAction = 'pan-y pinch-zoom';
+    let start = null, dragging = false, swiped = 0;
+    let place = function(x, ms, fade) {
+        strip.style.transition = ms ? 'transform ' + ms + 'ms ease-out, opacity ' + ms + 'ms ease-out' : 'none';
+        strip.style.transform = x ? 'translateX(' + x + 'px)' : '';
+        strip.style.opacity = fade === undefined ? '' : String(fade);
+    };
+    strip.addEventListener('touchstart', function(e) {
+        start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+        // the system's back gesture starts at the screen edge: leave it alone
+        if (start && (start.x < 24 || start.x > window.innerWidth - 24)) start = null;
+        dragging = false;
+    }, { passive: true });
+    strip.addEventListener('touchmove', function(e) {
+        if (!start || e.touches.length !== 1) return;
+        let dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
+        if (!dragging) {
+            if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { start = null; return; }
+            if (Math.abs(dx) < 10) return;
+            dragging = true;
+        }
+        if (e.cancelable) e.preventDefault();
+        place(dx, 0, Math.max(0.35, 1 - Math.abs(dx) / strip.offsetWidth));
+    }, { passive: false });
+    let finish = function(e) {
+        if (!start) return;
+        let s = start; start = null;
+        if (!dragging) return;
+        dragging = false;
+        let dx = ((e.changedTouches || [])[0] || {}).clientX - s.x;
+        let quick = Date.now() - s.t < 250 && Math.abs(dx) > 40;
+        if (!(Math.abs(dx) > strip.offsetWidth * 0.25 || quick)) { place(0, 150); return; }
+        swiped = Date.now();
+        let dir = dx < 0 ? 1 : -1;
+        let w = strip.offsetWidth;
+        place(-dir * w * 0.6, 140, 0);
+        setTimeout(function() {
+            window.calendar.incrementDate({ weeks: dir });
+            render_preview_agenda();
+            // the other week comes in from the other side
+            place(dir * w * 0.6, 0, 0);
+            strip.offsetWidth;
+            place(0, 180, 1);
+            setTimeout(function() { place(0, 0); }, 200);
+        }, 140);
+    };
+    strip.addEventListener('touchend', finish);
+    strip.addEventListener('touchcancel', function() { if (start) { start = null; dragging = false; place(0, 150); } });
+    // the tap the browser sends after a swipe does not choose a day
+    strip.addEventListener('click', function(e) {
+        if (Date.now() - swiped < 400) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
 }
 
 function timetable_event_color(event) {

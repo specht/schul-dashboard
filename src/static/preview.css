@@ -1391,6 +1391,111 @@ body.ui-preview #table_here tbody tr:hover > td {
     background: var(--pv-hover);
 }
 
+/* profile, »Farben der Fächer«: one's subjects as chips in their colours,
+   the palette for the tapped one below */
+.ui-preview .pv-subject-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 12px;
+}
+
+.ui-preview .pv-subject-chip {
+    min-width: 3rem;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 10px;
+    font: 700 0.95rem/1.2 var(--pv-text);
+    cursor: pointer;
+}
+
+.ui-preview .pv-subject-chip[aria-pressed='true'] {
+    box-shadow: 0 0 0 2px var(--pv-surface), 0 0 0 4px var(--pv-ink);
+}
+
+.ui-preview .pv-subj-palette {
+    margin: 0 0 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-subj-palette-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+}
+
+/* "Eigene Farbe …": the picker, the code and the subject as it will look */
+/* the last cell of the swatches: any colour (a dialog), for the pros */
+.ui-preview .pv-subj-custom {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    min-height: 36px;
+    padding: 0;
+    border: 1px solid var(--pv-line);
+    border-radius: 10px;
+    background: var(--pv-hover);
+    color: var(--pv-ink);
+    cursor: pointer;
+}
+
+.ui-preview .pv-subj-custom .ti {
+    font-size: 1.15rem;
+}
+
+.ui-preview .pv-subj-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ui-preview #ti_subject_colour_picker {
+    flex: none;
+    width: 48px;
+    height: 40px;
+    padding: 2px;
+    border: 1px solid var(--pv-line);
+    border-radius: 10px;
+    background: var(--pv-surface);
+    cursor: pointer;
+}
+
+.ui-preview #ti_subject_colour_hex {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 9rem;
+    font-family: var(--pv-mono, ui-monospace, monospace);
+}
+
+.ui-preview .pv-subj-custom-sample {
+    flex: none;
+    min-width: 3rem;
+    padding: 8px 12px;
+    border-radius: 10px;
+    text-align: center;
+    font-weight: 700;
+}
+
+.ui-preview .pv-subj-custom-note {
+    margin: 10px 0 0;
+    font-size: 0.88rem;
+}
+
+/* profile: the block of one's own subject colours */
+.ui-preview .pv-subject-own {
+    margin-top: 1.25rem;
+}
+
+.ui-preview .pv-subj-palette-hint {
+    margin: 10px 0 0;
+    font-size: 0.85rem;
+    color: var(--pv-muted);
+}
+
 /* the substitution note: a band across the whole dialog, right below the
    header (body padding 1rem + column padding 15px) */
 .ui-preview #lessonModal .vertretungs-text:not(:empty) {

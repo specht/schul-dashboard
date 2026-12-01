@@ -1,5 +1,6 @@
 require_relative 'test_helper'
 require_app 'design_tokens'
+require_app 'cling'
 require_app 'include/color-schemes'
 
 # The new design computes its colours from the user's colour scheme. Whatever
@@ -170,6 +171,29 @@ class DesignTokensTest < Minitest::Test
         sky = T.tokens('la2c6e80d60aea2c6e80', false)
         # a nearly one-coloured scheme still gives subjects different colours
         assert_operator sky.select { |k, _| k.start_with?('--subj-') }.values.uniq.size, :>=, 15
+    end
+
+    # one's own subject colours (Cling palette): every colour readable with its
+    # text, shown as picked unless it needs a nudge to reach 4.5:1
+    def test_own_subject_colours_are_readable
+        Cling::HEXES.each do |hex|
+            colour, ink = T.subject_display(hex)
+            assert_operator T.contrast(rgb(colour), rgb(ink)), :>=, 4.5, hex
+        end
+        assert_equal ['#5f3577', '#ffffff'], T.subject_display('#5f3577')
+        assert_equal ['#ffe617', '#0a1222'], T.subject_display('#ffe617')
+        css = T.subject_overrides_css({'en' => '#5f3577'})
+        assert_includes css, '--subj-en: #5f3577;'
+        assert_includes css, '--subj-en-ink: #ffffff;'
+        assert_equal '', T.subject_overrides_css({})
+        # any own colour: readable, a grey stays grey
+        %w(#888888 #7f7f00 #00ff00 #ff0000 #0000ff #777777 #a0a0ff).each do |hex|
+            colour, ink = T.subject_display(hex)
+            assert_operator T.contrast(rgb(colour), rgb(ink)), :>=, 4.5, hex
+        end
+        grey, _ = T.subject_display('#888888')
+        assert_equal grey[1, 2], grey[3, 2]
+        assert_equal grey[3, 2], grey[5, 2]
     end
 
     def test_subject_codes_from_the_timetable

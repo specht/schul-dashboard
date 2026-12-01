@@ -140,6 +140,38 @@ module DesignTokens
         tokens
     end
 
+    # One's own subject colours (a Cling colour per subject, set in the lesson
+    # dialog): the colour as it is, the text on it white or dark, whichever
+    # reads better – the same in light and dark mode
+    def self.subject_ink(hex)
+        c = hex_to_rgb(hex)
+        contrast(c, [1, 1, 1]) >= contrast(c, hex_to_rgb('#0a1222')) ? '#ffffff' : '#0a1222'
+    end
+
+    # the colour as shown: a colour whose text reaches 4.5:1 neither in white
+    # nor dark (two palette colours by a hair, any own colour possibly) is
+    # darkened or lightened just enough
+    def self.subject_display(hex)
+        ink = subject_ink(hex)
+        c = hex_to_rgb(hex)
+        ink_rgb = hex_to_rgb(ink)
+        return [hex.downcase, ink] if contrast(c, ink_rgb) >= 4.5
+        # only the lightness moves (a grey stays grey)
+        h, l, sat = rgb_to_hls(c)
+        step = ink == '#ffffff' ? -0.01 : 0.01
+        100.times do
+            l = (l + step).clamp(0.0, 1.0)
+            t = hex_to_rgb(rgb_to_hex(hls_to_rgb(h, l, sat)))
+            return [rgb_to_hex(t), ink] if contrast(t, ink_rgb) >= 4.5 || l <= 0 || l >= 1
+        end
+        [rgb_to_hex(hls_to_rgb(h, l, sat)), ink]
+    end
+
+    def self.subject_overrides_css(colours)
+        return '' if colours.nil? || colours.empty?
+        ":root { " + colours.map { |key, hex| colour, ink = subject_display(hex); "--subj-#{key}: #{colour}; --subj-#{key}-ink: #{ink};" }.join(' ') + " }"
+    end
+
     # CSS for a <style> element: the tokens on :root
     def self.css(color_scheme, dark, backdrop = nil, vivid = 1.0)
         ":root { " + tokens(color_scheme, dark, backdrop, vivid).map { |k, v| "#{k}: #{v};" }.join(' ') + " }"

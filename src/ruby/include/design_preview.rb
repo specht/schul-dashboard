@@ -262,6 +262,9 @@ class Main < Sinatra::Base
         "<script>(function () { var m = document.querySelector('meta[name=viewport]'); if (m) m.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover'); var t = document.querySelector('meta[name=theme-color]'); if (t) t.setAttribute('content', '#{status_colour}'); })();</script>\n" +
         backdrop_css +
         "<style id='design_tokens'>#{DesignTokens.css(DesignTokens.effective_scheme(color_scheme), dark, backdrop, ui_vividness)}</style>\n" +
+        # one's own subject colours on top (lesson dialog, timetable.html)
+        "<style id='subject_colours'>#{DesignTokens.subject_overrides_css(ui_subject_colours)}</style>\n" +
+        "<script>window.PV_SUBJECT_COLOURS = #{ui_subject_colours.to_json};</script>\n" +
             "<link href='#{preview_asset('/include/fonts-v2/fonts.css')}' rel='stylesheet' />\n" +
             "<link href='#{preview_asset('/preview.css')}' rel='stylesheet' />\n" +
             # one stylesheet per area of the new design (messages, polls, login …)
@@ -602,6 +605,97 @@ class Main < Sinatra::Base
         v.nil? ? 1.0 : (v.to_i.clamp(0, 100) / 100.0)
     end
 
+    # One's own colour for a subject (new design: profile): a colour of the
+    # Cling palette or any #rrggbb per subject key (DesignTokens::SUBJECT_SPOTS),
+    # kept as JSON on the user; without a colour the scheme's applies again
+    def ui_subject_colours
+        raw = (@session_user || {})[:subject_colours]
+        parsed = raw.is_a?(String) ? (JSON.parse(raw) rescue {}) : {}
+        parsed = {} unless parsed.is_a?(Hash)
+        parsed.select { |key, hex| DesignTokens::SUBJECT_SPOTS.include?(key) && hex.is_a?(String) && hex =~ /\A#[0-9a-f]{6}\z/ }
+    end
+
+    # profile: one's own subjects (from one's lessons) as chips in their
+    # colours; a tap folds out the Cling palette for that subject, »Wie im
+    # Farbschema« takes it back, »Alle zurücksetzen« all of them
+    def own_subjects_for_colours
+        email = (@session_user || {})[:email]
+        # students: their lessons; teachers: the lessons they teach
+        keys = (@@lessons_for_user[email] || []).to_a
+        keys += (@@lessons_for_shorthand[(@session_user || {})[:shorthand]] || []).to_a if teacher_logged_in?
+        seen = {}
+        keys.each do |lesson_key|
+            fach = ((@@lessons[:lesson_keys][lesson_key] || {})[:fach]).to_s
+            key = DesignTokens.subject_key(fach)
+            next if key.nil? || seen[key]
+            code = fach.split(/[\s_-]/).first.to_s
+            # as in the timetable: »La«, not the advanced course's »LA«
+            code = code[0] + code[1..].downcase if code.size > 1 && code == code.upcase
+            seen[key] = [code, (@@faecher[fach] || fach).to_s]
+        end
+        # also those with an own colour one has no lesson in (any more)
+        ui_subject_colours.each_key { |key| seen[key] ||= [key.capitalize, (@@faecher[key.capitalize] || key.capitalize).to_s] }
+        seen.sort_by { |key, _| DesignTokens::SUBJECT_SPOTS[key] }
+    end
+
+    def design_preview_subject_colours_html
+        subjects = own_subjects_for_colours
+        return '' if subjects.empty?
+        own = ui_subject_colours
+        chips = subjects.map do |key, (code, name)|
+            "<button type='button' class='pv-subject-chip' data-key='#{key}' data-name='#{CGI.escapeHTML(name)}' aria-pressed='false' aria-controls='pv_subject_palette' title='#{CGI.escapeHTML(name)}' style='background: var(--subj-#{key}); color: var(--subj-#{key}-ink)'>#{CGI.escapeHTML(code)}</button>"
+        end.join
+        swatches = CLING_COLOURS.map { |hex, name| "<button type='button' class='pv-cling-colour pv-subj-swatch#{cling_light?(hex) ? ' pv-cling-light' : ''}' data-hex='#{hex}' style='--sw: #{hex}; background: #{hex}' title='#{name}' aria-label='#{name}' aria-pressed='false'><i class='ti ti-check' aria-hidden='true'></i></button>" }.join
+        <<~END_OF_HTML
+            <div class='pv-subject-own'>
+                <label>Farben der Fächer</label>
+                <p class='text-muted'>Tipp ein Fach an und wähle eine Farbe. Das gilt nur bei dir.</p>
+                <div class='pv-subject-chips'>#{chips}</div>
+                <div class='pv-subj-palette' id='pv_subject_palette' hidden>
+                    <div class='pv-subj-palette-head'>
+                        <span>Farbe für <b class='pv-subj-name'></b></span>
+                        <button type='button' class='btn btn-secondary btn-sm' id='bu_pv_subject_colour_reset'>Wie im Farbschema</button>
+                    </div>
+                    <div class='pv-cling' role='group' aria-label='Farben zur Auswahl'>#{swatches}<button type='button' class='pv-subj-custom' id='bu_pv_subject_custom' title='Eigene Farbe' aria-label='Eigene Farbe'><i class='ti ti-color-picker' aria-hidden='true'></i></button></div>
+                </div>
+                <button type='button' class='btn btn-secondary btn-sm' id='bu_reset_subject_colours' #{own.empty? ? 'hidden' : ''}>Alle zurücksetzen</button>
+            </div>
+        END_OF_HTML
+    end
+
+    post '/api/reset_subject_colours' do
+        require_user!
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email])
+            MATCH (u:User {email: $email})
+            REMOVE u.subject_colours;
+        END_OF_QUERY
+        respond(:ok => true)
+    end
+
+    post '/api/set_subject_colour' do
+        require_user!
+        data = parse_request_data(:required_keys => [:subject], :optional_keys => [:colour],
+                                  :max_value_lengths => {:subject => 32, :colour => 7}, :max_body_length => 256)
+        key = DesignTokens.subject_key(data[:subject])
+        assert(!key.nil?, 'unknown subject')
+        colour = data[:colour].to_s.downcase
+        # a palette colour or, for the pros, any colour as #rrggbb (the text on
+        # it stays readable: DesignTokens.subject_display)
+        assert(colour.empty? || colour =~ /\A#[0-9a-f]{6}\z/, 'not a colour')
+        colours = ui_subject_colours
+        if colour.empty?
+            colours.delete(key)
+        else
+            colours[key] = colour
+        end
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :value => colours.empty? ? nil : colours.to_json)
+            MATCH (u:User {email: $email})
+            SET u.subject_colours = $value;
+        END_OF_QUERY
+        respond(:ok => true, :key => key, :colour => colour, :colours => colours,
+                :css => DesignTokens.subject_overrides_css(colours))
+    end
+
     post '/api/set_ui_vividness' do
         require_user!
         data = parse_request_data(:required_keys => [:value], :types => {:value => Integer}, :max_body_length => 64)
@@ -898,6 +992,7 @@ class Main < Sinatra::Base
                 </div>
                 <p class='text-muted' id='pv_vividness_hint'>Wie weit sich die Farben der Fächer über das Farbspektrum verteilen. Lesbar bleibt es in jeder Stufe.</p>
             </div>
+            #{design_preview_subject_colours_html}
             <div class='pv-scheme-own'>
                 <div class='pv-scheme-own-head'>
                     <h3>Eigenes Farbschema</h3>

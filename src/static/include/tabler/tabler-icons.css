@@ -5,7 +5,7 @@
     font-style: normal;
     font-weight: 400;
     font-display: block;
-    src: url("tabler-icons-subset.woff2?v=f546302b4c") format("woff2");
+    src: url("tabler-icons-subset.woff2?v=301c562e3c") format("woff2");
 }
 
 .ti {
@@ -124,6 +124,7 @@
 .ti-cloud-upload:before { content: "\ea75"; }
 .ti-code:before { content: "\ea77"; }
 .ti-coffee:before { content: "\ef0e"; }
+.ti-color-picker:before { content: "\ebe6"; }
 .ti-columns:before { content: "\eb83"; }
 .ti-compass:before { content: "\ea79"; }
 .ti-copy:before { content: "\ea7a"; }

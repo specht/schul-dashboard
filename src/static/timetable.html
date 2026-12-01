@@ -671,6 +671,40 @@ function preview_hhmm(d) {
     return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
+// Free periods in the phone's day (new design): the school's period grids
+// (grades 5–6, 7–10, 11–12 have different times; only the times, from
+// HOURS_FOR_KLASSE). A gap is counted in the grid that has a period starting
+// exactly when the entry after the gap starts (every lesson keeps to its
+// grid); with several, the one the entry before the gap also ends in (and
+// that one's grid when the entry after is off the grid). Only periods that
+// fit completely into the gap count.
+window.PV_PERIOD_GRIDS = #{preview_period_grids_json};
+function preview_hm(s) { let p = s.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+function preview_minutes(d) { return d.getHours() * 60 + d.getMinutes(); }
+function preview_free_periods(from, start) {
+    let grids = window.PV_PERIOD_GRIDS.filter(function(g) { return g.some(function(p) { return preview_hm(p[0]) === start; }); });
+    // the entry after the gap off the grid (a duty in a break): the grid of
+    // the one before
+    if (grids.length === 0 && from !== null) grids = window.PV_PERIOD_GRIDS.filter(function(g) { return g.some(function(p) { return preview_hm(p[1]) === from; }); });
+    if (grids.length === 0) return null;
+    let grid = (from === null ? null : grids.find(function(g) { return g.some(function(p) { return preview_hm(p[1]) === from; }); })) || grids[0];
+    let free = [];
+    grid.forEach(function(p, i) {
+        let a = preview_hm(p[0]), b = preview_hm(p[1]);
+        if ((from === null || a >= from) && b <= start) free.push({ n: i + 1, a: a, b: b });
+    });
+    return free;
+}
+function preview_mm(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+// an empty block as tall as that many single lessons: »3.–4. Stunde frei«,
+// or by the clock where no period fits the times (»12:15–13:00 frei«)
+function preview_free_block(count, label, when) {
+    let block = $('<div>').addClass('pv-ag-free').css('--n', count);
+    block.append($('<span>').addClass('pv-ag-free-label').text(label));
+    if (when) block.append($('<span>').addClass('pv-ag-free-when').text(when));
+    return block;
+}
+
 // if anything goes wrong, the time grid stays – never an empty page
 function render_preview_agenda() {
     try {
@@ -737,10 +771,20 @@ function preview_agenda_fill_day(box, day, all, now, open) {
     let last_end = null;
     for (let e of timed) {
         let x = e.extendedProps;
-        // the gap with its length first: "20' Pause bis 10:40", "1 h 25' frei bis 12:20"
+        // a gap of whole periods as empty blocks, as tall as the lessons
+        // would be (also before the first entry of a late day); what is
+        // left: a line with its length – "20' Pause bis 10:40"
         let gap = last_end ? Math.round((e.start - last_end) / 60000) : 0;
         let gap_len = gap < 60 ? gap + "'" : Math.floor(gap / 60) + ' h' + (gap % 60 ? ' ' + (gap % 60) + "'" : '');
-        if (gap >= 25) {
+        let free = (!last_end || gap > 0) ? preview_free_periods(last_end ? preview_minutes(last_end) : null, preview_minutes(e.start)) : null;
+        if (free && free.length > 0) {
+            let first = free[0], last = free[free.length - 1];
+            let label = (first.n === last.n ? first.n + '.' : first.n + '.–' + last.n + '.') + ' Stunde frei';
+            box.append(preview_free_block(free.length, label, preview_mm(first.a) + '–' + preview_mm(last.b)));
+        } else if (!free && last_end && gap >= 45) {
+            // not on a period's start (an event): by the clock
+            box.append(preview_free_block(Math.floor(gap / 45), preview_hhmm(last_end) + '–' + preview_hhmm(e.start) + ' frei', null));
+        } else if (gap >= 25) {
             box.append($('<div>').addClass('pv-ag-gap').text(gap_len + ' frei bis ' + preview_hhmm(e.start)));
         } else if (gap >= 10) {
             box.append($('<div>').addClass('pv-ag-gap').text(gap_len + ' Pause bis ' + preview_hhmm(e.start)));

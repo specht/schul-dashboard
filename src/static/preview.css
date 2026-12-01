@@ -1074,6 +1074,32 @@ body.ui-preview #table_here tbody tr:hover > td {
     background: var(--pv-line);
 }
 
+/* free periods: a quiet empty block as tall as that many single lessons
+   (--n), dashed, the periods and their times inside */
+.pv-ag-free {
+    --pv-slot: 4.4rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    margin-left: 54px;
+    min-height: calc(var(--n, 1) * var(--pv-slot));
+    border: 1.5px dashed var(--pv-line);
+    border-radius: 14px;
+    color: var(--pv-muted);
+    font-size: 0.88em;
+}
+
+.pv-ag-free-label {
+    font-weight: 600;
+}
+
+.pv-ag-free-when {
+    font-size: 0.9em;
+    font-variant-numeric: tabular-nums;
+}
+
 .pv-ag-duty {
     display: flex;
     justify-content: space-between;

@@ -605,6 +605,15 @@ class Main < Sinatra::Base
         v.nil? ? 1.0 : (v.to_i.clamp(0, 100) / 100.0)
     end
 
+    # the school's period grids for the phone's day (timetable.html): the
+    # distinct lists of [start, end] in force today, times only
+    def preview_period_grids_json
+        keys = HOURS_FOR_KLASSE.keys.sort
+        key = keys.select { |d| d <= Date.today.to_s }.last || keys.first
+        return '[]' if key.nil?
+        HOURS_FOR_KLASSE[key].values.uniq.to_json
+    end
+
     # One's own colour for a subject (new design: profile): a colour of the
     # Cling palette or any #rrggbb per subject key (DesignTokens::SUBJECT_SPOTS),
     # kept as JSON on the user; without a colour the scheme's applies again

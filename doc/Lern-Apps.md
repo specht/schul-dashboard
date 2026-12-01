@@ -25,24 +25,46 @@ ihrer eigenen Subdomain, zum Beispiel `kopfrechnen.app.example.de`).
 
 ## Für Lehrkräfte
 
-### Drei Stufen
+### Die drei Stufen
 
-| Stufe | Was gespeichert wird | Wer es sieht |
-|---|---|---|
-| **0: ohne Speichern** | nichts, höchstens auf dem Gerät | niemand |
-| **1: eigener Fortschritt** | der Stand der App, je Schüler:in | nur die Schüler:in selbst |
-| **2: Überblick für Lehrkräfte** | wie Stufe 1, dazu wenige Zahlen je Woche | die Schüler:in und die bei der Freigabe genannten Lehrkräfte |
+Jede App gehört zu genau einer Stufe. Die Stufe steht mit ihrem Namen an
+jeder App im Dashboard, in der App selbst (Info-Knopf) und im öffentlichen
+Verzeichnis aller Apps, damit Schüler:innen, Eltern und Lehrkräfte dasselbe
+lesen.
+
+| | **Stufe 0: Bleibt auf dem Gerät** | **Stufe 1: Privat gespeichert** | **Stufe 2: Mit Überblick für die Lehrkraft** |
+|---|---|---|---|
+| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche (zum Beispiel Übungszeit) |
+| Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte der Kurse, denen die App zugeordnet ist |
+| Anmeldung | nicht nötig | über das Dashboard | über das Dashboard |
+| Wie lange | solange der Browser es behält | bis zum Ende des Schuljahres | bis zum Ende des Schuljahres |
+| Löschen | im Browser | jederzeit selbst, je App | den Lernstand jederzeit selbst, die Zahlen mit dem Schuljahr |
+| Freigabe | normal | normal, mit einem Satz, wozu gespeichert wird | einzeln, Zweck und Zahlen werden geprüft |
+
+**In keiner Stufe:** Namen oder andere persönliche Daten in der App, Inhalte
+von anderen Servern, Daten an andere Server, Verwendung für Noten.
 
 **Stufe 0 ist der Normalfall.** Die meisten Übungs-Apps brauchen nicht
 mehr. Stufe 1 lohnt sich, wenn die App sich merken soll, wo jemand steht,
 auch auf einem anderen Gerät. Stufe 2 ist für Förderung gedacht, etwa wenn
-du sehen musst, ob jemand regelmäßig übt. Sie wird einzeln freigegeben.
+du sehen musst, ob jemand regelmäßig übt.
 
 Daten aus Lern-Apps dienen dem Üben. Sie werden **nicht zur
 Leistungsbewertung** verwendet. In Stufe 2 sieht die Schüler:in genau
-dieselbe Übersicht wie du, mit dem Hinweis „Das sieht deine Lehrkraft“.
-Zu Beginn jedes Schuljahres wird alles gelöscht. Schüler:innen können ihre
-Daten jederzeit selbst ansehen und löschen.
+dieselbe Übersicht wie du, mit dem Hinweis „Das sieht deine Lehrkraft“,
+und wird beim ersten Öffnen der App darauf hingewiesen. Wechselt eine App
+mit einer neuen Version in eine höhere Stufe, wird sie neu freigegeben und
+die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
+
+### Für Schüler:innen und Eltern
+
+- Im Dashboard unter „Profil“, „Meine Lern-App-Daten“: je App die Stufe,
+  was gespeichert ist, was die Lehrkraft sieht, und „Löschen“.
+- Der Info-Knopf in jeder App zeigt Stufe und Zweck und bietet „Stand
+  herunterladen“ und „Stand laden“ an.
+- Eltern finden ohne Anmeldung unter `https://<dashboard>/lernapps/info`
+  diese Stufen und ein Verzeichnis aller freigegebenen Apps mit Stufe,
+  Zweck, Quellcode und Lizenz.
 
 ### Was nicht geht
 
@@ -77,7 +99,8 @@ Manches lässt sich direkt ins Dashboard einbauen.
 4. **Einmal anmelden:** Unter „Lern-Apps“ im Dashboard trägst du die App
    ein: Name (`id`), Adresse des Repositorys und bei Stufe 0, ob sie auch
    ohne Anmeldung offen sein darf. Dabei bestätigst du, dass du alle Inhalte
-   (Noten, Bilder, Texte, Klänge) verwenden darfst.
+   (Noten, Bilder, Texte, Klänge) verwenden darfst, und wählst eine offene
+   Lizenz (siehe „Was bleibt, wenn …“).
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
@@ -108,6 +131,34 @@ App nutzen, nicht nur die, die sie gebaut hat.
 Bei Stufe 2 siehst du die Zahlen der Schüler:innen der Kurse, denen du die
 App zugeordnet hast, und nur dort.
 
+### Was bleibt, wenn …
+
+Das Dashboard bietet einen sicheren Ort für Lern-Apps, aber es soll sie
+nicht festhalten. Eine App muss auch ohne das Dashboard weiterleben können.
+
+- **… du die Schule verlässt:** Die App bleibt in der freigegebenen Version
+  in Betrieb. Weil der Code in deinem öffentlichen Repository unter einer
+  offenen Lizenz liegt, darf die Schule ihn weiter anbieten, und eine
+  andere Lehrkraft kann die App übernehmen und weiterentwickeln.
+- **… du die App woanders anbieten möchtest:** Die App besteht aus
+  gewöhnlichen Webseiten-Dateien. Du kannst sie jederzeit auch auf einem
+  anderen Webserver veröffentlichen (zum Beispiel Codeberg Pages oder
+  GitHub Pages). Dort läuft sie ohne Anmeldung, der Lernstand bleibt im
+  Browser.
+- **… es das Dashboard nicht mehr gibt:** Das wird rechtzeitig angekündigt,
+  mindestens bis zum Ende des Schuljahres. Schüler:innen laden ihren Stand
+  herunter und können ihn in einer anderswo laufenden Kopie der App wieder
+  laden. Die Schule veröffentlicht zum Schluss die Liste aller Apps mit
+  Repository und freigegebener Version. Danach wird alles Gespeicherte
+  gelöscht.
+- **… eine andere Schule die App nutzen möchte:** Das Dashboard ist freie
+  Software, und die Schnittstelle der Apps steht unter einer freien Lizenz.
+  Eine andere Schule kann dieselbe Plattform betreiben oder die
+  Schnittstelle in ihrem eigenen System nachbauen.
+
+Empfohlene Lizenzen: für den Code MIT oder EUPL, für Inhalte (Texte, Bilder,
+Aufgaben) CC BY oder CC BY-SA.
+
 ---
 
 ## Für die KI: Vorgaben
@@ -126,7 +177,8 @@ Beispiel:
 lernapp.json          Beschreibung der App (Pflicht)
 index.html            Einstieg (oder wie unter "entry" angegeben)
 …                     alle weiteren Dateien der App
-_lernapp/lernapp-1.js Kopie der Schnittstelle, nur zum lokalen Testen
+_lernapp/lernapp-1.js Kopie der Schnittstelle (lokal und auf anderen Servern)
+LICENSE               offene Lizenz der App (Pflicht, die Lehrkraft wählt sie)
 LICENSES.txt          Lizenzen mitgelieferter Bibliotheken und Inhalte
 AGENTS.md             Hinweise für KI-Agenten (Vorlage unten)
 README.md             optional
@@ -186,6 +238,21 @@ Wo die App erscheint (Kurse, einzelne Stunden), legen Lehrkräfte im
 Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
 sich allein funktionieren, wenn jemand nur ihre Adresse öffnet.
 
+### Ohne Dashboard lauffähig
+
+Die App muss auch ohne das Dashboard vollständig funktionieren, zum
+Beispiel auf einem anderen Webserver oder lokal. `lernapp-1.js` erkennt
+das und speichert dann im Browser (siehe „Lokal testen“). Daraus folgt:
+
+- Kein Teil der App darf voraussetzen, dass jemand angemeldet ist oder dass
+  `load()` einen gespeicherten Stand liefert.
+- Der Lernstand ist das eigene JSON der App, ohne Bezug auf das Dashboard.
+  So kann eine Schüler:in ihn herunterladen und in einer anderen Kopie der
+  App wieder laden (das übernimmt der Info-Knopf).
+- Keine Abhängigkeit von Diensten oder Formaten, die es nur hier gibt.
+- Die Kopie unter `_lernapp/lernapp-1.js` bleibt im Repository, damit die
+  App überall ohne Änderung läuft.
+
 ### Technische Rahmenbedingungen
 
 Die App läuft auf ihrer eigenen Adresse `https://<id>.<app-domain>/`. Der
@@ -230,8 +297,24 @@ lokale Tests lade die Datei einmal von
 `https://<app-domain>/_lernapp/lernapp-1.js` herunter und lege sie unter
 `_lernapp/` in den ausgelieferten Ordner.
 
+`lernapp-1.js` und diese Vorgaben stehen unter freien Lizenzen (MIT und
+CC BY). Die Datei darf in Apps unter jeder Lizenz mitgeliefert werden.
+
 Das Skript stellt das Objekt `LernApp` bereit. Alle Methoden geben Promises
 zurück.
+
+#### Info-Knopf
+
+Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
+bei Stufe 2 die Zahlen und wer sie sieht, „Stand herunterladen“ und „Stand
+laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
+Stelle stehen, lege dort ein leeres Element an:
+
+```html
+<div data-lernapp-info></div>
+```
+
+Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
 #### `LernApp.ready()` (alle Stufen)
 
@@ -383,6 +466,7 @@ Lies sie vor jeder Änderung. Kurz:
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
 - /_lernapp/lernapp-1.js einbinden, LernApp.ready() zuerst abwarten.
 - Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
+- Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, Handy bis Rechner, hell und dunkel.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
   https://<dashboard>/lernapps/<id>/status.json lesen.
@@ -399,9 +483,11 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] Stufe 2: nur deklarierte Zahlen
 - [ ] funktioniert lokal, am Handy, hell und dunkel, direkt aufgerufen
       und mit jedem Einstieg aus `starts` (`?start=…`)
+- [ ] funktioniert ohne Dashboard (anderer Server, ohne Anmeldung, ohne
+      gespeicherten Stand)
 - [ ] keine `alert`/`confirm`/`prompt`
-- [ ] Link „Zum Dashboard“ vorhanden
-- [ ] Lizenzen in `LICENSES.txt`
+- [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
+- [ ] `LICENSE` mit offener Lizenz, fremde Lizenzen in `LICENSES.txt`
 - [ ] `status.json` meldet für den letzten Commit `"check": "ok"`
 
 ### Beispiel: kleinste App (Stufe 0)

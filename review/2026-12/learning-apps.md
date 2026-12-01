@@ -63,7 +63,7 @@ apps calling AI services or other outside services, grading.
 |---|---|---|---|
 | 0 – static | nothing, or only on the device (`localStorage`) | nobody | none |
 | 1 – private progress | one JSON object per app and student, ≤ 100 KB | the student only | dashboard |
-| 2 – teacher summary | level 1, plus up to 5 declared numbers per week | the student and the teachers named at approval | dashboard |
+| 2 – teacher summary | level 1, plus up to 5 declared numbers per week | the student and the teachers of the courses the app is attached to | dashboard |
 
 Anything else (assignments set by teachers, several students together,
 tests) is not self-service: it is built into the dashboard by maintainers,
@@ -71,6 +71,89 @@ as the Tipptrainer was.
 
 Level 0 is the preferred case and the default. Level 2 is rare and approved
 case by case.
+
+### Tier definitions (the same words everywhere)
+
+One definition, used verbatim in the spec, the dashboard, the app's info
+panel, the public register and the parents' text:
+
+| | Stufe 0: »Bleibt auf dem Gerät« | Stufe 1: »Privat gespeichert« | Stufe 2: »Mit Überblick für die Lehrkraft« |
+|---|---|---|---|
+| icon (Tabler) | `ti-device-laptop` | `ti-lock` | `ti-eye` |
+| stored | nothing, or on the device | the app's progress, in the dashboard | as 1, plus up to 5 numbers per week |
+| who sees it | nobody | only the student | the student and the teachers of the courses the app is attached to |
+| login | no (unless restricted) | yes | yes |
+| how long | as long as the device keeps it | until the end of the school year | until the end of the school year |
+| deleting | in the browser | the student, any time, per app | the student (progress); the numbers with the school year |
+| approval | standard | standard, with purpose sentence | case by case, purpose and numbers checked |
+
+Never, at any tier: names or other personal data in the app, content
+loaded from or sent to other servers, use for grading.
+
+Changing the tier: a new version at a higher tier needs a new approval;
+students see a one-time notice when they next open the app, and level 2
+numbers count only from the week of that approval. A lower tier deletes what
+the higher one stored.
+
+### Communication
+
+- **Students:**
+  - the tier's icon and name on every app card and in the lesson sheet row;
+  - an info button rendered by `lernapp-1.js` in every app (not by the app,
+    so it looks the same everywhere and cannot be left out; an app may place
+    it with `<div data-lernapp-info>`, the reviewer checks it is visible):
+    tier, purpose sentence, at level 2 the numbers and who sees them (as a role – no names inside an app; names only in the dashboard), a link
+    to »Meine Lern-App-Daten«, download and load of one's own progress;
+  - level 2: a one-time notice on first opening, »Deine Lehrkraft sieht: …«,
+    confirmed with »Verstanden« (stored with the account, as the problem
+    report hint);
+  - profile: »Meine Lern-App-Daten«, per app the tier, the stored JSON, the
+    reported numbers, »Löschen«.
+- **Parents** (no dashboard account): a public page
+  `https://<dashboard>/lernapps/info` with the tiers in plain words, and a
+  public **register of all approved apps** (title, subject, tier, purpose,
+  level 2 numbers, source repository, license, approved since). A text block
+  for the Elternbrief and the school website points there.
+- **Teachers:** the spec page; the registration form shows the tier table;
+  attaching a level 2 app to a course says »Du siehst ab dieser Woche … für
+  die Schüler:innen dieses Kurses. Sie sehen dasselbe.«
+- **Data protection officer:** the register is also the list of processing
+  per app; the platform's entry in the records refers to it.
+
+## Continuity: a foundation, not a lock-in
+
+An app must outlive the dashboard, its author's time at the school and the
+platform itself. The design keeps every piece portable:
+
+- **Code:** in the author's public repository, never only on our server. An
+  open license is required at registration (proposal: MIT or EUPL for code,
+  CC BY or CC BY-SA for material), so the school may keep the approved
+  version running after the author leaves and anyone may continue it.
+- **Standard web only:** static files, no build step on our side, no
+  dashboard-specific formats. The app's stored state is the app's own JSON.
+- **The interface is small and open:** `lernapp-1.js` and the spec are
+  published under MIT and CC BY (the dashboard itself is GPL-3.0; apps that
+  include the script must not be bound by that). Another school running the
+  dashboard, or any other system, can provide the same four functions.
+- **Without the dashboard the app still works:** the repository carries a
+  copy of `lernapp-1.js`; served anywhere else (Codeberg Pages, GitHub Pages,
+  any web server, a USB stick) it runs in local mode – progress in the
+  browser, no login, no teacher view. The check rejects apps that do not
+  work without the dashboard (they must not depend on `load()` returning a
+  stored state).
+- **Data goes with the student:** the info panel offers »Stand
+  herunterladen« (the JSON) and »Stand laden« in every mode, so progress can
+  move from the dashboard to a self-hosted copy and back.
+- **If an app is withdrawn or the platform ends:** an announcement at least
+  until the end of the school year; students download their progress; the
+  register is published as a last list (app, repository, approved commit);
+  app addresses redirect to a new home where one exists; then everything
+  stored is deleted.
+- **If the author leaves:** the app stays as approved. Someone else may take
+  it over (fork, registered by the approver under the same id).
+
+The spec page states this for teachers in plain words (»Was bleibt, wenn
+…«), so nobody builds on the platform without knowing the way out.
 
 ## Architecture
 
@@ -251,11 +334,13 @@ use every approved app (the music trainer for all music courses).
 1. **Level 0** – app domain and nginx with CSP (`config.rb` optional setting,
    output byte-identical without it), registration, git fetch with checks,
    `status.json`, preview, approval, attaching to courses and lessons with
-   start points, the Lern-Apps page, `lernapp-1.js` (local mode only),
-   `anleitung.md`. Pilot: the music trainer.
+   start points, the Lern-Apps page, `lernapp-1.js` (local mode with info
+   panel, download and load), `anleitung.md`, the public info page and
+   register, the parents' text. Pilot: the music trainer.
 2. **Level 1** – login flow, token, API, profile page »Meine
    Lern-App-Daten«, deletion at the start of the school year.
-3. **Level 2** – reports, teacher view, the Altgriechisch decision.
+3. **Level 2** – reports, teacher view, the one-time notice, the
+   Altgriechisch decision.
 
 Tests per phase (AGENTS.md): unit tests for the manifest and the package
 check (symlinks, file types, outside hosts); E2E for registration, check,
@@ -278,6 +363,11 @@ the test stack, so the tests never fetch from the internet.
 6. Level 2: is »teachers of the courses that attached the app« right, or
    also Klassenleitung, or one named teacher for support cases?
 7. Microphone and MIDI: allowed at all, per app on request?
+8. Licenses: require an open license (MIT/EUPL, CC BY/BY-SA) at
+   registration, or only recommend one? Without one, the school may not be
+   allowed to keep an app running after its author leaves.
+9. `lernapp-1.js` and the spec under MIT and CC BY, separate from the
+   dashboard's GPL-3.0 – your decision as the author.
 
 ## Risks
 

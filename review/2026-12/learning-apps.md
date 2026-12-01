@@ -49,6 +49,14 @@ apps calling AI services or other outside services, grading.
 - **Deployment is documented** in the spec page so that a teacher's AI agent
   can build, check and publish an app on its own, up to the approval.
 
+## Decisions (maintainer, 2026-12-02)
+
+- **Domain:** `<id>.app.gymnasiumsteglitz.de` (wildcard), if the hardening
+  below is done first; otherwise a separate registrable domain.
+- **Finding apps:** teachers attach approved apps to their courses or to a
+  single lesson, so students find them where they look anyway. The app's
+  own link works as well, on its own.
+
 ## Levels
 
 | Level | Stores | Who sees it | Login |
@@ -68,10 +76,14 @@ case by case.
 
 ### Hosting
 
-- Apps are served by nginx from **their own registrable domain**, one
-  subdomain per app: `<id>.<app domain>`. How the app hosts and the
-  dashboard keep their cookies apart: kept locally.
-- A wildcard certificate for `*.<app domain>` (Let's Encrypt, DNS-01).
+- Apps are served by nginx, one subdomain per app: `<id>.<app domain>`,
+  never under the dashboard's host name. Each app is its own origin, so
+  apps cannot read each other's storage or the dashboard's.
+- `<app domain>` is `app.gymnasiumsteglitz.de`. **Before the start** the app
+  hosts and the dashboard keep their cookies apart (details kept locally);
+  if that is not possible, a separate registrable domain instead.
+- A wildcard certificate for `*.app.gymnasiumsteglitz.de` (Let's Encrypt,
+  DNS-01 through the DNS provider's API – not the provider's control panel).
 - Files: `internal/lernapps/<id>/<sha>/` (not in the repository, not in
   `data/`). nginx serves the approved commit only; earlier approved commits
   stay for a rollback. A preview of a checked, not yet approved commit at
@@ -104,10 +116,11 @@ case by case.
 
 1. `lernapp-1.js` has no token: it sends the browser to
    `https://<dashboard>/lernapp/login?app=<id>`.
-2. The dashboard requires a login (as any page), checks the app is approved,
-   at level ≥ 1 and meant for this user (audience), and redirects to the
-   app's registered origin only (no open redirect) with
-   `#lernapp_token=…&theme=dark&role=student`.
+2. The dashboard requires a login (as any page), checks the app is approved
+   and at level ≥ 1, and redirects to the app's registered origin only (no
+   open redirect) with `#lernapp_token=…&theme=dark&role=student`. The
+   script keeps the address the person came with (path and `?start=…`) and
+   returns there.
 3. The script removes the fragment (`history.replaceState`), keeps the token
    in `sessionStorage` and uses it as `Authorization: Bearer` for the API.
    On 401 it starts again at 1.
@@ -132,16 +145,17 @@ out of the dashboard deletes the user's tokens.
 - Retention: everything is deleted at the start of a new school year
   (`first_school_day`) and when a user is removed. Students can view (as
   JSON) and delete their data per app in their profile.
-- Level 2 view: a page per app for the teachers named at approval (e.g. the
-  teachers of the student's course in that subject, or one teacher for a
-  support case). It shows the declared numbers per week – and the student
-  sees exactly the same table with »Das sieht deine Lehrkraft«.
+- Level 2 view: a teacher sees the declared numbers per week for the
+  students of the courses they attached the app to – nothing for anyone
+  else, and only for apps approved at level 2. The student sees exactly the
+  same table with »Das sieht deine Lehrkraft« and the teacher's name.
 
 ### Delivery through git
 
 - A teacher registers an app once in the dashboard (`/lernapps`): id,
   repository URL (https, public, on an allowed host: Codeberg, GitHub,
-  GitLab), audience. Private repositories: open question.
+  GitLab), and for level 0 whether it may be opened without a login.
+  Private repositories: open question.
 - **Check:** for every new commit on the default branch and every new tag
   `v*`. The dashboard polls registered repositories (every 10 minutes), and
   `POST /api/lernapp/<id>/fetch` (no login, rate-limited to once a minute,
@@ -183,10 +197,30 @@ the school's real addresses filled in (dashboard host, app domain). That is
 the one link a teacher gives their AI. A short `AGENTS.md` for app
 repositories (template in the spec) points agents there.
 
-### App list
+### Finding apps
 
-In the dashboard for each audience (all, grades, classes, courses). Level 0
-apps marked public also work without a login.
+Approved apps belong to the school, not to their author: every teacher can
+use every approved app (the music trainer for all music courses).
+
+- **Direct link:** `https://<id>.app.gymnasiumsteglitz.de/` always works –
+  bookmarks, chat messages, Nextcloud, a QR code on the board. Level 0
+  without a login (unless restricted), level ≥ 1 through the login
+  redirect and back.
+- **Attached to a course:** a teacher attaches an app to one of their
+  courses (`lesson_key`). Students of the course see it in the lesson sheet
+  (a row »Lern-Apps« below the lesson's information) and on the course's
+  page; teachers of the course see who attached it.
+- **Attached to a lesson:** in the lesson information of a date (next to
+  Stundenthema and Hausaufgaben), a teacher picks an app, optionally with a
+  start point. It shows in that lesson's sheet and with the homework.
+- **Start points:** an app may declare named starting points in its
+  manifest (`"starts": [{ "id": "terzen", "label": "Nur Terzen" }]`); the
+  link is `…/?start=terzen`, `LernApp.ready()` returns `start`. Teachers pick
+  from the labels, so a lesson can link »Intervalle hören: nur Terzen«.
+- **Lern-Apps page** in the dashboard: the apps of one's own courses first,
+  then all approved apps by subject.
+- Attaching is only for finding: whether someone may open the app does not
+  depend on it (except the level 2 teacher view, see API).
 
 ## Organisation (not code)
 
@@ -212,32 +246,37 @@ apps marked public also work without a login.
 
 ## Phases
 
+0. **Before anything else** – keeping the cookies apart (kept locally), with
+   its own tests and a deploy.
 1. **Level 0** – app domain and nginx with CSP (`config.rb` optional setting,
    output byte-identical without it), registration, git fetch with checks,
-   `status.json`, preview, approval, app list, `lernapp-1.js` (local mode
-   only), `anleitung.md`. Pilot: the music trainer.
+   `status.json`, preview, approval, attaching to courses and lessons with
+   start points, the Lern-Apps page, `lernapp-1.js` (local mode only),
+   `anleitung.md`. Pilot: the music trainer.
 2. **Level 1** – login flow, token, API, profile page »Meine
    Lern-App-Daten«, deletion at the start of the school year.
 3. **Level 2** – reports, teacher view, the Altgriechisch decision.
 
 Tests per phase (AGENTS.md): unit tests for the manifest and the package
 check (symlinks, file types, outside hosts); E2E for registration, check,
-approval, app list, the login redirect (only to the registered origin), the
+approval, attaching to a course and a lesson (the student sees it in the
+lesson sheet, with the start point), the Lern-Apps page, the login redirect
+(back to the address with `?start=`) (only to the registered origin), the
 API with and without a token, CORS, the CSP headers, and that nothing of
 level 1 is visible to teachers. An example app as a local bare repository in
 the test stack, so the tests never fetch from the internet.
 
 ## Open questions
 
-1. The app domain: which one, and does its DNS provider have an API for the
-   wildcard certificate?
+1. The wildcard certificate: does the DNS provider's API work for DNS-01
+   (and who sets it up)?
 2. Who approves – only the maintainer, or a small group with the new role?
 3. Private repositories (with a read-only token stored in the dashboard), or
    public only?
 4. Does an app get the student's first name (greeting), or nothing at all?
 5. Level 0 apps public without login – by default, or only on request?
-6. Level 2: who may be named as viewers (course teachers, Klassenleitung,
-   one named teacher)?
+6. Level 2: is »teachers of the courses that attached the app« right, or
+   also Klassenleitung, or one named teacher for support cases?
 7. Microphone and MIDI: allowed at all, per app on request?
 
 ## Risks

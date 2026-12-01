@@ -18,7 +18,8 @@ Diese Seite hat zwei Teile:
   Schule findest du im Dashboard unter „Lern-Apps“.
 
 In den Beispielen steht `<dashboard>` für die Adresse des Dashboards und
-`<app-domain>` für die Adresse, unter der die Apps liegen.
+`<app-domain>` für die Adresse, unter der die Apps liegen (jede App unter
+ihrer eigenen Subdomain, zum Beispiel `kopfrechnen.app.example.de`).
 
 ---
 
@@ -74,19 +75,38 @@ Manches lässt sich direkt ins Dashboard einbauen.
    die App. Sie legt das Repository an und baut die App nach den Vorgaben.
 3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet.
 4. **Einmal anmelden:** Unter „Lern-Apps“ im Dashboard trägst du die App
-   ein: Name (`id`), Adresse des Repositorys, für wen sie gedacht ist. Dabei
-   bestätigst du, dass du alle Inhalte (Noten, Bilder, Texte, Klänge)
-   verwenden darfst.
+   ein: Name (`id`), Adresse des Repositorys und bei Stufe 0, ob sie auch
+   ohne Anmeldung offen sein darf. Dabei bestätigst du, dass du alle Inhalte
+   (Noten, Bilder, Texte, Klänge) verwenden darfst.
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
    verbessert die App.
 6. **Freigabe:** Jemand aus der Administration probiert die Version in der
    Vorschau aus und gibt sie frei oder schreibt dir, was noch fehlt.
-7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar und
-   erscheint im Dashboard für die Klassen oder Kurse, die du angegeben hast.
+7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar.
    Neue Versionen gehen denselben Weg, bis zur Freigabe bleibt die bisherige
    in Betrieb.
+
+### So finden Schüler:innen die App
+
+Freigegebene Apps gehören der Schule: Jede Lehrkraft kann jede freigegebene
+App nutzen, nicht nur die, die sie gebaut hat.
+
+- **Im Kurs:** Ordne die App einem deiner Kurse zu. Die Schüler:innen sehen
+  sie dann bei jeder Stunde des Kurses unter „Lern-Apps“.
+- **In einer Stunde:** Wähle die App in der Stundeninfo eines Tages aus,
+  neben Stundenthema und Hausaufgaben, zum Beispiel als Übung zu Hause.
+  Bietet die App Einstiege an (etwa „Nur Terzen“), kannst du einen davon
+  wählen.
+- **Unter „Lern-Apps“** im Dashboard: erst die Apps der eigenen Kurse, dann
+  alle nach Fach.
+- **Als Link:** Die Adresse der App funktioniert auch so, zum Beispiel im
+  Chat, in der Nextcloud oder als QR-Code an der Tafel. Wo eine Anmeldung
+  nötig ist, führt der Link über das Dashboard und zurück.
+
+Bei Stufe 2 siehst du die Zahlen der Schüler:innen der Kurse, denen du die
+App zugeordnet hast, und nur dort.
 
 ---
 
@@ -139,6 +159,10 @@ README.md             optional
   "entry": "index.html",
   "dir": ".",
   "purpose": "Die App merkt sich, welche Intervalle du schon sicher erkennst, damit sie die anderen öfter übt.",
+  "starts": [
+    { "id": "terzen", "label": "Nur Terzen" },
+    { "id": "quinten", "label": "Quinten und Quarten" }
+  ],
   "permissions": [],
   "teacher_view": []
 }
@@ -154,11 +178,13 @@ README.md             optional
 | `entry` | die HTML-Datei, mit der die App startet, relativ zu `dir` |
 | `dir` | der Ordner, der ausgeliefert wird (Standard `"."`) |
 | `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
+| `starts` | optional: Einstiege, die Lehrkräfte beim Verlinken wählen können; `id` wie bei `id` oben, `label` kurz und auf Deutsch |
 | `permissions` | leer, oder `"microphone"` / `"midi"`, wenn die App das wirklich braucht; muss bei der Freigabe genehmigt werden |
 | `teacher_view` | nur Stufe 2: die Zahlen, die Lehrkräfte sehen (siehe unten) |
 
-Für wen die App gedacht ist (Klassen, Kurse, öffentlich), legt die
-Lehrkraft bei der Anmeldung im Dashboard fest, nicht in dieser Datei.
+Wo die App erscheint (Kurse, einzelne Stunden), legen Lehrkräfte im
+Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
+sich allein funktionieren, wenn jemand nur ihre Adresse öffnet.
 
 ### Technische Rahmenbedingungen
 
@@ -211,7 +237,7 @@ zurück.
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 1, role: 'student', theme: 'dark', online: true }
+// info = { level: 1, role: 'student', theme: 'dark', online: true, start: 'terzen' }
 ```
 
 - Ab Stufe 1 meldet das Skript die Person beim ersten Aufruf über das
@@ -220,6 +246,12 @@ const info = await LernApp.ready();
 - `role`: `'student'`, `'teacher'` oder `'guest'` (Stufe 0 ohne Anmeldung).
 - `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
 - `online`: `false` beim lokalen Testen (siehe unten).
+- `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
+  solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
+  sonst `null`. Unbekannte Werte kommen als `null` an. Die Anmeldung über
+  das Dashboard behält den Einstieg bei. Ohne Einstieg zeigt die App ihren
+  normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
+  den Wechsel zu anderen Übungen zu.
 - Die App erfährt **keine** Namen, E-Mail-Adressen, Klassen oder Kennungen.
   Frage auch nicht danach.
 
@@ -365,7 +397,8 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, keine Freitexte, keine Zeitstempel
 - [ ] Stufe 2: nur deklarierte Zahlen
-- [ ] funktioniert lokal, am Handy, hell und dunkel
+- [ ] funktioniert lokal, am Handy, hell und dunkel, direkt aufgerufen
+      und mit jedem Einstieg aus `starts` (`?start=…`)
 - [ ] keine `alert`/`confirm`/`prompt`
 - [ ] Link „Zum Dashboard“ vorhanden
 - [ ] Lizenzen in `LICENSES.txt`

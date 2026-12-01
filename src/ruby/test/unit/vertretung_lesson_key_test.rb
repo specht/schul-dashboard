@@ -1,5 +1,6 @@
 require_relative 'test_helper'
 require_app 'vertretung_lesson_key'
+require 'set'
 
 # When the Vertretungsplan changes a lesson's subject, the lesson moves to the
 # new subject's course: its homework and lesson count go with the course key.
@@ -86,5 +87,27 @@ class VertretungLessonKeyTest < Minitest::Test
         assert_nil course(['DE_21', nil], ['11'])
         assert_nil course(['AGr', nil], ['9c'])
         assert_nil course([nil, nil], ['12'])
+    end
+
+    # 11/12: the Vertretungsplan names the course by its code, the timetable
+    # has the subject and the course key – the same lesson (one card, not the
+    # unchanged lesson beside the entry), from COURSE_CODE_SINCE on
+    COURSE_CODES = { 'geo_21' => Set.new(['geo_21_12']), 'ge_23' => Set.new(['ge_23_12']) }
+
+    def same(ds, fach, key, lehrer, vfach, vlehrer)
+        VertretungLessonKey.same_lesson?(ds, fach, key, lehrer, vfach, vlehrer, COURSE_CODES)
+    end
+
+    def test_course_code_is_the_same_lesson
+        assert same('2026-12-01', 'geo', 'geo_21_12', ['Wi'], 'geo_21', ['Wi'])
+        # another course of the subject, or no teacher in common: not this lesson
+        refute same('2026-12-01', 'ge', 'ge_22_12', ['Wi'], 'ge_23', ['Wi'])
+        refute same('2026-12-01', 'geo', 'geo_21_12', ['Rt'], 'geo_21', ['Wi'])
+        # earlier days stay as they were
+        refute same('2026-11-30', 'geo', 'geo_21_12', ['Wi'], 'geo_21', ['Wi'])
+        # the subject itself as before, on every day
+        assert same('2026-11-30', 'Ma', 'Ma_9c', ['Sp'], 'Ma', ['Sp'])
+        refute same('2026-11-30', 'Ma', 'Ma_9c', ['Sp'], 'Ma', ['Lt'])
+        refute same('2026-12-01', 'Ma', 'Ma_9c', nil, nil, [])
     end
 end

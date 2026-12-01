@@ -37,6 +37,23 @@ module VertretungLessonKey
         0
     end
 
+    # Does an entry of the Vertretungsplan concern this lesson of the
+    # timetable? The same subject and a teacher in common. In 11/12 the
+    # Vertretungsplan names a course by its code ('geo_21') where the
+    # timetable has the subject ('geo') and the course as its lesson key: from
+    # COURSE_CODE_SINCE on, the code's courses count as the same subject –
+    # before, such an entry matched nothing and stood beside the unchanged
+    # lesson (two cards for one lesson). Earlier days stay as they were.
+    COURSE_CODE_SINCE = '2026-12-01'
+
+    def self.same_lesson?(ds, event_fach, event_lesson_key, event_lehrer, vfach, vlehrer, course_keys_for_code)
+        same = event_fach == vfach
+        if !same && ds >= COURSE_CODE_SINCE && vfach
+            same = (course_keys_for_code[vfach] || []).include?(event_lesson_key)
+        end
+        same && !(Array(event_lehrer) & Array(vlehrer)).empty?
+    end
+
     # The course an entry of the Vertretungsplan is about that matches no
     # lesson in the timetable (a moved or cancelled course, an exam): the
     # Vertretungsplan names courses of 11/12 by their code ('DE_21'), the

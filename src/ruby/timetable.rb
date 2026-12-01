@@ -540,16 +540,15 @@ class Timetable
                                     # if ds >= '2023-02-21'
                                     #     vfach = ventry[:fach_alt]
                                     # end
-                                    if (event[:fach] || []).first == vfach
-                                        vlehrer = ventry[:lehrer_alt] || ventry[:lehrer_neu] || []
-                                        # # UPDATE 2023-02-21: Match fewer lessons (Pn Klausur AGR)
-                                        # if ds >= '2023-02-21'
-                                        #     vlehrer = ventry[:lehrer_alt]
-                                        # end
-                                        unless (Set.new(event[:lehrer].first) & Set.new(vlehrer)).empty?
-                                            flag = true
-                                        end
-                                    end
+                                    vlehrer = ventry[:lehrer_alt] || ventry[:lehrer_neu] || []
+                                    # # UPDATE 2023-02-21: Match fewer lessons (Pn Klausur AGR)
+                                    # if ds >= '2023-02-21'
+                                    #     vlehrer = ventry[:lehrer_alt]
+                                    # end
+                                    # the same subject (in 11/12 also the course's code) and a
+                                    # teacher in common (vertretung_lesson_key.rb)
+                                    flag = VertretungLessonKey.same_lesson?(ds, (event[:fach] || []).first, event[:lesson_key],
+                                        (event[:lehrer] || []).first, vfach, vlehrer, @@original_lesson_key_for_lesson_key)
                                 end
                             end
                             flag

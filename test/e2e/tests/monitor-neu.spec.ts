@@ -148,15 +148,18 @@ async function nichtsAbgeschnitten(page: Page) {
   expect(cut, 'abgeschnittene Kacheln').toEqual([]);
 }
 
-test('Monitor, neues Design: Untis sagt »Entfall« manchmal ohne Wort – nur alte Werte, nichts Neues', async ({ page }) => {
+test('Monitor, neues Design: nur alte Werte ohne Wort sind kein »Entfall«', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  // as Untis sends a cancelled team meeting: the subject, the old class,
-  // teachers and room, nothing new, no text
-  const team = { stunde: 6, stunde_label: '6.', fach_neu: 'Team5', klassen_alt: ['5b'], lehrer_alt: ['Se', 'Pe', 'Kw'], raum_alt: 'Aula', vertretungs_text: '' };
-  await monitorMitTag(page, '/monitor?design=neu', { '5a': 1 }, undefined, { '5b': [team] });
+  // as Untis sends a lesson that takes place but has no teacher yet: the
+  // subject, the old class, teacher and room, nothing new, no text – the
+  // timetable shows it as taking place, so does the monitor (the teacher
+  // struck through); »Entfall« only when the plan says so
+  const offen = { stunde: 4, stunde_label: '4. – 5.', fach_neu: 'La', klassen_alt: ['5b'], lehrer_alt: ['Se'], raum_alt: '212', vertretungs_text: null };
+  await monitorMitTag(page, '/monitor?design=neu', { '5a': 1 }, undefined, { '5b': [offen] });
   const zeile = page.locator('.mn-kachel[data-klasse="5b"] .mn-zeile').first();
-  await expect(zeile.locator('.mn-fach')).toHaveText('Team5');
-  await expect(zeile.locator('.mn-marke')).toHaveText('Entfall');
+  await expect(zeile.locator('.mn-fach')).toHaveText('La');
+  await expect(zeile.locator('.mn-wer s')).toHaveText('Se');
+  await expect(zeile.locator('.mn-marke')).toHaveCount(0);
 });
 
 test('Flurmonitor, neues Design: Uhr, laufende Stunde, Kästen und Marken', async ({ page }) => {

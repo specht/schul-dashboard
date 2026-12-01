@@ -100,12 +100,10 @@
     // taking place (the other changes show as »neu ~~alt~~«)
     function marke(e) {
         const text = e.vertretungs_text || '';
+        // only when the plan says so (as timetable.rb): an entry with the
+        // old values only and nothing new can also be a lesson that takes
+        // place without a teacher yet – the struck values show what is gone
         if (/entf[äa]ll|f[äa]llt aus/i.test(text)) return 'Entfall';
-        // Untis also cancels without a word: only the old teachers, room
-        // and classes, nothing new (a team meeting, say)
-        const nurAlt = (neu, alt) => liste([].concat(neu || [])).length === 0 && liste([].concat(alt || [])).length > 0;
-        if (nurAlt(e.lehrer_neu, e.lehrer_alt) && liste([].concat(e.raum_neu || [])).length === 0 &&
-            liste([].concat(e.klassen_neu || [])).length === 0) return 'Entfall';
         if ((e.fach_neu || '').substring(0, 5) === 'Test-') return 'Testung';
         return null;
     }

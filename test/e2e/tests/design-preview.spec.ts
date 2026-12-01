@@ -1680,8 +1680,8 @@ test('Neues Design: Gewähltes bleibt dunkel sichtbar', async ({ page }, testInf
     });
     expect(bg).toBe(acc);
     await page.goto('/profil');
-    await page.locator('.pv-cling-colour[data-hex="#faaa21"]').click();
-    expect(await page.locator('.pv-cling-colour.active').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(250, 170, 33)');
+    await page.locator('.pv-scheme-own .pv-cling-colour[data-hex="#faaa21"]').click();
+    expect(await page.locator('.pv-scheme-own .pv-cling-colour.active').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(250, 170, 33)');
   } finally {
     await page.request.post('/api/set_dark_css', { data: { mode: 'light' } });
     await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });

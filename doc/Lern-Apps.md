@@ -78,9 +78,50 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Geheimes in der App: Alle Dateien einer App sind für jeden lesbar, der
   die Adresse kennt. Also keine Lösungen von Klassenarbeiten, keine
   personenbezogenen Daten.
+- Inhalte ohne passende Lizenz: kein Material aus Schulbüchern oder
+  Arbeitsheften, keine Scans, keine Bilder oder Aufnahmen aus dem Netz ohne
+  freie Lizenz. Was im Unterricht gezeigt werden darf, darf deshalb noch
+  nicht in eine App, denn eine App ist öffentlich erreichbar.
 
 Braucht deine Idee etwas davon, sprich mit der Dashboard-Administration.
 Manches lässt sich direkt ins Dashboard einbauen.
+
+### Inhalte und Lizenzen
+
+Alles, was die App braucht, liegt in ihrem Repository: Bibliotheken,
+Schriften, Bilder, Klänge, Noten, Texte, Aufgaben. Zu jeder Datei steht
+dabei, wer sie gemacht hat und unter welcher Lizenz sie steht.
+
+- **Was du selbst gemacht hast** (auch mit Hilfe einer KI), stellst du
+  unter eine offene Lizenz: für Code MIT oder EUPL, für Inhalte CC BY oder
+  CC BY-SA.
+- **Was von anderen kommt**, muss eine freie Lizenz haben, die das
+  Veröffentlichen erlaubt: für Code eine Open-Source-Lizenz, für Schriften
+  die SIL Open Font License, für Inhalte CC0, CC BY oder CC BY-SA. Dazu
+  gehören Name und Quelle.
+- **Gemeinfreies** (zum Beispiel sehr alte Noten) geht mit Quellenangabe.
+  Achtung bei Noten: Auch wenn die Komposition gemeinfrei ist, kann die
+  Ausgabe (der Notensatz) geschützt sein.
+- Die KI legt die Lizenzangaben in einem festen Format an (siehe „Für die
+  KI“). Die Plattform prüft, dass zu jeder Datei eine erlaubte Lizenz
+  angegeben ist, und die Angaben erscheinen in der App unter dem
+  Info-Knopf und im öffentlichen Verzeichnis.
+
+### Wie die Plattform prüft
+
+Ob eine App wirklich nichts von anderen Servern lädt und nichts nach außen
+schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
+
+1. Die Dateien werden durchsucht, bevor eine Version eingereicht werden
+   kann.
+2. Die App wird automatisch in einem Browser ohne Internetverbindung
+   geöffnet, am Handy und am Rechner, hell und dunkel, mit jedem Einstieg.
+   Jeder Versuch, einen anderen Server zu erreichen, wird festgestellt.
+   Die Bildschirmfotos sieht die Person, die freigibt.
+3. Im Betrieb verhindert der Browser jeden solchen Zugriff ohnehin, und die
+   Plattform erfährt davon.
+4. Die Plattform selbst hat Tests, die all das bei jeder Änderung
+   überprüfen.
 
 ### Was du brauchst
 
@@ -156,8 +197,10 @@ nicht festhalten. Eine App muss auch ohne das Dashboard weiterleben können.
   Eine andere Schule kann dieselbe Plattform betreiben oder die
   Schnittstelle in ihrem eigenen System nachbauen.
 
-Empfohlene Lizenzen: für den Code MIT oder EUPL, für Inhalte (Texte, Bilder,
-Aufgaben) CC BY oder CC BY-SA.
+Darum sind offene Lizenzen Pflicht (siehe „Inhalte und Lizenzen“): für den
+Code MIT oder EUPL, für Inhalte (Texte, Bilder, Aufgaben) CC BY oder
+CC BY-SA. Weil alles mit seiner Lizenz im Repository liegt, ist jede Kopie
+des Repositorys vollständig.
 
 ---
 
@@ -178,8 +221,9 @@ lernapp.json          Beschreibung der App (Pflicht)
 index.html            Einstieg (oder wie unter "entry" angegeben)
 …                     alle weiteren Dateien der App
 _lernapp/lernapp-1.js Kopie der Schnittstelle (lokal und auf anderen Servern)
-LICENSE               offene Lizenz der App (Pflicht, die Lehrkraft wählt sie)
-LICENSES.txt          Lizenzen mitgelieferter Bibliotheken und Inhalte
+LICENSE               die eigene Lizenz der App (Pflicht, die Lehrkraft wählt sie)
+LICENSES/             Lizenztexte aller verwendeten Lizenzen, z. B. LICENSES/MIT.txt
+REUSE.toml            Lizenzangaben für Ordner und Dateien ohne Kopfzeile
 AGENTS.md             Hinweise für KI-Agenten (Vorlage unten)
 README.md             optional
 ```
@@ -195,8 +239,60 @@ README.md             optional
   das fertige Ergebnis in einen Ordner (zum Beispiel `dist/`), committe ihn
   und trage ihn unter `"dir"` ein.
 - Nur relative Pfade innerhalb der App, außer `/_lernapp/lernapp-1.js`.
-- Bibliotheken (zum Beispiel für Notensatz oder Klang) gehören als Datei
-  ins Repository, nie per CDN.
+- Bibliotheken (zum Beispiel für Notensatz oder Klang), Schriften, Bilder,
+  Klänge und Noten gehören als Datei ins Repository, nie per CDN oder als
+  Verweis auf eine andere Seite, jeweils mit Lizenzangabe (siehe unten).
+
+### Lizenzangaben (REUSE)
+
+Das Repository folgt dem Standard [REUSE](https://reuse.software): Zu
+jeder Datei ist maschinenlesbar angegeben, wer sie gemacht hat und unter
+welcher Lizenz sie steht.
+
+- Die Texte aller verwendeten Lizenzen liegen unter `LICENSES/`, benannt
+  nach ihrer SPDX-Kennung (`LICENSES/MIT.txt`, `LICENSES/CC-BY-4.0.txt`).
+- In Textdateien als Kopfkommentar:
+
+  ```js
+  // SPDX-FileCopyrightText: 2026 Name der Lehrkraft
+  // SPDX-License-Identifier: MIT
+  ```
+
+- Für Ordner, Bilder, Klänge und mitgelieferte Bibliotheken in
+  `REUSE.toml`:
+
+  ```toml
+  version = 1
+
+  [[annotations]]
+  path = "noten/**"
+  SPDX-FileCopyrightText = "2026 Name der Lehrkraft"
+  SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+  [[annotations]]
+  path = "lib/vexflow.js"
+  SPDX-FileCopyrightText = "VexFlow-Autoren"
+  SPDX-License-Identifier = "MIT"
+
+  [[annotations]]
+  path = "klaenge/klavier-c4.mp3"
+  SPDX-FileCopyrightText = "Name der Urheberin, Quelle: https://…"
+  SPDX-License-Identifier = "CC-BY-4.0"
+  ```
+
+- Übernimm die Lizenz einer Bibliothek aus ihrem eigenen Kopfkommentar oder
+  ihrer Lizenzdatei, rate sie nie. Ist eine Lizenz unklar, nimm die Datei
+  nicht auf und frag die Lehrkraft.
+- Erlaubte Kennungen: für Code von der OSI anerkannte Lizenzen (zum
+  Beispiel `MIT`, `BSD-3-Clause`, `Apache-2.0`, `MPL-2.0`, `EUPL-1.2`,
+  `LGPL-3.0-or-later`, `GPL-3.0-or-later`), für Schriften `OFL-1.1`, für
+  Inhalte `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` (auch 3.0), für
+  Gemeinfreies `LicenseRef-PublicDomain` mit Quelle. Alles andere lehnt die
+  Prüfung ab.
+- Prüfen kannst du lokal mit dem Werkzeug `reuse lint` (die Plattform
+  führt es auch aus).
+- Die Plattform erzeugt daraus die Seite mit den Quellen, die der
+  Info-Knopf anzeigt. Eine eigene Seite dafür brauchst du nicht.
 
 ### lernapp.json
 
@@ -269,6 +365,30 @@ Browser setzt diese Regeln durch (Content Security Policy):
   in die Seite ein.
 - Mikrofon und MIDI nur mit Eintrag unter `permissions`. Audio verlässt das
   Gerät nicht.
+
+### So prüft die Plattform
+
+Jeder Commit wird geprüft, bevor ein Tag als eingereicht gilt. Das Ergebnis
+steht in `status.json` (siehe „Veröffentlichen“).
+
+1. **Dateien:** `lernapp.json`, Dateitypen, Größe, keine symbolischen
+   Links, Lizenzangaben (`reuse lint`, nur erlaubte Kennungen) und keine
+   Adressen anderer Server in `src`, `href` von Stylesheets, `srcset`,
+   `url()`, `@import`, `import`, `fetch`, `XMLHttpRequest`, `WebSocket`,
+   `EventSource`, `<base>`, `<meta http-equiv>` und SVG-Verweisen.
+2. **Browser ohne Netz:** Die App wird mit genau den Regeln des Betriebs in
+   einem Browser ohne Internetverbindung geöffnet: Einstieg und jeder
+   Einstieg aus `starts`, Handy- und Rechnergröße, hell und dunkel. Die
+   Prüfung scheitert bei jedem Versuch, einen anderen Server zu erreichen
+   (auch über zur Laufzeit zusammengesetzte Adressen), bei Verstößen gegen
+   die Content Security Policy, bei JavaScript-Fehlern, nativen Dialogen,
+   einem Seitenwechsel zu einer anderen Seite ohne Klick und einem
+   fehlenden Info-Knopf.
+3. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
+   Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App.
+
+Umgehe keine dieser Prüfungen. Lässt sich etwas ohne andere Server nicht
+bauen, sag es der Lehrkraft.
 
 ### Gestaltung
 
@@ -464,6 +584,7 @@ Diese App folgt den Vorgaben unter https://<dashboard>/lernapps/anleitung.md.
 Lies sie vor jeder Änderung. Kurz:
 
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
+- Alles mitliefern, jede Datei mit Lizenz nach REUSE; `reuse lint` muss passen.
 - /_lernapp/lernapp-1.js einbinden, LernApp.ready() zuerst abwarten.
 - Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
@@ -487,7 +608,10 @@ Lies sie vor jeder Änderung. Kurz:
       gespeicherten Stand)
 - [ ] keine `alert`/`confirm`/`prompt`
 - [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
-- [ ] `LICENSE` mit offener Lizenz, fremde Lizenzen in `LICENSES.txt`
+- [ ] `LICENSE` mit der eigenen offenen Lizenz; jede Datei mit Lizenz nach
+      REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler
+- [ ] kein Material aus Schulbüchern, keine Bilder oder Klänge ohne freie
+      Lizenz
 - [ ] `status.json` meldet für den letzten Commit `"check": "ok"`
 
 ### Beispiel: kleinste App (Stufe 0)

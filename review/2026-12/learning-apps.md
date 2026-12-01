@@ -56,6 +56,13 @@ apps calling AI services or other outside services, grading.
 - **Finding apps:** teachers attach approved apps to their courses or to a
   single lesson, so students find them where they look anyway. The app's
   own link works as well, on its own.
+- **Content and licenses:** everything an app uses is bundled in its
+  repository, every file with its license; only licenses that allow
+  publishing (see »Content and licenses«).
+- **The external content rule is ours to enforce and test:** not left to
+  the teacher or their AI – checked statically, in a browser without
+  network before approval, by the CSP in operation, and covered by the
+  dashboard's own tests (see »Enforcement«).
 
 ## Levels
 
@@ -125,10 +132,12 @@ the higher one stored.
 An app must outlive the dashboard, its author's time at the school and the
 platform itself. The design keeps every piece portable:
 
-- **Code:** in the author's public repository, never only on our server. An
-  open license is required at registration (proposal: MIT or EUPL for code,
+- **Code:** in the author's public repository, never only on our server.
+  The author's own work is under an open license (MIT or EUPL for code,
   CC BY or CC BY-SA for material), so the school may keep the approved
   version running after the author leaves and anyone may continue it.
+  Everything else in the app is bundled with its license (see »Content and
+  licenses«), so a copy of the repository is complete on its own.
 - **Standard web only:** static files, no build step on our side, no
   dashboard-specific formats. The app's stored state is the app's own JSON.
 - **The interface is small and open:** `lernapp-1.js` and the spec are
@@ -250,17 +259,10 @@ out of the dashboard deletes the user's tokens.
   `git archive <sha>` and extract. Reject symlinks, hard links and files
   outside the allowed types – nginx would otherwise serve whatever a
   symlink points to.
-- **Checks** (plain German messages, written so a teacher can paste them to
-  their AI):
-  - `lernapp.json` valid; `entry` exists; tag equals `v` + `version`
-  - only allowed file types (html, css, js, mjs, json, svg, png, jpg, webp,
-    gif, ico, mp3, ogg, wav, m4a, mid, woff2, txt, md), total ≤ 20 MB
-  - no references to other hosts in `src`, stylesheet `href`, `url()`,
-    `import`, `fetch`/`XMLHttpRequest`/`WebSocket`, except the dashboard API
-    through `lernapp-1.js` (links in `<a href>` are allowed and listed for
-    the reviewer)
-  - `lernapp-1.js` included when level ≥ 1
-  - level 2: `teacher_view` keys declared with labels
+- **Checks:** static, licenses, and a run in a browser (see »Content and
+  licenses« and »Enforcement« below). Messages in plain German, each with
+  file and line where possible, written so a teacher can paste them to
+  their AI. A commit passes only if all three pass.
 - **Status for agents:** `https://<dashboard>/lernapps/<id>/status.json`
   (public: id, latest commit, its check result, tags with status, live
   version, preview URL of the latest checked tag – nothing personal).
@@ -270,8 +272,104 @@ out of the dashboard deletes the user's tokens.
   commit.
 - A new role `can_approve_lernapps`. Checklist for the reviewer: the check
   report, a try-out in the preview, the purpose text for level 1/2 (shown to
-  students), requested permissions, audience, licenses of included
-  libraries and material.
+  students), requested permissions, audience, spot checks of the license
+  information (does a library file carry the license stated; is a sheet
+  music edition, not only the composition, free), the screenshots of the
+  browser run.
+
+### Content and licenses
+
+Everything an app uses lies in its repository – libraries, fonts, pictures,
+sounds, sheet music, texts, exercises – and every file says under which
+license it is. App files are reachable by anyone who knows the address, so
+everything in an app is effectively published.
+
+- **Format: REUSE** (FSFE, <https://reuse.software>), an existing standard
+  that AI tools know: license texts in `LICENSES/<SPDX-ID>.txt`, and per file
+  `SPDX-License-Identifier` and `SPDX-FileCopyrightText` – as a header in
+  text files or in `REUSE.toml` for whole folders and binary files. No format
+  of our own.
+- **Allowed licenses** (SPDX identifiers, list kept in the dashboard):
+  - code: OSI-approved licenses (MIT, BSD, Apache-2.0, MPL-2.0, EUPL-1.2,
+    LGPL/GPL, …);
+  - fonts: OFL-1.1 and the above;
+  - material: CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 (and their 3.0 versions);
+    public domain as `LicenseRef-PublicDomain` with a source;
+  - the author's own work: one of the above, chosen at registration.
+  - Not allowed: anything without a license, »all rights reserved«,
+    licenses that forbid publishing. NC/ND variants: open question.
+- **Not allowed regardless of a license note:** material from textbooks and
+  workbooks, scans, pictures found online without a license, recordings
+  from streaming services. Classroom use does not cover publishing on the
+  web.
+- **Sources:** for third-party material `SPDX-FileCopyrightText` names the
+  author, and a comment or `REUSE.toml` entry the source URL (text only,
+  never loaded).
+- **Checked automatically:** `reuse lint` passes; every identifier is on the
+  allowed list; `LICENSE` names the author's own license; known libraries
+  (by their header comment) carry the license they state. The reviewer
+  spot-checks the rest.
+- **Shown:** the public register lists each app's licenses; the info
+  button links to a generated page of credits (from the REUSE data), so
+  attribution required by CC BY is visible in the app itself.
+
+### Enforcement of the external content rule
+
+The rule »everything from the app's own address, nothing to other
+servers« is enforced by the platform in three layers, plus tests that keep
+them working. None of them relies on the teacher or their AI.
+
+1. **Static check** of the commit: `lernapp.json` valid, `entry` exists, tag
+   equals `v` + `version`; only allowed file types (html, css, js, mjs, json,
+   svg, png, jpg, webp, gif, ico, mp3, ogg, wav, m4a, mid, woff2, txt, md),
+   ≤ 20 MB; no symlinks; no references to other hosts in `src`, stylesheet
+   `href`, `url()`, `@import`, `import`, `fetch`/`XMLHttpRequest`/
+   `WebSocket`/`EventSource`, `<meta http-equiv>`, `<base>`, `srcset`,
+   SVG `href` (links in `<a href>` are allowed and listed for the reviewer);
+   `lernapp-1.js` included when level ≥ 1; level 2 keys declared.
+2. **Run in a browser without network** before a commit can be submitted:
+   headless Chromium (Playwright, as in the test stack) in a container
+   started with `--network none`, the app served inside the same container
+   by a static server with exactly the production headers (CSP,
+   Permissions-Policy). It opens the entry and every start point, on a
+   phone and a desktop viewport, light and dark, waits until idle, and
+   records:
+   - every request to another origin (attempted – nothing can leave),
+   - CSP violations (`securitypolicyviolation` events),
+   - uncaught JavaScript errors, native dialogs, a missing info button.
+   Any of them fails the check. Screenshots (four) go to the reviewer and
+   the preview page. Static analysis cannot see addresses put together at
+   runtime; this run can.
+3. **CSP in operation**, the hard boundary: even an app that passed both
+   checks cannot load from or send to another server. Violations are
+   reported (`report-to`) to `https://<dashboard>/api/lernapp/csp-report`,
+   stored per app as counts with the blocked origin – no IP address, no
+   user. The approver sees them on the app's page; repeated violations mark
+   the app for review.
+4. **The dashboard's own tests** (AGENTS.md, test stack only), so the
+   enforcement cannot break unnoticed:
+   - unit tests for the static check, one case per kind of reference above,
+     plus symlinks, file types and REUSE/license cases;
+   - E2E with a fixture app that tries every way out – script, stylesheet,
+     font, image, media, `fetch`, `XMLHttpRequest`, WebSocket, `sendBeacon`,
+     form post, `<iframe>`, a prefetch link – and asserts each is blocked,
+     reported, and fails the browser run; plus a navigation to another site
+     without a click (`location = …`, `window.open` with data in the URL),
+     which CSP cannot block and the browser run must catch;
+   - E2E that every response of the app host carries the headers (including
+     404, `/_lernapp/`, the preview), and that a teacher-supplied
+     `_lernapp/lernapp-1.js` is never served instead of the platform's.
+5. **After changes to the platform** (CSP, `lernapp-1.js`, the checker), the
+   browser run is repeated for every live app; failures are listed for the
+   approver before the change is deployed.
+
+Navigations to other sites (`<a href>`, `window.open`, `location`) cannot
+be prevented by CSP. They are allowed for links the student clicks; a
+navigation without a click fails the browser run; the static check lists
+every outside address for the reviewer, and the info button says which
+outside sites the app links to. What an app could leak this way is little
+by design: its own state, never a name; the level ≥ 1 token is valid only
+for that app and 12 hours.
 
 ### The link for teachers
 
@@ -332,8 +430,9 @@ use every approved app (the music trainer for all music courses).
 0. **Before anything else** – keeping the cookies apart (kept locally), with
    its own tests and a deploy.
 1. **Level 0** – app domain and nginx with CSP (`config.rb` optional setting,
-   output byte-identical without it), registration, git fetch with checks,
-   `status.json`, preview, approval, attaching to courses and lessons with
+   output byte-identical without it), registration, git fetch with the
+   static, license and browser checks (a checker container without
+   network), CSP reports, `status.json`, preview, approval, attaching to courses and lessons with
    start points, the Lern-Apps page, `lernapp-1.js` (local mode with info
    panel, download and load), `anleitung.md`, the public info page and
    register, the parents' text. Pilot: the music trainer.
@@ -342,8 +441,8 @@ use every approved app (the music trainer for all music courses).
 3. **Level 2** – reports, teacher view, the one-time notice, the
    Altgriechisch decision.
 
-Tests per phase (AGENTS.md): unit tests for the manifest and the package
-check (symlinks, file types, outside hosts); E2E for registration, check,
+Tests per phase (AGENTS.md): the enforcement tests above; unit tests for
+the manifest; E2E for registration, check,
 approval, attaching to a course and a lesson (the student sees it in the
 lesson sheet, with the start point), the Lern-Apps page, the login redirect
 (back to the address with `?start=`) (only to the registered origin), the
@@ -363,9 +462,9 @@ the test stack, so the tests never fetch from the internet.
 6. Level 2: is »teachers of the courses that attached the app« right, or
    also Klassenleitung, or one named teacher for support cases?
 7. Microphone and MIDI: allowed at all, per app on request?
-8. Licenses: require an open license (MIT/EUPL, CC BY/BY-SA) at
-   registration, or only recommend one? Without one, the school may not be
-   allowed to keep an app running after its author leaves.
+8. Licenses with NC (non-commercial) or ND (no derivatives) for material:
+   allowed? NC fits school use but blocks some reuse; ND is fine for
+   unchanged sheet music or recordings but nobody may adapt them.
 9. `lernapp-1.js` and the spec under MIT and CC BY, separate from the
    dashboard's GPL-3.0 – your decision as the author.
 
@@ -380,3 +479,10 @@ the test stack, so the tests never fetch from the internet.
   covered by unit tests.
 - `'unsafe-inline'`: contained by the separate domain and the CSP; an app
   can only harm itself.
+- The browser run needs a Playwright container on the production server
+  (CPU, memory, an image to keep current). It runs only on new commits of
+  registered apps, one at a time, with a time limit.
+- License information can be wrong in good faith (an AI guessing a
+  library's license). The checks catch missing information, not false
+  information; the reviewer spot-checks, and a wrong entry found later
+  withdraws that version until fixed.

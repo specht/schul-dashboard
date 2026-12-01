@@ -216,6 +216,41 @@
     }
     if (document.readyState === 'complete') slide_sheets_down(); else window.addEventListener('load', slide_sheets_down);
 
+    // ---------- Sheets and the on-screen keyboard (phones) ----------
+    // iPhones keep the page's height when the keyboard comes up and only
+    // the visible part (visualViewport) shrinks: a sheet stays laid out
+    // behind the keyboard and the field one types in ends up out of sight.
+    // While the keyboard is up, an open sheet fills the visible part only
+    // and the focused field stays in view (Android shrinks the page itself:
+    // nothing to do there).
+    window.pv_fit_sheet_to_keyboard = function() {
+        var vv = window.visualViewport;
+        if (!vv) return;
+        var keyboard = !SIDEBAR.matches && window.innerHeight - vv.height > 120;
+        document.querySelectorAll('.pv-sheet').forEach(function(modal) {
+            if (keyboard && modal.classList.contains('show')) {
+                modal.style.top = vv.offsetTop + 'px';
+                modal.style.height = vv.height + 'px';
+                modal.style.bottom = 'auto';
+                modal.classList.add('pv-keyboard');
+            } else if (modal.classList.contains('pv-keyboard')) {
+                modal.style.top = '';
+                modal.style.height = '';
+                modal.style.bottom = '';
+                modal.classList.remove('pv-keyboard');
+            }
+        });
+        var field = document.activeElement;
+        if (keyboard && field && field.closest && field.closest('.pv-sheet.show') && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName)) {
+            field.scrollIntoView({ block: 'nearest' });
+        }
+    };
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', window.pv_fit_sheet_to_keyboard);
+        window.visualViewport.addEventListener('scroll', window.pv_fit_sheet_to_keyboard);
+    }
+    document.addEventListener('focusin', function() { setTimeout(window.pv_fit_sheet_to_keyboard, 300); });
+
     // ---------- A sheet of links (phones), e.g. "Unterricht" in the tab bar ----------
     // groups: [[title, [[label, href], …]], …]; closes like every sheet
     window.pv_close_plan_menu = window.pv_close_plan_menu || function(animate) {

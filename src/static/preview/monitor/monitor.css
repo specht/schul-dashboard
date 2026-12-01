@@ -575,10 +575,17 @@ button.mn-chip {
     transition: background-color 0.3s, color 0.3s;
 }
 
+/* the chosen one: ink on the surface turned round – readable in every
+   colour scheme (the accent's pair is not, on some schemes); no focus ring
+   after a tap */
 button.mn-chip.mn-chip-gewaehlt {
-    background: var(--acc);
-    border-color: transparent;
-    color: var(--acc-ink);
+    background: var(--mn-ink);
+    border-color: var(--mn-ink);
+    color: var(--mn-surface);
+}
+
+button.mn-chip:focus:not(:focus-visible) {
+    outline: none;
 }
 
 /* the column the cards run in (no scrollbar; a finger moves it too) */

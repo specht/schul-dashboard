@@ -595,6 +595,16 @@ test('Lehrerzimmer, neues Design: heute und morgen, Kürzel antippen', async ({ 
   // tapped: to the nearest card of b, highlighted, the column still
   await page.clock.runFor(8000);
   await heute.locator(`button.mn-chip[data-kuerzel="${b}"]`).click();
+  // the chosen shorthand stays readable in every scheme: ink and surface
+  // turned round, no focus ring after the tap
+  const chip = heute.locator(`button.mn-chip[data-kuerzel="${b}"]`);
+  const farben = await chip.evaluate((el) => {
+    const probe = (v: string) => { const d = document.createElement('i'); d.style.color = `var(${v})`; el.parentElement!.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+    return { ink: probe('--mn-ink'), surface: probe('--mn-surface') };
+  });
+  await expect(chip).toHaveCSS('background-color', farben.ink);
+  await expect(chip).toHaveCSS('color', farben.surface);
+  await expect(chip).toHaveCSS('outline-style', 'none');
   const markiert = heute.locator('.mn-karte.mn-markiert');
   await expect(markiert).toHaveCount(1);
   await expect(markiert).toHaveAttribute('data-kuerzel', b);

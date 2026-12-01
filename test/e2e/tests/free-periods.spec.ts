@@ -38,23 +38,26 @@ test('Tag am Handy: Freistunden als leere Blöcke', async ({ page }, testInfo) =
     const other = grids.find((x) => JSON.stringify(x[2]) !== JSON.stringify(g[2]));
     return {
       grids: grids.length,
+      // a grid's place is the period's number; the 0th is not used
       // 1st, then 4th: the 2nd and 3rd free, one block of two
-      gap: render([lesson(g[0]), lesson(g[3])]),
-      // a late day: from the 3rd period on
-      late: render([lesson(g[2])]),
+      gap: render([lesson(g[1]), lesson(g[4])]),
+      // a late day: from the 3rd period on (the 0th never counts)
+      late: render([lesson(g[3])]),
       // overlapping entries make no gap; an event in the middle of free
       // periods leaves only the whole periods around it free
-      overlap: render([lesson(g[0], g[1]), lesson(g[1]), lesson(g[2])]),
-      event: render([lesson(g[0]), event(w.preview_mm(w.preview_hm(g[1][0]) + 10), w.preview_mm(w.preview_hm(g[1][1]) - 10)), lesson(g[4])]),
+      overlap: render([lesson(g[1], g[2]), lesson(g[2]), lesson(g[3])]),
+      event: render([lesson(g[1]), event(w.preview_mm(w.preview_hm(g[2][0]) + 10), w.preview_mm(w.preview_hm(g[2][1]) - 10)), lesson(g[5])]),
       // only events: by the clock (no period starts there)
       events: (() => {
         // off every period's edge (7 minutes past a period's start)
         const t = (p: [string, string], d: number) => w.preview_mm(w.preview_hm(p[0]) + d);
-        const r = render([event(t(g[0], 7), t(g[0], 30)), event(t(g[3], 7), t(g[3], 30))]);
-        return { ...r, expected: t(g[0], 30) + '–' + t(g[3], 7) + ' frei', n: Math.floor((w.preview_hm(g[3][0]) - w.preview_hm(g[0][0]) - 23) / 45) };
+        const r = render([event(t(g[1], 7), t(g[1], 30)), event(t(g[4], 7), t(g[4], 30))]);
+        return { ...r, expected: t(g[1], 30) + '–' + t(g[4], 7) + ' frei', n: Math.floor((w.preview_hm(g[4][0]) - w.preview_hm(g[1][0]) - 23) / 45) };
       })(),
       // another grid: the gap in the rhythm of the lesson after it
-      mixed: other ? render([lesson(g[0]), lesson(other[4])]) : null,
+      mixed: other ? render([lesson(g[1]), lesson(other[5])]) : null,
+      // a lesson in the 1st period: nothing free before it (not the 0th)
+      early: render([lesson(g[1]), lesson(g[2])]),
       other: other ? other.map((p) => p[0]) : null,
     };
   });
@@ -71,4 +74,5 @@ test('Tag am Handy: Freistunden als leere Blöcke', async ({ page }, testInfo) =
   expect(result.events.blocks[0].label).toBe(result.events.expected);
   expect(result.events.blocks[0].n).toBe(result.events.n);
   if (result.mixed) expect(result.mixed.blocks[0].label).toMatch(/^2\.–4\. Stunde frei$/);
+  expect(result.early.blocks).toHaveLength(0);
 });

@@ -688,10 +688,12 @@ function preview_free_periods(from, start) {
     if (grids.length === 0 && from !== null) grids = window.PV_PERIOD_GRIDS.filter(function(g) { return g.some(function(p) { return preview_hm(p[1]) === from; }); });
     if (grids.length === 0) return null;
     let grid = (from === null ? null : grids.find(function(g) { return g.some(function(p) { return preview_hm(p[1]) === from; }); })) || grids[0];
+    // the grid's place is the period's number (HOURS_FOR_KLASSE[…][stunde]);
+    // the 0th is no period the school uses: never shown as free
     let free = [];
     grid.forEach(function(p, i) {
         let a = preview_hm(p[0]), b = preview_hm(p[1]);
-        if ((from === null || a >= from) && b <= start) free.push({ n: i + 1, a: a, b: b });
+        if (i > 0 && (from === null || a >= from) && b <= start) free.push({ n: i, a: a, b: b });
     });
     return free;
 }

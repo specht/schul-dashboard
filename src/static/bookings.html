@@ -1,6 +1,23 @@
 #{require_user_who_can_manage_tablets!}
 
 <style>
+    .bk-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+    }
+    .bk-head h3 {
+        margin: 0;
+    }
+    /* the day as a time line: on phones it keeps its width and scrolls */
+    #bookings-here {
+        min-width: 40rem;
+    }
+    #bookings-here .timespan-booking {
+        min-width: 4.2em;
+    }
     .modal-body strong {
         display: inline-block;
         width: 100px;
@@ -10,9 +27,11 @@
 <div class='container'>
     <div class='row'>
         <div class='col-md-12'>
-            <button id='bu-book-tablet-set' class='btn btn-success pull-right'><i
-                    class='fa fa-tablet'></i>&nbsp;&nbsp;Gerät/Tabletsatz buchen</button>
-            <h3>Buchungen</h3>
+            <div class='bk-head'>
+                <h3>Buchungen</h3>
+                <button id='bu-book-tablet-set' class='btn btn-success'><i
+                        class='fa fa-tablet'></i>&nbsp;&nbsp;Gerät/Tabletsatz buchen</button>
+            </div>
             <hr />
             <div class="table-responsive" style="max-width: 100%; overflow-x: auto;">
                 <table id='bookings-here' class='table narrow'>
@@ -184,23 +203,20 @@
                             row.addClass('marked')
                         }
                         table.append(row);
-                        row.append($('<td>').html(`${tablet_id}`));
+                        row.append($('<td>').text(tablet_id));
                         let cell = $('<td>');//.css('background-color', '#f0f0f0');
                         cell.css('width', '100%');
                         row.append(cell);
                         cell.css('position', 'relative');
                         for (let booking of tablet_bookings[d][tablet_id]) {
-                            var div = $('<div>').css('overflow', 'hidden').css('font-size', '90%').css('box-shadow', '0 0 3px rgba(0,0,0,0.2)').css('padding', '0 3px');
+                            var div = $('<div>').css('overflow', 'hidden').css('font-size', '90%').css('box-shadow', '0 0 3px rgba(0,0,0,0.2)').css('padding', '0 3px').css('white-space', 'nowrap').css('text-overflow', 'ellipsis');
                             div.addClass('timespan-booking hover:outline hover:outline-1 hover:shadow-lg hover:outline-gray-400 cursor-pointer rounded');
                             div.css('position', 'absolute');
                             // div.html(`<span class='tis' style='background-color: ${booking.tablet.bg_color}; color: ${booking.tablet.fg_color};'>${tablet_id}</span> ${booking.lesson}`);
-                            console.log(booking.booking.start_time + ":" + booking.booking.reason)
-                            if (typeof(booking.booking.reason) === 'undefined') {
-                                div.html(`${booking.booking.start_time} <b>${booking.shorthand}</b> ${booking.lesson || ''}`);
-                            } else {
-                                console.log("Else: " + booking.booking.start_time + ":" + booking.booking.reason)
-                                div.html(`${booking.booking.start_time} <b>${booking.shorthand}</b> ${booking.booking.reason || ''}`);
-                            }
+                            // as text: the reason is typed by whoever booked
+                            let what = (typeof(booking.booking.reason) === 'undefined') ? (booking.lesson || '') : (booking.booking.reason || '');
+                            div.append(document.createTextNode(booking.booking.start_time + ' '), $('<b>').text(booking.shorthand || ''), document.createTextNode(' ' + what));
+                            div.attr('title', booking.booking.start_time + '–' + booking.booking.end_time + ' ' + (booking.shorthand || '') + ' ' + what);
                             let t0 = parseInt(booking.booking.start_time.substr(0, 2)) * 60 + parseInt(booking.booking.start_time.substr(3, 2));
                             let t1 = parseInt(booking.booking.end_time.substr(0, 2)) * 60 + parseInt(booking.booking.end_time.substr(3, 2));
                             let l = (t0 - (7.5 * 60)) / (19 * 60 - 8 * 60) * 100.0;
@@ -220,16 +236,16 @@
                                 if (booking.lesson) {
                                     $('#unbookTabletSetModal .extra_info_reason').hide();
                                     $('#unbookTabletSetModal .extra_info_lesson').show();
-                                    $('#fach_here').html(booking.lesson);
+                                    $('#fach_here').text(booking.lesson);
                                 } else if (!typeof(booking.booking.reason) === 'undefined' || booking.booking.reason != "") {
                                     $('#unbookTabletSetModal .extra_info_lesson').hide();
                                     $('#unbookTabletSetModal .extra_info_reason').show();
-                                    $('#reason_here').html(booking.booking.reason);
+                                    $('#reason_here').text(booking.booking.reason);
                                 } else {
                                     $('#unbookTabletSetModal .extra_info_lesson').hide();
                                     $('#unbookTabletSetModal .extra_info_reason').hide();
                                 }
-                                $('#user_here').html(booking.last_name);
+                                $('#user_here').text(booking.last_name);
                                 $('#unbookTabletSetModal').modal('show');
                             });
                         }

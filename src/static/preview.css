@@ -300,6 +300,118 @@ html {
     display: none !important;
 }
 
+/* timetable.html: the note to add a second factor (teachers without one) –
+   a panel of its own above the timetable, with the page's gutter, not
+   pulled up into the day's header */
+.ui-preview .two-factor-notice {
+    margin: 16px 16px 12px;
+}
+
+.ui-preview .two-factor-notice > .container {
+    margin: 0 !important;
+    max-width: none;
+    padding: 16px 18px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    border-radius: 16px;
+}
+
+.ui-preview .two-factor-notice > .container hr {
+    border-top: 1px solid var(--pv-line);
+}
+
+/* folding sections (<details>): a Tabler chevron instead of the browser's
+   triangle, turned down when open; pages with their own marker
+   (news guide, seat plan helper panels) keep theirs */
+:where(.ui-preview) details:not(.news-guide):not(.sph-panel) > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+:where(.ui-preview) details:not(.news-guide):not(.sph-panel) > summary::-webkit-details-marker {
+    display: none;
+}
+
+:where(.ui-preview) details:not(.news-guide):not(.sph-panel) > summary::before {
+    content: "\ea61";
+    font-family: "tabler-icons" !important;
+    font-style: normal;
+    font-weight: normal;
+    display: inline-block;
+    width: 1.1em;
+    margin-right: 0.25em;
+    text-align: center;
+    vertical-align: -0.08em;
+    transition: transform 0.15s ease;
+}
+
+:where(.ui-preview) details[open]:not(.news-guide):not(.sph-panel) > summary::before {
+    transform: rotate(90deg);
+}
+
+/* the overviews with clickable rows (Lab 8/9, PK5, Projekttage): the row
+   under the pointer tinted, not raised with a shadow */
+body.ui-preview #table_here tbody tr:hover {
+    box-shadow: none;
+}
+
+body.ui-preview #table_here tbody tr:hover > td {
+    background-color: var(--acc-soft);
+}
+
+/* bookings.html: today's rows in the accent's soft tone instead of
+   Bootstrap's yellow, the day heads and the bookings on the surface */
+.ui-preview .table .th-marked {
+    background-color: var(--acc-soft) !important;
+    color: var(--acc-text);
+}
+
+.ui-preview .table .marked {
+    background-color: color-mix(in srgb, var(--acc-soft) 50%, transparent) !important;
+}
+
+.ui-preview .table .th-bookings {
+    background-color: transparent;
+}
+
+.ui-preview .timespan-booking {
+    background-color: var(--pv-surface);
+    color: var(--pv-ink);
+}
+
+/* anmeldung.html: the free times are choices, not main actions – the
+   accent's soft tone, the accent only under the pointer */
+.ui-preview #main_container .public-events .bu-book-public-event.btn-info {
+    background: var(--acc-soft);
+    color: var(--acc-text);
+    border-color: transparent;
+}
+
+.ui-preview #main_container .public-events .bu-book-public-event.btn-info:hover,
+.ui-preview #main_container .public-events .bu-book-public-event.btn-info:focus-visible {
+    background: var(--acc);
+    color: var(--acc-ink);
+}
+
+/* techpost.html: on phones the questions button below the heading, not
+   squeezed beside it */
+@media (max-width: 575px) {
+    .ui-preview #frequent_problems {
+        float: none !important;
+        display: block;
+        margin-top: 0.6rem;
+        font-size: 0.95rem;
+    }
+}
+
+/* upload pages (Dropzone): a quiet dashed field instead of the grey frame */
+.ui-preview .dropzone {
+    border: 2px dashed var(--pv-line);
+    border-radius: 14px;
+    background: var(--pv-hover);
+    color: var(--pv-muted);
+}
+
 /* the tab bar exists only on phones */
 .pv-tabbar {
     display: none;
@@ -1229,10 +1341,14 @@ html {
     color: #ff8f8f;
 }
 
-/* a note inside a dialog: quiet, in the ink – no coloured box */
-.ui-preview .modal-body .alert-info,
-.ui-preview .modal-body .alert-secondary,
-.ui-preview .modal-body .alert-light {
+/* a note, in a dialog or on a page: quiet, in the ink – no coloured box
+   (Gestaltung.md: Hinweise sind leise graue Absätze); errors keep theirs */
+.ui-preview .alert-info,
+.ui-preview .alert-secondary,
+.ui-preview .alert-light,
+.ui-preview .alert-warning,
+.ui-preview .alert-primary,
+.ui-preview .alert-success {
     border: 0;
     border-radius: 10px;
     background: var(--pv-hover);

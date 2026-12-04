@@ -696,17 +696,22 @@ test.describe('Kopie an mich', () => {
     // a clean start, also after an earlier run on the same stack
     expect((await page.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'none', reasons: [] } })).status()).toBe(200);
     await page.goto('/directory/5a');
-    await page.getByRole('link', { name: 'Kopie an mich' }).first().click();
-    await expect(page).toHaveURL(/\/klassenkopie\/5a$/);
-    const form = page.getByTestId('class-copy-form');
-    await form.locator("input[value='some']").check();
-    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
-    await form.locator(".ti-class-copy-reason[value='homework']").check();
-    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
+    // one quiet line on the class page, the boxes only after »ändern«
+    const copy = page.getByTestId('class-copy');
+    await expect(copy).toContainText('Kopie an mich: keine');
+    await expect(copy.locator('.class-copy-picks')).toBeHidden();
+    await copy.getByRole('button', { name: 'ändern' }).click();
+    await expect(copy.getByRole('button', { name: 'fertig' })).toHaveAttribute('aria-expanded', 'true');
+    // a reason every class teacher gets anyway: ticked, not to change
+    await expect(copy.locator(".ti-class-copy-reason[value='disturbance_otium']")).toBeChecked();
+    await expect(copy.locator(".ti-class-copy-reason[value='disturbance_otium']")).toBeDisabled();
+    await copy.locator(".ti-class-copy-reason[value='homework']").check();
+    await expect(copy.locator('.class-copy-saved')).toHaveText('gespeichert');
+    await copy.getByRole('button', { name: 'fertig' }).click();
+    await expect(copy).toContainText('Kopie an mich: Hausaufgaben fehlen');
+    await expect(copy.locator('.class-copy-picks')).toBeHidden();
     await page.reload();
-    await expect(form.locator("input[value='some']")).toBeChecked();
-    await expect(form.locator(".ti-class-copy-reason[value='homework']")).toBeChecked();
-    await expect(form.locator(".ti-class-copy-reason[value='praise']")).not.toBeChecked();
+    await expect(copy).toContainText('Kopie an mich: Hausaufgaben fehlen');
 
     const teacher = await newUserPage();
     await login(teacher, ACCOUNTS.teacher);
@@ -730,12 +735,15 @@ test.describe('Kopie an mich', () => {
     expect((await (await page.request.post('/api/lesson_mail_copies', { data: { emails: [ACCOUNTS.schueler], reason: 'homework' } })).json()).copies).toEqual([]);
     // only the class teacher sets it
     expect((await teacher.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'all', reasons: [] } })).status()).not.toBe(200);
-    await teacher.goto('/klassenkopie/5a');
-    await expect(teacher).not.toHaveURL(/klassenkopie/);
+    await teacher.goto('/directory/5a');
+    await expect(teacher.getByTestId('class-copy')).toHaveCount(0);
 
     // back to none
-    await form.locator("input[value='none']").check();
-    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
+    await copy.getByRole('button', { name: 'ändern' }).click();
+    await copy.locator(".ti-class-copy-reason[value='homework']").uncheck();
+    await expect(copy.locator('.class-copy-saved')).toHaveText('gespeichert');
+    await copy.getByRole('button', { name: 'fertig' }).click();
+    await expect(copy).toContainText('Kopie an mich: keine');
     expect(await copies('homework')).toEqual([]);
   });
 });

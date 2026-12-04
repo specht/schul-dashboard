@@ -1,0 +1,140 @@
+<style>
+    /* »Kopie an mich« on the class page: one quiet line, the boxes only when
+       asked for (both designs; --pv-muted is the new design's) */
+    .class-copy {
+        margin: 0.4em 0 0;
+        font-size: 0.86rem;
+        color: var(--pv-muted, #6c757d);
+    }
+    .class-copy .bu-class-copy-toggle {
+        padding: 0 0.2em;
+        font-size: inherit;
+        vertical-align: baseline;
+        border: none;
+        background: none;
+        color: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .class-copy-picks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25em 1em;
+        margin-top: 0.35em;
+    }
+    .class-copy-picks label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
+        margin: 0;
+        font-weight: normal;
+        cursor: pointer;
+    }
+    .class-copy-picks input {
+        margin: 0;
+    }
+    .class-copy-saved {
+        margin-left: 0.4em;
+    }
+    /* fingers: more room between the boxes, bigger targets */
+    @media (pointer: coarse) {
+        .class-copy-picks {
+            gap: 0.7em 1.3em;
+        }
+        .class-copy-picks input {
+            width: 1.2em;
+            height: 1.2em;
+        }
+        .class-copy .bu-class-copy-toggle {
+            padding: 0.35em 0.5em;
+        }
+    }
+</style>
+<script>
+// cfg: {klasse, reasons: [{reason, label, always}], selected: [reason]}
+// (class_copy_config, include/unterrichtsmails.rb). »always«: the reason
+// sends every class teacher a copy anyway – shown ticked, not to change.
+function class_copy_widget(container, cfg) {
+    let selected = new Set(cfg.selected || []);
+    let open = false;
+    let saved_timer = null;
+    container.textContent = '';
+    let line = document.createElement('div');
+    let caption = document.createElement('span');
+    let summary = document.createElement('span');
+    summary.className = 'class-copy-summary';
+    let toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'bu-class-copy-toggle';
+    let saved = document.createElement('span');
+    saved.className = 'class-copy-saved';
+    saved.setAttribute('aria-live', 'polite');
+    line.append(caption, summary, ' ', toggle, saved);
+    let picks = document.createElement('div');
+    picks.className = 'class-copy-picks';
+    picks.id = 'class_copy_picks_' + cfg.klasse;
+    toggle.setAttribute('aria-controls', picks.id);
+    for (let r of cfg.reasons) {
+        let label = document.createElement('label');
+        let input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'ti-class-copy-reason';
+        input.value = r.reason;
+        input.checked = r.always || selected.has(r.reason);
+        input.disabled = !!r.always;
+        label.append(input, r.label);
+        if (r.always) label.title = 'Diese Mails bekommen alle Klassenleitungen ohnehin.';
+        input.addEventListener('change', function(e) {
+            let box = e.currentTarget;
+            if (box.checked) selected.add(r.reason); else selected.delete(r.reason);
+            render();
+            save(box);
+        });
+        picks.appendChild(label);
+    }
+    container.append(line, picks);
+
+    function render() {
+        let names = cfg.reasons.filter((r) => !r.always && selected.has(r.reason)).map((r) => r.label);
+        caption.textContent = open ? 'Kopie an mich, wenn andere schreiben:' : 'Kopie an mich: ';
+        summary.textContent = open ? '' : (names.length === 0 ? 'keine' : names.join(', '));
+        toggle.textContent = open ? 'fertig' : 'ändern';
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        picks.hidden = !open;
+    }
+
+    function save(box) {
+        let reasons = [...selected];
+        api_call('/api/save_class_mail_copy', {klasse: cfg.klasse, mode: reasons.length === 0 ? 'none' : 'some', reasons: reasons}, function(data) {
+            if (!data.success) {
+                // not saved: as before
+                if (box.checked) selected.delete(box.value); else selected.add(box.value);
+                box.checked = !box.checked;
+                render();
+                return;
+            }
+            saved.textContent = 'gespeichert';
+            clearTimeout(saved_timer);
+            saved_timer = setTimeout(function() { saved.textContent = ''; }, 2000);
+        }, {no_please_wait: true});
+    }
+
+    toggle.addEventListener('click', function() {
+        open = !open;
+        render();
+        if (open) {
+            let first = picks.querySelector('input:not([disabled])');
+            if (first) first.focus();
+        }
+    });
+    render();
+}
+
+// the old design writes the box into the page (include/directory.rb), the
+// new one builds it itself (preview/directory.js)
+document.addEventListener('DOMContentLoaded', function() {
+    for (let box of document.querySelectorAll('[data-class-copy]')) {
+        class_copy_widget(box, JSON.parse(box.dataset.classCopy));
+    }
+});
+</script>

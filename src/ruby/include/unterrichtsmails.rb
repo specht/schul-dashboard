@@ -180,6 +180,21 @@ class Main < Sinatra::Base
         respond(:copies => result.values)
     end
 
+    # the line »Kopie an mich« on the class page (_class_copy_widget.html):
+    # the reasons teachers can pick now and what the session user chose for
+    # this class; nil when they don't lead it
+    def class_copy_config(klasse)
+        return nil unless klassenleitung_of?(klasse)
+        catalog = LessonMailTemplates.catalog(stored_lesson_mail_templates).select { |x| x[:status] == 'active' }
+        pref = class_mail_copy_prefs(klasse)[@session_user[:email]] || {:mode => 'none', :reasons => []}
+        selected = catalog.map { |x| x[:reason] }.select { |r| LessonMailTemplates.copy_wanted?(pref, r) }
+        {
+            :klasse => klasse,
+            :reasons => catalog.map { |x| {:reason => x[:reason], :label => x[:label], :always => x[:cc_klassenleitung] == true} },
+            :selected => selected,
+        }
+    end
+
     # the setting, for one's own class
     post '/api/save_class_mail_copy' do
         data = parse_request_data(:required_keys => [:klasse, :mode, :reasons], :types => {:reasons => Array},

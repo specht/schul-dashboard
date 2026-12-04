@@ -1,5 +1,5 @@
 #{this_is_a_page_for_logged_in_teachers}
-<div class='container bg-white' style='padding-top: 1em; padding-bottom: 1em;'>
+<div class='container bg-white' style='margin-top: 1.5em; padding-top: 1em; padding-bottom: 1em;'>
     <h2>Kopie an mich – Klasse #{CGI.escapeHTML(tr_klasse(klasse))}</h2>
     <p class='text-muted'>
         Als Klassenleitung kannst du hier festlegen, ob du eine Kopie bekommst, wenn andere Lehrkräfte den Eltern
@@ -74,6 +74,8 @@ document.addEventListener('DOMContentLoaded', function() {
     for (let radio of document.querySelectorAll("input[name='ti_class_copy_mode']")) {
         radio.addEventListener('change', function(e) {
             pref.mode = e.currentTarget.value;
+            // the boxes at once, not only when the server answered
+            show();
             save();
         });
     }

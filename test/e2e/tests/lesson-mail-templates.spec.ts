@@ -626,7 +626,7 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
   const colleague = await newUserPage();
   await login(colleague, ACCOUNTS.teacher);
   const sent = await colleague.request.post('/api/send_email', {
-    data: { email: ACCOUNTS.schueler, reason: 'praise', details: '', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
+    data: { email: ACCOUNTS.schueler, reason: 'praise', details: 'Vortrag', comment: 'sehr gut vorbereitet', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
   });
   expect(sent.status()).toBe(200);
   const tag = (await sent.json()).entry.tag;
@@ -636,6 +636,8 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
     const row = page.locator('tr', { hasText: 'Max Mustermann' });
     await expect(row.locator('.badge[data-new="1"]').first()).toBeVisible();
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
+    // what the teacher wrote, in the same hint
+    await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet/);
     // all mails in sight: the badges wrap in their month, nothing to scroll
     // sideways or cut off
     const table = page.locator('.mail-overview-table');
@@ -680,4 +682,58 @@ test('Mails aus dem Unterricht: Otium schickt auch bei Vertretungsstunden', asyn
   const regular = await page.request.post('/api/send_email', { data: { ...mail, lesson_key: 'Ma_5a', lesson_offset: 0 } });
   expect(regular.status()).toBe(200);
   expect((await page.request.post('/api/cancel_email', { data: { tag: (await regular.json()).entry.tag } })).status()).toBe(200);
+});
+
+// »Kopie an mich«: a class teacher decides for their own class whether they
+// get a copy when others write to the parents (all reasons or some). The
+// sender is told who gets one and can say »Diesmal nicht«. Clarke leads 5a,
+// Torstenson does not. desktop and mobile share the setting: serial.
+test.describe('Kopie an mich', () => {
+  test.describe.configure({ mode: 'serial' });
+  test('Mails aus dem Unterricht: Klassenleitung wählt Kopien, die Lehrkraft sieht es', async ({ page, newUserPage }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'one setting for both projects');
+    await login(page, ACCOUNTS.admin);
+    await page.goto('/directory/5a');
+    await page.getByRole('link', { name: 'Kopie an mich' }).first().click();
+    await expect(page).toHaveURL(/\/klassenkopie\/5a$/);
+    const form = page.getByTestId('class-copy-form');
+    await form.locator("input[value='some']").check();
+    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
+    await form.locator(".ti-class-copy-reason[value='homework']").check();
+    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
+    await page.reload();
+    await expect(form.locator("input[value='some']")).toBeChecked();
+    await expect(form.locator(".ti-class-copy-reason[value='homework']")).toBeChecked();
+    await expect(form.locator(".ti-class-copy-reason[value='praise']")).not.toBeChecked();
+
+    const teacher = await newUserPage();
+    await login(teacher, ACCOUNTS.teacher);
+    // the hint in the dialog: who gets a copy for which reason
+    const copies = async (reason: string) => (await (await teacher.request.post('/api/lesson_mail_copies', {
+      data: { emails: [ACCOUNTS.schueler], reason },
+    })).json()).copies;
+    expect((await copies('homework')).map((x: any) => x.name).join()).toContain('Clarke');
+    expect(await copies('praise')).toEqual([]);
+    // sent: Clarke in copy – unless »Diesmal nicht«
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const mail = { email: ACCOUNTS.schueler, reason: 'homework', details: '', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today };
+    const sent = await (await teacher.request.post('/api/send_email', { data: mail })).json();
+    expect(sent.entry.class_copies.join()).toContain('Clarke');
+    const not = await (await teacher.request.post('/api/send_email', { data: { ...mail, no_class_copy: true } })).json();
+    expect(not.entry.class_copies).toEqual([]);
+    for (const tag of [sent.entry.tag, not.entry.tag]) {
+      expect((await teacher.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
+    }
+    // the sender is not sent a copy of their own: Clarke writes himself
+    expect((await (await page.request.post('/api/lesson_mail_copies', { data: { emails: [ACCOUNTS.schueler], reason: 'homework' } })).json()).copies).toEqual([]);
+    // only the class teacher sets it
+    expect((await teacher.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'all', reasons: [] } })).status()).not.toBe(200);
+    await teacher.goto('/klassenkopie/5a');
+    await expect(teacher).not.toHaveURL(/klassenkopie/);
+
+    // back to none
+    await form.locator("input[value='none']").check();
+    await expect(form.locator('#class_copy_status')).toHaveText('Gespeichert');
+    expect(await copies('homework')).toEqual([]);
+  });
 });

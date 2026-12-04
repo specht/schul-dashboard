@@ -481,6 +481,42 @@ module LessonMailTemplates
         end
     end
 
+    # The hint when hovering a mail in that overview: reason and day, then
+    # what the teacher wrote – the note for all and the comment for this
+    # student – each on a line of its own (plain text, escaped by the caller).
+    def self.overview_title(label, day, is_new, note, comment)
+        lines = ["#{label}, gesendet am #{day}#{is_new ? ' (neu)' : ''}"]
+        note = note.to_s.gsub(/\s+/, ' ').strip
+        comment = comment.to_s.gsub(/\s+/, ' ').strip
+        lines << "Notiz: #{note}" unless note.empty?
+        lines << "Kommentar: #{comment}" unless comment.empty?
+        lines.join("\n")
+    end
+
+    # »Kopie an mich«: each class teacher decides for themselves and each of
+    # their classes whether they get a copy when someone else writes to the
+    # parents of a student of that class – lesson mails, the Otium's and the
+    # other class teacher's. pref: {:mode => 'none' | 'all' | 'some',
+    # :reasons => [...]} as stored, nil = 'none'.
+    COPY_MODES = %w(none all some).freeze
+
+    def self.copy_wanted?(pref, reason)
+        return false if pref.nil?
+        case pref[:mode]
+        when 'all' then true
+        when 'some' then (pref[:reasons] || []).include?(reason)
+        else false
+        end
+    end
+
+    # the class teachers (e-mails) who want a copy of this mail; never the
+    # sender (who gets one anyway)
+    def self.copy_recipients(prefs, class_teachers, reason, sender)
+        (class_teachers || []).compact.uniq.select do |email|
+            email != sender && copy_wanted?((prefs || {})[email], reason)
+        end
+    end
+
     # Who gets a mail. Normal: the parents, copies to the student, the sender,
     # the lesson's teacher (if someone else sent it) and, where wanted, the
     # class teachers; a copy to the school's own address for the archive.

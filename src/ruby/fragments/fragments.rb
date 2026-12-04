@@ -2807,7 +2807,8 @@ class Main
             # one's own mails are known already
             is_new = !first_visit && teacher_email != me && ts_sent.to_i > visit[:baseline]
             new_count += 1 if is_new
-            data[ym][:sus][sus_email] << {:reason => reason, :fach => fach, :ts => ts_sent, :new => is_new}
+            data[ym][:sus][sus_email] << {:reason => reason, :fach => fach, :ts => ts_sent, :new => is_new,
+                                          :note => row['m'][:details], :comment => row['m'][:comment]}
             data[:total] ||= {}
             data[:total][sus_email] ||= 0
             data[:total][sus_email] += 1
@@ -2850,7 +2851,7 @@ class Main
                         reason = mail[:reason]
                         day = Time.at(mail[:ts].to_i).strftime('%d.%m.')
                         new_mark = mail[:new] ? " mail-overview-is-new' data-new='1" : ''
-                        io.puts "<span class='badge#{new_mark}' title='#{CGI.escapeHTML(reason_label[reason].to_s)}, gesendet am #{day}#{mail[:new] ? ' (neu)' : ''}' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(mail[:fach].to_s)} #{day}</span>"
+                        io.puts "<span class='badge#{new_mark}' title='#{CGI.escapeHTML(LessonMailTemplates.overview_title(reason_label[reason], day, mail[:new], mail[:note], mail[:comment]))}' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(mail[:fach].to_s)} #{day}</span>"
                     end
                     io.puts "</td>"
                 end

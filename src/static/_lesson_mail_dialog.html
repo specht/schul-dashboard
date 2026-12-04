@@ -180,6 +180,11 @@
                     <table class='table table-sm table-striped' id='div_email_sus_table'>
                     </table>
                 </div>
+                <div id='mail_class_copy_notice' class='text-muted' data-testid='mail-class-copy' style='display: none; padding: 0.5em 0.7em; margin-top: 0.3em; border-radius: 0.4em; background-color: rgba(128, 128, 128, 0.1);'>
+                    <i class='fa fa-info-circle'></i>&nbsp;
+                    <span class='mail-class-copy-text'></span>
+                    <button type='button' class='btn btn-link btn-sm bu-mail-class-copy-toggle' style='padding: 0 0.3em; vertical-align: baseline;'></button>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
@@ -239,6 +244,8 @@ function mail_reason_paint() {
 
 function mail_reason_changed() {
     mail_reason_paint();
+    // another reason: the copies are asked for anew
+    mail_no_class_copy = false;
     let reason = $('#ti_mail_reason').val();
     // reasons, their rules and note hints: /unterrichtsmails
     let got_reason = !!reason;
@@ -320,6 +327,50 @@ function update_mail_send_button() {
     let label = count === 0 ? 'E-Mail senden' : (count === 1 ? 'An 1 Eltern senden' : `An ${count} Eltern senden`);
     $('#bu_send_lesson_mails .label').text(label);
     $('#bu_send_lesson_mails').prop('disabled', count === 0 || !$('#ti_mail_reason').val());
+    update_mail_class_copies();
+}
+
+// »Kopie an mich«: class teachers of the picked students who asked for a
+// copy (/klassenkopie) get one – the sender sees who, and can say
+// »Diesmal nicht« for this sending.
+var mail_no_class_copy = false;
+var mail_class_copies = [];
+var mail_class_copy_timer = null;
+var mail_class_copy_seq = 0;
+function show_mail_class_copies() {
+    let box = $('#mail_class_copy_notice');
+    if (mail_class_copies.length === 0) {
+        box.hide();
+        return;
+    }
+    let names = mail_class_copies.map((x) => `${x.name} (Klassenleitung ${x.klassen.join(', ')})`);
+    let who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1];
+    let verb = names.length === 1 ? 'bekommt' : 'bekommen';
+    box.find('.mail-class-copy-text').text(mail_no_class_copy
+        ? `${who} ${verb} diesmal keine Kopie.`
+        : `${who} ${verb} auf eigenen Wunsch eine Kopie.`);
+    box.find('.bu-mail-class-copy-toggle').text(mail_no_class_copy ? 'Doch' : 'Diesmal nicht');
+    box.show();
+}
+
+function update_mail_class_copies() {
+    clearTimeout(mail_class_copy_timer);
+    let reason = $('#ti_mail_reason').val();
+    let emails = picked_mail_emails();
+    let test = $('#ti_mail_reason option:selected').data('test') === 1;
+    if (!reason || emails.length === 0 || test || mail_event === null) {
+        mail_class_copies = [];
+        show_mail_class_copies();
+        return;
+    }
+    mail_class_copy_timer = setTimeout(function() {
+        let seq = ++mail_class_copy_seq;
+        api_call('/api/lesson_mail_copies', {emails: emails, reason: reason}, function(data) {
+            if (seq !== mail_class_copy_seq || !data.success) return;
+            mail_class_copies = data.copies || [];
+            show_mail_class_copies();
+        }, {no_please_wait: true});
+    }, 250);
 }
 
 // The mail exactly as it will be sent (texts: /unterrichtsmails), for one
@@ -427,6 +478,9 @@ function lesson_mail_otium_event(event) {
 }
 
 function lesson_mail_open(event, students, done) {
+    mail_no_class_copy = false;
+    mail_class_copies = [];
+    $('#mail_class_copy_notice').hide();
     $('#div_email_sus_table').empty();
     email_div_rows = {};
     pending_mail_data = {};
@@ -532,6 +586,10 @@ document.addEventListener('DOMContentLoaded', function() {
         mail_reason_changed();
     });
     // one mail per picked student, each with its own comment, one after the other
+    $('#mail_class_copy_notice .bu-mail-class-copy-toggle').on('click', function(e) {
+        mail_no_class_copy = !mail_no_class_copy;
+        show_mail_class_copies();
+    });
     $('#bu_send_lesson_mails').on('click', function(e) {
         let event = mail_event;
         let reason = $('#ti_mail_reason').val().trim();
@@ -547,7 +605,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             let email = queue.shift();
             let row = email_div_rows[email];
-            api_call('/api/send_email', {email: email, reason: reason, details: details, comment: individual ? row.comment.val().trim() : '', text: (individual && row.text_edited) ? row.mail_text.val() : '', lesson_key: event.lesson_key, lesson_offset: event.lesson_offset, datum: event.datum, stunde: event.stunde ?? null}, function(data) {
+            api_call('/api/send_email', {email: email, reason: reason, details: details, comment: individual ? row.comment.val().trim() : '', text: (individual && row.text_edited) ? row.mail_text.val() : '', lesson_key: event.lesson_key, lesson_offset: event.lesson_offset, datum: event.datum, stunde: event.stunde ?? null, no_class_copy: mail_no_class_copy}, function(data) {
                 if (!data.success) {
                     mail_reason_changed();
                     return;

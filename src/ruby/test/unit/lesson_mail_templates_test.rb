@@ -365,4 +365,29 @@ class LessonMailTemplatesTest < Minitest::Test
     def test_new_template_body_is_valid
         assert_empty LessonMailTemplates.template_errors('Betreff', LessonMailTemplates::NEW_TEMPLATE_BODY)
     end
+
+    # the hint on a mail in the class's overview: what the teacher wrote too
+    def test_overview_title
+        assert_equal 'Lob, gesendet am 04.12.', LessonMailTemplates.overview_title('Lob', '04.12.', false, nil, '')
+        assert_equal "Störverhalten, gesendet am 04.12. (neu)\nNotiz: Sitzplan\nKommentar: ruft laut rein",
+                     LessonMailTemplates.overview_title('Störverhalten', '04.12.', true, " Sitzplan\n", 'ruft  laut rein')
+        assert_equal "Lob, gesendet am 04.12.\nKommentar: toll", LessonMailTemplates.overview_title('Lob', '04.12.', false, '', 'toll')
+    end
+
+    # »Kopie an mich«: each class teacher's own choice; never the sender
+    def test_class_copies
+        prefs = {
+            'kl@s.de' => {:mode => 'some', :reasons => ['homework']},
+            'stv@s.de' => {:mode => 'all', :reasons => []},
+            'aus@s.de' => {:mode => 'none', :reasons => ['homework']},
+        }
+        teachers = ['kl@s.de', 'stv@s.de', 'aus@s.de', 'ohne@s.de']
+        assert_equal ['kl@s.de', 'stv@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'homework', 'fach@s.de')
+        assert_equal ['stv@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'praise', 'fach@s.de')
+        # the other class teacher writes: the one who wants it, not the sender
+        assert_equal ['kl@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'homework', 'stv@s.de')
+        assert_empty LessonMailTemplates.copy_recipients({}, teachers, 'homework', 'fach@s.de')
+        refute LessonMailTemplates.copy_wanted?(nil, 'homework')
+        refute LessonMailTemplates.copy_wanted?({:mode => 'kaputt'}, 'homework')
+    end
 end

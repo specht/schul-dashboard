@@ -132,6 +132,69 @@ class Main < Sinatra::Base
         LessonMailTemplates.from_nodes(neo4j_query("MATCH (t:LessonMailTemplate) RETURN t;").map { |row| row['t'] })
     end
 
+    # »Kopie an mich« (LessonMailTemplates.copy_wanted?): each class teacher's
+    # own setting per class, (:ClassMailCopy {email, klasse, mode, reasons})
+    def class_mail_copy_prefs(klasse)
+        prefs = {}
+        neo4j_query("MATCH (c:ClassMailCopy {klasse: $klasse}) RETURN c;", {:klasse => klasse}).each do |row|
+            c = row['c']
+            prefs[c[:email]] = {:mode => c[:mode], :reasons => c[:reasons] || []}
+        end
+        prefs
+    end
+
+    def class_teacher_emails(klasse)
+        (@@klassenleiter[klasse] || []).map { |sh| @@shorthands[sh] }.compact.uniq
+    end
+
+    # the class teachers of the student's class who want a copy of this
+    # mail (not the sender); none when the reason sends all class teachers
+    # one anyway (»Die Klassenleitung bekommt eine Kopie«)
+    def class_mail_copies(sus_email, reason, sender_email)
+        klasse = (@@user_info[sus_email] || {})[:klasse]
+        return [] if klasse.nil?
+        return [] if (LessonMailTemplates.find(stored_lesson_mail_templates, reason) || {})[:cc_klassenleitung]
+        LessonMailTemplates.copy_recipients(class_mail_copy_prefs(klasse), class_teacher_emails(klasse), reason, sender_email)
+    end
+
+    # for the hint in the mail dialog: who of the picked students' class
+    # teachers gets a copy, with name and class
+    post '/api/lesson_mail_copies' do
+        assert(teacher_logged_in? || user_with_role_logged_in?(:otium))
+        data = parse_request_data(:required_keys => [:emails, :reason], :types => {:emails => Array},
+                                  :max_body_length => 64 * 1024)
+        assert(data[:emails].size <= 200 && data[:emails].all? { |x| x.is_a?(String) })
+        result = {}
+        per_class = {}
+        data[:emails].each do |sus_email|
+            next if @@user_info[sus_email].nil? || @@user_info[sus_email][:teacher]
+            # the same for every student of a class: once per class
+            per_class[@@user_info[sus_email][:klasse]] ||= class_mail_copies(sus_email, data[:reason], @session_user[:email])
+            per_class[@@user_info[sus_email][:klasse]].each do |email|
+                info = @@user_info[email] || {}
+                result[email] ||= {:name => info[:display_name_official] || info[:display_name], :klassen => []}
+                klasse = tr_klasse(@@user_info[sus_email][:klasse])
+                result[email][:klassen] << klasse unless result[email][:klassen].include?(klasse)
+            end
+        end
+        respond(:copies => result.values)
+    end
+
+    # the setting, for one's own class
+    post '/api/save_class_mail_copy' do
+        data = parse_request_data(:required_keys => [:klasse, :mode, :reasons], :types => {:reasons => Array},
+                                  :max_body_length => 16 * 1024)
+        assert(klassenleitung_of?(data[:klasse]), 'not a class teacher of this class')
+        assert(LessonMailTemplates::COPY_MODES.include?(data[:mode]), 'bad mode')
+        known = LessonMailTemplates.catalog(stored_lesson_mail_templates).map { |x| x[:reason] }
+        reasons = data[:reasons].select { |x| x.is_a?(String) && known.include?(x) }.uniq
+        neo4j_query(<<~END_OF_QUERY, {:email => @session_user[:email], :klasse => data[:klasse], :mode => data[:mode], :reasons => reasons})
+            MERGE (c:ClassMailCopy {email: $email, klasse: $klasse})
+            SET c.mode = $mode, c.reasons = $reasons;
+        END_OF_QUERY
+        respond(:mode => data[:mode], :reasons => reasons)
+    end
+
     # <option>s for the timetable's mail dialog, from the reasons in the
     # database. The Otium only gets the reasons it sends (the first one
     # chosen); teachers see those greyed out. Test templates only for admins.

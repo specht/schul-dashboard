@@ -693,6 +693,8 @@ test.describe('Kopie an mich', () => {
   test('Mails aus dem Unterricht: Klassenleitung wählt Kopien, die Lehrkraft sieht es', async ({ page, newUserPage }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', 'one setting for both projects');
     await login(page, ACCOUNTS.admin);
+    // a clean start, also after an earlier run on the same stack
+    expect((await page.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'none', reasons: [] } })).status()).toBe(200);
     await page.goto('/directory/5a');
     await page.getByRole('link', { name: 'Kopie an mich' }).first().click();
     await expect(page).toHaveURL(/\/klassenkopie\/5a$/);

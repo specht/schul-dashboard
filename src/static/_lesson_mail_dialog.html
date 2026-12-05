@@ -159,6 +159,7 @@
                         <label class='form-check-label' for='ti_mail_note_mode_individual'>Kommentar je Kind</label>
                     </div>
                 </div>
+                <div id='mail_individual_only' data-testid='mail-individual-only' style='display: none; padding: 0.6em 0 0.2em 0;'>Bei diesem Anlass schreibst du zu jedem Kind einen eigenen Kommentar.</div>
                 <div id='mail_common_note_box'>
                     <div style="padding: 0.3em 0;">Du kannst eine Notiz hinzufügen, um das Problem zu konkretisieren; sie steht in der Mail an alle markierten Kinder:</div>
                     <textarea id='ti_mail_details' class="form-control"></textarea>
@@ -185,6 +186,7 @@
                     <span class='mail-class-copy-text'></span>
                     <button type='button' class='btn btn-link btn-sm bu-mail-class-copy-toggle' style='padding: 0 0.3em; vertical-align: baseline;'></button>
                 </div>
+                <div id='mail_comment_missing' class='text-muted' data-testid='mail-comment-missing' style='display: none; padding: 0.4em 0 0 0;'></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
@@ -253,8 +255,12 @@ function mail_reason_changed() {
     $('#ti_mail_details').val('');
     $('#ti_mail_details').attr('placeholder', hint ? `Notiz (z. B. »${hint}«)` : 'Notiz');
     $('#mail_test_notice').toggle($('#ti_mail_reason option:selected').data('test') === 1);
-    // a new reason starts with one note for all
-    $('#ti_mail_note_mode_common').prop('checked', true);
+    // a new reason starts with one note for all – unless it only allows a
+    // comment for each student (»Nur Kommentar je Kind«, /unterrichtsmails)
+    let only_individual = mail_only_individual();
+    $(only_individual ? '#ti_mail_note_mode_individual' : '#ti_mail_note_mode_common').prop('checked', true);
+    $('#mail_note_mode').toggle(!only_individual);
+    $('#mail_individual_only').toggle(only_individual);
     apply_mail_note_mode();
     $('#ti_mail_details').prop('disabled', !got_reason);
     $('#mail_note_mode input').prop('disabled', !got_reason);
@@ -272,6 +278,20 @@ function mail_reason_changed() {
 // both: the field of the other way is emptied.
 function mail_individual() {
     return $('#ti_mail_note_mode_individual').prop('checked');
+}
+
+// the reason asks for a comment for every picked student
+function mail_only_individual() {
+    return $('#ti_mail_reason option:selected').data('note-mode') === 'individual';
+}
+
+// picked students still without a comment (or own text) where one is needed
+function mail_missing_comments() {
+    if (!mail_only_individual()) return [];
+    return picked_mail_emails().filter(function(email) {
+        let row = email_div_rows[email];
+        return row.comment.val().trim() === '' && !row.text_edited;
+    });
 }
 
 function apply_mail_note_mode() {
@@ -326,7 +346,9 @@ function update_mail_send_button() {
     let count = picked_mail_emails().length;
     let label = count === 0 ? 'E-Mail senden' : (count === 1 ? 'An 1 Eltern senden' : `An ${count} Eltern senden`);
     $('#bu_send_lesson_mails .label').text(label);
-    $('#bu_send_lesson_mails').prop('disabled', count === 0 || !$('#ti_mail_reason').val());
+    let missing = mail_missing_comments().length;
+    $('#bu_send_lesson_mails').prop('disabled', count === 0 || !$('#ti_mail_reason').val() || missing > 0);
+    $('#mail_comment_missing').text(missing === 1 ? 'Bei 1 Kind fehlt noch der Kommentar.' : `Bei ${missing} Kindern fehlt noch der Kommentar.`).toggle(missing > 0);
     update_mail_class_copies();
 }
 
@@ -533,15 +555,18 @@ function lesson_mail_open(event, students, done) {
             };
             mail_view.on('toggle', load_mail_view);
             comment.on('input', load_mail_view);
+            comment.on('input', update_mail_send_button);
             mail_text.on('input', function() {
                 row_info.text_edited = true;
                 mail_text_edited.show();
+                update_mail_send_button();
             });
             mail_text_edited.find('a').on('click', function(e) {
                 e.preventDefault();
                 row_info.text_edited = false;
                 mail_text_edited.hide();
                 load_mail_view();
+                update_mail_send_button();
             });
             let comment_box = $(`<div class='mail-sus-comment'>`).append(comment).append(mail_view).hide();
             cell.append(comment_box);
@@ -596,7 +621,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let individual = mail_individual();
         let details = individual ? '' : $('#ti_mail_details').val().trim();
         let queue = picked_mail_emails();
-        if (event === null || !reason || queue.length === 0) return;
+        if (event === null || !reason || queue.length === 0 || mail_missing_comments().length > 0) return;
         $('#bu_send_lesson_mails').prop('disabled', true);
         let send_next = function() {
             if (queue.length === 0) {

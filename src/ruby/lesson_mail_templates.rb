@@ -282,6 +282,10 @@ module LessonMailTemplates
     #                      Otium duty, for the lesson the student came from)
     #   cc_klassenleitung  the class teachers get a copy
     #   note_hint          example for the note field, e.g. »Zirkel fehlt«
+    #   note_mode          'choice': the teacher picks one note for all or a
+    #                      comment for each student; 'individual': only a
+    #                      comment for each, and one for every student
+    #                      (»Lernverhalten«)
     # The built-in reasons get these once from BUILTIN_RULES at startup
     # (SetupDatabase in main.rb); after that the database decides.
     #
@@ -297,6 +301,7 @@ module LessonMailTemplates
     STATUSES = %w(test active hidden).freeze
     STATUS_LABELS = {'test' => 'Test', 'active' => 'Aktiv', 'hidden' => 'Ausgeblendet'}.freeze
     SENDERS = %w(teachers otium).freeze
+    NOTE_MODES = %w(choice individual).freeze
     MAX_LABEL_LENGTH = 60
     MAX_NOTE_HINT_LENGTH = 60
     # colours come from the Cling palette (cling.rb), as everywhere
@@ -334,6 +339,7 @@ module LessonMailTemplates
             :sender => reason == 'disturbance_otium' ? 'otium' : 'teachers',
             :cc_klassenleitung => reason == 'disturbance_otium',
             :note_hint => EXAMPLE_NOTES[reason] || '',
+            :note_mode => 'choice',
         }.freeze]
     end].freeze
 
@@ -364,7 +370,7 @@ module LessonMailTemplates
                 :subject => t[:subject], :body => t[:body],
                 :custom => t[:custom] == true, :label => t[:label], :color => t[:color],
                 :status => t[:status], :sender => t[:sender],
-                :cc_klassenleitung => t[:cc_klassenleitung], :note_hint => t[:note_hint],
+                :cc_klassenleitung => t[:cc_klassenleitung], :note_hint => t[:note_hint], :note_mode => t[:note_mode],
                 :ts_created => t[:ts_created], :ts_updated => t[:ts_updated], :updated_by => t[:updated_by],
             }
         end
@@ -374,7 +380,7 @@ module LessonMailTemplates
     # the rules of one reason: what is stored, else what it started with
     def self.rules(reason, entry, custom)
         start = custom ? {:label => '', :color => DEFAULT_CUSTOM_COLOR, :status => 'test', :sender => 'teachers',
-                          :cc_klassenleitung => false, :note_hint => ''} : BUILTIN_RULES[reason]
+                          :cc_klassenleitung => false, :note_hint => '', :note_mode => 'choice'} : BUILTIN_RULES[reason]
         entry ||= {}
         label = entry[:label].to_s.strip.empty? ? start[:label] : entry[:label].to_s
         # (one from before the palette: its replacement)
@@ -388,6 +394,7 @@ module LessonMailTemplates
             :sender => SENDERS.include?(entry[:sender]) ? entry[:sender] : start[:sender],
             :cc_klassenleitung => entry[:cc_klassenleitung].nil? ? start[:cc_klassenleitung] : entry[:cc_klassenleitung] == true,
             :note_hint => entry[:note_hint].nil? ? start[:note_hint] : entry[:note_hint].to_s,
+            :note_mode => NOTE_MODES.include?(entry[:note_mode]) ? entry[:note_mode] : (start[:note_mode] || 'choice'),
         }
     end
 
@@ -437,6 +444,7 @@ module LessonMailTemplates
         errors << 'Der Zustand ist ungültig.' unless statuses.include?(data[:status])
         errors << 'Ungültig, wer die Mail schickt.' unless SENDERS.include?(data[:sender])
         errors << 'Ungültige Angabe zur Klassenleitung.' unless [true, false].include?(data[:cc_klassenleitung])
+        errors << 'Ungültige Angabe zu Notiz oder Kommentar.' unless data[:note_mode].nil? || NOTE_MODES.include?(data[:note_mode])
         errors << "Der Hinweis zur Notiz ist zu lang (höchstens #{MAX_NOTE_HINT_LENGTH} Zeichen)." if data[:note_hint].to_s.strip.size > MAX_NOTE_HINT_LENGTH
         errors
     end

@@ -221,7 +221,7 @@ class Main < Sinatra::Base
         first = true
         LessonMailTemplates.catalog(stored_lesson_mail_templates).each do |x|
             next if x[:status] == 'hidden' || (x[:status] == 'test' && !admin)
-            attrs = " value=\"#{CGI.escapeHTML(x[:reason])}\" data-note-hint=\"#{CGI.escapeHTML(x[:note_hint].to_s)}\" data-color=\"#{CGI.escapeHTML(x[:color].to_s)}\""
+            attrs = " value=\"#{CGI.escapeHTML(x[:reason])}\" data-note-hint=\"#{CGI.escapeHTML(x[:note_hint].to_s)}\" data-note-mode=\"#{x[:note_mode]}\" data-color=\"#{CGI.escapeHTML(x[:color].to_s)}\""
             label = x[:label]
             if x[:status] == 'test'
                 attrs += ' data-test="1"'
@@ -267,6 +267,7 @@ class Main < Sinatra::Base
                 :sender => info[:sender],
                 :cc_klassenleitung => info[:cc_klassenleitung],
                 :note_hint => info[:note_hint],
+                :note_mode => info[:note_mode],
                 :subject => current[:subject],
                 :body => current[:body].strip,
                 :default_subject => default ? default[:subject] : nil,
@@ -286,7 +287,7 @@ class Main < Sinatra::Base
     # reason '' is a new own template (preview only)
     def lesson_mail_template_request(required = [:reason, :subject, :body])
         data = parse_request_data(:required_keys => required,
-                                  :optional_keys => [:reason, :note, :geschlecht] + RULE_KEYS,
+                                  :optional_keys => [:reason, :note, :geschlecht, :note_mode] + RULE_KEYS,
                                   # true or false, checked in rule_errors
                                   :types => {:cc_klassenleitung => Object},
                                   :max_value_lengths => {:subject => LessonMailTemplates::MAX_SUBJECT_LENGTH * 2,
@@ -300,7 +301,8 @@ class Main < Sinatra::Base
 
     def lesson_mail_rule_params(data)
         {:label => data[:label].to_s.strip, :color => data[:color].to_s.downcase, :status => data[:status],
-         :sender => data[:sender], :cc_klassenleitung => data[:cc_klassenleitung], :note_hint => data[:note_hint].to_s.strip}
+         :sender => data[:sender], :cc_klassenleitung => data[:cc_klassenleitung], :note_hint => data[:note_hint].to_s.strip,
+         :note_mode => LessonMailTemplates::NOTE_MODES.include?(data[:note_mode]) ? data[:note_mode] : 'choice'}
     end
 
     post '/api/preview_lesson_mail_template' do
@@ -357,7 +359,7 @@ class Main < Sinatra::Base
             neo4j_query_expect_one(<<~END_OF_QUERY, params)
                 MERGE (t:LessonMailTemplate {reason: $reason})
                 SET t.subject = $subject, t.body = $body, t.label = $label, t.color = $color, t.status = $status,
-                    t.sender = $sender, t.cc_klassenleitung = $cc_klassenleitung, t.note_hint = $note_hint,
+                    t.sender = $sender, t.cc_klassenleitung = $cc_klassenleitung, t.note_hint = $note_hint, t.note_mode = $note_mode,
                     t.ts_updated = $ts, t.updated_by = $email
                 RETURN t;
             END_OF_QUERY
@@ -384,7 +386,7 @@ class Main < Sinatra::Base
             neo4j_query_expect_one(<<~END_OF_QUERY, params)
                 CREATE (t:LessonMailTemplate {reason: $reason, custom: true})
                 SET t.subject = $subject, t.body = $body, t.label = $label, t.color = $color, t.status = $status,
-                    t.sender = $sender, t.cc_klassenleitung = $cc_klassenleitung, t.note_hint = $note_hint,
+                    t.sender = $sender, t.cc_klassenleitung = $cc_klassenleitung, t.note_hint = $note_hint, t.note_mode = $note_mode,
                     t.ts_created = $ts, t.ts_updated = $ts, t.updated_by = $email
                 RETURN t;
             END_OF_QUERY

@@ -747,3 +747,60 @@ test.describe('Kopie an mich', () => {
     expect(await copies('homework')).toEqual([]);
   });
 });
+
+// »Nur Kommentar je Kind« (e.g. »Lernverhalten«): the dialog offers no note
+// for all, Send waits until every picked student has a comment, and the
+// server refuses a note for all and a mail without comment.
+test('Mails aus dem Unterricht: Anlass nur mit Kommentar je Kind', async ({ page }, testInfo) => {
+  const name = `Lernverhalten ${testInfo.project.name} ${Date.now()}`;
+  await login(page, ACCOUNTS.admin);
+  const rules = { label: name, color: '#143b86', sender: 'teachers', cc_klassenleitung: false, note_hint: '', note_mode: 'individual', subject: 'Lernverhalten', body: '{Vorname}: {Notiz}' };
+  const created = await page.request.post('/api/create_lesson_mail_template', { data: rules });
+  expect(created.status()).toBe(200);
+  const reason = (await created.json()).reason;
+  // shown in the editor
+  await page.goto('/unterrichtsmails');
+  await page.locator('#ti_lesson_mail_reason').selectOption(reason);
+  await expect(page.locator('#ti_lesson_mail_note_mode')).toHaveValue('individual');
+  await page.locator('#ti_lesson_mail_reason').selectOption('material');
+  await expect(page.locator('#ti_lesson_mail_note_mode')).toHaveValue('choice');
+
+  // the dialog (from the class page: works on any day)
+  await page.goto('/klassenmail/5a');
+  const modal = page.locator('#mailModal');
+  await expect(modal).toBeVisible();
+  await modal.locator('#ti_mail_reason').selectOption(reason);
+  await expect(modal.locator('#mail_note_mode')).toBeHidden();
+  await expect(modal.getByTestId('mail-individual-only')).toBeVisible();
+  await expect(modal.locator('#mail_common_note_box')).toBeHidden();
+  const send = modal.locator('#bu_send_lesson_mails');
+  const picks = modal.locator('.mail-sus-pick', { has: page.locator('.ti-mail-pick:not([disabled])') });
+  await picks.nth(0).locator('.ti-mail-pick').check();
+  await picks.nth(1).locator('.ti-mail-pick').check();
+  await expect(send).toBeDisabled();
+  await expect(modal.getByTestId('mail-comment-missing')).toHaveText('Bei 2 Kindern fehlt noch der Kommentar.');
+  const comments = modal.locator('.ti-mail-comment:visible');
+  await comments.nth(0).fill('Arbeitet gut mit.');
+  await expect(modal.getByTestId('mail-comment-missing')).toHaveText('Bei 1 Kind fehlt noch der Kommentar.');
+  await expect(send).toBeDisabled();
+  await comments.nth(1).fill('Stört oft.');
+  await expect(modal.getByTestId('mail-comment-missing')).toBeHidden();
+  await expect(send).toBeEnabled();
+  // another reason: the choice is back, one note for all
+  await modal.locator('#ti_mail_reason').selectOption('material');
+  await expect(modal.locator('#mail_note_mode')).toBeVisible();
+  await expect(modal.getByTestId('mail-individual-only')).toBeHidden();
+  await expect(modal.locator('#ti_mail_note_mode_common')).toBeChecked();
+
+  // the server checks too
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const post = (extra: object) => page.request.post('/api/send_email', {
+    data: { email: ACCOUNTS.schueler, reason, details: '', comment: '', lesson_key: '_klassenleitung_5a', lesson_offset: 0, datum: today, ...extra },
+  });
+  expect((await post({})).status()).not.toBe(200);
+  expect((await post({ details: 'für alle', comment: 'Arbeitet gut mit.' })).status()).not.toBe(200);
+  expect((await post({ comment: 'Arbeitet gut mit.' })).status()).toBe(200);
+
+  // tidy up: out of the dialogs
+  expect((await page.request.post('/api/save_lesson_mail_template', { data: { reason, status: 'hidden', ...rules } })).status()).toBe(200);
+});

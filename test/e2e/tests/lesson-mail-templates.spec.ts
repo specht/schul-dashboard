@@ -791,6 +791,12 @@ test('Mails aus dem Unterricht: Anlass nur mit Kommentar je Kind', async ({ page
   await expect(modal.locator('#mail_note_mode')).toBeVisible();
   await expect(modal.getByTestId('mail-individual-only')).toBeHidden();
   await expect(modal.locator('#ti_mail_note_mode_common')).toBeChecked();
+  // where the teacher chooses, »Kommentar je Kind« needs no comment
+  await modal.locator('#ti_mail_note_mode_individual').check();
+  await expect(modal.locator('.ti-mail-pick:checked').first()).toBeVisible();
+  await expect(modal.locator('.ti-mail-comment:visible').first()).toHaveValue('');
+  await expect(modal.getByTestId('mail-comment-missing')).toBeHidden();
+  await expect(send).toBeEnabled();
 
   // the server checks too
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });

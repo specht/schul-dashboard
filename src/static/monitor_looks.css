@@ -554,3 +554,8 @@ body.look-klotzchen.fx-neu .mn-kachel.mn-still h2 {
 }
 body.look-klotzchen.fx-neu .mn-kachel { grid-template-columns: 3.7vw minmax(0, 1fr); }
 body.look-klotzchen.fx-neu .mn-kasten .mn-marke { text-shadow: none; background: #3b2713; color: #fff4d6; border-radius: 0; }
+/* stehender Satz in leeren Kacheln: etwas kleiner, mit Luft oben und unten, mittig in der Kachel (Jonas: stieß oben an) */
+body.fx-neu .mn .mn-kachel > .fx-bh-ruhe {
+    align-self: stretch; display: flex; align-items: center; justify-content: center;
+    padding: .35vw .4vw; box-sizing: border-box; font-size: .98vw; line-height: 1.2;
+}

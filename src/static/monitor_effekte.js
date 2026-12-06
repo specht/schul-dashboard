@@ -16552,6 +16552,9 @@
     function anwenden(soll) {
         // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Adventskonzert (Jonas, 29.11.)
         if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'adventskonzert'});
+        // ein per Adresse gezeigtes Design (…/monitor?look=…) kommt allein, ohne das Fest, Wetter oder die Storys des Tages
+        // (Jonas, 07.12.: sonst standen an Nikolaus die Stiefel mitten im Bahnhof)
+        if (lookFest && soll) soll = Object.assign({}, soll, {fest: null, wetter: null, story: null});
         if (reduziert) { if (!lookFest) lookSetzen(soll.look || ''); return; }
         const w = soll.wetter ? `${soll.wetter.effekt}:${soll.wetter.staerke}:${soll.wetter.zeus ? 'zeus' : ''}:${soll.wetter.stufe || ''}` : '';
         const f = soll.fest ? `${soll.fest.fest}:${soll.fest.nah ? 1 : 0}` : '';
@@ -16671,7 +16674,7 @@
                 if (test !== testLauf) { testLauf = test; anwenden({wetter: null, fest: null, story: null, storysPlan: false}); }
                 // Effekte und Storys haben je einen eigenen Schalter
                 const an = d.an !== false;
-                planSetzen(d.storyplan || [], d.jetzt_ms);
+                planSetzen(lookFest ? [] : (d.storyplan || []), d.jetzt_ms);
                 anwenden({wetter: an ? d.wetter || null : null, fest: an ? d.fest || null : null, look: d.look || '', story: d.story || null, storyEinmal: !!(testLauf && d.story), storysPlan: d.storys !== false});
                 // direkt nach dem Start des Servers sind die Warnungen evtl. noch unterwegs
                 if (d.bereit === false) setTimeout(abfragen, 30 * 1000);

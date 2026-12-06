@@ -559,3 +559,5 @@ body.fx-neu .mn .mn-kachel > .fx-bh-ruhe {
     align-self: stretch; display: flex; align-items: center; justify-content: center;
     padding: .35vw .4vw; box-sizing: border-box; font-size: .98vw; line-height: 1.2;
 }
+/* mittig in der ganzen Kachel (nicht nur rechts neben dem Namen); links und rechts gleich viel Rand, so bleibt der Name frei */
+body.fx-neu .mn .mn-kachel > .fx-bh-ruhe { position: absolute; inset: 0; grid-column: auto; grid-row: auto; padding: .35vw 3.3vw; }

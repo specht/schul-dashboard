@@ -590,6 +590,8 @@
         return s;
     }
     function bhBaender() {
+        // leere Kacheln der Reihe nach: so kommt jeder Satz nur einmal vor, solange es nicht mehr leere Kacheln als Sätze gibt (Jonas)
+        let leerNr = 0;
         Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => {
             const ein = bhEintraege(k);
             let band = k.querySelector(':scope > .fx-bh-band'), ruhe = k.querySelector(':scope > .fx-bh-ruhe');
@@ -598,7 +600,7 @@
                 if (band) band.remove();
                 if (!ruhe) { ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe'; k.appendChild(ruhe); }
                 const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
-                const satz = wb[(i + Math.floor(Date.now() / 60000)) % wb.length];
+                const satz = wb[(leerNr++ + Math.floor(Date.now() / 60000)) % wb.length];
                 if (ruhe.textContent !== satz) ruhe.textContent = satz;
                 return;
             }

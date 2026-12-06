@@ -561,3 +561,19 @@ body.fx-neu .mn .mn-kachel > .fx-bh-ruhe {
 }
 /* mittig in der ganzen Kachel (nicht nur rechts neben dem Namen); links und rechts gleich viel Rand, so bleibt der Name frei */
 body.fx-neu .mn .mn-kachel > .fx-bh-ruhe { position: absolute; inset: 0; grid-column: auto; grid-row: auto; padding: .35vw 3.3vw; }
+/* Platz (Jonas, 07.12.: im neuen Monitor sah man mit Laufband kaum noch Einträge): schmaleres Laufband, engere Zeilen,
+   die Klappschild-Schrift etwas kleiner – so passen etwa so viele Einträge wie ohne Design */
+body.look-bahnhof.fx-neu .mn .mn-kachel > .fx-bh-band,
+body.look-flughafen.fx-neu .mn .mn-kachel > .fx-bh-band { top: .3vw; height: 1.05vw; line-height: 1.05vw; font-size: .85vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-zeilen,
+body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-zeilen { margin-top: 1.4vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-liste,
+body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-liste { padding-block: .1vw; line-height: 1.12; }
+body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-z1,
+body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-z1 { padding-top: .05vw; padding-bottom: .05vw; }
+body.look-flughafen.fx-neu .mn .mn-kasten .mn-zeile > .mn-z1:not(.mn-breit) { font-size: .95vw; }
+/* an Design-Tagen stimmt der Hinweis auf das Farbschema nicht (Jonas, 07.12.): ausblenden, im neuen wie im bisherigen Monitor */
+body.look-bahnhof .mn-schema, body.look-flughafen .mn-schema, body.look-adventskonzert .mn-schema,
+body.look-kreide .mn-schema, body.look-klotzchen .mn-schema,
+body.look-bahnhof .attribution, body.look-flughafen .attribution, body.look-adventskonzert .attribution,
+body.look-kreide .attribution, body.look-klotzchen .attribution { display: none !important; }

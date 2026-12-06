@@ -364,7 +364,8 @@ test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel
   const ohne = page.locator('.main .klasse:not(:has(table)) ');
   if (await ohne.count()) {
     await expect(ohne.first().locator('.fx-bh-band')).toHaveCount(0);
-    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Bordrestaurant|Bahnlounge/);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Planmäßiger Betrieb|Verspätung|Fahrplan|Bahnsteigkante|Hausaufgaben/);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).not.toHaveText(/Mensa|Cafeteria/);
   }
   // die Züge haben eine eigene Leinwand unter den Kacheln
   await expect(page.locator('.fx-look-deko.fx-bh canvas')).toHaveCount(1);

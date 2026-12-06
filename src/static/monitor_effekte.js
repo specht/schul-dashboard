@@ -492,8 +492,10 @@
     const BH_GRUENDE = ['Verzögerungen im Betriebsablauf', 'verspätete Bereitstellung des Zuges', 'eine Signalstörung',
         'eine Weichenstörung', 'Bauarbeiten am Gleis', 'eine technische Störung am Zug', 'Warten auf Anschlussreisende'];
     // Kacheln ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas: spart Rechenleistung)
-    const BH_WERBUNG = ['Besuchen Sie unser Bordrestaurant (Cafeteria) in der zweiten Pause.',
-        'Wir freuen uns, Sie in unserer Bahnlounge (Mensa) begrüßen zu dürfen.'];
+    // Kacheln ohne Änderung (Jonas, 07.12.): keine Aufforderungen und keine Werbung für Mensa oder Cafeteria – nur ein
+    // Augenzwinkern, dass alles nach Plan läuft; wechselt jede Minute, damit immer etwas anderes dasteht
+    const BH_WERBUNG = ['Planmäßiger Betrieb – gute Fahrt durch den Schultag!', 'Heute ohne Verspätung. Wirklich.',
+        'Alles nach Fahrplan.', 'Bitte Vorsicht an der Bahnsteigkante.', 'Bitte lassen Sie Ihre Hausaufgaben nicht unbeaufsichtigt.'];
     function bhHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
     // die Einträge einer Kachel aus ihrer Tabelle lesen: je Feld alt (<s>) und neu (<b>), wie im Vertretungsplan
     function bhEintraegeNeu(k) {
@@ -551,8 +553,10 @@
         const monat = new Date().getMonth();
         return [0, 1, 11].indexOf(monat) >= 0 ? FH_GRUENDE.concat(['Glatteis auf dem Rollfeld']) : FH_GRUENDE;
     }
-    const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
-        'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
+    const FH_WERBUNG = ['Alle Flüge planmäßig – guten Flug durch den Schultag!', 'Pünktlicher Abflug – ohne Umsteigen.',
+        'Bitte schnallen Sie sich an, wir starten pünktlich.', 'Kein Gatewechsel. Kein Crew-Wechsel. Nichts.',
+        'Lassen Sie Ihr Handgepäck und die Hausaufgaben nicht unbeaufsichtigt.',
+        'Hausaufgaben gehören ins Handgepäck. Für vergessene wird keine Haftung übernommen.'];
     // Adventskonzert (Jonas, 29.11.; andere Konzerte bekommen eigene Bildschirme): Programmansagen; die Gründe sind ganze Sätze
     const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
         'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
@@ -592,12 +596,10 @@
             if (!ein.length) {
                 // keine Änderung: fester Hinweis, nichts bewegt sich
                 if (band) band.remove();
-                if (!ruhe) {
-                    ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
-                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
-                    ruhe.textContent = wb[i % wb.length];
-                    k.appendChild(ruhe);
-                }
+                if (!ruhe) { ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe'; k.appendChild(ruhe); }
+                const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
+                const satz = wb[(i + Math.floor(Date.now() / 60000)) % wb.length];
+                if (ruhe.textContent !== satz) ruhe.textContent = satz;
                 return;
             }
             if (ruhe) ruhe.remove();

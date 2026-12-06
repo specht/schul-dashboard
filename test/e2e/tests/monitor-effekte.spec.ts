@@ -178,8 +178,21 @@ test('Monitor-Effekte: Schultermin eintragen, Forschertag mit drei Tagen, wieder
   await expect(liste).not.toContainText('E2E-Forschertage');
 });
 
+// A feast of today (e.g. Nikolaus) takes precedence over a day design – for the design tests switch it off
+// for the test and back to automatic afterwards, so that they do not depend on the date they run on
+const festeAus: string[] = [];
+async function ohneFestHeute(page: import('@playwright/test').Page) {
+  const stand = await (await page.request.get('/api/monitor_effekte')).json();
+  const fest = stand.fest ? stand.fest.fest : null;
+  if (fest && (await page.request.post('/api/set_monitor_fest', { data: { fest, modus: 'aus' } })).ok()) festeAus.push(fest);
+}
+test.afterEach(async ({ page }) => {
+  while (festeAus.length) await page.request.post('/api/set_monitor_fest', { data: { fest: festeAus.pop(), modus: 'auto' } });
+});
+
 test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Look, wieder löschen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
+  await ohneFestHeute(page);
   await page.goto('/manage_monitor');
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const heute = new Date();
@@ -250,6 +263,7 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
 
 test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
+  await ohneFestHeute(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   // in the preview, design and story together
   await page.goto('/monitor?effekt=ufo,klotzchen');

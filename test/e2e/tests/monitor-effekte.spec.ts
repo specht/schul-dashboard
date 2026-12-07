@@ -384,3 +384,32 @@ test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel
   // die Züge haben eine eigene Leinwand unter den Kacheln
   await expect(page.locator('.fx-look-deko.fx-bh canvas')).toHaveCount(1);
 });
+
+// Seit dem 1.12. zeigen alle Flur-Monitore das neue Design – die Tages-Designs müssen dort laufen (die Testumgebung stellt
+// erst später um, darum hier mit ?design=neu)
+for (const look of ['bahnhof', 'flughafen', 'kreide', 'klotzchen', 'adventskonzert']) {
+  test(`Monitor-Effekte: Tages-Design ${look} im neuen Monitor`, async ({ page }) => {
+    await login(page, ACCOUNTS.admin);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/monitor?design=neu&look=${look}`);
+    await expect(page.getByTestId('monitor-neu')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(new RegExp(`look-${look}`), { timeout: 15000 });
+    await expect(page.locator('body')).toHaveClass(/fx-neu/);
+    if (look === 'bahnhof' || look === 'flughafen' || look === 'adventskonzert') {
+      // leere Kacheln: ein stehender Satz, keine Werbung für Mensa oder Cafeteria
+      const leer = page.locator('.mn-kachel:not(:has(.mn-zeile)) > .fx-bh-ruhe').first();
+      await expect(leer).toBeVisible({ timeout: 10000 });
+      await expect(leer).not.toHaveText(/Mensa|Cafeteria/);
+      // die Szene steht in der Kopfzeile, über den Kacheln
+      const szene = page.locator('.fx-look-deko.fx-bh canvas');
+      await expect(szene).toBeVisible({ timeout: 10000 });
+      const s = (await szene.boundingBox())!, raster = (await page.locator('.mn-raster').boundingBox())!;
+      expect(s.y + s.height).toBeLessThanOrEqual(raster.y + 1);
+    }
+    // der Hinweis auf das Farbschema fehlt an Design-Tagen
+    await expect(page.locator('.mn-schema')).toBeHidden();
+    // Klassennamen bleiben sichtbar
+    await expect(page.locator('.mn-kachel h2').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+  });
+}

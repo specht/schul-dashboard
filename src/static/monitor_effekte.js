@@ -676,10 +676,12 @@
     // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
     // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
     function FlughafenTag(cv) {
-        const BODEN = 34, ZYKLUS = 60, ROLLEN = 24, STARTEN = 12;
+        // je Minute: eins landet (Nase leicht hoch, setzt auf), rollt zum Terminal; eins startet (rollt an, hebt die Nase, steigt)
+        const BODEN = 34, ZYKLUS = 60, LANDEN = 10, ROLLEN = 12, STARTEN = 12;
         let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
-        function flugzeug(px, py, sk, farbe, heck) {
-            x.save(); x.translate(px, py); x.scale(-sk, sk);
+        // dreh: Nase hoch (Bogenmaß, positiv = Nase nach oben) – beim Abheben und Aufsetzen (Jonas: nicht waagerecht hoch und runter)
+        function flugzeug(px, py, sk, farbe, heck, dreh) {
+            x.save(); x.translate(px, py); if (dreh) x.rotate(dreh); x.scale(-sk, sk);
             x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
             x.beginPath(); x.moveTo(38, -7); x.quadraticCurveTo(48, -4, 44, 3); x.lineTo(36, 3); x.fill();
             x.fillStyle = heck; x.beginPath(); x.moveTo(-40, -6); x.lineTo(-48, -20); x.lineTo(-38, -20); x.lineTo(-28, -6); x.fill();
@@ -714,7 +716,7 @@
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x) return;
-                const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;
+                const z = (t - t0) % ZYKLUS, ruhig = z > LANDEN + ROLLEN + STARTEN + 16;
                 if (t < naechstesBild) return;
                 naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
                 const m = bhMass(cv);
@@ -727,10 +729,23 @@
                 x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
                 x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
                 flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
-                if (z < ROLLEN) flugzeug(BW + 60 - (BW * 0.95) * (z / ROLLEN), BODEN + 2, 1, '#f4f6f8', '#1f6fb5');
-                else if (z < ROLLEN + STARTEN) {
-                    const p = (z - ROLLEN) / STARTEN;
-                    flugzeug(BW * 0.05 + 60 - BW * 0.6 * p * p, BODEN + 2 - Math.max(0, p - 0.4) * 70, 1 - 0.3 * p, '#f4f6f8', '#1f6fb5');
+                // Landung: flach anschweben, kurz vor dem Aufsetzen die Nase etwas hoch, dann ausrollen und zum Terminal
+                if (z < LANDEN) {
+                    const p = z / LANDEN, e = 1 - (1 - p) * (1 - p);
+                    flugzeug(BW + 60 - (BW * 0.4 + 60) * e, BODEN + 2 - 42 * (1 - e), 1, '#f4f6f8', '#e4572e', 0.06 + 0.06 * Math.min(1, p / 0.8) * (p < 0.92 ? 1 : (1 - p) / 0.08));
+                } else if (z < LANDEN + ROLLEN) {
+                    const p = (z - LANDEN) / ROLLEN, e = 1 - (1 - p) * (1 - p);
+                    flugzeug(BW * 0.6 - (BW * 0.6 - 330) * e, BODEN + 2, 1, '#f4f6f8', '#e4572e');
+                } else if (z < ZYKLUS - 8) {
+                    // steht vor dem Terminal, rollt später langsam aus dem Bild
+                    const p = Math.max(0, (z - (ZYKLUS - 20)) / 12);
+                    flugzeug(330 - 460 * p * p, BODEN + 2, 1, '#f4f6f8', '#e4572e');
+                }
+                // Start: anrollen, ab etwa einem Drittel die Nase heben (bis gut 10°), abheben und steigen
+                if (z >= LANDEN + ROLLEN && z < LANDEN + ROLLEN + STARTEN) {
+                    const p = (z - LANDEN - ROLLEN) / STARTEN;
+                    const nase = Math.min(1, Math.max(0, (p - 0.32) / 0.12)) * 0.19, steig = Math.max(0, (p - 0.42) / 0.58);
+                    flugzeug(BW * 0.95 - BW * 0.8 * p * p, BODEN + 2 - steig * steig * 62, 1 - 0.25 * steig, '#f4f6f8', '#1f6fb5', nase);
                 }
                 // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren
                 x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);

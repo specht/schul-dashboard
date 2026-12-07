@@ -125,6 +125,10 @@
        ist hier 1vw breit – daher px in den Längen. */
     /* neuer Monitor: Name und Einträge liegen über der geschmolzenen Form (sie sind sonst nicht positioniert und würden verdeckt) */
     .mn-kasten > .mn-name, .mn-kasten > .mn-zeilen { position: relative; }
+    /* Hitze im neuen Monitor: die Kachel bleibt deckend (Michas Regel), aber Tropfnasen und abgesackte Ecken dürfen über den
+       Rand hinaus – sonst schneidet die Kachel sie ab und es schmilzt nichts sichtbar (Jonas, 07.12.); die Einträge
+       schneidet ihr eigenes Fenster (.mn-zeilen) weiter ab */
+    .mn .mn-kachel.fx-geschmolzen { overflow: visible; }
     .fx-geschmolzen { background-color: transparent !important; box-shadow: none !important;
         -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     .fx-kiesel-schief { transform: translateY(.2vw) rotate(-7deg); transition: transform 3s ease-in; }

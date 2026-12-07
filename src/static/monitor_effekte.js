@@ -716,7 +716,7 @@
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x) return;
-                const z = (t - t0) % ZYKLUS, ruhig = z > LANDEN + ROLLEN + STARTEN + 16;
+                const z = (t - t0) % ZYKLUS, ruhig = z > 44 && z < ZYKLUS - 18;
                 if (t < naechstesBild) return;
                 naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
                 const m = bhMass(cv);
@@ -729,31 +729,37 @@
                 x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
                 x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
                 flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
-                // Landung: flach anschweben, kurz vor dem Aufsetzen die Nase etwas hoch, dann ausrollen und zum Terminal
+                // nur innerhalb des Fensters zeichnen (sonst ragt ein steigendes Flugzeug über den Rahmen hinaus)
+                x.save(); x.beginPath(); x.rect(0, 0, BW, 48); x.clip();
+                // Landung (Jonas, 07.12.): gleichmäßig schräg anschweben, kurz vor dem Aufsetzen die Nase etwas hoch, mit Tempo
+                // aufsetzen und erst auf der Bahn abbremsen (nicht in der Luft stehen bleiben)
+                const xT = BW * 0.6, vA = (BW + 80 - xT) / LANDEN, dR = Math.max(10, xT - 330), tR = Math.min(18, 2 * dR / vA);
                 if (z < LANDEN) {
-                    const p = z / LANDEN, e = 1 - (1 - p) * (1 - p);
-                    flugzeug(BW + 60 - (BW * 0.4 + 60) * e, BODEN + 2 - 42 * (1 - e), 1, '#f4f6f8', '#e4572e', 0.06 + 0.06 * Math.min(1, p / 0.8) * (p < 0.92 ? 1 : (1 - p) / 0.08));
-                } else if (z < LANDEN + ROLLEN) {
-                    const p = (z - LANDEN) / ROLLEN, e = 1 - (1 - p) * (1 - p);
-                    flugzeug(BW * 0.6 - (BW * 0.6 - 330) * e, BODEN + 2, 1, '#f4f6f8', '#e4572e');
-                } else if (z < ZYKLUS - 8) {
+                    const p = z / LANDEN, flare = Math.max(0, (p - 0.8) / 0.2);
+                    flugzeug(BW + 80 - (BW + 80 - xT) * p, BODEN + 2 - 30 * (1 - p), 1, '#f4f6f8', '#e4572e', 0.05 + 0.06 * flare);
+                } else if (z < LANDEN + tR) {
+                    const p = (z - LANDEN) / tR;
+                    flugzeug(xT - dR * (1 - (1 - p) * (1 - p)), BODEN + 2, 1, '#f4f6f8', '#e4572e', p < 0.15 ? 0.11 * (1 - p / 0.15) : 0);
+                } else if (z < ZYKLUS - 6) {
                     // steht vor dem Terminal, rollt später langsam aus dem Bild
-                    const p = Math.max(0, (z - (ZYKLUS - 20)) / 12);
+                    const p = Math.max(0, (z - (ZYKLUS - 18)) / 12);
                     flugzeug(330 - 460 * p * p, BODEN + 2, 1, '#f4f6f8', '#e4572e');
                 }
-                // Start: anrollen, ab etwa einem Drittel die Nase heben (bis gut 10°), abheben und steigen
-                if (z >= LANDEN + ROLLEN && z < LANDEN + ROLLEN + STARTEN) {
-                    const p = (z - LANDEN - ROLLEN) / STARTEN;
-                    const nase = Math.min(1, Math.max(0, (p - 0.32) / 0.12)) * 0.19, steig = Math.max(0, (p - 0.42) / 0.58);
-                    flugzeug(BW * 0.95 - BW * 0.8 * p * p, BODEN + 2 - steig * steig * 62, 1 - 0.25 * steig, '#f4f6f8', '#1f6fb5', nase);
+                // Start: auf der Bahn kräftig beschleunigen, mit Tempo die Nase heben, flach steigen (wie ein Linienflugzeug)
+                const tS = LANDEN + tR + 2;
+                if (z >= tS && z < tS + STARTEN) {
+                    const p = (z - tS) / STARTEN;
+                    const nase = Math.min(1, Math.max(0, (p - 0.42) / 0.1)) * 0.15, steig = Math.max(0, (p - 0.5) / 0.5);
+                    flugzeug(BW * 0.95 - BW * 1.7 * p * p, BODEN + 2 - Math.pow(steig, 1.6) * 40, 1, '#f4f6f8', '#1f6fb5', nase);
                 }
-                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren
+                x.restore();
+                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren (links oben: rechts kommt die Landung herein)
                 x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
                 x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
                 for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
-                weltuhr(BW - 205, 'BERLIN', 'Europe/Berlin');
-                weltuhr(BW - 155, 'NEW YORK', 'America/New_York');
-                weltuhr(BW - 105, 'TOKIO', 'Asia/Tokyo');
+                weltuhr(8, 'BERLIN', 'Europe/Berlin');
+                weltuhr(58, 'NEW YORK', 'America/New_York');
+                weltuhr(108, 'TOKIO', 'Asia/Tokyo');
             },
         };
     }

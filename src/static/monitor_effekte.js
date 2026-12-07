@@ -693,6 +693,30 @@
             x.fillStyle = '#22272d'; x.fillRect(28, 3, 2, 4); x.fillRect(-6, 3, 2, 4); x.fillRect(-2, 3, 2, 4);
             x.restore();
         }
+        // Reisende mit Rollkoffer laufen durch die Wartehalle (Jonas, 07.12.); einfache Flächen, schont ältere Rechner
+        const REISENDE = [
+            {v: 13, s: 0, dir: 1, f: '#e4572e', k: '#2e86ab', hose: '#2b3442'},
+            {v: 10, s: 210, dir: -1, f: '#5fad56', k: '#c8202f', hose: '#3d2f24'},
+            {v: 16, s: 420, dir: 1, f: '#9c6ade', k: '#f2a541', hose: '#22272d'},
+            {v: 11, s: 90, dir: -1, f: '#f2a541', k: '#3a424c', hose: '#2b3442'},
+        ];
+        function reisender(r, t) {
+            const weg = BW + 80, px = r.dir > 0 ? ((r.s + r.v * t) % weg) - 40 : weg - 40 - ((r.s + r.v * t) % weg);
+            const fuss = 62, sw = Math.sin(t * r.v * 0.9) * 1.6, d = r.dir;
+            // Gepäckwagen vor sich her (Jonas: die typischen Wagen vom Flughafen): Rahmen, Rollen, Schiebebügel, zwei Koffer
+            const w0 = px + d * 4, w1 = px + d * 17;                 // vom Griff bis zur Spitze des Wagens
+            const lo = Math.min(w0, w1), hi = Math.max(w0, w1);
+            x.strokeStyle = '#8d959e'; x.lineWidth = 1;
+            x.beginPath(); x.moveTo(w0, fuss - 10); x.lineTo(w0, fuss - 2); x.lineTo(w1, fuss - 2); x.lineTo(w1, fuss - 4); x.stroke();
+            x.beginPath(); x.moveTo(w0 - d * 1.5, fuss - 10.5); x.lineTo(w0 + d * 0.5, fuss - 10.5); x.stroke();      // Schiebebügel
+            x.fillStyle = '#22272d'; x.fillRect(lo + 0.5, fuss - 1.6, 1.8, 1.8); x.fillRect(hi - 2.3, fuss - 1.6, 1.8, 1.8);
+            x.fillStyle = r.k; x.fillRect(lo + 2, fuss - 6.5, hi - lo - 3, 4.5);                                   // großer Koffer
+            x.fillStyle = r.f2 || '#6b7580'; x.fillRect(lo + 4, fuss - 9.5, hi - lo - 8, 3);                     // Tasche obendrauf
+            // Person
+            x.strokeStyle = r.hose; x.lineWidth = 1.8; x.beginPath(); x.moveTo(px, fuss - 6); x.lineTo(px - 1.2 + sw, fuss); x.moveTo(px, fuss - 6); x.lineTo(px + 1.2 - sw, fuss); x.stroke();
+            x.fillStyle = r.f; x.fillRect(px - 2.6, fuss - 13, 5.2, 7.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, fuss - 15.5, 2.4, 0, 7); x.fill();
+        }
         function sitzreihe(sx) {
             x.fillStyle = '#4a525a'; x.fillRect(sx, 52, 40, 2); x.fillRect(sx + 4, 54, 2, 6); x.fillRect(sx + 34, 54, 2, 6);
             x.fillStyle = '#2e86ab'; for (let i = 0; i < 5; i++) { x.fillRect(sx + 1 + i * 8, 44, 6, 8); x.fillRect(sx + 1 + i * 8, 40, 6, 3); }
@@ -759,6 +783,7 @@
                 x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
                 x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
                 for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
+                for (const r of REISENDE) reisender(r, t - t0);
                 weltuhr(BW / 2 - 75, 'BERLIN', 'Europe/Berlin');
                 weltuhr(BW / 2 - 23, 'NEW YORK', 'America/New_York');
                 weltuhr(BW / 2 + 29, 'TOKIO', 'Asia/Tokyo');

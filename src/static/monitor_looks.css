@@ -208,7 +208,7 @@ body.look-bahnhof:not(.fx-neu) .klasse > .fx-bh-band > span {
 }
 body.look-bahnhof:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
 /* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.); hat die Kachel Zeilen, nie zeigen */
-body.look-bahnhof:not(.fx-neu) .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-bahnhof:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
 body.look-bahnhof:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: .3vw; left: 3.4vw; right: .6vw; bottom: .3vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
@@ -279,7 +279,7 @@ body.look-flughafen:not(.fx-neu) .klasse > .fx-bh-band > span {
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
 }
 body.look-flughafen:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-body.look-flughafen:not(.fx-neu) .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-flughafen:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
 body.look-flughafen:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: 2.2vw; left: 1vw; right: .6vw; bottom: .3vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
@@ -345,7 +345,7 @@ body.look-adventskonzert:not(.fx-neu) .klasse > .fx-bh-band > span {
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
 }
 body.look-adventskonzert:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-body.look-adventskonzert:not(.fx-neu) .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
+body.look-adventskonzert:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
 body.look-adventskonzert:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: 2.1vw; left: .8vw; right: .8vw; bottom: .4vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
@@ -402,7 +402,7 @@ body.look-adventskonzert.fx-neu .mn-kachel > .fx-bh-ruhe {
     grid-column: 2; grid-row: 1; align-self: center; text-align: center; pointer-events: none;
     color: #2b1d12; font-size: 1.1vw; font-style: italic; line-height: 1.25;
 }
-body.look-adventskonzert.fx-neu .mn-kachel:has(.mn-zeile) > .fx-bh-ruhe { display: none; }
+body.look-adventskonzert.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
 /* Schriftband unten: weinrot mit Gold */
 body.look-adventskonzert.fx-neu .mn-fuss { background: #6d0f1f; border-color: #c9a227; color: #f3d77a; }
 body.look-adventskonzert.fx-neu .mn-fuss * { color: #f3d77a; }
@@ -422,15 +422,15 @@ body.look-flughafen.fx-neu .mn-kachel > .fx-bh-band > span {
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
 }
 body.fx-reduziert.fx-neu .mn-kachel > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-body.look-bahnhof.fx-neu .mn-kachel:has(> .fx-bh-band) .mn-zeilen,
-body.look-flughafen.fx-neu .mn-kachel:has(> .fx-bh-band) .mn-zeilen { margin-top: 1.75vw; }
+body.look-bahnhof.fx-neu .mn-kachel.fx-bh-mitband .mn-zeilen,
+body.look-flughafen.fx-neu .mn-kachel.fx-bh-mitband .mn-zeilen { margin-top: 1.75vw; }
 body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-ruhe,
 body.look-flughafen.fx-neu .mn-kachel > .fx-bh-ruhe {
     grid-column: 2; grid-row: 1; align-self: center; text-align: center; pointer-events: none;
     font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
 }
-body.look-bahnhof.fx-neu .mn-kachel:has(.mn-zeile) > .fx-bh-ruhe,
-body.look-flughafen.fx-neu .mn-kachel:has(.mn-zeile) > .fx-bh-ruhe { display: none; }
+body.look-bahnhof.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe,
+body.look-flughafen.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
 
 /* Bahnhof: Bahnhofshalle, dunkelblaue Tafeln, Gleisschild, Änderungen gelb */
 body.look-bahnhof.fx-neu .mn {
@@ -565,12 +565,12 @@ body.fx-neu .mn .mn-kachel > .fx-bh-ruhe { position: absolute; inset: 0; grid-co
    die Klappschild-Schrift etwas kleiner – so passen etwa so viele Einträge wie ohne Design */
 body.look-bahnhof.fx-neu .mn .mn-kachel > .fx-bh-band,
 body.look-flughafen.fx-neu .mn .mn-kachel > .fx-bh-band { top: .3vw; height: 1.05vw; line-height: 1.05vw; font-size: .85vw; }
-body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-zeilen,
-body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-zeilen { margin-top: 1.4vw; }
-body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-liste,
-body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-liste { padding-block: .1vw; line-height: 1.12; }
-body.look-bahnhof.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-z1,
-body.look-flughafen.fx-neu .mn .mn-kachel:has(> .fx-bh-band) .mn-z1 { padding-top: .05vw; padding-bottom: .05vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-zeilen,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-zeilen { margin-top: 1.4vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-liste,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-liste { padding-block: .1vw; line-height: 1.12; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-z1,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-z1 { padding-top: .05vw; padding-bottom: .05vw; }
 body.look-flughafen.fx-neu .mn .mn-kasten .mn-zeile > .mn-z1:not(.mn-breit) { font-size: .95vw; }
 /* an Design-Tagen stimmt der Hinweis auf das Farbschema nicht (Jonas, 07.12.): ausblenden, im neuen wie im bisherigen Monitor */
 body.look-bahnhof .mn-schema, body.look-flughafen .mn-schema, body.look-adventskonzert .mn-schema,

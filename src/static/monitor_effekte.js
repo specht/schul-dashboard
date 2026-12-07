@@ -613,6 +613,9 @@
         Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => {
             const ein = bhEintraege(k);
             let band = k.querySelector(':scope > .fx-bh-band'), ruhe = k.querySelector(':scope > .fx-bh-ruhe');
+            // als Klassen an der Kachel (statt :has() im CSS, das ältere Browser an den Monitoren nicht kennen)
+            k.classList.toggle('fx-bh-leer', !ein.length);
+            k.classList.toggle('fx-bh-mitband', !!ein.length && lookName !== 'adventskonzert');
             if (!ein.length) {
                 // keine Änderung: fester Hinweis, nichts bewegt sich
                 if (band) band.remove();
@@ -753,6 +756,7 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
@@ -852,6 +856,7 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
@@ -1094,6 +1099,7 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {

@@ -123,6 +123,8 @@
 
     /* Hitze: tropfende Kästen. Im SVG ist 1px eine Einheit des viewBox und die
        ist hier 1vw breit – daher px in den Längen. */
+    /* neuer Monitor: Name und Einträge liegen über der geschmolzenen Form (sie sind sonst nicht positioniert und würden verdeckt) */
+    .mn-kasten > .mn-name, .mn-kasten > .mn-zeilen { position: relative; }
     .fx-geschmolzen { background-color: transparent !important; box-shadow: none !important;
         -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     .fx-kiesel-schief { transform: translateY(.2vw) rotate(-7deg); transition: transform 3s ease-in; }
@@ -3657,7 +3659,16 @@
         // und würde als Schwarz gelesen – beim Zeitraffer wurden die Kacheln sonst schwarz.
         if (!el._fxSchmelz.farbe) {
             const roh = el.classList.contains('fx-geschmolzen') ? '' : getComputedStyle(el).backgroundColor;
-            el._fxSchmelz.farbe = (roh || '').match(/[\d.]+/g) || [255, 255, 255, 0.7];
+            // über eine Leinwand in 0–255 umrechnen: der neue Monitor liefert z. B. »color(srgb 1 1 1 / 0.8)« (0–1),
+            // das ergab sonst fast Schwarz (Hitze: leere Kacheln wurden schwarz)
+            let rgba = null;
+            try {
+                const c = document.createElement('canvas'); c.width = c.height = 1;
+                const g = c.getContext('2d'); g.fillStyle = roh || 'rgba(255,255,255,.7)'; g.fillRect(0, 0, 1, 1);
+                const d = g.getImageData(0, 0, 1, 1).data;
+                rgba = [d[0], d[1], d[2], (d[3] / 255).toFixed(2)];
+            } catch (e) { rgba = null; }
+            el._fxSchmelz.farbe = rgba || (roh || '').match(/[\d.]+/g) || [255, 255, 255, 0.7];
             if (el._fxSchmelz.farbe.length > 3 && parseFloat(el._fxSchmelz.farbe[3]) === 0) el._fxSchmelz.farbe = [255, 255, 255, 0.7];
         }
         const m = el._fxSchmelz.farbe;

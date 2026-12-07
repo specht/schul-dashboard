@@ -677,18 +677,19 @@
     // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
     function FlughafenTag(cv) {
         // je Minute: eins landet (Nase leicht hoch, setzt auf), rollt zum Terminal; eins startet (rollt an, hebt die Nase, steigt)
-        const BODEN = 34, ZYKLUS = 60, LANDEN = 10, ROLLEN = 12, STARTEN = 12;
+        const BODEN = 34, ZYKLUS = 60, LANDEN = 8, STARTEN = 12;
         let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
         // dreh: Nase hoch (Bogenmaß, positiv = Nase nach oben) – beim Abheben und Aufsetzen (Jonas: nicht waagerecht hoch und runter)
         function flugzeug(px, py, sk, farbe, heck, dreh) {
             x.save(); x.translate(px, py); if (dreh) x.rotate(dreh); x.scale(-sk, sk);
-            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
-            x.beginPath(); x.moveTo(38, -7); x.quadraticCurveTo(48, -4, 44, 3); x.lineTo(36, 3); x.fill();
+            // Rumpf, vorn eine schlanke, spitz zulaufende Nase (Jonas: nicht so stupsig)
+            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 76, 10, [5, 0, 0, 5]); x.fill();
+            x.beginPath(); x.moveTo(35, -7); x.quadraticCurveTo(47, -6.5, 54, -0.5); x.quadraticCurveTo(52, 2.6, 46, 3); x.lineTo(35, 3); x.fill();
             x.fillStyle = heck; x.beginPath(); x.moveTo(-40, -6); x.lineTo(-48, -20); x.lineTo(-38, -20); x.lineTo(-28, -6); x.fill();
             x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(-8, 0); x.lineTo(-20, 6); x.lineTo(4, 6); x.lineTo(10, 0); x.fill();
             x.fillStyle = '#5b6670'; x.fillRect(-4, 4, 8, 3);
             x.fillStyle = '#2a3440'; for (let i = 0; i < 10; i++) x.fillRect(-30 + i * 6, -4, 3, 3);
-            x.fillRect(38, -5, 5, 3);
+            x.beginPath(); x.moveTo(40, -5.6); x.lineTo(46.5, -4.4); x.lineTo(48.5, -2.6); x.lineTo(40, -2.6); x.fill();     // Cockpitfenster
             x.fillStyle = '#22272d'; x.fillRect(28, 3, 2, 4); x.fillRect(-6, 3, 2, 4); x.fillRect(-2, 3, 2, 4);
             x.restore();
         }
@@ -716,7 +717,7 @@
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x) return;
-                const z = (t - t0) % ZYKLUS, ruhig = z > 44 && z < ZYKLUS - 18;
+                const z = (t - t0) % ZYKLUS, ruhig = false;
                 if (t < naechstesBild) return;
                 naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
                 const m = bhMass(cv);
@@ -728,22 +729,23 @@
                 x.fillStyle = '#d6ecf8'; x.fillRect(0, BODEN - 10, BW, 10);
                 x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
                 x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
-                flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
+                flugzeug(BW * 0.12, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');               // steht am Gate
                 // nur innerhalb des Fensters zeichnen (sonst ragt ein steigendes Flugzeug über den Rahmen hinaus)
                 x.save(); x.beginPath(); x.rect(0, 0, BW, 48); x.clip();
                 // Landung (Jonas, 07.12.): gleichmäßig schräg anschweben, kurz vor dem Aufsetzen die Nase etwas hoch, mit Tempo
                 // aufsetzen und erst auf der Bahn abbremsen (nicht in der Luft stehen bleiben)
-                const xT = BW * 0.6, vA = (BW + 80 - xT) / LANDEN, dR = Math.max(10, xT - 330), tR = Math.min(18, 2 * dR / vA);
+                // früher aufsetzen, länger ausrollen bis vor das Terminal (Jonas); die Parkposition liegt immer links vom Aufsetzpunkt
+                const xT = BW * 0.8, xP = BW * 0.4, vA = (BW + 80 - xT) / LANDEN, dR = xT - xP, tR = Math.min(20, 2 * dR / vA);
                 if (z < LANDEN) {
                     const p = z / LANDEN, flare = Math.max(0, (p - 0.8) / 0.2);
                     flugzeug(BW + 80 - (BW + 80 - xT) * p, BODEN + 2 - 30 * (1 - p), 1, '#f4f6f8', '#e4572e', 0.05 + 0.06 * flare);
                 } else if (z < LANDEN + tR) {
                     const p = (z - LANDEN) / tR;
-                    flugzeug(xT - dR * (1 - (1 - p) * (1 - p)), BODEN + 2, 1, '#f4f6f8', '#e4572e', p < 0.15 ? 0.11 * (1 - p / 0.15) : 0);
+                    flugzeug(xT - dR * (1 - (1 - p) * (1 - p)), BODEN + 2, 1, '#f4f6f8', '#e4572e', p < 0.1 ? 0.11 * (1 - p / 0.1) : 0);
                 } else if (z < ZYKLUS - 6) {
                     // steht vor dem Terminal, rollt später langsam aus dem Bild
                     const p = Math.max(0, (z - (ZYKLUS - 18)) / 12);
-                    flugzeug(330 - 460 * p * p, BODEN + 2, 1, '#f4f6f8', '#e4572e');
+                    flugzeug(xP - (xP + 130) * p * p, BODEN + 2, 1, '#f4f6f8', '#e4572e');
                 }
                 // Start: auf der Bahn kräftig beschleunigen, mit Tempo die Nase heben, flach steigen (wie ein Linienflugzeug)
                 const tS = LANDEN + tR + 2;
@@ -753,13 +755,13 @@
                     flugzeug(BW * 0.95 - BW * 1.7 * p * p, BODEN + 2 - Math.pow(steig, 1.6) * 40, 1, '#f4f6f8', '#1f6fb5', nase);
                 }
                 x.restore();
-                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren (links oben: rechts kommt die Landung herein)
+                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren (oben in der Mitte: rechts kommt die Landung herein, links steht das Flugzeug am Gate)
                 x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
                 x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
                 for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
-                weltuhr(8, 'BERLIN', 'Europe/Berlin');
-                weltuhr(58, 'NEW YORK', 'America/New_York');
-                weltuhr(108, 'TOKIO', 'Asia/Tokyo');
+                weltuhr(BW / 2 - 75, 'BERLIN', 'Europe/Berlin');
+                weltuhr(BW / 2 - 23, 'NEW YORK', 'America/New_York');
+                weltuhr(BW / 2 + 29, 'TOKIO', 'Asia/Tokyo');
             },
         };
     }

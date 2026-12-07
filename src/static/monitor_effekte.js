@@ -27,6 +27,18 @@
     let buehne = null;
     // eine Zeile des Plans in einer Kachel: im bisherigen Monitor eine Tabellenzeile, im neuen ein .mn-zeile (start())
     let ZEILE = 'table tr';
+    // Rechteck einer Zeile: die Zeilen des neuen Monitors haben display: contents und selbst keine Größe – dann aus ihren Zellen
+    function zeilenRect(z) {
+        const r = z.getBoundingClientRect();
+        if (r.width || r.height || !z.children.length) return r;
+        let l = 1e9, o = 1e9, re = -1e9, u = -1e9;
+        for (const c of z.children) {
+            const q = c.getBoundingClientRect();
+            if (!q.width && !q.height) continue;
+            l = Math.min(l, q.left); o = Math.min(o, q.top); re = Math.max(re, q.right); u = Math.max(u, q.bottom);
+        }
+        return l > re ? r : {left: l, top: o, right: re, bottom: u, width: re - l, height: u - o};
+    }
     let cvH = null, cxH = null;   // Leinwand hinter den Kästen
     let cvV = null, cxV = null;   // Leinwand vor den Kästen
     let domH = null, domV = null; // Ebenen für SVG-Figuren (hinten/vorne)
@@ -1345,7 +1357,7 @@
                     if (k.el.dataset.fxStory || bilder.some((b) => b.el === k.el) || k.w < 8 * VW) continue;
                     const rows = k.el.querySelectorAll(ZEILE);
                     let oben = k.y + 0.3 * VW;
-                    if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); oben = r.bottom - bo.top + 0.3 * VW; }
+                    if (rows.length) { const r = zeilenRect(rows[rows.length - 1]); oben = r.bottom - bo.top + 0.3 * VW; }
                     const y0 = Math.max(oben, UNTEN - 5.6 * VW), y1 = Math.min(k.y + k.h - 0.4 * VW, UNTEN - 1.2 * VW);
                     if (y1 - y0 >= 2.6 * VW && window.__fxSechsTest !== 'oben') frei.push({k, dy0: y0 - k.y, dy1: y1 - k.y, leer: !rows.length});
                     // weiter oben (nur wenn unten nichts frei ist): mit Leiter
@@ -1408,8 +1420,8 @@
                 G.kinder.forEach((k, i) => {
                     k.r = k.x < (G.kinder.reduce((a, b) => a + b.x, 0) / G.kinder.length) ? 1 : -1;
                     const w = Math.sin(t * 7 + i * 0.4) * 28;
-                    // ein Arm hoch, der andere runter, im Wechsel
-                    k.aL = -100 + w; k.aR = 256 - w;
+                    // beide Unterarme nach vorn, ein Arm hoch, der andere runter, im Wechsel (nicht wie Händchenhalten, Jonas)
+                    k.aL = -135 + w * 0.8; k.aR = -135 - w * 0.8;
                     k.hopp = Math.abs(Math.sin(t * 9 + i * 0.4)) * 0.15 * VW;
                 });
                 if (ps > 15) { G.kinder.forEach((k, i) => { k.aL = null; k.aR = null; k.hopp = 0; k.raus = G.von < 0 ? -5 * VW - i * 3 * VW : W + 5 * VW + i * 3 * VW; }); weiter('gehen'); }
@@ -1440,10 +1452,13 @@
             if (G.kreide) { cxV.fillStyle = '#fbfaf5'; cxV.fillRect(G.kreide[0] - 0.12 * VW, G.kreide[1] - 0.4 * VW, 0.24 * VW, 0.55 * VW); }
             // bei der 6-7-Bewegung: offene Handflächen nach oben an den Händen (wie eine Waage, abwechselnd hoch und runter)
             if (G.phase === 'handbewegung') for (const k of G.kinder) {
-                const w = (k.aL || -100) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
-                const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
-                cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
-                cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+                // an beiden Händen die gleiche offene Handfläche
+                for (const a of [k.aL, k.aR]) {
+                    const w = (a === null || a === undefined ? -135 : a) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
+                    const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
+                    cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
+                    cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+                }
             }
             for (const f of G.putzer) figurSetzen(f, t);
             // Stangenwischer der Putzkolonne
@@ -1621,7 +1636,7 @@
                         } else {
                             const or = T.el.getBoundingClientRect();
                             zeilen = [...T.el.querySelectorAll(ZEILE)].map((tr) => {
-                                const r = tr.getBoundingClientRect(), zeichen = [];
+                                const r = zeilenRect(tr), zeichen = [];
                                 const gang = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT);
                                 for (let n = gang.nextNode(); n; n = gang.nextNode()) {
                                     for (let i = 0; i < n.length; i++) {
@@ -16335,7 +16350,7 @@
             if (k.el.dataset.fxStory || k.w < 9 * VW) continue;
             const rows = k.el.querySelectorAll(ZEILE);
             let frei0 = k.y + 0.3 * VW;
-            if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); frei0 = r.bottom - b0().top + 0.3 * VW; }
+            if (rows.length) { const r = zeilenRect(rows[rows.length - 1]); frei0 = r.bottom - b0().top + 0.3 * VW; }
             const unten1 = Math.min(k.y + k.h - 0.4 * VW, LAUF_BODEN - 1.2 * VW);
             // vom Boden aus erreichbar (Schulter bei LAUF_BODEN − 3,45 vw, Arm 2,2 vw)
             const y0 = Math.max(frei0, LAUF_BODEN - 5.6 * VW);
@@ -16426,7 +16441,7 @@
                     if (geheHin(S, k.x + (s > 0 ? tx1 : tx0) + s * 1.8 * VW, 6, dt)) weiter('handbewegung');
                 } else if (phase === 'handbewegung') {
                     const mitteG = kinder.reduce((a, b) => a + b.x, 0) / 4;
-                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -100 + w; o.aR = 256 - w; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
+                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -135 + w * 0.8; o.aR = -135 - w * 0.8; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
                     if (ps > 15) { kinder.forEach((o) => { o.aL = null; o.aR = null; o.hopp = 0; }); weiter('gehen'); }      // 15 s (Jonas)
                 } else if (phase === 'gehen') {
                     let alleWeg = true;

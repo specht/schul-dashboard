@@ -52,12 +52,35 @@ class FrontendRulesTest < Minitest::Test
         offenders = []
         own_icon_files.each do |path|
             File.readlines(path, encoding: 'utf-8').each_with_index do |line, i|
-                if line =~ /(?<![\w-])fa-[a-z][a-z0-9-]*(?![\w-])|['"\s]fa\s+(fa|ti)-|\.fa(?![\w-])/
+                found = line =~ /(?<![\w-])fa-[a-z][a-z0-9-]*(?![\w-])|['"\s]fa\s+(fa|ti)-/
+                # .fa as a class (a selector, also 'i.fa' in a string) – not a
+                # property like pose.fa in a script
+                line.to_enum(:scan, /\.fa(?![\w-])/).each do
+                    before = line[0, Regexp.last_match.begin(0)]
+                    in_string = before.count("'").odd? || before.count('"').odd? || before.count('`').odd?
+                    found = true if in_string || before !~ /[\w)\]]\z/ || path.end_with?('.css')
+                end
+                offenders << "#{path}:#{i + 1}: #{line.strip[0, 80]}" if found
+            end
+        end
+        assert_empty offenders, "Icons are Tabler only (ti ti-…):\n" + offenders.join("\n")
+    end
+
+    # "ti" is an icon class, never a property: the switch from Fork Awesome
+    # turned pose.fa (a foot position in monitor_effekte.js) into pose.ti
+    def test_no_ti_property
+        offenders = []
+        own_icon_files.reject { |p| p.end_with?('.css') }.each do |path|
+            File.readlines(path, encoding: 'utf-8').each_with_index do |line, i|
+                line.to_enum(:scan, /[A-Za-z0-9_)\]]\.ti\b(?!-)/).each do
+                    before = line[0, Regexp.last_match.begin(0)]
+                    # outside of strings only (selectors like '.foo .ti' are fine)
+                    next if before.count("'").odd? || before.count('"').odd? || before.count('`').odd?
                     offenders << "#{path}:#{i + 1}: #{line.strip[0, 80]}"
                 end
             end
         end
-        assert_empty offenders, "Icons are Tabler only (ti ti-…):\n" + offenders.join("\n")
+        assert_empty offenders, "a property named ti (was it fa?):\n" + offenders.join("\n")
     end
 
     # No "·" as a separator in the UI (doc/Gestaltung.md): commas, words or

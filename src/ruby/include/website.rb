@@ -313,10 +313,9 @@ class Main < Sinatra::Base
         base && "#{base.sub(/\/+\z/, '')}/beitrag-#{timestamp.to_i.to_s(36)}"
     end
 
-    # Neues Design: the news editor as building blocks (preview/news.js) and
-    # the base of the public links, only for those who see the new design
+    # the news editor as building blocks (preview/news.js) and the base of
+    # the public links
     def news_editor_preview_script
-        return '' unless ui_preview?
         "\n<script>var pv_news_public_base = #{self.class.news_public_url_base.to_json};</script>" +
         "\n<script src='#{preview_asset('/preview/news.js')}'></script>"
     end

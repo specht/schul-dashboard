@@ -2889,14 +2889,8 @@ class Main < Sinatra::Base
                     if may_use_password_page?
                         io.puts "<a class='dropdown-item nav-icon' href='/passwoerter'><div class='icon'><i class='ti ti-key'></i></div><span class='label'>Passwörter und Nextcloud…</span></a>"
                     end
-                    if ui_preview?
-                        # new design: hell, automatisch (like the device) or dunkel
-                        io.puts print_dark_mode_switch('pv-mode-row dropdown-item')
-                    elsif @session_user[:dark]
-                        io.puts "<button class='dropdown-item nav-icon nav-light'><div class='icon'><i class='ti ti-sun'></i></div><span class='label'>Hell</span></button>"
-                    else
-                        io.puts "<button class='dropdown-item nav-icon nav-dark'><div class='icon'><i class='ti ti-moon'></i></div><span class='label'>Dunkel</span></button>"
-                    end
+                    # hell, automatisch (like the device) or dunkel
+                    io.puts print_dark_mode_switch('pv-mode-row dropdown-item')
 
                     printed_divider = false
                     if gev_logged_in?
@@ -2983,8 +2977,7 @@ class Main < Sinatra::Base
                         if user_with_role_logged_in?(:can_create_events)
                             io.puts "<a class='dropdown-item nav-icon' href='/events'><div class='icon'><i class='ti ti-calendar-check'></i></div><span class='label'>Termine</span></a>"
                         end
-                        # new design only, for now (include/terminfinder.rb)
-                        if teacher_logged_in? && ui_preview?
+                        if teacher_logged_in?
                             io.puts "<a class='dropdown-item nav-icon' href='/terminfinder'><div class='icon'><i class='ti ti-clock'></i></div><span class='label'>Terminfinder</span></a>"
                         end
                         if user_with_role_logged_in?(:can_create_polls)
@@ -4212,20 +4205,18 @@ class Main < Sinatra::Base
             unless @session_user
                 redirect "#{WEB_ROOT}/", 302
             else
-                # new design: which messages are new (before this visit marks
-                # them as seen) and the senders' profile pictures
-                if ui_preview?
-                    messages_preview[:new_ids] = get_unread_messages(Time.now.to_i + 1)
-                    neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).each do |row|
-                        MATCH (c)-[:TO]->(:User {email: $email})
-                        WHERE (c:TextComment OR c:AudioComment OR c:Message)
-                        MATCH (c)-[:FROM]->(a:User)
-                        RETURN DISTINCT a.email
-                    END_OF_QUERY
-                        nc_login = (@@user_info[row['a.email']] || {})[:nc_login]
-                        next if nc_login.nil? || nc_login.empty?
-                        messages_preview[:nc_logins][row['a.email']] = nc_login
-                    end
+                # which messages are new (before this visit marks them as
+                # seen) and the senders' profile pictures
+                messages_preview[:new_ids] = get_unread_messages(Time.now.to_i + 1)
+                neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).each do |row|
+                    MATCH (c)-[:TO]->(:User {email: $email})
+                    WHERE (c:TextComment OR c:AudioComment OR c:Message)
+                    MATCH (c)-[:FROM]->(a:User)
+                    RETURN DISTINCT a.email
+                END_OF_QUERY
+                    nc_login = (@@user_info[row['a.email']] || {})[:nc_login]
+                    next if nc_login.nil? || nc_login.empty?
+                    messages_preview[:nc_logins][row['a.email']] = nc_login
                 end
                 neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email])
                     MATCH (c)-[ruc:TO]->(:User {email: $email})
@@ -4251,8 +4242,8 @@ class Main < Sinatra::Base
                             :dow => t.wday,
                             :mid => x[:info][:id]
                         }
-                        # new design: the time in the list of sent messages
-                        temp[x[:info][:id]][:timestamp] = x[:info][:created] if ui_preview?
+                        # the time in the list of sent messages
+                        temp[x[:info][:id]][:timestamp] = x[:info][:created]
                         temp_order << x[:info][:id]
                     end
                     temp[x[:info][:id]][:recipients] << x[:recipient]
@@ -4263,14 +4254,10 @@ class Main < Sinatra::Base
             unless user_with_role_logged_in?(:can_create_events)
                 redirect "#{WEB_ROOT}/", 302
             else
-                if ui_preview?
-                    # Neues Design: what is coming and the last four weeks,
-                    # older events on demand (/api/get_events_archive)
-                    stored_events = organized_events(@session_user[:email], events_recent_from, nil)
-                    pv_events_archive = organized_events_archive_years(@session_user[:email], events_recent_from)
-                else
-                    stored_events = organized_events(@session_user[:email])
-                end
+                # what is coming and the last four weeks, older events on
+                # demand (/api/get_events_archive)
+                stored_events = organized_events(@session_user[:email], events_recent_from, nil)
+                pv_events_archive = organized_events_archive_years(@session_user[:email], events_recent_from)
                 external_users_for_session_user = external_users_for_session_user()
             end
         elsif path == 'groups'

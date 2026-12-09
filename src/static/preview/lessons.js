@@ -30,7 +30,7 @@
 //     eintragen«), which goes into the calendar.
 (function () {
     var data = window.pv_lessons;
-    if (!data || !window.pv_list || !document.body.classList.contains('ui-preview')) return;
+    if (!data || !window.pv_list) return;
     if (typeof window.update_table !== 'function' || typeof window.selection_updated !== 'function') return;
 
     // jQuery comes at the end of the page: looked up when used

@@ -331,11 +331,10 @@
     var current_poll_run = {};
     var current_poll_run_poll = null;
     var stored_poll_run_json = null;
-    // Neues Design (Vorschau): polls and their runs as cards, the editor's
-    // entries as cards (preview/polls.css). Today's design stays as it is.
-    var PV = document.body.classList.contains('ui-preview');
+    // Polls and their runs as cards, the editor's entries as cards
+    // (preview/polls.css).
 
-    // ---------- Neues Design: the list of polls ----------
+    // ---------- The list of polls ----------
     // when a poll was created: its node's timestamp (seconds), else the
     // page's day
     function pv_poll_created(poll) {
@@ -465,7 +464,7 @@
         return wrap;
     }
 
-    // Neues Design: a list with actions (preview.js, pv_list) – the polls
+    // a list with actions (preview.js, pv_list) – the polls
     // that are running, planned or of this school year first, earlier
     // school years folded
     function render_polls_preview(poll_runs_for_poll) {
@@ -1027,154 +1026,7 @@
                 poll_runs_for_poll[poll_run.pid] = [];
             poll_runs_for_poll[poll_run.pid].push(poll_run);
         }
-        if (PV) {
-            render_polls_preview(poll_runs_for_poll);
-            return;
-        }
-        let first_poll = true;
-        for (let poll of stored_polls) {
-            if (!first_poll)
-                $('.polls-here').append($('<hr />'));
-            first_poll = false;
-            let div = $('<div>').addClass('poll-div').data('pid', poll.pid);
-            $('.polls-here').append(div);
-            let bu_container = $('<div>').addClass('float-right').addClass('button-container');
-            let bu_run_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-success').html("<i class='ti ti-player-play'></i>&nbsp;&nbsp;Neue Durchführung");
-            let bu_delete_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-trash'></i>&nbsp;&nbsp;Löschen");
-            let bu_edit_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-secondary').html("<i class='ti ti-edit'></i>&nbsp;&nbsp;Bearbeiten");
-            div.append(bu_container);
-            bu_container.append(bu_edit_poll);
-            bu_container.append(bu_delete_poll);
-            bu_container.append(bu_run_poll);
-            div.append($('<h4>').text(poll.poll.title));
-            div.append($('<p>').text(`Erstellt am ${moment(poll.created).format('ddd, D.M.Y')}`));
-            bu_edit_poll.click(function (e) {
-                e.stopPropagation();
-                let pid = $(e.target).closest('.poll-div').data('pid');
-                edit_poll(pid);
-            });
-            bu_delete_poll.click(function (e) {
-                e.stopPropagation();
-                let pid = $(e.target).closest('.poll-div').data('pid');
-                (function (pid) {
-                    showTemplateModal('Umfrage löschen',
-                        'Bist du sicher, dass du diese Umfrage löschen möchtest?',
-                        "<i class='ti ti-trash'></i>&nbsp;&nbsp;Umfrage löschen", 'btn-danger',
-                        'Abbrechen', 'btn-secondary', function () {
-                            delete_poll(pid);
-                        }
-                    );
-                })(pid);
-            });
-            bu_run_poll.click(function (e) {
-                e.stopPropagation();
-                let pid = $(e.target).closest('.poll-div').data('pid');
-                new_poll_run(pid);
-            });
-            if ((poll_runs_for_poll[poll.pid] || []).length > 0) {
-                for (let poll_run of (poll_runs_for_poll[poll.pid] || [])) {
-                    let run_div = $('<div>').addClass('poll-run-div').data('prid', poll_run.prid).data('pid', poll.pid);
-                    $('.polls-here').append(run_div);
-
-                    let m_start = moment(`${poll_run.info.start_date}T${poll_run.info.start_time}:00`);
-                    let row = $('<tr>');
-                    let diff = moment(`${poll_run.info.end_date}T${poll_run.info.end_time}:00`).unix() - moment(`${poll_run.info.start_date}T${poll_run.info.start_time}:00`).unix();
-                    let duration = moment.duration(diff * 1000);
-                    duration_parts = [];
-                    if (duration.days() > 0)
-                        duration_parts.push(`${duration.days()} Tage`);
-                    if (duration.hours() > 0)
-                        duration_parts.push(`${duration.hours()} Stunden`);
-                    if (duration.minutes() > 0)
-                        duration_parts.push(`${duration.minutes()} Minuten`);
-                    if (duration_parts.length === 0)
-                        duration_parts.push(`0 Minuten`);
-                    let diff_to_start_time = moment(`${poll_run.info.start_date}T${poll_run.info.start_time}:00`).unix() - moment().unix();
-                    let diff_to_end_time = moment().unix() - moment(`${poll_run.info.end_date}T${poll_run.info.end_time}:00`).unix();
-                    let icon = '';
-                    let color = '';
-                    let label = '';
-                    let state = '';
-                    if (diff_to_start_time > 0) {
-                        // we're before the poll run
-                        state = 'pending';
-                        icon = 'clock';
-                        color = 'warning';
-                        label = 'ausstehend';
-                    } else if (diff_to_end_time > 0) {
-                        // we're after the poll run
-                        state = 'complete';
-                        icon = 'check'
-                        color = 'primary';
-                        label = 'abgeschlossen';
-                    } else {
-                        // we're within the poll run
-                        state = 'running';
-                        icon = 'player-play'
-                        color = 'success';
-                        label = 'läuft';
-                    }
-                    let percent = Math.floor(poll_run.response_count * 100 / poll_run.recipients.length);
-                    if (isNaN(percent))
-                        percent = 0;
-                    let bu_container = $('<div>').addClass('float-right').addClass('button-container-vertical');
-                    let bu_poll_run_show_results = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-primary').addClass('btn-sm').html(`<i class='ti ti-chart-bar'></i>&nbsp;&nbsp;Ergebnisse (${percent}% beantwortet)`);
-                    let bu_poll_run_edit = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-secondary').addClass('btn-sm').html("<i class='ti ti-edit'></i>&nbsp;&nbsp;Durchführung bearbeiten");
-                    let bu_poll_run_stop = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='ti ti-x'></i>&nbsp;&nbsp;Umfrage stoppen`);
-                    let bu_poll_run_delete = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='ti ti-trash'></i>&nbsp;&nbsp;Durchführung löschen`);
-                    let cell = $('<td>').css('text-align', 'right').css('overflow', 'visible');
-                    if (state === 'running')
-                        bu_container.append(bu_poll_run_stop);
-                    if (state === 'complete' || state === 'running')
-                        bu_container.append(bu_poll_run_show_results);
-                    //             if (state === 'pending')
-                    bu_container.append(bu_poll_run_edit);
-                    if (state !== 'running')
-                        bu_container.append(bu_poll_run_delete);
-                    run_div.append(bu_container);
-                    run_div.append($('<p>').text(`Durchführung mit ${poll_run.recipients.length} Teilnehmern am ${m_start.format('ddd, D.M.Y')}`));
-                    run_div.append($('<div>').html(`Status:&nbsp;&nbsp;<i class='ti ti-${icon} text-${color}'></i>&nbsp;&nbsp;${label}`));
-                    run_div.append($('<div>').html(`${m_start.format('ddd, D.M.Y, HH:mm')} Uhr (${duration_parts.join(', ')})`));
-                    run_div.append($('<div>').html(`${poll_run.recipients.length} Teilnehmer (${poll_run.info.anonymous ? 'anonym' : 'personengebunden'}${poll_run.info.limited_places ? ', begrenzte Plätze' : ''})`));
-                    bu_poll_run_show_results.click(function (e) {
-                        e.stopPropagation();
-                        let pid = $(e.target).closest('.poll-run-div').data('pid');
-                        let prid = $(e.target).closest('.poll-run-div').data('prid');
-                        show_poll_run_results(prid);
-                    });
-                    bu_poll_run_edit.click(function (e) {
-                        e.stopPropagation();
-                        let pid = $(e.target).closest('.poll-run-div').data('pid');
-                        let prid = $(e.target).closest('.poll-run-div').data('prid');
-                        edit_poll_run(prid);
-                    });
-                    bu_poll_run_stop.click(function (e) {
-                        e.stopPropagation();
-                        let pid = $(e.target).closest('.poll-run-div').data('pid');
-                        let prid = $(e.target).closest('.poll-run-div').data('prid');
-                        showTemplateModal('Umfrage stoppen',
-                            'Bist du sicher, dass du diese Umfrage stoppen möchtest?',
-                            "<i class='ti ti-x'></i>&nbsp;&nbsp;Umfrage stoppen", 'btn-danger',
-                            'Abbrechen', 'btn-secondary', function () {
-                                stop_poll_run(prid);
-                            }
-                        );
-                    });
-                    bu_poll_run_delete.click(function (e) {
-                        e.stopPropagation();
-                        let pid = $(e.target).closest('.poll-run-div').data('pid');
-                        let prid = $(e.target).closest('.poll-run-div').data('prid');
-                        showTemplateModal('Durchführung löschen',
-                            'Bist du sicher, dass du diese Durchführung löschen möchtest?',
-                            "<i class='ti ti-trash'></i>&nbsp;&nbsp;Durchführung löschen", 'btn-danger',
-                            'Abbrechen', 'btn-secondary', function () {
-                                delete_poll_run(prid);
-                            }
-                        );
-                    });
-                }
-            }
-        };
+        render_polls_preview(poll_runs_for_poll);
     }
 
     function update_external_users_for_session_user() {
@@ -1212,18 +1064,11 @@
         _update_bold_font($('#ti_title'));
         let div = $('.poll-items-here');
         div.empty();
-        let item_types = {
-            paragraph: 'Text (zur Information, keine Eingabe möglich)',
-            radio: 'Auswahl (nur eine Antwort kann ausgewählt werden)',
-            checkbox: 'Mehrfachauswahl',
-            image: 'Bild',
-            textarea: 'Freitext (Nutzer können Freitext eingeben)'
-        };
         for (let item_index in current_poll.items) {
             item_index = parseInt(item_index);
             let item = current_poll.items[item_index];
-            // the entry's parts: in the new design inside a card of its own
-            let target = PV ? $('<div>').addClass('pv-poll-entry').attr('data-type', item.type).appendTo(div) : div;
+            // the entry's parts inside a card of its own
+            let target = $('<div>').addClass('pv-poll-entry').attr('data-type', item.type).appendTo(div);
 
             let button_div = $('<div>').addClass('float-right');//.css('margin', '10px 0');
             let bu_rm = $('<button>').attr('title', 'Eintrag löschen').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-trash'></i>").data('item-index', item_index);
@@ -1255,33 +1100,25 @@
                 current_poll.items.splice(item_index + 1, 0, entry);
                 update_current_poll();
             });
-            if (PV) {
-                // Neues Design: the entry as a card, its kind and the buttons in one row
-                let kinds = {
-                    paragraph: ['align-left', 'Text', 'zur Information'],
-                    radio: ['circle-dot', 'Auswahl', 'eine Antwort'],
-                    checkbox: ['square-check', 'Mehrfachauswahl', 'mehrere Antworten'],
-                    image: ['photo', 'Bild', ''],
-                    textarea: ['cursor-text', 'Freitext', 'eigene Antwort'],
-                }[item.type] || ['question-mark', item.type, ''];
-                let head = $('<div>').addClass('pv-entry-head').appendTo(target);
-                head.append($('<span>').addClass('pv-entry-num').text(`${item_index + 1}`));
-                let kind = $('<span>').addClass('pv-entry-kind').appendTo(head);
-                kind.append($('<i>').addClass(`ti ti-${kinds[0]}`)).append($('<b>').text(kinds[1]));
-                if (kinds[2]) kind.append($('<span>').text(kinds[2]));
-                button_div.removeClass('float-right').addClass('pv-entry-buttons');
-                bu_rm.attr('aria-label', 'Eintrag löschen');
-                bu_up.attr('aria-label', 'Eintrag nach oben verschieben');
-                bu_down.attr('aria-label', 'Eintrag nach unten verschieben').attr('title', 'Eintrag nach unten verschieben');
-                button_div.append(bu_up).append(bu_down).append(bu_rm);
-                head.append(button_div);
-            } else {
-                target.append(button_div);
-
-                let header = $('<p>');
-                header.append($('<p>').css('margin-left', '4px').text('' + (item_index + 1) + '. ' + item_types[item.type]));
-                target.append(header);
-            }
+            // the entry as a card, its kind and the buttons in one row
+            let kinds = {
+                paragraph: ['align-left', 'Text', 'zur Information'],
+                radio: ['circle-dot', 'Auswahl', 'eine Antwort'],
+                checkbox: ['square-check', 'Mehrfachauswahl', 'mehrere Antworten'],
+                image: ['photo', 'Bild', ''],
+                textarea: ['cursor-text', 'Freitext', 'eigene Antwort'],
+            }[item.type] || ['question-mark', item.type, ''];
+            let head = $('<div>').addClass('pv-entry-head').appendTo(target);
+            head.append($('<span>').addClass('pv-entry-num').text(`${item_index + 1}`));
+            let kind = $('<span>').addClass('pv-entry-kind').appendTo(head);
+            kind.append($('<i>').addClass(`ti ti-${kinds[0]}`)).append($('<b>').text(kinds[1]));
+            if (kinds[2]) kind.append($('<span>').text(kinds[2]));
+            button_div.removeClass('float-right').addClass('pv-entry-buttons');
+            bu_rm.attr('aria-label', 'Eintrag löschen');
+            bu_up.attr('aria-label', 'Eintrag nach oben verschieben');
+            bu_down.attr('aria-label', 'Eintrag nach unten verschieben').attr('title', 'Eintrag nach unten verschieben');
+            button_div.append(bu_up).append(bu_down).append(bu_rm);
+            head.append(button_div);
             let row = $('<div>').addClass('row');
             let ti_title = $('<input>').addClass('mb-2').addClass('form-control').attr('placeholder', ['paragraph', 'image'].indexOf(item.type) >= 0 ? 'Zwischenüberschrift (optional)' : 'Bitte gib eine Frage ein').val(item.title).data('item-index', item_index);
             install_bold_font_if_not_empty(ti_title);
@@ -1425,8 +1262,6 @@
                 // });
                 // div.append(p);
             }
-            if (!PV)
-                div.append($('<hr />').addClass('poll-entry-divider'));
         }
         update_buttons();
     }
@@ -1600,24 +1435,22 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        if (PV) {
-            // Neues Design: a list with actions, "Neue Umfrage" beside the title
-            pv_list.page(document.querySelector('.pv-polls-page'), { main: document.querySelector('.bu-new-poll') });
-            // Neues Design: the choices in the run dialog as cards with a line of explanation
-            let choice = function (icon, title, text) {
-                return $('<span>').append($('<i>').addClass(`ti ti-${icon}`))
-                    .append($('<span>').addClass('pv-choice-text').append($('<b>').text(title)).append($('<small>').text(text))).html();
-            };
-            $('#bu_poll_run_anonymous').html(choice('spy', 'Anonym',
-                'Du siehst die Antworten, aber nicht, wer sie gegeben hat.'));
-            $('#bu_poll_run_non_anonymous').html(choice('user', 'Mit Namen',
-                'Du siehst, wer welche Antworten gegeben hat.'));
-            $('#bu_poll_run_limited_places').html(choice('square', 'Begrenzte Plätze',
-                'Höchstzahl je Antwortmöglichkeit festlegen und die Reihenfolge der Anmeldungen erfassen.'));
-            $('#pollRunModal .anonymous_hint').text('Bitte wähle – das lässt sich später nicht mehr ändern.');
-        }
+        // a list with actions, "Neue Umfrage" beside the title
+        pv_list.page(document.querySelector('.pv-polls-page'), { main: document.querySelector('.bu-new-poll') });
+        // the choices in the run dialog as cards with a line of explanation
+        let choice = function (icon, title, text) {
+            return $('<span>').append($('<i>').addClass(`ti ti-${icon}`))
+                .append($('<span>').addClass('pv-choice-text').append($('<b>').text(title)).append($('<small>').text(text))).html();
+        };
+        $('#bu_poll_run_anonymous').html(choice('spy', 'Anonym',
+            'Du siehst die Antworten, aber nicht, wer sie gegeben hat.'));
+        $('#bu_poll_run_non_anonymous').html(choice('user', 'Mit Namen',
+            'Du siehst, wer welche Antworten gegeben hat.'));
+        $('#bu_poll_run_limited_places').html(choice('square', 'Begrenzte Plätze',
+            'Höchstzahl je Antwortmöglichkeit festlegen und die Reihenfolge der Anmeldungen erfassen.'));
+        $('#pollRunModal .anonymous_hint').text('Bitte wähle – das lässt sich später nicht mehr ändern.');
         $('#summernote').summernote({
-            placeholder: '#{ui_preview? ? 'Beschreibung der Umfrage (optional)' : 'Bitte geben Sie die Terminbeschreibung ein'}',
+            placeholder: 'Beschreibung der Umfrage (optional)',
             callbacks: {
                 onChange: function () {
                     update_buttons();

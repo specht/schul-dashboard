@@ -70,10 +70,9 @@ class Main < Sinatra::Base
         respond(ical_import_state)
     end
 
-    # the profile's section (profil.html): only with the role, only in the
-    # new design – everyone else gets the page as before
+    # the profile's section (profil.html): only with the role
     def ical_import_profile_section
-        return '' unless ui_preview? && user_with_role_logged_in?(:can_import_ical)
+        return '' unless user_with_role_logged_in?(:can_import_ical)
         <<~END_OF_HTML
             <div class='pv-icim' id='ical_import'>
                 <h2 style='margin-bottom: 30px; margin-top: 30px;'>Kalender einbinden</h2>

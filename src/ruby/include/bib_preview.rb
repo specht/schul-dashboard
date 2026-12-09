@@ -1,11 +1,10 @@
-# Neues Design (Vorschau) for the library pages (bibliothek.html, bib_*.html):
-# both library templates (_bib_public_template.html, _bib_template.html) call
-# bib_preview_head, which only in the preview loads the area's script and
-# says which page and which roles it is for. The pages keep their own markup
-# and scripts; preview/bib.js draws them in the new design (book rows,
-# tables, the scanner area, the library's own navigation) and
-# preview/bib.css styles them. With the preview off it returns '' – the
-# pages' bytes stay exactly as before.
+# The new design for the library pages (bibliothek.html, bib_*.html): both
+# library templates (_bib_public_template.html, _bib_template.html) call
+# bib_preview_head, which loads the area's script and says which page and
+# which roles it is for. The pages keep their own markup and scripts;
+# preview/bib.js draws them in the new design (book rows, tables, the
+# scanner area, the library's own navigation) and preview/bib.css styles
+# them.
 class Main < Sinatra::Base
     # the library's pages in the order of its navigation
     BIB_PREVIEW_PAGES = %w(bibliothek bib_browse bib_orders bib_overview bib_books bib_users bib_all_orders
@@ -14,7 +13,6 @@ class Main < Sinatra::Base
                            bib_scan_isbn bib_postpone bib bib_login)
 
     def bib_preview_head
-        return '' unless ui_preview?
         page = ((request.path rescue '') || '').split('/')[1].to_s
         page = '' unless BIB_PREVIEW_PAGES.include?(page)
         info = {

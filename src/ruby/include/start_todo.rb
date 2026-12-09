@@ -1,10 +1,9 @@
-# Neues Design (Vorschau): what the start page asks of someone, in one place
-# instead of boxes in a column of their own beside the timetable.
+# What the start page asks of someone, in one place (it was a column of
+# boxes beside the timetable before the new design).
 #
 # - "Zu erledigen" (preview/start.js, preview/start.css): open polls, books
 #   the library needs back, deadlines of the Datentresor and the hint about
-#   the Authenticator app – from the same queries as the panels of today's
-#   design (start_page_panels_html in include/user.rb), as data for the page.
+#   the Authenticator app, as data for the page.
 #   No badge on "Stundenplan" / "Heute": the list is on the page itself.
 #   Every poll can be hidden there (answered or not).
 # - The Datentresor hotline (admins with the role datentresor_hotline): a
@@ -13,7 +12,7 @@
 #   the dialog on the start page (timetable.html), which the bar opens there
 #   and leads to from other pages (/#hotline=<email>).
 #
-# Today's design keeps its panels and gets none of this.
+# Not on the monitors (new_design_page?).
 class Main < Sinatra::Base
     # how long a request waits (/api/create_ad_hoc_2fa_request sets it)
     AD_HOC_2FA_REQUEST_TTL = 10 * 60
@@ -86,19 +85,19 @@ class Main < Sinatra::Base
         {:items => todos, :count => todos.count { |x| start_page_todo_open?(x) }}
     end
 
-    # the badge: those who have the start page, in the new design; never
-    # breaks a page (it is only a number)
+    # the badge: those who have the start page; never breaks a page (it is
+    # only a number)
     def start_page_todo_count
-        return 0 unless ui_preview? && user_logged_in? && !external_user_logged_in? && !tablet_logged_in?
+        return 0 unless new_design_page? && user_logged_in? && !external_user_logged_in? && !tablet_logged_in?
         start_page_todos.count { |x| start_page_todo_open?(x) }
     rescue StandardError => e
         debug "start_page_todo_count: #{e}"
         0
     end
 
-    # timetable.html: the data and the script, only in the new design
+    # timetable.html: the data and the script
     def start_page_todo_script
-        return '' unless ui_preview? && !tablet_logged_in?
+        return '' if tablet_logged_in?
         data = start_page_todo_data
         "<script>var pv_todo_data = #{data.to_json.gsub('<', '\\u003c')};</script>\n" +
         "<script defer src='#{preview_asset('/preview/start.js')}'></script>"
@@ -108,8 +107,7 @@ class Main < Sinatra::Base
 
     # open requests, longest waiting first: who (the name for the bar, the
     # name and address for the dialog) and for how long. Only reads – expired
-    # requests are removed where they always were (print_ad_hoc_2fa_panel,
-    # /api/allow_ad_hoc_2fa_request).
+    # requests are removed by /api/allow_ad_hoc_2fa_request.
     def hotline_requests
         now = Time.now.to_i
         rows = neo4j_query(<<~END_OF_QUERY, :ts => now)
@@ -132,9 +130,9 @@ class Main < Sinatra::Base
     end
 
     # the bar on every page (_template.html, after the tab bar): admins with
-    # the hotline role, in the new design
+    # the hotline role
     def start_page_hotline_bar_html
-        return '' unless ui_preview? && user_logged_in? && admin_2fa_hotline_logged_in?
+        return '' unless new_design_page? && user_logged_in? && admin_2fa_hotline_logged_in?
         requests = hotline_requests rescue []
         data = {:requests => requests}
         # the hash is read before the start page clears it (timetable.html)

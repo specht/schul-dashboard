@@ -1136,36 +1136,6 @@ class Main < Sinatra::Base
         entries
     end
 
-    def print_current_polls()
-        entries = current_poll_entries()
-        return '' if entries.empty?
-        hidden_entries = entries.select { |x| x[:hidden] }
-        StringIO.open do |io|
-            io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-            unless hidden_entries.empty?
-                io.puts "<div class='hint hint_poll_hidden_indicator'>"
-                io.puts "Ausgeblendete Umfragen: #{hidden_entries.map { |x| x[:poll_title] }.join(', ')} <a id='show_hidden_polls' href='#'>(anzeigen)</a>"
-                io.puts "</div>"
-            end
-            entries.each.with_index do |entry, _|
-                io.puts "<div class='hint hint_poll' style='#{entry[:hidden] ? 'display: none;': ''}'>"
-                poll_title = entry[:poll_title]
-                poll_run = entry[:poll_run]
-                organizer = entry[:organizer]
-                io.puts "<div style='float: left; width: 36px; height: 36px; margin-right: 15px; position: relative; top: 5px; left: 4px;'>"
-                io.puts user_icon(organizer, 'avatar-fill')
-                io.puts "</div>"
-                io.puts "<div>#{@@user_info[organizer][:display_name_official]} hat dich zu einer Umfrage eingeladen: <strong>#{CGI.escapeHTML(poll_title.to_s)}</strong>. Du kannst bis zum #{Date.parse(poll_run[:end_date]).strftime('%d.%m.%Y')} um #{poll_run[:end_time]} Uhr teilnehmen (die Umfrage <span class='moment-countdown' data-target-timestamp='#{poll_run[:end_date]}T#{poll_run[:end_time]}:00' data-before-label='läuft noch' data-after-label='ist vorbei'></span>).</div>"
-                io.puts "<hr />"
-                io.puts "<button style='white-space: nowrap;' class='float-right btn btn-success bu-launch-poll' data-poll-run-id='#{poll_run[:id]}'>Zur Umfrage&nbsp;<i class='ti ti-chevrons-right'></i></button>"
-                io.puts "<div style='clear: both;'></div>"
-                io.puts "</div>"
-            end
-            io.puts "</div>"
-            io.string
-        end
-    end
-
     post '/api/send_missing_poll_run_invitations' do
         require_user_with_role!(:can_create_polls)
         data = parse_request_data(:required_keys => [:prid])

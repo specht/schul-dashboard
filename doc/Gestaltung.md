@@ -7,8 +7,9 @@ anlegt, richtet sich danach; wer eine neue Entscheidung trifft, trägt sie hier
 ein, damit die nächste Änderung sie kennt.
 
 Seit dem 1. Dezember 2026 hat jedes Konto das neue Design; es gibt keinen
-Schalter mehr. Das alte Design steckt noch im Code (Zweige ohne
-`ui_preview?`), bis es entfernt ist – Änderungen betreffen nur das neue.
+Schalter mehr, und die Seiten kennen nur noch das neue Design. Reste des
+alten stecken noch in den gemeinsamen Styles (`styles.css`), bis sie
+entfernt sind.
 
 ## 1. Grundsätze
 
@@ -21,19 +22,15 @@ Schalter mehr. Das alte Design steckt noch im Code (Zweige ohne
   sich auf jeder Seite gleich.
 - **Für alle Geräte.** Jede Seite funktioniert am Handy, am Tablet und am
   Desktop, hell und dunkel, mit jedem Farbschema.
-- **Das alte Design bleibt, wie es ist.** Solange beide Designs laufen, darf
-  eine Änderung für das neue Design das alte nicht verändern, auch nicht um
-  ein Pixel.
 
 ## 2. Wohin der Code gehört
 
-- **Eine Seite, zwei Rahmen.** Seiten werden nicht kopiert (keine
-  `foo.v2.html`). `_template.html` lädt den Rahmen, den die Person gewählt
-  hat.
-- **Server:** `ui_preview?` (`include/design_preview.rb`) entscheidet. Alles,
-  was nur das neue Design braucht, steht hinter dieser Abfrage.
-- **Browser:** Seitenverhalten für das neue Design prüft
-  `document.body.classList.contains('ui-preview')`.
+- **Eine Seite.** Seiten werden nicht kopiert (keine `foo.v2.html`).
+- **Server:** Seiten fragen nicht nach dem Design. Nur die Monitore haben ein
+  eigenes Layout; was `_template.html` jeder Seite mitgibt (Kopf, Tab-Leiste,
+  Hinweise), fragt deshalb `new_design_page?` (`include/design_preview.rb`).
+- **Browser:** Jede Seite außer den Monitoren trägt die Klasse `ui-preview`
+  am `body`; Skripte müssen sie nicht prüfen.
 - **Styles:**
   - `src/static/preview.css`: Rahmen, Tokens und alles, was viele Seiten
     teilen (Knöpfe, Dialoge, Tabellen, Formulare).
@@ -43,22 +40,15 @@ Schalter mehr. Das alte Design steckt noch im Code (Zweige ohne
     die nur die Seite im neuen Design setzt, damit sie nicht in andere
     Seiten durchschlagen.
 - **Skripte:** `src/static/preview.js` enthält nur Allgemeines (Navigation,
-  Sheets, Menüs). Seitenlogik bleibt in der Seite. Muss eine Seite im alten
-  Design Byte für Byte gleich bleiben, steht ihr Teil für das neue Design in
-  `src/static/preview/<seite>.js`, den die Seite nur im neuen Design lädt
-  (Beispiel: Termine). Braucht der Teil keine eigenen Daten vom Server,
-  genügt `#{design_preview_page_script('<seite>')}` am Ende der Seite
-  (Beispiel: Klassenmemory).
+  Sheets, Menüs). Seitenlogik bleibt in der Seite; größere Teile stehen in
+  `src/static/preview/<seite>.js` (Beispiel: Termine). Braucht der Teil keine
+  eigenen Daten vom Server, genügt `#{design_preview_page_script('<seite>')}`
+  am Ende der Seite (Beispiel: Klassenmemory).
 - **Achtung Tailwind:** Die Entwicklungsinstanz erzeugt `tailwind.css` neu,
   sobald sich Dateien unter `src/static` ändern, und liest dabei jedes Wort
   als möglichen Klassennamen, auch in Skripten (`if (!grid)` ergibt eine
   Klasse `!grid`). Ändert sich `tailwind.css` unerwartet, das Wort im Code
   umbenennen und die Datei zurücksetzen, nicht mit einchecken.
-- **Seiten, die es nur im neuen Design gibt** (Beispiel: Terminfinder):
-  in der ersten Zeile die Zugangsprüfung, direkt dahinter
-  `#{this_page_is_only_in_the_new_design}` (alle anderen landen auf der
-  Startseite); der Menüeintrag steht nur mit `ui_preview?` im Menü. Die
-  Seite selbst lädt ihr Skript mit `design_preview_page_script`.
 
 ## 3. Der Rahmen
 
@@ -336,8 +326,7 @@ Aktionen und das Verhalten am Handy.
   gefaltet oder nachgeladen. Lange Listen werden in Blöcken von 50 Zeilen
   gezeigt, weitere beim Scrollen, mit einem Knopf »Ältere …« als Rückfall.
 - Eine Suche über die ganze Liste, wo Listen lang werden können.
-- Das alte Design behält seine Datenwege; Nachladen für das neue Design
-  kommt über zusätzliche, nur lesende Abfragen.
+- Nachladen kommt über eigene, nur lesende Abfragen.
 
 **Bausteine** (`pv_list` in `preview.js`, Styles in `preview.css`; Beispiele:
 Umfragen, Termine, News verwalten)

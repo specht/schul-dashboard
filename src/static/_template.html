@@ -1021,12 +1021,6 @@
                     }
                 });
             });
-            // delegated: the start page replaces its panels when it refreshes
-            $(document).on('click', '#show_hidden_polls', function (e) {
-                $('.hint_poll_hidden_indicator').slideUp();
-                $('.hint_poll').slideDown();
-                e.preventDefault();
-            });
             $('#pollResponseModal').on('hide.bs.modal', function (e) {
                 if (collect_poll_run_data() && (!force_close_poll_response)) {
                     $('#save_poll_response_btn_container').effect('shake', { direction: 'left', distance: 4 });

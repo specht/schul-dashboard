@@ -17,7 +17,7 @@
 (function () {
     var data = window.pv_angebote;
     var script = document.currentScript;
-    if (!data || !window.pv_list || !document.body.classList.contains('ui-preview') || !script) return;
+    if (!data || !window.pv_list || !script) return;
     var container = script.closest('.container');
     var mount = container && container.querySelector('.angebote-container');
     if (!mount) return;

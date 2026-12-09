@@ -30,19 +30,7 @@
                 <hr />
             </div>
             <div class='messages-container-inbox'></div>
-            <div class='messages-container-outbox' style='display: none;'>
-                <table class='table table-striped narrow'>
-                <thead>
-                    <tr>
-                        <th style='width: 120px;'>Datum</th>
-                        <th>Empfänger</th>
-                        <th>Nachricht</th>
-                    </tr>
-                </thead>
-                <tbody class='outbox-messages-here'>
-                </tbody>
-                </table>
-            </div>
+            <div class='messages-container-outbox' style='display: none;'></div>
         </div>
     </div>
 </div>
@@ -87,17 +75,16 @@ var net_recipients_list = [];
 var old_recipients_list = [];
 var old_message = '';
 var old_mid = null;
-var observer = null;
 var sent_messages = #{sent_messages.to_json};
 var antikenfahrt_recipients = #{@@antikenfahrt_recipients.to_json};
 var message_cache = {};
 var force_close = false;
-// Neues Design (Vorschau): which messages are new, the senders' profile
-// pictures (main.rb), and a class for the page's own styles (preview/messages.css)
+// which messages are new and the senders' profile pictures (main.rb)
 var pv_messages = #{messages_preview.to_json};
-var PV_MESSAGES = document.body.classList.contains('ui-preview');
+// the page's layout, built from the markup above, and a class for the page's
+// own styles (preview/messages.css)
 // (plain DOM: this runs while the page loads, before jQuery)
-if (PV_MESSAGES) {
+(function() {
     document.body.classList.add('pv-messages-page');
     // the title with "Neue Nachricht" next to it
     let title = document.querySelector('.messages-container-inbox').closest('.col-md-8').querySelector('h2');
@@ -183,9 +170,9 @@ if (PV_MESSAGES) {
         if (!e.target.closest || !e.target.closest('.pv-rcpt'))
             dropdown.style.display = 'none';
     });
-}
+})();
 
-// ---------- New design (preview): the inbox like a mail app ----------
+// ---------- The inbox like a mail app ----------
 // The list shows 50 rows at a time (more while scrolling or with "Ältere
 // Nachrichten"); a row's text is loaded only when the row becomes visible.
 // The opened message is in the address (#nachricht/…, #gesendet/…), so that
@@ -893,9 +880,9 @@ function pending_changes() {
 function update_buttons() {
     if (old_mid) {
         $('#bu_delete_message').prop('disabled', false).show().removeClass('btn-outline-secondary').addClass('btn-danger');
-        // new design: the title says "Nachricht bearbeiten", short labels keep the buttons in one row
-        $('#bu_discard_message span').html(PV_MESSAGES ? 'Verwerfen' : 'Änderungen verwerfen');
-        $('#bu_send_message span').html(PV_MESSAGES ? 'Speichern' : 'Änderungen speichern');
+        // the title says "Nachricht bearbeiten", short labels keep the buttons in one row
+        $('#bu_discard_message span').html('Verwerfen');
+        $('#bu_send_message span').html('Speichern');
     } else {
         $('#bu_delete_message').prop('disabled', true).hide().addClass('btn-outline-secondary').removeClass('btn-danger');
         $('#bu_discard_message span').html('Verwerfen');
@@ -979,8 +966,7 @@ function update_net_recipients_list() {
         $('#recipient_count').html('keine Empfänger');
     else
         $('#recipient_count').html('' + net_recipients_list.length + ' Empfänger');
-    if (PV_MESSAGES)
-        $('#ti_recipients').attr('placeholder', Object.keys(recipients_list).length === 0 ? 'Name, Klasse oder Gruppe suchen …' : 'Weitere hinzufügen …');
+    $('#ti_recipients').attr('placeholder', Object.keys(recipients_list).length === 0 ? 'Name, Klasse oder Gruppe suchen …' : 'Weitere hinzufügen …');
     update_buttons();
 }
 
@@ -996,18 +982,15 @@ function gen_recipient_span(key, with_rm) {
         rm_button.click(function(e) {
             remove_recipient($(e.currentTarget).data('key'));
             $(e.currentTarget).closest('.recipient').remove();
-            if (PV_MESSAGES)
-                $('#ti_recipients').focus();
+            $('#ti_recipients').focus();
         });
-        if (PV_MESSAGES) {
-            rm_button.attr({role: 'button', tabindex: '0', 'aria-label': recipients[key].label + ' entfernen'});
-            rm_button.keydown(function(e) {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    $(e.currentTarget).click();
-                }
-            });
-        }
+        rm_button.attr({role: 'button', tabindex: '0', 'aria-label': recipients[key].label + ' entfernen'});
+        rm_button.keydown(function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                $(e.currentTarget).click();
+            }
+        });
         recipient.addClass('with-rm').append(rm_button);
     }
     if (recipients[key].teacher)
@@ -1030,41 +1013,6 @@ function add_recipient(key) {
 function remove_recipient(key) {
     delete recipients_list[key];
     update_net_recipients_list();
-}
-
-function observer_callback(entries, observer) {
-    for (let entry of entries) {
-        if (entry.intersectionRatio === 0)
-            continue;
-        observer.unobserve(entry.target);
-        let entry_data = $(entry.target).data();
-        if (entry_data.mid) {
-            (function(entry_data) {
-                let request = new XMLHttpRequest();
-                let uri = '/gen/m/' + entry_data.mid.substr(0, 2) + '/' + entry_data.mid.substr(2, entry_data.mid.length - 2) + '.html.gz';
-                request.open('GET', uri, true);
-                request.responseType = 'arraybuffer';
-
-                request.onload = function(e) {
-                    if (e.target.status === 200) {
-                        let data = pako.ungzip(request.response);
-                        let bb = new Blob([new Uint8Array(data)]);
-                        let f = new FileReader();
-                        f.onload = function(e) {
-                            let contents = e.target.result;
-                            message_cache[entry_data.mid] = contents;
-                            if (entry_data.strip)
-                                $(entry_data.msg_div).html($(contents).text());
-                            else
-                                $(entry_data.msg_div).html(contents);
-                        };
-                        f.readAsText(bb);
-                    }
-                };
-                request.send();
-            })(entry_data);
-        }
-    }
 }
 
 function compact_address_list(emails) {
@@ -1105,8 +1053,7 @@ function edit_sent_message(message) {
         $('.recipients_list').append(gen_recipient_span(email, true));
     }
     update_net_recipients_list();
-    if (PV_MESSAGES)
-        $('#composeModal > .modal-dialog > .modal-content > .modal-header > .modal-title').text('Nachricht bearbeiten');
+    $('#composeModal > .modal-dialog > .modal-content > .modal-header > .modal-title').text('Nachricht bearbeiten');
     $('#composeModal').modal('show');
     force_close = false;
     old_recipients_list = [...net_recipients_list];
@@ -1118,41 +1065,11 @@ function edit_sent_message(message) {
 }
 
 function update_sent_messages() {
-    if (PV_MESSAGES) {
-        pv_sent_changed();
-        return;
-    }
-    $('.outbox-messages-here').empty();
-    for (message of sent_messages) {
-        let row = $('<tr>');
-        row.append($('<td>').html(weekdays[message.dow] + '. ' + message.date.substr(8, 2) + '.' + message.date.substr(5, 2) + '.' + message.date.substr(0, 4)));
-        let cell = $('<td>');
-        let recipients = compact_address_list(message.recipients);
-        for (email of recipients)
-            cell.append(gen_recipient_span(email), false);
-        row.append(cell);
-        let msg_div = $('<td>').html("<i class='ti ti-loader-2 ti-spin'></i>");
-        row.append(msg_div);
-        if (message.mid in message_cache) {
-            msg_div.html(message_cache[message.mid]);
-        } else {
-            msg_div.data('mid', message.mid);
-            msg_div.data('msg_div', msg_div[0]);
-            msg_div.data('strip', true);
-            observer.observe(msg_div[0]);
-        }
-        (function(message) {
-            row.click(function(e) {
-                edit_sent_message(message);
-            });
-        })(message);
-        $('.outbox-messages-here').append(row);
-    };
+    pv_sent_changed();
 }
 
 function compose_message(to) {
-    if (PV_MESSAGES)
-        $('#composeModal > .modal-dialog > .modal-content > .modal-header > .modal-title').text(typeof(to) === 'undefined' ? 'Neue Nachricht' : 'Antworten');
+    $('#composeModal > .modal-dialog > .modal-content > .modal-header > .modal-title').text(typeof(to) === 'undefined' ? 'Neue Nachricht' : 'Antworten');
     $('#summernote').summernote('reset');
     recipients_list = {};
     $('.recipients_list').empty();
@@ -1174,12 +1091,7 @@ function compose_message(to) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    observer = new IntersectionObserver(observer_callback, {
-        rootMargin: '100px',
-        threshold: 1.0
-    });
-    if (PV_MESSAGES)
-        pv_setup();
+    pv_setup();
 
     // keeps p, br, b/strong, i/em, u, a (href), ul/ol/li and drops all styles
     function clean_pasted_html(html) {
@@ -1211,15 +1123,14 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     $('#summernote').summernote({
-        placeholder: PV_MESSAGES ? 'Nachricht schreiben …' : 'Bitte gib deine Nachricht ein',
+        placeholder: 'Nachricht schreiben …',
         callbacks: {
             onChange: function() {
                 update_buttons();
             },
-            // new design: pasted text keeps its structure (paragraphs, bold,
-            // italics, links, lists), not its fonts, sizes and colours
+            // pasted text keeps its structure (paragraphs, bold, italics,
+            // links, lists), not its fonts, sizes and colours
             onPaste: function(e) {
-                if (!document.body.classList.contains('ui-preview')) return;
                 let data = (e.originalEvent || e).clipboardData;
                 if (!data) return;
                 let html = data.getData('text/html');
@@ -1229,48 +1140,33 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         },
         lang: 'de-DE',
-        height: PV_MESSAGES ? 240 : 300,
-        // new design: the link dialog as a dialog of its own, not nested in
-        // the compose sheet
-        dialogsInBody: PV_MESSAGES,
-        // new design: messages are shown in the design's own type, so only
-        // what survives that (bold, italics, lists, links)
-        toolbar: PV_MESSAGES ? [
+        height: 240,
+        // the link dialog as a dialog of its own, not nested in the compose
+        // sheet
+        dialogsInBody: true,
+        // messages are shown in the page's own type, so only what survives
+        // that (bold, italics, lists, links)
+        toolbar: [
             ['font', ['bold', 'italic', 'underline', 'clear']],
             ['para', ['ul', 'ol']],
             ['insert', ['link']],
-        ] : [
-            ['style', ['style']],
-            ['font', ['bold', 'underline', 'clear']],
-            ['fontname', ['fontname']],
-            ['fontsize', ['fontsize']],
-            ['color', ['color']],
-            ['para', ['ul', 'ol', 'paragraph']],
-            ['table', ['table']],
-            ['insert', ['link']],
-            ['view', ['codeview', 'help']],
         ],
     });
 
     // a confirmation on top must not leave the dialog below it unscrollable
-    if (PV_MESSAGES) {
-        $(document).on('hidden.bs.modal', '#__template_modal', function() {
-            if ($('#composeModal').hasClass('show'))
-                $('body').addClass('modal-open');
-        });
-    }
+    $(document).on('hidden.bs.modal', '#__template_modal', function() {
+        if ($('#composeModal').hasClass('show'))
+            $('body').addClass('modal-open');
+    });
 
     $('#composeModal').on('hide.bs.modal', function(e) {
         if ($(e.target).attr('id') === 'composeModal' && pending_changes() && (!force_close)) {
-            // new design: ask instead of shaking the buttons (on phones the
-            // sheet is pulled down without looking at them)
-            if (PV_MESSAGES) {
-                if (!$('#__template_modal').hasClass('show'))
-                    dashboardConfirm(old_mid ? 'Die Änderungen an dieser Nachricht gehen verloren.' : 'Der Text und die Empfänger gehen verloren.', function() {
-                        discard_message();
-                    }, {title: old_mid ? 'Änderungen verwerfen?' : 'Nachricht verwerfen?', confirm: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true});
-            } else
-                $('#publish_message_btn_container').effect('shake', {direction: 'left', distance: 4});
+            // ask (on phones the sheet is pulled down without looking at the
+            // buttons)
+            if (!$('#__template_modal').hasClass('show'))
+                dashboardConfirm(old_mid ? 'Die Änderungen an dieser Nachricht gehen verloren.' : 'Der Text und die Empfänger gehen verloren.', function() {
+                    discard_message();
+                }, {title: old_mid ? 'Änderungen verwerfen?' : 'Nachricht verwerfen?', confirm: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true});
             e.preventDefault();
             e.stopImmediatePropagation();
             return false;
@@ -1299,23 +1195,9 @@ document.addEventListener('DOMContentLoaded', function() {
         );
     });
 
-    $('#bu-inbox').click(function(e) {
-        $('#bu-inbox').removeClass('btn-outline-secondary').addClass('btn-primary');
-        $('#bu-outbox').removeClass('btn-primary').addClass('btn-outline-secondary');
-        $('.messages-container-inbox').show();
-        $('.messages-container-outbox').hide();
-    });
-
-    $('#bu-outbox').click(function(e) {
-        $('#bu-outbox').removeClass('btn-outline-secondary').addClass('btn-primary');
-        $('#bu-inbox').removeClass('btn-primary').addClass('btn-outline-secondary');
-        $('.messages-container-outbox').show();
-        $('.messages-container-inbox').hide();
-    });
-
-    // new design: arrow keys walk through the suggestions, Enter takes the
-    // chosen one, Escape closes them, Backspace in the empty field removes
-    // the last recipient
+    // arrow keys walk through the suggestions, Enter takes the chosen one,
+    // Escape closes them, Backspace in the empty field removes the last
+    // recipient
     function pv_recipient_key(e) {
         let dropdown = $('.recipient-input-dropdown');
         let items = dropdown.find('.recipient');
@@ -1355,7 +1237,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     $('#ti_recipients').keydown(function(e) {
-        if (PV_MESSAGES && pv_recipient_key(e))
+        if (pv_recipient_key(e))
             return;
         if ((e.keyCode === 9 || e.keyCode === 13) && ($(e.target).val().length > 0)) {
             if (Object.keys(autocomplete_results).length === 1) {
@@ -1368,7 +1250,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     $('#ti_recipients').keyup(function(e) {
-        if (PV_MESSAGES && ['ArrowDown', 'ArrowUp', 'Escape'].indexOf(e.key) >= 0)
+        if (['ArrowDown', 'ArrowUp', 'Escape'].indexOf(e.key) >= 0)
             return;
         if ($('#ti_recipients')[0].selectionStart == $(e.target).val().length) {
             let value = $(e.target).val();
@@ -1426,8 +1308,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 for (let key of result_keys) {
                     let k = recipients_cache.keys[key];
                     let r = gen_recipient_span(k);
-                    if (PV_MESSAGES)
-                        r.attr({role: 'option', 'aria-selected': 'false'});
+                    r.attr({role: 'option', 'aria-selected': 'false'});
                     r.click(function(e) {
                         add_recipient($(e.currentTarget).data('key'));
                     });
@@ -1451,54 +1332,10 @@ document.addEventListener('DOMContentLoaded', function() {
             f.onload = function(e) {
                 let messages = JSON.parse(e.target.result);
                 messages = filter_events_by_timestamp(messages, show_messages_from);
-                let old_date = null;
-                if (PV_MESSAGES) {
-                    pv_inbox_loaded(messages || []);
-                    return;
-                }
-                if ((messages || []).length === 0)
-                {
-                    let comment = $('<p>').html('Keine Nachrichten gefunden!<br /><br />¯\\\_(ツ)_/¯');
-                    $('.messages-container-inbox').append(comment);
-                }
-                for (let message of (messages || [])) {
-                    if (message.date !== old_date) {
-                        old_date = message.date;
-                        let date_str = weekdays_long[message.dow] + ', den ' + message.date.substr(8, 2) + '.' + message.date.substr(5, 2) + '.' + message.date.substr(0, 4);
-                        $('.messages-container-inbox').append($('<div>').addClass('messages-date').append($('<span>').html(date_str)));
-                    }
-                    let div = null;
-                    if (message.text_comment) {
-                        div = $('<div>').addClass('text-comment').append($('<div>').addClass('from').html(message.from)).append($('<div>').addClass('message').html(message.text_comment));
-                    } else if (message.audio_comment_tag) {
-                        div = create_audio_player(message.from, message.audio_comment_tag, message.duration / 1000);
-                    } else if (message.mid) {
-                        let msg_header = $('<div>').addClass('from');
-                        let msg_buttons = $('<div>').addClass('buttons');
-                        let reply_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='ti ti-corner-up-left'></i>&nbsp;&nbsp;Antworten");
-                        let toggle_mark_read_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='ti ti-check'></i>&nbsp;&nbsp;Als gelesen markieren");
-                        (function(to) {
-                            reply_button.click(function(e) {
-                                compose_message(to);
-                            });
-                        })(message.from_email);
-                        if ('#{teacher_logged_in?}' === 'true') {
-//                             msg_buttons.append(toggle_mark_read_button);
-                            msg_buttons.append(reply_button);
-                        }
-                        msg_header.append(msg_buttons);
-                        msg_header.append($('<span>').html(message.from));
-                        let msg_div = $('<div>').addClass('message').html("<i class='ti ti-loader-2 ti-spin'></i>");
-                        div = $('<div>').addClass('text-comment').append(msg_header).append(msg_div);
-                        div.data('mid', message.mid);
-                        div.data('msg_div', msg_div[0]);
-                    }
-                    $('.messages-container-inbox').append(div);
-                    observer.observe(div[0]);
-                }
+                pv_inbox_loaded(messages || []);
             };
             f.readAsText(bb);
-        } else if (PV_MESSAGES) {
+        } else {
             pv_inbox_loaded([]);
         }
     };

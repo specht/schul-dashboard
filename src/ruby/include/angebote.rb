@@ -293,11 +293,9 @@ class Main < Sinatra::Base
         END_OF_QUERY
     end
 
-    # Neues Design: who is logged in, whether they are an admin and everyone
-    # who may run offers (for Teilen and Zuweisen) for preview/angebote.js;
-    # nothing for today's page
+    # who is logged in, whether they are an admin and everyone who may run
+    # offers (for Teilen and Zuweisen) for preview/angebote.js
     def angebote_preview_html
-        return '' unless ui_preview?
         managers = @@user_info.keys.select { |email| angebot_manager?(email) }.map do |email|
             info = @@user_info[email]
             {:email => email, :name => info[:display_name] || email, :sort => [info[:last_name].to_s.downcase, (info[:display_name] || email).downcase]}

@@ -19,7 +19,7 @@
 (function () {
     var data = window.pv_passwoerter;
     var script = document.currentScript;
-    if (!data || !window.pv_copy || !document.body.classList.contains('ui-preview') || !script) return;
+    if (!data || !window.pv_copy || !script) return;
     var root = document.querySelector('.pv-pw');
     if (!root) return;
 

@@ -118,7 +118,6 @@
                         </div>
                     </div>
                 </div>
-                #{print_start_page_panels()}
                 #{#print_lehrerzimmer_panel()}
                 #{#print_self_test_panel()}
                 #{#print_projektwahl_countdown_panel()}
@@ -299,10 +298,10 @@
               <div class='row'>
                   <div class='col-md-12'>
                     <p>
-                    #{ui_preview? ? 'Du kannst' : 'Sie können'} nun den Zugang zum Datentresor für <strong><span class="ad_hoc_login_name_here"></span></strong> (<span id="ad_hoc_login_email_here"></span>) freischalten.
+                    Du kannst nun den Zugang zum Datentresor für <strong><span class="ad_hoc_login_name_here"></span></strong> (<span id="ad_hoc_login_email_here"></span>) freischalten.
                     </p>
                     <div class='alert alert-warning'>
-                          <i class='ti ti-alert-circle'></i>&nbsp;&nbsp;<b>Achtung!</b> #{ui_preview? ? 'Bitte vergewissere dich, dass du' : 'Bitte vergewissern Sie sich, dass Sie'} die richtige Person am Telefon haben.
+                          <i class='ti ti-alert-circle'></i>&nbsp;&nbsp;<b>Achtung!</b> Bitte vergewissere dich, dass du die richtige Person am Telefon haben.
                     </div>
                     <div class='alert alert-secondary div_ad_hoc_fresh_sms'>
                         Für <span class="ad_hoc_login_name_here"></span> wurde heute eine neue Telefonnummer hinterlegt, die erst ab morgen zur Anmeldung am Datentresor verwendet werden kann.
@@ -419,12 +418,12 @@ function refresh_jitsi_presence() {
     });
 }
 
-// Neues Design (Vorschau): the grid shows the school day of the week shown
-// (earliest to latest lesson or Termin, also one from an external calendar;
-// at least 8:00–14:00) instead of 7:00–22:00 – a Termin after the last
-// lesson was outside the grid and not shown at all
+// The grid shows the school day of the week shown (earliest to latest lesson
+// or Termin, also one from an external calendar; at least 8:00–14:00) instead
+// of 7:00–22:00 – a Termin after the last lesson would be outside the grid
+// and not shown at all
 function preview_time_range(events) {
-    if (!document.body || !document.body.classList.contains('ui-preview') || !window.calendar) return;
+    if (!window.calendar) return;
     let minutes = function(t) { return parseInt(t.substr(11, 2), 10) * 60 + parseInt(t.substr(14, 2), 10); };
     let lo = 8 * 60, hi = 14 * 60;
     for (let e of events) {
@@ -610,10 +609,9 @@ function update_ha_amt_buttons() {
 
 var timetable_id = '#{timetable_id}';
 
-// Neues Design (Vorschau): each subject in its own colour from the colour
-// scheme (design_tokens.rb, --subj-<code>); Entfall, Aufsicht and Termine as today
+// Each subject in its own colour from the colour scheme (design_tokens.rb,
+// --subj-<code>); Entfall, Aufsicht and Termine have none (calm surfaces)
 function preview_subject_color(event) {
-    if (!document.body || !document.body.classList.contains('ui-preview')) return null;
     if (!event.lesson || event.is_event || event.entfall || event.pausenaufsicht) return null;
     // the subject that takes place: crossed-out parts are what was planned
     // ("<s>La</s> Ma" in a substitution is Mathematik)
@@ -647,7 +645,6 @@ function preview_subject_ink(event) {
 // Everything that is not a lesson taking place (events, birthdays,
 // cancelled lessons, break duties) is a calm surface without colour.
 function preview_text_color(event) {
-    if (!document.body || !document.body.classList.contains('ui-preview')) return;
     if (!preview_subject_color(event)) {
         event.textColor = event.entfall ? 'var(--pv-muted)' : 'var(--pv-ink)';
         event.classNames = (event.classNames || []).concat(['pv-quiet'], event.entfall ? ['pv-off'] : [], event.pausenaufsicht ? ['pv-duty'] : []);
@@ -657,13 +654,13 @@ function preview_text_color(event) {
     event.classNames = (event.classNames || []).concat(['pv-subject']);
 }
 
-// Neues Design (Vorschau) on phones: the day as an agenda instead of the time
+// On phones: the day as an agenda instead of the time
 // grid – lessons as cards, breaks and free time as narrow gaps, the current
 // lesson with its progress. Tapping a card opens the same lesson dialog.
 // the day as an agenda: on phones, and on larger screens when "Tag" is
 // chosen (one wide column of the grid makes little sense there)
 function preview_agenda_wanted() {
-    return document.body.classList.contains('ui-preview') && window.calendar &&
+    return window.calendar &&
         window.calendar.view.type === 'timeGridDay' && !tablet_logged_in;
 }
 
@@ -671,7 +668,7 @@ function preview_hhmm(d) {
     return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
-// Free periods in the phone's day (new design): the school's period grids
+// Free periods in the phone's day: the school's period grids
 // (grades 5–6, 7–10, 11–12 have different times; only the times, from
 // HOURS_FOR_KLASSE). A gap is counted in the grid that has a period starting
 // exactly when the entry after the gap starts (every lesson keeps to its
@@ -886,7 +883,7 @@ function preview_room_change(raum) {
 }
 
 
-// The header on the backdrop (phones, new design): the day in large type, a
+// The header on the backdrop (phones): the day in large type, a
 // line with what the day holds, the profile picture
 function render_preview_day_band(day, label, is_today, subtitle) {
     let band = $('#pv_day_band');
@@ -977,12 +974,12 @@ function render_preview_day_strip(day) {
     }
 }
 
-// Desktop (new design): a header above the timetable – the week (or day) and
+// Desktop: a header above the timetable – the week (or day) and
 // its calendar week, Tag/Woche, the plan as a menu instead of the chips,
 // print, Heute and the arrows. Side columns without anything to show give
 // their room to the timetable.
 function preview_week_head_wanted() {
-    return document.body.classList.contains('ui-preview') && window.matchMedia('(min-width: 768px)').matches &&
+    return window.matchMedia('(min-width: 768px)').matches &&
         window.calendar && !tablet_logged_in;
 }
 
@@ -1022,7 +1019,6 @@ function preview_plan_chip(x, on_pick) {
 // classes, rooms – as in the plan menu, one tap away (on phones the search
 // is what sits on top of the timetable)
 window.quick_search_plans = function(close) {
-    if (!document.body.classList.contains('ui-preview')) return null;
     let items = preview_plan_items();
     if (items.length < 2) return null;
     let own = items.filter(function(x) { return !x.extra || x.active; });
@@ -1033,7 +1029,7 @@ window.quick_search_plans = function(close) {
 };
 
 // closes the plan menu; on phones it slides down first (a sheet like the others)
-// New design: what doesn't fit into a block in the grid is cut after the
+// What doesn't fit into a block in the grid is cut after the
 // last whole line (with …), the rows below are hidden – never half a line.
 // Runs again when the block changes size or content.
 function preview_fit_event(el) {
@@ -1112,13 +1108,13 @@ function preview_fit_event(el) {
     if (document.fonts) document.fonts.ready.then(later);
 }
 
-// New design, desktop week: entries below the visible part of the grid
+// Desktop week: entries below the visible part of the grid
 // (an Elternabend in the evening) are announced by a chip at the bottom of
 // their day's column; a click scrolls to the entry. Only for entries from
 // 16:00 on: the afternoon's lessons are expected, the evening isn't.
 function preview_below_hints() {
     document.querySelectorAll('.pv-below').forEach(function(x) { x.remove(); });
-    if (!document.body.classList.contains('ui-preview') || document.body.classList.contains('pv-agenda-on')) return;
+    if (document.body.classList.contains('pv-agenda-on')) return;
     let late = Array.from(document.querySelectorAll('#calendar .fc-timegrid-slot-lane[data-time]')).find(function(x) { return x.dataset.time >= '16:00:00'; });
     if (!late) return;
     let late_top = late.getBoundingClientRect().top - 1;
@@ -1176,7 +1172,7 @@ document.addEventListener('keydown', function(e) {
     e.preventDefault();
 });
 
-// New design, week on larger screens: a Termin straight from the timetable,
+// Week on larger screens: a Termin straight from the timetable,
 // for everyone who may create Termine. Clicking a free spot, dragging over
 // free time or right-clicking it marks the time (an hour from a click) and
 // opens a small popover; »Termin erstellen…« goes on to /events with date
@@ -1185,7 +1181,7 @@ document.addEventListener('keydown', function(e) {
 // shows until somebody asks for it.
 const PV_CAN_CREATE_EVENTS = #{(user_with_role_logged_in?(:can_create_events) && !tablet_logged_in?) ? 'true' : 'false'};
 function preview_create_wanted() {
-    return PV_CAN_CREATE_EVENTS && document.body.classList.contains('ui-preview') && !document.body.classList.contains('pv-agenda-on');
+    return PV_CAN_CREATE_EVENTS && !document.body.classList.contains('pv-agenda-on');
 }
 function preview_close_create(unselect) {
     $('.pv-create-pop').remove();
@@ -1264,13 +1260,13 @@ function preview_create_now() {
         select();
     }
 }
-// New design: the school's dates (WebsiteEvent, the website's calendar) right
+// The school's dates (WebsiteEvent, the website's calendar) right
 // in the all-day row, for those who manage them: a click on one edits it, a
 // click on a free day – or dragging over days – adds one. Untis's notes of
 // the day stay as they are (they are changed in Untis).
 const PV_CAN_MANAGE_SCHOOL_DATES = #{(user_who_can_manage_news_logged_in? && !tablet_logged_in?) ? 'true' : 'false'};
 function preview_school_dates_wanted() {
-    return PV_CAN_MANAGE_SCHOOL_DATES && document.body.classList.contains('ui-preview') && !document.body.classList.contains('pv-agenda-on');
+    return PV_CAN_MANAGE_SCHOOL_DATES && !document.body.classList.contains('pv-agenda-on');
 }
 function preview_post(url, payload) {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
@@ -1558,7 +1554,7 @@ function preview_has_room(x) {
     return !!(x.raum || (x.is_event && x.organized_by));
 }
 
-// "today" for the timetable (new design): on a weekend the coming Monday, as
+// "today" for the timetable: on a weekend the coming Monday, as
 // when the page opens (initial_date, main.rb), never before the first school
 // day
 function preview_today_date() {
@@ -1573,7 +1569,7 @@ function preview_go_today() {
     window.calendar.gotoDate(preview_today_date());
 }
 
-// Desktop, wide screens (new design): a column beside the week – the lesson
+// Desktop, wide screens: a column beside the week – the lesson
 // now or next today (with Kursbuch and Mail for one's own), and the changes
 // of the shown week. Clicking opens the lesson dialog.
 function render_preview_side() {
@@ -2044,15 +2040,9 @@ function install_preview_strip_swipe() {
     }, true);
 }
 
+// a subject's colour, or a calm surface for everything else
 function timetable_event_color(event) {
-    let subject_color = preview_subject_color(event);
-    if (subject_color) return subject_color;
-    if (document.body && document.body.classList.contains('ui-preview')) return 'var(--pv-hover)';
-    if (event.is_event)
-        return #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.5)"' : 'color_palette.shifted'};
-    if (event.entfall)
-        return #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.5)"' : 'color_palette.disabled'};
-    return #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.5)"' : 'color_palette.primary'};
+    return preview_subject_color(event) || 'var(--pv-hover)';
 }
 
 // Week files of the timetable, kept for a few minutes – the shown week and
@@ -2356,7 +2346,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         wrap.addEventListener('touchstart', function(e) {
-            // the agenda (new design, phones) swipes on its own; the week doesn't
+            // the agenda (phones) swipes on its own; the week doesn't
             if (document.body.classList.contains('pv-agenda-on') || calendar.view.type !== 'timeGridDay') { start = null; return; }
             // a quick next swipe: the previous slide ends at once
             if (settling) settling.finish();
@@ -2446,9 +2436,9 @@ document.addEventListener('DOMContentLoaded', function() {
     let narrow_window = ($(window).width() <= 640);
     let initial_date = '#{initial_date}';
     window.timetable_initial_date = initial_date;
-    // the new design's tabs live in the address (#woche, #aufgaben): a reload
-    // stays on the tab; everything else is cleared as before
-    let pv_tab_hash = document.body.classList.contains('ui-preview') && ['#woche', '#aufgaben'].indexOf(window.location.hash) >= 0;
+    // the tabs live in the address (#woche, #aufgaben): a reload stays on the
+    // tab; any other hash is cleared
+    let pv_tab_hash = ['#woche', '#aufgaben'].indexOf(window.location.hash) >= 0;
     if (window.location.hash.length > 0 && !pv_tab_hash)
         window.location.hash = '';
     $('.ttc[data-id="' + timetable_id + '"]').addClass('active');
@@ -2461,13 +2451,12 @@ document.addEventListener('DOMContentLoaded', function() {
         slotMinTime: '07:00',
         slotMaxTime: '22:00',
         nowIndicator: true,
-        // new design: every half hour equally high (preview.css), the grid
-        // grows on long days instead of squeezing the hours into the width's
-        // aspect ratio
-        expandRows: !document.body.classList.contains('ui-preview'),
+        // every half hour equally high (preview.css), the grid grows on long
+        // days instead of squeezing the hours into the width's aspect ratio
+        expandRows: false,
         locale: 'de',
-        // the new design (preview): only as high as the school day needs
-        height: document.body.classList.contains('ui-preview') ? 'auto' : ((!!window.chrome) ? 1330 : 1350),
+        // only as high as the school day needs
+        height: 'auto',
         initialDate: initial_date,
         events: function(info, successCallback, failureCallback) {
             if (fixed_timetable_data !== null) {
@@ -2491,7 +2480,7 @@ document.addEventListener('DOMContentLoaded', function() {
         },
         hiddenDays: [6, 0],
         slotEventOverlap: false,
-        // new design: a Termin by clicking, dragging or right-clicking free
+        // a Termin by clicking, dragging or right-clicking free
         // time (preview_show_create)
         // and a date of the school in the all-day row (preview_show_school_date)
         selectable: preview_create_wanted() || preview_school_dates_wanted(),
@@ -2528,10 +2517,8 @@ document.addEventListener('DOMContentLoaded', function() {
         eventDidMount: function(event) {
             let parent = $(event.el).closest('.fc-timegrid-event-harness');
             install_physics_handler(parent);
-            if (document.body.classList.contains('ui-preview')) {
-                preview_fit_event(event.el);
-                window.preview_below_hints_later();
-            }
+            preview_fit_event(event.el);
+            window.preview_below_hints_later();
         },
         eventContent: function(arg) {
             if (arg.event.extendedProps.lesson)
@@ -2545,9 +2532,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     bgdiv.addClass('bgdiv');
                     bgdiv.css({position: 'absolute', left: 0, top: (pause[0] * 75.0 / 60.0) + 'px', right: 0});
                     bgdiv.css('height', (((pause[1] - pause[0]) * 75.0 / 60.0)) + 'px');
-                    // new design: as a share of the lesson, whatever an hour's height
+                    // as a share of the lesson, whatever an hour's height
                     let duration = (arg.event.end - arg.event.start) / 60000;
-                    if (document.body.classList.contains('ui-preview') && duration > 0) {
+                    if (duration > 0) {
                         bgdiv.css('top', (pause[0] / duration * 100) + '%');
                         bgdiv.css('height', ((pause[1] - pause[0]) / duration * 100) + '%');
                     }
@@ -2580,14 +2567,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 raum.addClass('condensed');
 
                 raum.css('position', 'absolute').css('right', '-1px');
-                // new design: on calm surfaces (no subject colour) the room has no box
-                raum.css('background-color', preview_subject_color(arg.event.extendedProps) || (document.body.classList.contains('ui-preview') ? 'transparent' : #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.0)"' : 'color_palette.primary'}));
+                // on calm surfaces (no subject colour) the room has no box
+                raum.css('background-color', preview_subject_color(arg.event.extendedProps) || 'transparent');
                 raum.css('padding-right', '2px');
 
                 raum.css('padding-left', '4px');
                 if (arg.event.extendedProps.entfall)
                     raum.css('background-color', #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.0)"' : 'color_palette.disabled'});
-                // new design: time and room in a row of their own (preview.css)
+                // time and room in a row of their own (preview.css)
                 div0.addClass('pv-ev-meta');
                 t.addClass('pv-ev-time');
                 raum.addClass('pv-ev-room');
@@ -2616,26 +2603,17 @@ document.addEventListener('DOMContentLoaded', function() {
                     span.css('opacity', 0.7);
                     div1b.append(span);
                 }
-                div1b.append('&nbsp;');
+                // a row with markers only is laid out by CSS
+                div1b.addClass('pv-ev-row');
                 if (per_user.text_comments)
                     per_user.text_comments = filter_events_by_timestamp(per_user.text_comments, show_messages_from);
                 if (per_user.audio_comments)
                     per_user.audio_comments = filter_events_by_timestamp(per_user.audio_comments, show_messages_from);
 
                 let markers = $('<span>').addClass('cem');
-                // new design, single lessons: the topic as text in this row instead of the ⓘ
-                let pv_design = document.body.classList.contains('ui-preview');
-                let pv_inline_topic = pv_design && arg.event.extendedProps.count === 1 && event_data.stundenthema_text;
-                if (pv_design) {
-                    // no spacer at the start of the row; a row with markers only is laid out by CSS
-                    div1b.contents().filter(function() { return this.nodeType === 3; }).remove();
-                    div1b.addClass('pv-ev-row');
-                }
-                if (pv_inline_topic)
+                // single lessons: the topic as text in this row
+                if (arg.event.extendedProps.count === 1 && event_data.stundenthema_text)
                     div1b.append($('<span>').addClass('pv-ev-inline-topic').text($('<div>').html(String(event_data.stundenthema_text).replace(/<br\s*\/?>/g, '; ')).text()));
-                // the ⓘ only where the topic is not shown (today's design; the new one shows it)
-                else if (event_data.stundenthema_text && !pv_design)
-                    markers.append($('<span>').html("<i class='ti ti-info-circle'></i>"));
                 if (event_data.lesson_jitsi) {
                     if (event_data.breakout_rooms)
                         markers.append($('<span>').addClass('mute').html('Jitsi / GR'));
@@ -2715,11 +2693,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 }
 
-                // the new design, double lessons: no row of its own for the
-                // label – the text starts with »HA:« like the chip, one line
-                // less, so the homework fits (preview_fit_event shortens the
-                // topic for it)
-                if ((arg.event.extendedProps.data || {}).hausaufgaben_text && pv_design && arg.event.extendedProps.count > 1)
+                // double lessons: no row of its own for the label – the text
+                // starts with »HA:« like the chip, one line less, so the
+                // homework fits (preview_fit_event shortens the topic for it)
+                if ((arg.event.extendedProps.data || {}).hausaufgaben_text && arg.event.extendedProps.count > 1)
                 {
                     let description = appendTextWithBreaks($('<div>').addClass('pv-ev-desc pv-ev-homework'), (arg.event.extendedProps.data || {}).hausaufgaben_text);
                     description.prepend($('<b>').addClass('pv-ev-hw-tag').text('HA: '));
@@ -2729,16 +2706,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 else if ((arg.event.extendedProps.data || {}).hausaufgaben_text)
                 {
                     div3.append($('<div>').addClass('pv-ev-label').html('Hausaufgaben (zu heute)'));
-                    if (arg.event.extendedProps.count > 1)
-                    {
-                        let description = appendTextWithBreaks($('<div>').addClass('pv-ev-desc'), (arg.event.extendedProps.data || {}).hausaufgaben_text);
-                        description.css('opacity', 0.7);
-                        description.css('white-space', 'normal');
-                        // description.css('border-top', '1px solid rgba(255, 255, 255, 0.5)');
-                        description.css('border-top', '1px solid rgba(#{hex_to_rgb(color_palette[:main_text]).map { |x| x.to_s }.join(', ')}, 0.5)');
-
-                        div3.append(description);
-                    }
                 }
 
                 if (arg.event.extendedProps.info)
@@ -2766,14 +2733,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 div2.append(div3).append(div4);
-                // the new design, double lessons: a row with markers only
+                // double lessons: a row with markers only
                 // (HA …) wastes a line – the markers go to the right of the
                 // first detail line, as in single lessons, the text runs
                 // beside and below them (UI review 2026-11-23). Inside the
                 // text's own block: a cut text (-webkit-box) ignores floats
                 // as its direct children.
                 let markers_moved = false;
-                if (pv_design && arg.event.extendedProps.count > 1 && markers.children().length > 0 &&
+                if (arg.event.extendedProps.count > 1 && markers.children().length > 0 &&
                     div1b.children().not(markers).length === 0)
                 {
                     let first = div3.children('.pv-ev-desc').first();
@@ -2875,7 +2842,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         },
         eventClick: function(info) {
-            // new design: a date of the school, for those who manage them – edit it here
+            // a date of the school, for those who manage them – edit it here
             if (info.event.allDay && info.event.extendedProps.website_event_id && preview_school_dates_wanted()) {
                 preview_show_school_date({
                     id: info.event.extendedProps.website_event_id, title: info.event.title,
@@ -3338,7 +3305,7 @@ document.addEventListener('DOMContentLoaded', function() {
             else
                 $('.sus-notes-here').hide();
 
-            // Neues Design (Vorschau): the dialog in the lesson's subject colour
+            // the dialog in the lesson's subject colour
             let pv_dialog = document.querySelector('#lessonModal .modal-content');
             let pv_color = preview_subject_color(event);
             if (pv_color) pv_dialog.style.setProperty('--c', pv_color); else pv_dialog.style.removeProperty('--c');
@@ -3353,12 +3320,11 @@ document.addEventListener('DOMContentLoaded', function() {
         };
     }
 
-    // new design (preview) on phones: the agenda follows the shown day
+    // on phones: the agenda follows the shown day
     options.eventsSet = function() { setTimeout(function() { render_preview_agenda(); render_preview_week_head(); }, 0); };
     options.datesSet = function() { setTimeout(render_preview_week_head, 0); };
-    // tabs "Woche" and "Aufgaben" (new design, phones)
+    // tabs "Woche" and "Aufgaben" (phones)
     let pv_hash = function() {
-        if (!document.body.classList.contains('ui-preview')) return;
         if (window.calendar) render_preview_agenda();
         if (location.hash === '#aufgaben') {
             setTimeout(function() {
@@ -3398,7 +3364,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // columns give their room back – as at the start, not only after a reload
     ['(min-width: 1200px)', '(min-width: 992px)'].forEach(function(q) {
         window.matchMedia(q).addEventListener('change', function() {
-            if (!window.calendar || !document.body.classList.contains('ui-preview')) return;
+            if (!window.calendar) return;
             render_preview_week_head();
             setTimeout(function() { window.calendar.updateSize(); }, 0);
         });
@@ -3723,7 +3689,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-    // delegated: the panels are replaced when the start page refreshes
+    // delegated: the hotline bar draws its buttons later (preview/hotline.js)
     $(document).on('click', '.bu_open_ad_hoc_2fa_request', function(e) {
         let email = $(e.currentTarget).data('email');
         let name = $(e.currentTarget).data('name');
@@ -3764,48 +3730,7 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#atNotesModal').modal('show');
     });
 
-    // start page: code app instead of SMS (print_otp_nudge_panel); the
-    // panels are refreshed in place, hence delegated
-    $(document).on('click', '.bu-otp-nudge-switch', function(e) {
-        let button = e.currentTarget;
-        button.disabled = true;
-        api_call('/api/set_preferred_login_method', {method: 'email'}, function(data) {
-            if (!data.success) { button.disabled = false; return; }
-            $(button).closest('.otp-nudge-panel').html("<div class='otp-nudge-panel-title'><i class='ti ti-check'></i>&nbsp;&nbsp;Umgestellt</div><p>Ab jetzt kommt dein erster Code per E-Mail, der zweite aus deiner Authenticator-App.</p>");
-        });
-    });
-    $(document).on('click', '.bu-otp-nudge-snooze', function(e) {
-        let panel = $(e.currentTarget).closest('.otp-nudge-panel').parent();
-        api_call('/api/snooze_otp_nudge', {}, function(data) {
-            if (data.success) panel.remove();
-        });
-    });
-    window.addEventListener('load', function() {
-        // the panel may also appear later, when the start page refreshes
-        setInterval(function() {
-            if ($('#tresor_countdown_here').length > 0) {
-                let ts0 = moment();
-                let deadline = $('#tresor_countdown_here').data('deadline');
-                let ts1 = moment.unix(deadline);
-                if (ts0.isBefore(ts1)) {
-                    let d = moment.duration(ts1.diff(ts0));
-                    let h = Math.floor(d.asHours());
-                    let m = Math.floor(d.asMinutes()) - h * 60;
-                    let s = Math.floor(d.asSeconds()) - h * 60 * 60 - m * 60;
-                    h = `${h}`; m = `${m}`; s = `${s}`;
-                    if (h.length < 2) h = '0' + h;
-                    if (m.length < 2) m = '0' + m;
-                    if (s.length < 2) s = '0' + s;
-                    $('#tresor_countdown_here').text(`${h} : ${m} : ${s}`);
-                    $('#tresor_countdown_here').slideDown();
-                } else {
-                    $('#tresor_countdown_here').slideUp();
-                }
-            }
-        }, 1000);
-    });
-
-    // An open start page stays current: the side panels (polls …), the unread
+    // An open start page stays current: »Zu erledigen«, the unread
     // messages and the timetable are fetched again every few minutes while the
     // page is visible, and right away when it becomes visible again after a
     // while. Not while a dialog is open or someone is typing.
@@ -3825,11 +3750,6 @@ document.addEventListener('DOMContentLoaded', function() {
         start_page_last_refresh = Date.now();
         // quietly: no "please wait", no error message when the network is gone
         jQuery.post({url: '/api/refresh_start_page', data: '{}', contentType: 'application/json', dataType: 'json'}).done(function(data) {
-            let panels = $('#start_page_panels');
-            if (panels.length > 0 && panels.attr('data-sha1') !== data.sha1) {
-                panels.html(data.panels).attr('data-sha1', data.sha1);
-                update_moment_countdowns();
-            }
             update_new_messages_indicators(data.unread_ids || []);
             if (data.todo && window.pv_todo) window.pv_todo.update(data.todo);
         });

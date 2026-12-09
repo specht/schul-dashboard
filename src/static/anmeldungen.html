@@ -31,7 +31,7 @@
         .pe-slot { width: calc(50% - 0.5em); }
     }
 </style>
-#{ui_preview? ? "<div class='container-fluid white'>" + public_events_overview() + "</div>" : "<div class='container' style='padding-top: 30px; background-color: #fff;'><div>" + public_events_table() + "</div></div>"}
+<div class='container-fluid white'>#{public_events_overview()}</div>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         install_clipboard_handler('.btn-clipboard');
@@ -44,18 +44,9 @@
         $('.bu-delete-signup').click(function(e) {
             let button = $(e.currentTarget);
             let tag = button.data('tag');
-            if (document.body.classList.contains('ui-preview')) {
-                dashboardConfirm(`Die Anmeldung von ${button.data('name')} löschen? Sag der Person Bescheid, dass sie nicht mehr angemeldet ist – sie hat schon eine Bestätigung bekommen.`,
-                    function() { remove(tag); },
-                    { title: 'Anmeldung löschen', confirm: 'Löschen', danger: true });
-                return;
-            }
-            showTemplateModal('Anmeldung löschen',
-                'Bist du sicher, dass du diese Anmeldung löschen möchtest? Bitte denk daran, die Person zu benachrichtigen, dass die Anmeldung aufgehoben wurde, denn es wurde bereits eine Anmeldebestätigung versendet.',
-                "<i class='ti ti-trash'></i>&nbsp;&nbsp;Anmeldung löschen", 'btn-danger',
-                'Abbrechen', 'btn-secondary', function () {
-                    remove(tag);
-                });
+            dashboardConfirm(`Die Anmeldung von ${button.data('name')} löschen? Sag der Person Bescheid, dass sie nicht mehr angemeldet ist – sie hat schon eine Bestätigung bekommen.`,
+                function() { remove(tag); },
+                { title: 'Anmeldung löschen', confirm: 'Löschen', danger: true });
         });
     });
 </script>

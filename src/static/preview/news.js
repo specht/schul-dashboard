@@ -14,7 +14,6 @@
 // NEWS_SIDE_TEXT_MIN, NEWS_CHARS_PER_LINE, news_parse_image, news_parse_row,
 // NEWS_IMAGE_ROW, NEWS_ROW_RATIOS.
 (function () {
-    if (!document.body.classList.contains('ui-preview')) return;
 
     var GALLERY_MAX = 6;
     var DEFAULT_WIDTH = '5';

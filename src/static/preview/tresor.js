@@ -19,7 +19,6 @@
 (function () {
     'use strict';
     var body = document.body;
-    if (!body || !body.classList.contains('ui-preview')) return;
     body.classList.add('pv-tresor');
 
     var PATH = location.pathname;

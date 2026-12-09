@@ -56,7 +56,7 @@
                     <div class='col-xl-10 col-lg-9 col-md-8 col-sm-8'>
                         <div class="form-group">
                             <label>Titel</label>
-                            <input id='ti_title' class='form-control' type='text' placeholder='#{ui_preview? ? 'Titel des Termins' : 'Bitte geben Sie den Titel des Termins ein'}'></input>
+                            <input id='ti_title' class='form-control' type='text' placeholder='Titel des Termins'></input>
                         </div>
                     </div>
                     <div class='col-xl-2 col-lg-3 col-md-4 col-sm-4'>
@@ -103,7 +103,7 @@
                 </div>
                 <div class="form-group div_ext_users_for_event_present">
                     <label style='width: 100%;'>Externe Teilnehmer</label>
-                    <div class='#{ui_preview? ? 'text-muted ext-invite-intro' : 'alert alert-info'}'>#{ui_preview? ? 'Externe Teilnehmer melden sich nicht im Dashboard an: Sie bekommen eine Einladung per E-Mail mit dem Link zum Jitsi-Raum.' : 'Sie möchten externe Teilnehmer einladen, die sich nicht im Dashboard anmelden können. Diese Teilnehmer benötigen deshalb einen Link per E-Mail, über den sie den Jitsi Meet-Raum öffnen können.'}</div>
+                    <div class='text-muted ext-invite-intro'>Externe Teilnehmer melden sich nicht im Dashboard an: Sie bekommen eine Einladung per E-Mail mit dem Link zum Jitsi-Raum.</div>
                     <!-- the state of the invitations: what is missing, what is being sent (with progress), all done -->
                     <div class='alert ext-invite-status' data-testid='ext-invite-status' role='status' aria-live='polite'>
                         <div class='ext-invite-status-text'></div>
@@ -339,8 +339,7 @@ let ext_invites_batch = null;      // {eid, total}: the invitations being sent
 let ext_invites_sending = {};      // email => true while a single one is sent
 
 function ext_icon(name) {
-    const ui = document.body.classList.contains('ui-preview');
-    const map = {check: 'ti-check', send: 'ti-send', wait: ui ? 'ti-loader-2 ext-spin' : 'ti-loader-2 ti-spin',
+    const map = {check: 'ti-check', send: 'ti-send', wait: 'ti-loader-2 ext-spin',
                  warn: 'ti-alert-triangle', clock: 'ti-clock'};
     return $('<i>').addClass('ti ' + map[name]).attr('aria-hidden', 'true');
 }
@@ -399,7 +398,7 @@ function render_ext_invitations() {
         const busy = requested[email] || ext_invites_sending[email];
         const again = times.length > 0 && !failed[email];
         const button = $('<button>').addClass('btn btn-sm bu-send-invitation').attr('data-email', email)
-            .addClass(again ? 'btn-outline-secondary' : (document.body.classList.contains('ui-preview') ? 'btn-secondary' : 'btn-success'))
+            .addClass(again ? 'btn-outline-secondary' : 'btn-secondary')
             .append(ext_icon('send'), document.createTextNode(again ? ' Erneut senden' : ' Einladen'))
             .prop('disabled', unsaved || !!busy);
         row.append($('<td>').addClass('ext-invite-action').append(button));
@@ -633,7 +632,7 @@ function new_event() {
 
 document.addEventListener('DOMContentLoaded', function() {
     $('#summernote').summernote({
-        placeholder: '#{ui_preview? ? 'Beschreibung des Termins (optional)' : 'Bitte geben Sie die Terminbeschreibung ein'}',
+        placeholder: 'Beschreibung des Termins (optional)',
         callbacks: {
             onChange: function() {
                 update_buttons();

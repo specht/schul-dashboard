@@ -261,7 +261,7 @@
 
     function wanted_mode() {
         var body = document.body;
-        if (!body.classList.contains('ui-preview') || !window.calendar || !document.getElementById('calendar')) return null;
+        if (!window.calendar || !document.getElementById('calendar')) return null;
         var side = document.getElementById('pv_side');
         if (side && !side.hidden && body.classList.contains('pv-week-head-on') && window.matchMedia('(min-width: 1200px)').matches) return 'side';
         if (body.classList.contains('pv-agenda-on')) {

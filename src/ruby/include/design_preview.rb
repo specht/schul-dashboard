@@ -3,9 +3,11 @@
 # layout (monitor_neu.rb). It was an opt-in preview until 1 December 2026,
 # then everyone's; the switch, the test persons and the feedback form are gone.
 class Main < Sinatra::Base
-    def ui_preview?
-        # monitors keep their own layout, also when an admin views them
-        # (manage_monitor embeds them with the admin's session)
+    # every page has the new design, except the monitors: they keep their own
+    # layout, also when an admin views them (manage_monitor embeds them with
+    # the admin's session) – for what the template adds to every page (head,
+    # body classes, tab bar, hints)
+    def new_design_page?
         !((request.path rescue '') || '').start_with?('/monitor')
     end
 
@@ -34,11 +36,11 @@ class Main < Sinatra::Base
         end
     end
 
-    # »Auto«, in the head of every page (both designs): the device's setting
-    # into the cookie the server reads (Main.effective_dark). Did the server
-    # guess wrong (first visit, the device switched meanwhile), the page loads
-    # once more before it is drawn; a guard stops a loop. Later switches: the
-    # new design follows in place (preview.js), the old one loads again.
+    # »Auto«, in the head of every page: the device's setting into the cookie
+    # the server reads (Main.effective_dark). Did the server guess wrong (first
+    # visit, the device switched meanwhile), the page loads once more before
+    # it is drawn; a guard stops a loop. Later switches: pages follow in place
+    # (preview.js), the monitors load again.
     def dark_mode_auto_head
         return '' unless (@session_user || {})[:dark_mode] == 'auto'
         <<~END_OF_HTML
@@ -60,7 +62,7 @@ class Main < Sinatra::Base
                         return;
                     }
                 }
-                if (#{ui_preview? ? 'true' : 'false'}) return;
+                if (#{new_design_page? ? 'true' : 'false'}) return;
                 q.addEventListener('change', function () { remember(); location.reload(); });
             })();
             </script>
@@ -94,7 +96,7 @@ class Main < Sinatra::Base
 
     # body classes of the new design; pv-public: logged out (no navigation)
     def design_preview_body_class
-        return '' unless ui_preview?
+        return '' unless new_design_page?
         # the font pair (UI_FONTS, preview.css); logged out the default
         user_logged_in? ? " ui-preview pv-font-#{ui_font}" : ' ui-preview pv-public'
     end
@@ -102,28 +104,25 @@ class Main < Sinatra::Base
     # the login pages logged out (no navigation): the school's name and icon
     # at the top of the card, a way back to the start
     def design_preview_public_brand
-        return '' unless ui_preview? && !user_logged_in?
+        return '' if user_logged_in?
         "<a class='pv-login-brand' href='/'><img src='/#{ui_dark? ? DARK_SCHUL_ICON : SCHUL_ICON}' alt=''><span>#{CGI.escapeHTML(SCHUL_NAME)}</span></a>"
     end
 
     # a page's own part of the new design (src/static/preview/<name>.js), for
-    # pages that need no data of their own for it (Klassenmemory): only in the
-    # new design, '' otherwise, so that the page stays byte for byte as it was
+    # pages that need no data of their own for it (Klassenmemory)
     def design_preview_page_script(name)
-        return '' unless ui_preview?
         assert(name =~ /\A[a-z0-9_]+\z/)
         "\n<script src='#{preview_asset("/preview/#{name}.js")}'></script>"
     end
 
-    # code fields (c.html): in the new design a text field with the numeric
-    # keyboard (a number field shows spin arrows and
-    # changes on scrolling) that phones can fill from an SMS or mail
+    # code fields (c.html): a text field with the numeric keyboard (a number
+    # field shows spin arrows and changes on scrolling) that phones can fill
+    # from an SMS or mail
     def design_preview_code_input_type
-        return 'type="number"' unless ui_preview?
         'type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"'
     end
 
-    # <style> with the tokens and the preview styles, only for those who opted in
+    # <style> with the tokens and the new design's styles (not on the monitors)
     # static files (served by nginx) with their modification time, so that
     # browsers fetch them again after every change instead of keeping an old copy
     def preview_asset(path)
@@ -162,7 +161,7 @@ class Main < Sinatra::Base
 
     def design_preview_head(color_scheme)
         sync_ui_preview_cookie
-        return '' unless ui_preview?
+        return '' unless new_design_page?
         dark = ui_dark?
         backdrop, backdrop_css = design_preview_backdrop(color_scheme, dark)
         # the page reaches behind the island / status bar (safe areas in
@@ -192,7 +191,7 @@ class Main < Sinatra::Base
     # places; "Mehr" opens the full menu (the same nav_items as in the sidebar).
     # Also marks the current page in the menu.
     def design_preview_tabbar_html(new_messages_count)
-        return '' unless ui_preview? && user_logged_in?
+        return '' unless new_design_page? && user_logged_in?
         # as in the mockups: teachers Heute, Woche, Nachrichten, Unterricht, Mehr,
         # students Heute, Woche, Aufgaben, Nachrichten, Mehr; the profile is
         # the picture in the day's header (and in "Mehr"), the search an icon there
@@ -446,7 +445,6 @@ class Main < Sinatra::Base
     # one tile per pair, each in its own fonts: a heading and a line with accents
     # and Greek; switching applies at once (profil.html, preview.js)
     def design_preview_font_picker_html
-        return '' unless ui_preview?
         current = ui_font
         tiles = UI_FONTS.map do |key, name, fonts|
             active = key == current
@@ -601,7 +599,6 @@ class Main < Sinatra::Base
     end
 
     def design_preview_scheme_picker_html
-        return '' unless ui_preview?
         code = (@session_user || {})[:color_scheme] || @@standard_color_scheme
         note = ''
         unless DesignTokens.curated?(code)

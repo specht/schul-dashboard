@@ -126,9 +126,9 @@ class Main < Sinatra::Base
         to = h.(problem_report_to)
         name = h.(@session_user[:display_name] || @session_user[:email])
         email = h.(@session_user[:email])
-        # the new design: once, from the day of the switch on, a bubble that
-        # points at the entry (also for those who had the new design before)
-        hint = ui_preview? ? <<~END_OF_HTML : ''
+        # once per account, a bubble that points at the entry (not on the
+        # monitors)
+        hint = new_design_page? ? <<~END_OF_HTML : ''
             <div class="pr-bubble" id="pr_hint" role="status" hidden>
                 <i class="ti ti-arrow-left pr-bubble-arrow" id="pr_hint_arrow" aria-hidden="true"></i>
                 <div class="pr-bubble-text"><b>Das Dashboard sieht jetzt neu aus.</b> <span id="pr_hint_where">Wenn etwas nicht klappt oder fehlt: Hier unter »Problem melden« schreibst du direkt #{to}.</span></div>

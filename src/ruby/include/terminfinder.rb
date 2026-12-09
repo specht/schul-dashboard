@@ -38,13 +38,6 @@ class Main < Sinatra::Base
         html.to_s.gsub(%r{<s>.*?</s>}m, ' ').gsub(/<[^>]*>/, ' ').gsub('&amp;', '&').gsub(/\s+/, ' ').strip
     end
 
-    # second line of a page that only exists in the new design: everyone
-    # else goes to the start page
-    def this_page_is_only_in_the_new_design
-        redirect "#{WEB_ROOT}/", 303 unless ui_preview?
-        ''
-    end
-
     # busy times of one person in one week (ISO week 'YYYY-WW'), nil if the
     # timetable has no file for them (no timetable, or outside the school year)
     # (a room's busy times too: '@109')

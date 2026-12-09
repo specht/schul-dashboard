@@ -77,7 +77,6 @@
     }
 
     function setup() {
-        if (!document.body.classList.contains('ui-preview')) return;
         var sections = [
             { id: 'teachers', kind: 'teachers' },
             { id: 'sus', kind: 'sus' },

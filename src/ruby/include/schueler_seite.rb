@@ -41,14 +41,9 @@ class Main < Sinatra::Base
         "<span class='pv-dir-lk'#{style} title='#{h.(title)}'>#{h.(code)}</span>"
     end
 
-    # an address to copy: the new design's copy field (pv_copy, filled in
-    # the browser), today's field with the clipboard button otherwise
+    # an address to copy: a copy field (pv_copy, filled in the browser)
     def schueler_seite_copy(io, address)
-        if ui_preview?
-            io.puts "<span class='sp-copy' data-copy='#{CGI.escapeHTML(address)}'>#{CGI.escapeHTML(address)}</span>"
-        else
-            print_email_field(io, CGI.escapeHTML(address))
-        end
+        io.puts "<span class='sp-copy' data-copy='#{CGI.escapeHTML(address)}'>#{CGI.escapeHTML(address)}</span>"
     end
 
     def print_schueler_seite
@@ -95,10 +90,8 @@ class Main < Sinatra::Base
                 lks = directory_lks[email] || []
                 lk_text = if lks.empty?
                     'keine'
-                elsif ui_preview?
-                    "<span class='pv-dir-lks'>#{lks.map { |x| schueler_seite_chip(x[:label], "LK #{x[:name]}") }.join}</span>"
                 else
-                    h.(lks.map { |x| x[:name] }.join(', '))
+                    "<span class='pv-dir-lks'>#{lks.map { |x| schueler_seite_chip(x[:label], "LK #{x[:name]}") }.join}</span>"
                 end
                 facts << ['Leistungskurse', lk_text]
                 tutor = user[:tutor] && @@user_info[user[:tutor]]
@@ -159,7 +152,7 @@ class Main < Sinatra::Base
                     # (a course's code: »LA-L108« is Latein LK, »La« as in the LK chips)
                     code = info[:fach].to_s.split(/[_\s-]/).first.to_s
                     code = code.capitalize if code.size > 1 && code == code.upcase
-                    chip = ui_preview? ? schueler_seite_chip(code, r[:fach]) : ''
+                    chip = schueler_seite_chip(code, r[:fach])
                     teachers = (info[:lehrer] || []).map { |s| schueler_seite_teacher_link(s) }
                     members = (@@schueler_for_lesson[r[:key]] || []).size
                     group = if members > 0 && (members != klasse_size || oberstufe)

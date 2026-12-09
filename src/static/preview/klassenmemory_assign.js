@@ -17,7 +17,6 @@
 (function () {
     var body = document.body;
     // jQuery (loaded with defer) is only there from the page's load on
-    if (!body.classList.contains('ui-preview')) return;
     var form = document.getElementById('form');
     var page = form && form.closest('.container');
     var curtain = document.getElementById('quiz-curtain');

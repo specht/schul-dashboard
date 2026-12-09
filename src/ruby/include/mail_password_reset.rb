@@ -78,51 +78,6 @@ class Main < Sinatra::Base
         redirect "#{WEB_ROOT}/", 303 unless may_use_password_page?
     end
 
-    # Nextcloud: login data and resetting the own password to the initial
-    # one – no questions asked (POST /api/reset_nc_password, main.rb)
-    def print_nextcloud_password_section
-        # the new design draws the whole page in one (see below)
-        return print_password_page_preview if ui_preview?
-        return '' unless user_with_role_logged_in?(:can_use_nextcloud)
-        nc_login = CGI.escapeHTML(@session_user[:nc_login].to_s)
-        password = CGI.escapeHTML(@session_user[:initial_nc_password].to_s)
-        url = CGI.escapeHTML(NEXTCLOUD_URL)
-        login_url = CGI.escapeHTML("#{NEXTCLOUD_URL}/index.php/login?user=#{CGI.escape(@session_user[:nc_login].to_s)}")
-        <<~END_OF_HTML
-            <h3>Nextcloud</h3>
-            <p>Mit diesen Zugangsdaten meldest du dich in der Nextcloud an:</p>
-            <table class='table nc-login-table'><tbody>
-            <tr><th>Adresse:</th><td>
-                <div class='input-group'>
-                    <input type='text' class='form-control' value='#{url}' readonly />
-                    <div class='input-group-append'><a class='btn btn-secondary' target='_blank' href='#{login_url}'><i class='ti ti-external-link'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Öffnen…</span></a></div>
-                </div>
-            </td></tr>
-            <tr><th>Login:</th><td>
-                <div class='input-group'>
-                    <input id='ti_nc_login' type='text' class='form-control' value='#{nc_login}' readonly />
-                    <div class='input-group-append'><button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-target='#ti_nc_login'><i class='ti ti-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button></div>
-                </div>
-            </td></tr>
-            <tr><th>Initialpasswort:</th><td>
-                <div class='input-group'>
-                    <input id='ti_initial_nc_password' type='password' class='form-control' value='#{password}' readonly />
-                    <div class='input-group-append'>
-                        <button class='btn bu-show-password btn-secondary' style='border-right: 2px solid #444;'><i class='ti ti-eye'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Anzeigen</span></button>
-                        <button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-text='#{password}'><i class='ti ti-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button>
-                    </div>
-                </div>
-            </td></tr>
-            </tbody></table>
-            <p>Du kannst dein Nextcloud-Passwort jederzeit in der Nextcloud ändern. Falls du ein selbst gewähltes Passwort vergessen hast, kannst du es hier sofort wieder auf dein Initialpasswort zurücksetzen:</p>
-            <div class='nc-actions' style='text-align: center;'>
-                <a href='#{login_url}' target='_blank' class='btn btn-success'><i class='ti ti-login'></i>&nbsp;&nbsp;Zur Nextcloud-Anmeldung…</a>
-                <button class='btn btn-outline-secondary bu-reset-nc-password'><i class='ti ti-key'></i>&nbsp;&nbsp;Nextcloud-Passwort zurücksetzen</button>
-            </div>
-            <div id='nc_reset_result' style='margin-top: 1em;'></div>
-        END_OF_HTML
-    end
-
     # one table row per mailbox the user may request; status, password and
     # button are filled in by the page script from /api/mail_password_reset_status
     def print_mail_password_reset_row(io, mailbox, label)
@@ -148,46 +103,10 @@ class Main < Sinatra::Base
         io.puts "</tr>"
     end
 
-    def print_mail_password_reset_page
-        # the new design: part of print_password_page_preview
-        return '' if ui_preview?
-        return '' unless may_use_mail_password_reset?
-        StringIO.open do |io|
-            io.puts "<h3 style='margin-top: 1.5em;'>E-Mail-Postfach</h3>"
-            if schueler_logged_in?
-                email = @session_user[:email]
-                io.puts "<p>Wenn du das Passwort für dein schulisches E-Mail-Postfach vergessen hast, kannst du hier beantragen, dass es auf dein ursprüngliches Passwort zurückgesetzt wird – das aus deinem E-Mail-Brief. Die Administration prüft jede Anfrage; danach geht es meistens schnell. Deine Eltern bekommen anschließend eine kurze Nachricht an ihre E-Mail-Adresse.</p>"
-                io.puts "<div class='table-responsive'><table class='table'><tbody>"
-                print_mail_password_reset_row(io, email, @session_user[:display_name])
-                io.puts "</tbody></table></div>"
-                io.puts "<p class='text-muted mail-reset-parents-hint'><i class='ti ti-info-circle'></i>&nbsp;&nbsp;Haben deine Eltern das Passwort für ihr Postfach <b>eltern.#{CGI.escapeHTML(email)}</b> vergessen? Dann sag bitte deiner Klassenleitung Bescheid – sie kann es zurücksetzen lassen. Deine Eltern können auch eine E-Mail an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{CGI.escapeHTML(WEBSITE_MAINTAINER_EMAIL)}) schreiben.</p>"
-            end
-            mail_password_reset_klassen.each do |klasse|
-                io.puts "<h4>Klasse #{CGI.escapeHTML(tr_klasse(klasse))}</h4>"
-                if klasse == mail_password_reset_klassen.first
-                    io.puts "<p>Hier kannst du beantragen, dass das Postfach einer Schülerin / eines Schülers oder das Eltern-Postfach auf das ursprüngliche Passwort aus dem E-Mail-Brief zurückgesetzt wird. Die Administration prüft jede Anfrage; sobald es erledigt ist, kannst du das Passwort hier anzeigen.</p>"
-                    io.puts "<p class='alert alert-info mail-reset-forward-hint'>Bekommst du eine E-Mail mit der Bitte, ein Passwort zurückzusetzen, leite sie bitte an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{CGI.escapeHTML(WEBSITE_MAINTAINER_EMAIL)}) weiter.</p>"
-                end
-                io.puts "<div class='table-responsive'><table class='table table-sm mail-reset-klasse'>"
-                io.puts "<thead><tr><th>Schüler:in</th><th>Postfach</th><th>Eltern-Postfach</th></tr></thead><tbody>"
-                (@@schueler_for_klasse[klasse] || []).each do |student|
-                    print_mail_password_reset_student(io, student)
-                end
-                io.puts "</tbody></table></div>"
-            end
-            if admin_logged_in?
-                io.puts "<p class='alert alert-secondary mail-admin-link'><i class='ti ti-inbox'></i>&nbsp;&nbsp;Anfragen bearbeiten und E-Mail-Briefe suchen: <a href='#{WEB_ROOT}/postfaecher'>Postfächer (Administration)</a></p>"
-            end
-            io.string
-        end
-    end
-
-    # ---- Neues Design (Vorschau) ----
-    # The whole page for the new design in one piece (doc/Gestaltung.md),
-    # made to work by preview/passwoerter.js: print_nextcloud_password_section
-    # returns it and print_mail_password_reset_page nothing, so that the page
-    # (and its script, which finds none of its elements here) stays exactly as
-    # it was for everyone else. The same roles, requests and states as today.
+    # ---- The page ----
+    # The whole page in one piece (doc/Gestaltung.md), made to work by
+    # preview/passwoerter.js: Nextcloud (login data, resetting the own
+    # password to the initial one), the mail passwords and their requests.
 
     # a copy field (.pv-copy, pv_copy in preview.js): one tap copies
     def password_preview_copy_field(text, what, id = nil)
@@ -271,7 +190,7 @@ class Main < Sinatra::Base
         io.puts "</section>"
     end
 
-    def print_password_page_preview
+    def print_password_page
         StringIO.open do |io|
             io.puts "<div class='pv-pw'>"
             password_preview_nextcloud(io) if user_with_role_logged_in?(:can_use_nextcloud)

@@ -6,7 +6,7 @@ import { request as playwrightRequest, type APIRequestContext, type Page, type T
 // hidden until »Anzeigen«, one main action, notes as quiet text; the
 // Klassenleitung's students as a table that turns into list rows opening a
 // sheet on phones. The same requests and states as today's page
-// (passwords.spec.ts), drawn by print_password_page_preview
+// (passwords.spec.ts), drawn by print_password_page
 // (include/mail_password_reset.rb) and src/static/preview/passwoerter.js/.css.
 //
 // The Labtest students of class 11 (test/prepare_example_data.rb) are used here,

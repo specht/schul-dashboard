@@ -298,7 +298,7 @@
                 <span class='lesson-mail-reason-select dropdown'>
                     <select id='ti_lesson_mail_reason' class='lesson-mail-reason-model' tabindex='-1' aria-hidden='true'></select>
                     <button type='button' id='bu_lesson_mail_reason' class='form-control lesson-mail-reason-toggle' data-toggle='dropdown' data-boundary='viewport' data-flip='false' aria-haspopup='listbox' aria-expanded='false'>
-                        <span class='lesson-mail-dot' aria-hidden='true'></span><span class='lesson-mail-reason-name'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'ti ti-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
+                        <span class='lesson-mail-dot' aria-hidden='true'></span><span class='lesson-mail-reason-name'></span><i class='ti ti-chevron-down lesson-mail-color-caret' aria-hidden='true'></i>
                     </button>
                     <div class='dropdown-menu lesson-mail-reason-menu' role='listbox' aria-labelledby='lesson_mail_reason_label'></div>
                 </span>
@@ -322,11 +322,11 @@
                             <input id='ti_lesson_mail_color' type='hidden'>
                             <div class='dropdown'>
                                 <button type='button' id='bu_lesson_mail_color' class='form-control lesson-mail-color-toggle' data-toggle='dropdown' data-boundary='viewport' aria-haspopup='true' aria-expanded='false' aria-labelledby='lesson_mail_color_label bu_lesson_mail_color'>
-                                    <span class='lesson-mail-color-chip lesson-mail-color-current' aria-hidden='true'></span><span class='lesson-mail-color-name sr-only'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'ti ti-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
+                                    <span class='lesson-mail-color-chip lesson-mail-color-current' aria-hidden='true'></span><span class='lesson-mail-color-name sr-only'></span><i class='ti ti-chevron-down lesson-mail-color-caret' aria-hidden='true'></i>
                                 </button>
                                 <div class='dropdown-menu lesson-mail-color-menu' aria-labelledby='bu_lesson_mail_color'>
                                     <div class='lesson-mail-swatches' role='radiogroup' aria-labelledby='lesson_mail_color_label'>
-                                        #{Cling::COLOURS.map { |hex, name| "<button type='button' class='lesson-mail-swatch#{Cling.light?(hex) ? ' lesson-mail-swatch-light' : ''}' data-hex='#{hex}' style='--sw: #{hex}' title='#{name}' aria-label='#{name}' role='radio' aria-checked='false'><i class='#{ui_preview? ? 'ti ti-check' : 'ti ti-check'}' aria-hidden='true'></i></button>" }.join}
+                                        #{Cling::COLOURS.map { |hex, name| "<button type='button' class='lesson-mail-swatch#{Cling.light?(hex) ? ' lesson-mail-swatch-light' : ''}' data-hex='#{hex}' style='--sw: #{hex}' title='#{name}' aria-label='#{name}' role='radio' aria-checked='false'><i class='ti ti-check' aria-hidden='true'></i></button>" }.join}
                                     </div>
                                 </div>
                             </div>

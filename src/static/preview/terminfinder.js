@@ -9,7 +9,6 @@
 // carries date, time and participants to /events (preview/events.js) through
 // sessionStorage, not the address, so that no names end up in a URL.
 (function () {
-    if (!document.body.classList.contains('ui-preview')) return;
 
     var WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
     var WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];

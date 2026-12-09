@@ -18,7 +18,7 @@
 (function () {
     var data = window.pv_directory;
     var script = document.currentScript;
-    if (!data || !window.pv_list || !window.pv_copy || !document.body.classList.contains('ui-preview') || !script) return;
+    if (!data || !window.pv_list || !window.pv_copy || !script) return;
     var mount = script.closest('.pv-dir-mount');
     if (!mount) return;
 

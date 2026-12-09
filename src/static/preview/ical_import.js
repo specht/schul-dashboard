@@ -4,7 +4,6 @@
 // host; to change it one enters a new one.
 // Runs once the page is loaded: api_call (code.js) comes after the content.
 document.addEventListener('DOMContentLoaded', function () {
-    if (!document.body.classList.contains('ui-preview')) return;
     var box = document.getElementById('ical_import');
     if (!box) return;
     var state_el = box.querySelector('.pv-icim-state');

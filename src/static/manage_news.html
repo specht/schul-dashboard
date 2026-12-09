@@ -669,7 +669,7 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         $('<div>').addClass('news-hints-title').text(hints.length === 1 ? 'Ein Hinweis zum Aufbau' : `${hints.length} Hinweise zum Aufbau`).appendTo(box);
         let ul = $('<ul>').appendTo(box);
         for (let hint of hints) {
-            $('<li>').append($('<i>').addClass(PV ? 'ti ti-bulb' : 'ti ti-bulb').attr('aria-hidden', 'true'))
+            $('<li>').append($('<i>').addClass('ti ti-bulb').attr('aria-hidden', 'true'))
                 .append($('<span>').text(hint)).appendTo(ul);
         }
     }
@@ -773,10 +773,9 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         });
     }
 
-    // ---------- Neues Design: a list with actions (preview.js, pv_list) ----------
+    // ---------- The list with actions (preview.js, pv_list) ----------
     // The entries of this year first, earlier years folded and loaded when
-    // opened (/api/get_news with a year); today's table stays hidden.
-    var PV = document.body.classList.contains('ui-preview');
+    // opened (/api/get_news with a year).
     var pv_news = {};           // year → entries (loaded years only)
     var pv_news_years = [];     // [{year, count}]
     var pv_news_open = {};      // the years someone opened or closed
@@ -942,83 +941,7 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
             }
         });
 
-        if (PV)
-            pv_news_init();
-        else {
-        api_call('/api/get_news', {}, function (data) {
-            let tbody = $('#news_here');
-            tbody.empty();
-
-            for (let entry of data.news) {
-                let row = $('<tr>');
-                row.data('timestamp', entry.timestamp);
-                row.data('published', entry.published);
-                row.data('sticky', entry.sticky);
-                row.append($('<td>').text(entry.date.substr(0, 10)));
-                row.append($('<td>').css('max-width', '50em').addClass('row-title-here').text(entry.title));
-                tbody.append(row);
-                let bu_published = $('<button>').addClass('btn').addClass('btn-sm').
-                    addClass(entry.published ? 'btn-success' : 'btn-outline-success').
-                    html(`<i class='ti ${entry.published ? 'ti-eye' : 'ti-eye-off'}'></i>`);
-
-                let bu_sticky = $('<button>').addClass('btn').addClass('btn-sm').
-                    addClass(entry.sticky ? 'btn-info' : 'btn-outline-info').
-                    html("<i class='ti ti-map-pin'></i>");
-
-                let bu_delete = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-x'></i>");
-
-                row.append($('<td>').append(bu_published).append(bu_sticky).append(bu_delete));
-
-                bu_published.click(function (e) {
-                    e.stopPropagation();
-                    let data = $(e.target).closest('tr').data();
-                    api_call('/api/set_news_published', { timestamp: data.timestamp, published: (!data.published) ? 'yes' : 'no' }, function (data) {
-                        if (data.success) {
-                            $(e.target).closest('tr').data('published', data.published);
-                            bu_published.removeClass('btn-success').removeClass('btn-outline-success').
-                                addClass(data.published ? 'btn-success' : 'btn-outline-success').
-                                html(`<i class='ti ${data.published ? 'ti-eye' : 'ti-eye-off'}'></i>`);
-                        }
-                    });
-                });
-
-                bu_sticky.click(function (e) {
-                    e.stopPropagation();
-                    let data = $(e.target).closest('tr').data();
-                    api_call('/api/set_news_sticky', { timestamp: data.timestamp, sticky: (!data.sticky) ? 'yes' : 'no' }, function (data) {
-                        if (data.success) {
-                            $(e.target).closest('tr').data('sticky', data.sticky);
-                            bu_sticky.removeClass('btn-info').removeClass('btn-outline-info').
-                                addClass(data.sticky ? 'btn-info' : 'btn-outline-info');
-                        }
-                    });
-                });
-
-                bu_delete.click(function (e) {
-                    e.stopPropagation();
-                    let data = $(e.target).closest('tr').data();
-                    showTemplateModal('Eintrag löschen',
-                        'Bist du sicher, dass du diesen News-Eintrag löschen möchtest?',
-                        "<i class='ti ti-trash'></i>&nbsp;&nbsp;Löschen", 'btn-danger',
-                        'Abbrechen', 'btn-secondary', function () {
-                            api_call('/api/delete_news_entry', { timestamp: data.timestamp }, function (data) {
-                                if (data.success) {
-                                    $(e.target).closest('tr').remove();
-                                }
-                            });
-                        }
-                    );
-                });
-
-                row.click(function (e) {
-                    let row = $(e.target).closest('tr');
-                    let timestamp = row.data('timestamp');
-                    row_title_element = row.find('.row-title-here');
-                    open_news_entry(timestamp);
-                });
-            }
-        });
-        }
+        pv_news_init();
         $('.bu-compose').click(function (e) {
             old_timestamp = null;
             old_title = '';

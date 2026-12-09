@@ -7,7 +7,7 @@
 // (/api/get_events_archive) and then become part of stored_events, so that
 // editing and deleting work as on today's page.
 (function () {
-    if (!document.body.classList.contains('ui-preview') || !window.pv_list) return;
+    if (!window.pv_list) return;
 
     var loaded_years = {};      // school years fetched from the server
     var open_groups = {};       // groups the person opened (kept when drawn again)

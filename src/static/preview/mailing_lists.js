@@ -15,7 +15,7 @@
 (function () {
     var data = window.pv_mailing_lists;
     var script = document.currentScript;
-    if (!data || !window.pv_list || !window.pv_copy || !document.body.classList.contains('ui-preview') || !script) return;
+    if (!data || !window.pv_list || !window.pv_copy || !script) return;
 
     var mount = script.closest('.ml-table');
     var container = script.closest('.container');

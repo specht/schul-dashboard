@@ -63,7 +63,7 @@ test('Neues Design: »Zu erledigen« zeigt Umfragen am richtigen Ort, »Teilnehm
       expect(await page.locator('#pv_side').evaluate((a) => a.firstElementChild?.id)).toBe('pv_todo');
       await expect(page.locator('#pv_side h3', { hasText: 'Geändert diese Woche' })).toBeVisible();
     }
-    // no boxes of today's design, no column of their own
+    // no boxes of the old design, no column of their own
     await expect(page.locator('.hint_poll')).toHaveCount(0);
     await expect(page.locator('#start_page_panels > *')).toHaveCount(0);
     await unfold(page);

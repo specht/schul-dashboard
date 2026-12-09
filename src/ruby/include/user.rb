@@ -367,9 +367,8 @@ class Main < Sinatra::Base
     # @param c [String] a CSS class to apply to the div (e. g. avatar-lg)
     # @return [String] the HTML string describing the <div>
     def user_icon(email, c = nil)
-        # the new design shows the pictures larger and sharp on phones (3x
-        # pixels): 128 px instead of 64, the old design stays as it was
-        size = ui_preview? ? 128 : 64
+        # larger and sharp on phones (3x pixels): 128 px
+        size = 128
         "<div style='background-image: url(#{NEXTCLOUD_URL}/index.php/avatar/#{@@user_info[email][:nc_login]}/#{size}), url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mO88h8AAq0B1REmZuEAAAAASUVORK5CYII=);' class='#{c}'></div>"
     end
 
@@ -487,100 +486,10 @@ class Main < Sinatra::Base
         respond(:result => omitted_types.include?(type))
     end
 
-    # Side panels of the start page (timetable.html): polls, books, deadlines,
-    # 2FA hotline. The page renders them once and fetches them again through
-    # /api/refresh_start_page, so a page that stays open doesn't show a poll
-    # that is long over.
-    def start_page_panels_html()
-        # the new design shows them as "Zu erledigen" beside the timetable and
-        # the hotline as a bar on every page (include/start_todo.rb)
-        return '' if ui_preview?
-        [
-            print_ad_hoc_2fa_panel(),
-            print_otp_nudge_panel(),
-            print_summoned_books_panel(),
-            print_tresor_countdown_panel(),
-            print_current_polls(),
-        ].join('')
-    end
-
-    def print_start_page_panels()
-        html = start_page_panels_html()
-        "<div id='start_page_panels' style='display: contents;' data-sha1='#{Digest::SHA1.hexdigest(html)}'>#{html}</div>"
-    end
-
     post '/api/refresh_start_page' do
         require_user!
-        html = start_page_panels_html()
-        result = {:panels => html, :sha1 => Digest::SHA1.hexdigest(html),
-                  :unread_ids => get_unread_messages(Time.now.to_i - MESSAGE_DELAY)}
-        result[:todo] = start_page_todo_data if ui_preview?
-        respond(result)
-    end
-
-    def print_summoned_books_panel()
-        require_user!
-        email = @session_user[:email]
-        self.class.refresh_bib_data()
-        result = ''
-        if @@bib_summoned_books[email]
-            n_to_s = {1 => 'Eines der', 2 => 'Zwei', 3 => 'Drei', 4 => 'Vier', 5 => 'Fünf'}
-            result += StringIO.open do |io|
-                io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-                io.puts "<div class='hint'>"
-                io.puts "<div><span style='font-size: 200%; float: left; margin-right: 8px;'>📚</span>#{n_to_s[@@bib_summoned_books[email].size] || 'Mehrere'} Bücher, die du ausgeliehen hast, #{@@bib_summoned_books[email].size == 1 ? 'wird' : 'werden'} dringend in der Bibliothek benötigt. Bitte bring #{@@bib_summoned_books[email].size == 1 ? 'es' : 'sie'} zurück und lege #{@@bib_summoned_books[email].size == 1 ? 'es' : 'sie'} ins <a target='_blank' href='https://rundgang.gymnasiumsteglitz.de/#g114'>Rückgaberegal</a> vor der Bibliothek.</div>"
-                io.puts "<hr />"
-                io.puts "<a href='/bibliothek' style='white-space: nowrap;' class='float-right btn btn-sm btn-success'>Zu deinen Büchern&nbsp;<i class='ti ti-chevrons-right'></i></a>"
-                io.puts "<div style='clear: both;'></div>"
-                io.puts "</div>"
-                io.puts "</div>"
-                io.string
-            end
-        end
-        # if @@bib_unconfirmed_books[email] && (!teacher_logged_in?)
-        #     n_to_s = {1 => 'Eines', 2 => 'Zwei', 3 => 'Drei', 4 => 'Vier', 5 => 'Fünf'}
-        #     result += StringIO.open do |io|
-        #         io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-        #         io.puts "<div class='hint'>"
-        #         io.puts "<div><span style='font-size: 200%; float: left; margin-right: 8px;'>🙁</span>#{n_to_s[@@bib_unconfirmed_books[email].size] || 'Mehrere'} deiner ent&shy;lieh&shy;enen Bücher #{@@bib_unconfirmed_books[email].size == 1 ? 'wurde' : 'wurden'} von dir noch nicht bestätigt. <strong>Bitte scanne #{@@bib_unconfirmed_books[email].size == 1 ? 'das Buch' : 'die Bücher'} jetzt ein.</strong></div>"
-        #         io.puts "<hr />"
-        #         io.puts "<a href='/bib_confirm' style='white-space: nowrap;' class='float-right btn btn-sm btn-success'><i class='ti ti-barcode'></i>&nbsp;&nbsp;Bücher bestätigen</a>"
-        #         io.puts "<div style='clear: both;'></div>"
-        #         io.puts "</div>"
-        #         io.puts "</div>"
-        #         io.string
-        #     end
-        # end
-        result
-    end
-
-    def print_ad_hoc_2fa_panel()
-        return '' unless admin_2fa_hotline_logged_in?
-        require_admin_2fa_hotline!
-        ts = Time.now.to_i
-        neo4j_query(<<~END_OF_QUERY, {:ts => ts})
-            MATCH (ahr:AdHocTwoFaRequest)-[:BELONGS_TO]->(s:Session)-[:BELONGS_TO]->(u:User)
-            WHERE $ts > ahr.ts_expire
-            DETACH DELETE ahr;
-        END_OF_QUERY
-        users = neo4j_query(<<~END_OF_QUERY).map { |x| x['u'] }
-            MATCH (ahr:AdHocTwoFaRequest)-[:BELONGS_TO]->(s:Session)-[:BELONGS_TO]->(u:User)
-            RETURN u;
-        END_OF_QUERY
-        return '' if users.empty?
-        StringIO.open do |io|
-            io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-            io.puts "<div class='hint'>"
-            io.puts "<p><b>Datentresor-Hotline</b></p>"
-            io.puts "<hr />"
-            users.each do |user|
-                io.puts "<button class='bu_open_ad_hoc_2fa_request button btn btn-success' data-email='#{user[:email]}' data-name='#{@@user_info[user[:email]][:display_name]}'><i class='ti ti-phone'></i>&nbsp;&nbsp;#{@@user_info[user[:email]][:display_name_official]}&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i></button>"
-            end
-            # io.puts "<div><span style='font-size: 200%; opacity: 0.7; float: left; margin-right: 8px;'><i class='ti ti-book'></i></span>#{n_to_s[@@bib_summoned_books[email].size] || 'Mehrere'} Bücher, die du ausgeliehen hast, #{@@bib_summoned_books[email].size == 1 ? 'wird' : 'werden'} dringend in der Bibliothek benötigt. Bitte bring #{@@bib_summoned_books[email].size == 1 ? 'es' : 'sie'} zurück und lege #{@@bib_summoned_books[email].size == 1 ? 'es' : 'sie'} ins <a target='_blank' href='https://rundgang.gymnasiumsteglitz.de/#g114'>Rückgaberegal</a> vor der Bibliothek.</div>"
-            io.puts "</div>"
-            io.puts "</div>"
-            io.string
-        end
+        respond(:unread_ids => get_unread_messages(Time.now.to_i - MESSAGE_DELAY),
+                :todo => start_page_todo_data)
     end
 
     # a deadline of the Datentresor ('2026-11-27T14:00:00') that is less than
@@ -599,62 +508,6 @@ class Main < Sinatra::Base
         # (DEADLINE_SOZIALNOTEN is not defined everywhere)
         deadlines << ['sozialverhalten', DEADLINE_SOZIALNOTEN] if need_sozialverhalten() && defined?(DEADLINE_SOZIALNOTEN) && tresor_deadline_soon?(DEADLINE_SOZIALNOTEN)
         deadlines
-    end
-
-    def print_tresor_countdown_panel()
-        return '' unless teacher_logged_in?
-        parts = []
-        deadline = DEADLINE_NOTENEINTRAGUNG
-        if tresor_deadline_soon?(deadline)
-            parts << StringIO.open do |io|
-                io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-                io.puts "<div class='hint'>"
-                io.puts "<p><b>Noteneingabe im Datentresor</b></p>"
-                io.puts "<hr />"
-                d = DateTime.parse(deadline)
-                io.puts "<p>Die Noteneingabe im Datentresor schließt am <strong>#{WEEKDAYS_LONG[d.wday]} um #{d.strftime('%H:%M')} Uhr</strong>.</p>"
-                io.puts "<div id='tresor_countdown_here' style='display: none;' data-deadline='#{Time.parse(deadline).to_i}'>"
-                io.puts "</div>"
-                io.puts "</div>"
-                io.puts "</div>"
-                io.string
-            end
-        end
-        deadline = DEADLINE_CONSIDER
-        if tresor_deadline_soon?(deadline)
-            parts << StringIO.open do |io|
-                io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-                io.puts "<div class='hint'>"
-                io.puts "<p><b>Markierung von SuS in den Listen für die Zeugniskonferenzen</b></p>"
-                io.puts "<hr />"
-                d = DateTime.parse(deadline)
-                io.puts "<p>Klassenleitungen: Bitte markiere SuS, die du in den Zeug&shy;nis&shy;kon&shy;feren&shy;zen besprechen möchtest, bis <strong>#{WEEKDAYS_LONG[d.wday]} um #{d.strftime('%H:%M')} Uhr</strong>. Hinweis: Alle SuS mit einer Note ab 4– sind schon auto&shy;matisch markiert.</p>"
-                io.puts "<div id='tresor_countdown_here' style='display: none;' data-deadline='#{Time.parse(deadline).to_i}'>"
-                io.puts "</div>"
-                io.puts "</div>"
-                io.puts "</div>"
-                io.string
-            end
-        end
-        if need_sozialverhalten()
-            deadline = DEADLINE_SOZIALNOTEN
-            if tresor_deadline_soon?(deadline)
-                parts << StringIO.open do |io|
-                    io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-                    io.puts "<div class='hint'>"
-                    io.puts "<p><b>Eintragung der Noten für das Arbeits- und Sozialverhalten</b></p>"
-                    io.puts "<hr />"
-                    d = DateTime.parse(deadline)
-                    io.puts "<p>Die Möglichkeit für Eintragungen der Noten für das Arbeits- und Sozialverhalten endet am <strong>#{WEEKDAYS_LONG[d.wday]} um #{d.strftime('%H:%M')} Uhr</strong>. Bitte trag bis dahin fehlende Noten ein, damit die Klassenleitungen rechtzeitig vor der Zeugnisausgabe die Sozialzeugnisse drucken können.</p>"
-                    io.puts "<div id='tresor_countdown_here' style='display: none;' data-deadline='#{Time.parse(deadline).to_i}'>"
-                    io.puts "</div>"
-                    io.puts "</div>"
-                    io.puts "</div>"
-                    io.string
-                end
-            end
-        end
-        return parts.join("\n")
     end
 
     def print_projektwahl_countdown_panel()

@@ -20,7 +20,6 @@
 // see the answer after the page itself has drawn it.
 (function () {
     'use strict';
-    if (!document.body.classList.contains('ui-preview')) return;
     var B = window.PV_BIB || {};
     var PAGE = B.page || '';
     var PHONE = window.matchMedia('(max-width: 767px)');

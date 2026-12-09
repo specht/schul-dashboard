@@ -418,7 +418,7 @@
     // design shows a thin bar at the top edge instead (preview.css); the old
     // design keeps its box.
     function busy_bar() {
-        if (!document.body || !document.body.classList.contains('ui-preview') || document.querySelector('.pv-busy')) return;
+        if (!document.body || document.querySelector('.pv-busy')) return;
         var bar = document.createElement('div');
         bar.className = 'pv-busy';
         bar.hidden = true;
@@ -443,7 +443,7 @@
     // Tables with a design of their own (pv-…, the library, Kursbuch and
     // class lists, calendars, dialogs) are left alone.
     function plain_tables() {
-        if (!document.body || !document.body.classList.contains('ui-preview')) return;
+        if (!document.body) return;
         var main = document.getElementById('main_container');
         if (!main || main.dataset.pvTables) return;
         main.dataset.pvTables = '1';
@@ -618,7 +618,7 @@
 
     function regroup_navigation() {
         var collapse = document.getElementById('navbarTogglerDemo02');
-        if (!collapse || collapse.dataset.pvRegrouped || !document.body.classList.contains('ui-preview')) return;
+        if (!collapse || collapse.dataset.pvRegrouped) return;
         collapse.dataset.pvRegrouped = '1';
         var main_nav = collapse.querySelector('.navbar-nav');
         if (!main_nav) return;
@@ -902,7 +902,6 @@
     // phones: the own card in "Mehr" opens the profile (instead of folding a menu)
     document.addEventListener('click', function(e) {
         if (SIDEBAR.matches || !e.target.closest || !e.target.closest('#navbarDropdownProfile')) return;
-        if (!document.body.classList.contains('ui-preview')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         location.href = '/profil';
@@ -1192,7 +1191,7 @@
         if (dark !== document.body.classList.contains('dark')) apply_dark(dark);
     }
     document.addEventListener('click', function(e) {
-        if (!document.body.classList.contains('ui-preview') || !e.target.closest) return;
+        if (!e.target.closest) return;
         var b = e.target.closest('.pv-mode button[data-mode]');
         if (!b || !window.api_call) return;
         // the menu stays open: one sees the choice take effect
@@ -1208,7 +1207,7 @@
     }, true);
     if (PREFERS_DARK) {
         PREFERS_DARK.addEventListener('change', function() {
-            if (!document.body.classList.contains('ui-preview') || dark_mode() !== 'auto') return;
+            if (dark_mode() !== 'auto') return;
             remember_prefers_dark();
             follow('auto');
         });
@@ -1224,7 +1223,7 @@
     };
     // the menu entry: before _template.html's handler, which reloads
     document.addEventListener('click', function(e) {
-        if (!document.body.classList.contains('ui-preview') || !e.target.closest) return;
+        if (!e.target.closest) return;
         var b = e.target.closest('.nav-dark, .nav-light');
         if (!b || !window.api_call) return;
         e.preventDefault();
@@ -1295,7 +1294,6 @@
         };
         var check = function() {
             var c = document.body.classList;
-            if (!c.contains('ui-preview')) return;
             if (c.contains('pv-sheet-open') || (c.contains('modal-open') && !SIDEBAR.matches)) lock(); else unlock();
         };
         var watch_body = function() {

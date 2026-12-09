@@ -107,32 +107,6 @@ class Main < Sinatra::Base
         nil
     end
 
-    def print_otp_nudge_panel
-        kind = otp_nudge_kind
-        if kind == 'switch'
-            title = 'Deine Authenticator-App kann mehr'
-            text = "Du hast schon eine Authenticator-App eingerichtet, bekommst deinen ersten Anmeldecode aber per SMS. Wenn du »Code per E-Mail« als Standard wählst, kommt der zweite Code aus deiner App – ganz ohne SMS."
-            buttons = "<button class='btn btn-sm btn-success bu-otp-nudge-switch'><i class='ti ti-check'></i>&nbsp;&nbsp;Umstellen</button>"
-        elsif kind == 'setup'
-            title = 'Anmelden ohne SMS'
-            text = "Mit einer Authenticator-App steht dein Anmeldecode sofort auf dem Handy – auch ohne Netz und wenn der SMS-Versand ausfällt. #{otp_stats_sentence}"
-            buttons = "<a href='/profil#anmeldung' class='btn btn-sm btn-success'><i class='ti ti-qrcode'></i>&nbsp;&nbsp;Einrichten</a>" +
-                      "<a href='/otp' class='btn btn-sm btn-outline-secondary'>So funktioniert's</a>"
-        else
-            return ''
-        end
-        StringIO.open do |io|
-            io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
-            io.puts "<div class='hint otp-nudge-panel' data-kind='#{kind}'>"
-            io.puts "<div class='otp-nudge-panel-title'><i class='ti ti-qrcode'></i>&nbsp;&nbsp;#{title}</div>"
-            io.puts "<p>#{text}</p>"
-            io.puts "<div class='otp-nudge-panel-buttons'>#{buttons}<button class='btn btn-sm btn-link bu-otp-nudge-snooze'>Später</button></div>"
-            io.puts "</div>"
-            io.puts "</div>"
-            io.string
-        end
-    end
-
     post '/api/snooze_otp_nudge' do
         require_teacher!
         neo4j_query_expect_one(<<~END_OF_QUERY, {:email => @session_user[:email], :until => Time.now.to_i + OTP_NUDGE_SNOOZE_DAYS * 24 * 60 * 60})

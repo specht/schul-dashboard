@@ -50,15 +50,21 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
 
   // class page: the subject room has its own seating plan button; the
   // homeroom plan belongs to the class teacher and can only be looked at
+  // (the links of the section »Unterricht« on the class page)
   await page.goto(`/directory/${KLASSE}`);
-  await expect(page.locator(`a[href="/sitzplanhelfer/${KLASSE}/${FACHRAUM}"]`)).toHaveText(`Sitzplan Raum ${FACHRAUM}`);
+  const tools = page.locator('.pv-dir-tools-sec');
+  await expect(tools.locator(`a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/${FACHRAUM}"]`).locator('.pv-dir-link-label')).toHaveText(`Sitzplan Raum ${FACHRAUM}`);
+  await expect(tools.locator(`a.pv-dir-link[href="/sitzplananzeige/${KLASSE}/108"]`).locator('.pv-dir-link-label')).toHaveText('Sitzplan Raum 108');
   // the section explains what applies to whom: homeroom plan for the class,
-  // subject room plans of one's own
-  await expect(page.locator('#sitzplan_raum_info')).toContainText('Im Klassenraum gibt es einen Sitzplan für die ganze Klasse');
-  await expect(page.locator('#sitzplan_raum_info')).toContainText('am Sitzplan des Klassenraums ändert er nichts');
-  await expect(page.locator(`.sitzplan-raum[data-raum="${FACHRAUM}"]`)).toContainText('Fachraum: Dein eigener Sitzplan für deinen Unterricht hier. Nur du siehst ihn.');
-  await expect(page.locator('.sitzplan-raum[data-raum="108"]')).toContainText('Klassenraum: Der Sitzplan der Klassenleitung, zum Ansehen.');
-  await expect(page.locator(`a[href^="/sitzplanhelfer/${KLASSE}/"]`)).toHaveCount(1);
+  // subject room plans of one's own (a note, and each room's line below its link)
+  for (const text of ['Im Klassenraum gibt es einen Sitzplan für die ganze Klasse', 'am Sitzplan des Klassenraums ändert er nichts']) {
+    await expect(tools.locator('.pv-dir-note', { hasText: text })).toBeVisible();
+  }
+  await expect(tools.locator(`a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/${FACHRAUM}"] .pv-dir-link-sub`))
+    .toHaveText('Fachraum: Dein eigener Sitzplan für deinen Unterricht hier. Nur du siehst ihn.');
+  await expect(tools.locator(`a.pv-dir-link[href="/sitzplananzeige/${KLASSE}/108"] .pv-dir-link-sub`))
+    .toHaveText('Klassenraum: Der Sitzplan der Klassenleitung, zum Ansehen.');
+  await expect(tools.locator(`a[href^="/sitzplanhelfer/${KLASSE}/"]`)).toHaveCount(1);
 
   // seat editor: take over Clarke's desks as a copy, then save them as own
   await page.goto(`/sitzplaneditor/${KLASSE}/${FACHRAUM}`);
@@ -143,7 +149,7 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   // Clarke teaches 5a in the same room: his own plan there knows nothing of
   // Frieda's, and his homeroom keeps the wish round
   await clarke.goto(`/directory/${KLASSE}`);
-  await expect(clarke.locator(`a[href="/sitzplanhelfer/${KLASSE}/${FACHRAUM}"]`)).toHaveText(`Sitzplan Raum ${FACHRAUM}`);
+  await expect(clarke.locator(`.pv-dir-tools-sec a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/${FACHRAUM}"]`).locator('.pv-dir-link-label')).toHaveText(`Sitzplan Raum ${FACHRAUM}`);
   await clarke.goto(`/sitzplanhelfer/${KLASSE}/${FACHRAUM}`);
   await expect(clarke.locator('#sph_fachraum_info')).toBeVisible();
   await expect(clarke.locator('#sph_room_info')).toHaveText(`Raum ${FACHRAUM}: 8 Plätze für 3 SuS`);
@@ -157,7 +163,9 @@ test('Sitzplan im Fachraum: eigene Tische übernehmen, eigener Plan, getrennt vo
   await expect(clarke.locator('#sph_fachraum_info')).toBeVisible();
   await expect(clarke.locator('#sph_history_body [data-id="e2efachraumalt"]')).toHaveCount(2);
   await clarke.goto(`/directory/${KLASSE}`);
-  await expect(clarke.locator('.sitzplan-raum[data-raum="108"]')).toContainText('Klassenraum: Deinen Sitzplan hier sehen alle Lehrkräfte der Klasse.');
+  await expect(clarke.locator(`.pv-dir-tools-sec a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/108"]`).locator('.pv-dir-link-label')).toHaveText('Sitzplan Raum 108');
+  await expect(clarke.locator(`.pv-dir-tools-sec a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/108"] .pv-dir-link-sub`))
+    .toHaveText('Klassenraum: Deinen Sitzplan hier sehen alle Lehrkräfte der Klasse.');
   await clarke.goto(`/sitzplanhelfer/${KLASSE}/108`);
   await expect(clarke.locator('#sph_fachraum_info')).toBeHidden();
   await expect(clarke.locator('#sph_klassenraum_info')).toContainText('alle Lehrkräfte der Klasse können ihn ansehen');

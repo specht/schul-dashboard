@@ -6,14 +6,10 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 // types in stays in view (reported for »Problem melden«). Chromium here has
 // no such keyboard: the visible part is set as an iPhone reports it.
 
-test.afterEach(async ({ page }) => {
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
-});
 
 test('Sheet am Handy: mit Tastatur bleibt das Eingabefeld sichtbar', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'nur am Handy');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/');
   await page.locator('#bu_pv_more').click();
   await page.locator('.pv-more-report').click();

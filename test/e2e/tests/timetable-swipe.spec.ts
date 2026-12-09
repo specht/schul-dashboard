@@ -1,9 +1,10 @@
 import { test, expect, login, ACCOUNTS } from './fixtures';
 import type { Page, CDPSession } from '@playwright/test';
 
-// Timetable on phones (day view): swiping left/right goes to the next /
-// previous school day (timetable.html, install_calendar_day_swipe). Real
-// touch events through the DevTools protocol, as a finger would make them.
+// Timetable on phones: the day as an agenda; swiping it left/right goes to
+// the next / previous school day, the neighbouring day following the finger
+// beside it (timetable.html, install_preview_agenda_swipe). Real touch events
+// through the DevTools protocol, as a finger would make them.
 
 async function currentDay(page: Page) {
   return page.evaluate(() => (window as any).moment((window as any).calendar.getDate()).format('YYYY-MM-DD'));
@@ -31,7 +32,7 @@ async function drag(client: CDPSession, page: Page, from: { x: number; y: number
 }
 
 test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'mobile', 'day view and touch only on phones');
+  test.skip(testInfo.project.name !== 'mobile', 'the day as an agenda and touch only on phones');
   await login(page, ACCOUNTS.schueler);
   const weeks = new Set<string>();
   page.on('request', (request) => {
@@ -40,17 +41,21 @@ test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
   });
   await page.goto('/');
   await page.waitForFunction(() => (window as any).calendar && (window as any).calendar.view.type === 'timeGridDay');
-  // the calendar on screen (cards above it, e.g. polls, push it down), touch
-  // points measured fresh before each gesture
+  const agenda = page.locator('#pv_agenda');
+  await expect(page.locator('body')).toHaveClass(/pv-agenda-on/);
+  await expect(agenda).toBeVisible();
+  // the agenda on screen (cards above it, e.g. polls, push it down), touch
+  // points measured fresh before each gesture – on the agenda, away from the
+  // screen's edges (the system's back gesture)
   let box: { x: number; y: number; width: number; height: number };
   let y = 0;
   let left = { x: 0, y: 0 };
   let right = { x: 0, y: 0 };
   const onScreen = async () => {
-    await page.locator('#calendar .fc-view-harness').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await agenda.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(200);
-    box = (await page.locator('#calendar .fc-view-harness').boundingBox())!;
-    y = box.y + 200;
+    box = (await agenda.boundingBox())!;
+    y = box.y + Math.min(box.height / 2, 200);
     left = { x: box.x + box.width * 0.85, y };
     right = { x: box.x + box.width * 0.15, y };
   };
@@ -69,10 +74,13 @@ test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
     await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: left.x - i * 20, y }] });
     await page.waitForTimeout(100);
   }
-  const neighbour = page.locator('.calendar-swipe-neighbour');
+  const neighbour = page.locator('.pv-agenda-ghost');
   await expect(neighbour).toHaveCount(1);
-  await expect(neighbour.locator(`.fc-col-header-cell[data-date="${tomorrow}"]`)).toHaveCount(1);
+  // the next day itself (from the preloaded week), not a placeholder
+  await expect(neighbour.locator('.pv-ag-loading')).toHaveCount(0);
   await expect(neighbour).toBeInViewport();
+  // and the day strip's highlight is on its way to it
+  await expect(page.locator('#pv_day_strip .pv-strip-sliding').first()).toBeAttached();
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   // not far enough: back to today, the neighbour is gone
   await expect(neighbour).toHaveCount(0);
@@ -82,21 +90,26 @@ test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
   await drag(client, page, left, right, 200);
   await expect.poll(() => currentDay(page)).toBe(tomorrow);
   await expect(neighbour).toHaveCount(0);
-  // the page did not get wider than the screen, the menu button is still there
+  // the page did not get wider than the screen, the tab bar is still there
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('.navbar-toggler')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#bu_pv_more')).toBeInViewport({ ratio: 1 });
   // and back
+  await onScreen();
   await drag(client, page, right, left, 200);
   await expect.poll(() => currentDay(page)).toBe(today);
 
   // quick swipes one after the other all count
+  await onScreen();
   await drag(client, page, left, right, 150);
   await page.waitForTimeout(250);
+  await onScreen();
   await drag(client, page, left, right, 150);
   await expect.poll(() => currentDay(page)).toBe(await schoolDay(page, tomorrow, 1));
   await page.waitForTimeout(250);
+  await onScreen();
   await drag(client, page, right, left, 150);
   await page.waitForTimeout(250);
+  await onScreen();
   await drag(client, page, right, left, 150);
   await expect.poll(() => currentDay(page)).toBe(today);
   await expect(neighbour).toHaveCount(0);
@@ -111,6 +124,7 @@ test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
   await drag(client, page, { x: box.x + box.width / 2, y }, { x: box.x + box.width / 2 - 40, y }, 800);
   await page.waitForTimeout(500);
   expect(await currentDay(page)).toBe(today);
+  await expect(neighbour).toHaveCount(0);
   // across the weekend the neighbour comes from the preloaded week: from next
   // week's Monday, a look back at this week's Friday (which has lessons in
   // the example data)
@@ -125,13 +139,14 @@ test('Stundenplan: Tage wischen auf dem Handy', async ({ page }, testInfo) => {
     await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: right.x + i * 20, y }] });
     await page.waitForTimeout(100);
   }
-  await expect(neighbour.locator(`.fc-col-header-cell[data-date="${friday}"]`)).toHaveCount(1);
-  expect(await neighbour.locator('.fc-event').count()).toBeGreaterThan(0);
+  await expect(neighbour).toHaveCount(1);
+  await expect(neighbour.locator('.pv-ag-loading')).toHaveCount(0);
+  expect(await neighbour.locator('.pv-ag-card').count()).toBeGreaterThan(0);
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(neighbour).toHaveCount(0);
+  expect(await currentDay(page)).toBe(monday);
   await page.evaluate((d) => (window as any).calendar.gotoDate(d), today);
-  await expect(page.locator('.calendar-swipe-ghost')).toHaveCount(0);
 
   // and the day is back in place
-  await expect.poll(async () => page.locator('#calendar .fc-view-harness').evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+  await expect.poll(() => agenda.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
 });

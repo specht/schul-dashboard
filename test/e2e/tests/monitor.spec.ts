@@ -21,7 +21,8 @@ for (const size of SIZES) {
   test(`Flur-Monitor: Klassen-Kiesel sitzen auf der Ecke der Karte (${size.name})`, async ({ page }) => {
     await login(page, ACCOUNTS.admin);
     await page.setViewportSize({ width: size.width, height: size.height });
-    await page.goto('/monitor');
+    // the old layout (an admin may still look at it; the monitors have the new one)
+    await page.goto('/monitor?design=alt');
     const cards = page.locator('.main .klasse');
     await expect(cards.first()).toBeVisible();
     const n = await cards.count();

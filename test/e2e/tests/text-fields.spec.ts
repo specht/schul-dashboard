@@ -1,5 +1,5 @@
 import {
-  test, expect, login, ACCOUNTS, displayedSchoolWeek, isoDate, germanDate, showDayInTimetable,
+  test, expect, login, ACCOUNTS, isoDate, kursbuchLessonOfDisplayedWeek, showDayInTimetable, timetableEntries,
 } from './fixtures';
 
 // Lesson topics (from the course planning) are shown as text in the timetable.
@@ -10,24 +10,21 @@ test('Stundenthema erscheint im Stundenplan als Text', async ({ page, newUserPag
   const topic = `<b>Bruchrechnung</b> ${stamp} ${url}.`;
   await login(page, ACCOUNTS.admin);
   await page.goto('/lessons/Ma_5a');
-  const week = displayedSchoolWeek();
-  const row = page.locator('tr.lesson').filter({
-    hasText: new RegExp(week.map(germanDate).map((d) => d.replace(/\./g, '\\.')).join('|')),
-  }).first();
-  const rowText = await row.innerText();
-  const day = week.find((d) => rowText.includes(germanDate(d)))!;
-  await row.click();
+  const { row, day } = await kursbuchLessonOfDisplayedWeek(page);
+  await row.locator('.pv-kb-day').click();
   // the page enables saving on key presses (fill() sends none)
   await page.locator('#ti_stundenthema_text').pressSequentially(topic);
   const saved = page.waitForResponse('**/api/save_lesson_data');
-  await page.locator('.bu-save-changes').first().click();
+  await page.locator('.pv-kb-pane-foot .bu-save-changes').click();
   expect((await saved).status()).toBe(200);
+  // the Kursbuch's row shows it as text, too
+  await expect(row.locator('.pv-kb-topic')).toContainText(`<b>Bruchrechnung</b> ${stamp}`);
+  await expect(row.locator('.pv-kb-topic b')).toHaveCount(0);
 
   const student = await newUserPage();
   await student.route('**/gen/**', (route) => route.continue()); // no 60 s cache
   await login(student, ACCOUNTS.schueler);
-  const lesson = student.locator(`td.fc-timegrid-col[data-date="${isoDate(day)}"] .fc-event`)
-    .filter({ hasText: 'Mathematik' }).first();
+  const lesson = timetableEntries(student, day).filter({ hasText: 'Mathematik' }).first();
   const modal = student.locator('#lessonModal');
   await expect(async () => {
     await student.reload();

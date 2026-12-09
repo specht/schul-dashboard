@@ -5,14 +5,10 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 // search on top of the timetable shows one's own plans before anything is
 // typed. ä/ö/ü/ß count as a/o/u/ss both ways ("Sur" finds "Sür").
 
-test.afterEach(async ({ page }) => {
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
-});
 
 test('Plan-Menü: Namen und Umlaute', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', 'am Handy ohne Suchfeld im Menü (eigener Test)');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/');
   await page.locator('#pv_week_head .pv-plan-button').click();
   const menu = page.locator('.pv-plan-menu');
@@ -39,7 +35,6 @@ test('Plan-Menü: Namen und Umlaute', async ({ page }, testInfo) => {
 
 test('Suche über dem Stundenplan: eigene Pläne zum Antippen', async ({ page }, testInfo) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/');
   const mobile = testInfo.project.name === 'mobile';
   await page.locator(mobile ? '#pv_day_band .pv-band-search' : '#bu_quick_search').click();

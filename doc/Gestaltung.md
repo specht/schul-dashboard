@@ -6,8 +6,9 @@ daran arbeiten, Menschen wie KI-Agenten. Wer eine Seite umbaut oder neu
 anlegt, richtet sich danach; wer eine neue Entscheidung trifft, trägt sie hier
 ein, damit die nächste Änderung sie kennt.
 
-Das neue Design ist zunächst eine Vorschau, die man im Profil einschaltet.
-Beide Designs laufen nebeneinander, mit denselben Seiten.
+Seit dem 1. Dezember 2026 hat jedes Konto das neue Design; es gibt keinen
+Schalter mehr. Das alte Design steckt noch im Code (Zweige ohne
+`ui_preview?`), bis es entfernt ist – Änderungen betreffen nur das neue.
 
 ## 1. Grundsätze
 
@@ -58,9 +59,6 @@ Beide Designs laufen nebeneinander, mit denselben Seiten.
   `#{this_page_is_only_in_the_new_design}` (alle anderen landen auf der
   Startseite); der Menüeintrag steht nur mit `ui_preview?` im Menü. Die
   Seite selbst lädt ihr Skript mit `design_preview_page_script`.
-- **Prüfen, dass das alte Design gleich bleibt:** dieselbe Seite mit
-  ausgeschalteter Vorschau vor und nach der Änderung vergleichen
-  (Screenshots oder DOM), am Desktop und am Handy.
 
 ## 3. Der Rahmen
 
@@ -657,9 +655,8 @@ Seite ergänzt nur, was ihr Inhalt braucht.
   und dunkel, mit mindestens zwei Farbschemata.
 - Mit realistisch vollen Daten: lange Namen, viele Einträge, Vertretungen,
   leere Zustände.
-- Die Seite mit ausgeschalteter Vorschau: unverändert.
 - E2E-Tests für das neue Design liegen in `test/e2e/tests/design-preview*.spec.ts`
-  (Vorschau im Test einschalten, im `finally` wieder aus).
+  und bei den Tests der jeweiligen Seite; der Test-Stack hat das neue Design.
 
 ## Entscheidungen nachtragen
 

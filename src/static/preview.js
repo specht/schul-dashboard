@@ -1056,6 +1056,15 @@
         var open = [];          // [{id, close}] in opening order
         var skip_pop = 0;       // pops caused by our own history.back()
         var layer = function() { return history.state && history.state.pvLayer; };
+        // the page is leaving (a dialog's callback reloads or goes elsewhere,
+        // e.g. »Neu laden« after another login): going back over a closed
+        // layer's entry now would cancel that navigation – the page is gone
+        // anyway. Reset in case the leaving was called off.
+        var leaving = false;
+        window.addEventListener('beforeunload', function() {
+            leaving = true;
+            setTimeout(function() { leaving = false; }, 3000);
+        });
         // a reload with a layer entry on top: nothing is open any more
         if (layer()) history.replaceState(Object.assign({}, history.state, { pvLayer: null }), '');
         // a dummy link (href="#") in an open layer must not navigate: the new
@@ -1085,7 +1094,7 @@
                 open.forEach(function(x, k) { if (x.id === id) i = k; });
                 if (i < 0) return;              // closed by back already
                 open.splice(i, 1);
-                if (layer() === id) { skip_pop++; history.back(); }
+                if (layer() === id && !leaving) { skip_pop++; history.back(); }
             }
         };
     })();

@@ -329,40 +329,22 @@ Lehrkraft.
 - Testmails zählen weder in der Mail-Übersicht der Klasse noch bei den
   AT-Notizen; eigene Vorlagen erscheinen dort in der Spalte »Weitere Mails«.
 
-## Neues Design (Vorschau)
+## Neues Design
 
-Ein neues Design entsteht schrittweise und lässt sich vorab ausprobieren:
-im Profil unter »Helligkeit« mit dem Schalter »Neues Design (Vorschau)«.
-Vorerst steht der Schalter nur Admins zur Verfügung; wer ihn sonst sehen
-darf, legt `UI_PREVIEW_FOR` in `src/ruby/include/design_preview.rb` fest
-(`:admins`, `:teachers`, `:all`). Auf Entwicklungsinstanzen dürfen ihn alle
-Konten einschalten, damit sich die Seiten jeder Rolle mit echten Daten
-prüfen lassen. Mit eingeschalteter Vorschau berechnet das Dashboard die
-Farben aus dem Farbschema (`design_tokens.rb`, Kontrast für hell und dunkel
-geprüft) und lädt `preview.css` und `preview.js`. Das bisherige Design
-bleibt für alle anderen unverändert.
+Seit dem 1. Dezember 2026 hat jedes Konto das neue Design, auch die
+Anmeldeseiten; vorher war es eine Vorschau zum Einschalten. Der Schalter, die
+Testpersonen und das Feedback-Formular sind entfernt; Rückmeldungen kommen
+über »Problem melden«. Das Dashboard berechnet die Farben aus dem
+Farbschema (`design_tokens.rb`, Kontrast für hell und dunkel geprüft) und
+lädt `preview.css` und `preview.js`. Die Monitore behalten ihr eigenes
+Layout; nur Admins können dort mit `?design=alt` das alte aufrufen.
 
 Im neuen Design gibt es eine kuratierte Auswahl von Farbschemata
 (`DesignTokens::CURATED`); andere Schemata bleiben nutzbar, und im Profil
 lässt sich aus drei Farben ein eigenes zusammenstellen. Admins sehen unter
 `/design_palettes` (Administration → Seiten) alle Schemata im neuen Design,
-hell und dunkel, mit der Zahl der Konten je Schema. Der Hintergrund folgt im
-neuen Design dem Schalter »Helligkeit«; die eigene Einstellung
-»Hintergrund« entfällt dort.
-
-Rückmeldungen gibt es im Profil über »Feedback geben« neben dem Schalter.
-Gespeichert werden
-der Text, die Seite, Handy oder Desktop, hell oder dunkel, das Farbschema und
-die Rolle – die E-Mail-Adresse nur, wenn die Person angesprochen werden
-möchte. Admins sehen alles unter `/design_feedback` (Administration →
-Seiten), dazu, wie viele die Vorschau gerade nutzen und wie viele sie wieder
-abgeschaltet haben. Die Rückmeldungen (`DesignFeedback`) werden nach der
-Vorschauphase gelöscht.
-
-Admins können sich im Profil zusätzlich einen »Schnellumschalter« einblenden:
-ein Knopf unten rechts auf jeder Seite, der mit einem Klick zwischen
-bisherigem und neuem Design wechselt – um laufend zu prüfen, dass das
-bisherige Design weiter funktioniert.
+hell und dunkel, mit der Zahl der Konten je Schema. Der Hintergrund folgt dem
+Schalter »Helligkeit«.
 
 Der ältere Schalter »Design: alt/neu« (`new_design.css`, seit 2024) ist davon
 unabhängig.

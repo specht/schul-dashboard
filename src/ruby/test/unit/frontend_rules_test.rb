@@ -60,6 +60,23 @@ class FrontendRulesTest < Minitest::Test
         assert_empty offenders, "Icons are Tabler only (ti ti-…):\n" + offenders.join("\n")
     end
 
+    # No "·" as a separator in the UI (doc/Gestaltung.md): commas, words or
+    # spacing instead. Pages, the new design's styles and scripts, Ruby; not
+    # the monitor effects (their sums use "·" as the multiplication sign).
+    def test_no_middle_dot_separators
+        root = File.expand_path('../..', __dir__)
+        files = Dir[File.join(STATIC_DIR, '*.html')] + Dir[File.join(STATIC_DIR, 'preview.{js,css}')] +
+            Dir[File.join(STATIC_DIR, 'preview', '**', '*.{js,css}')] +
+            Dir[File.join(root, '**', '*.rb')].reject { |p| p.include?('/test/') }
+        offenders = []
+        files.each do |path|
+            File.readlines(path, encoding: 'utf-8').each_with_index do |line, i|
+                offenders << "#{path}:#{i + 1}: #{line.strip[0, 80]}" if line.include?('·')
+            end
+        end
+        assert_empty offenders, "No »·« separators in the UI:\n" + offenders.join("\n")
+    end
+
     def test_every_tabler_icon_is_in_the_subset
         css = File.read(File.join(STATIC_DIR, 'include', 'tabler', 'tabler-icons.css'), encoding: 'utf-8')
         known = css.scan(/\.ti-([a-z0-9-]+):before/).flatten.to_set

@@ -1,91 +1,19 @@
-# Neues Design (Vorschau): everyone can opt in on the profile page; the
-# template then loads the new design's tokens and styles (design_tokens.rb,
-# /preview.css). People who try it can leave feedback – with the page, the
-# device, light/dark, the colour scheme and the role, but without a name unless
-# they agree to be contacted. Admins see it on /design_feedback.
+# The new design: the template loads its tokens and styles (design_tokens.rb,
+# /preview.css) on every page except the monitors, which keep their own
+# layout (monitor_neu.rb). It was an opt-in preview until 1 December 2026,
+# then everyone's; the switch, the test persons and the feedback form are gone.
 class Main < Sinatra::Base
-    DESIGN_FEEDBACK_MAX_LENGTH = 2000
-    # who may switch the preview on – widened stage by stage (see
-    # review/2026-11/redesign.md): :admins, then :teachers, then :all.
-    # Development instances: everyone, so that every role's pages can be
-    # checked in the new design (still opt-in per account; the test stack
-    # runs in production mode).
-    UI_PREVIEW_FOR = DEVELOPMENT ? :all : :admins
-
-    # From this day on the new design is everyone's, with no way back (on
-    # every account and the login pages). The old design stays in the code for
-    # a few days, until the use is stable, then it goes. Only admins can still
-    # switch to it, to compare while fixing (profile, quick switch) – a
-    # switch-off from before the day doesn't count for them either.
-    # (the test stack sets a later day: DASHBOARD_NEW_DESIGN_FOR_ALL_FROM, config.rb)
-    NEW_DESIGN_FOR_ALL_FROM = (Date.parse(ENV['DASHBOARD_NEW_DESIGN_FOR_ALL_FROM']) rescue nil) || Date.new(2026, 12, 1)
-
-    def self.new_design_for_all?(today = Date.today)
-        today >= NEW_DESIGN_FOR_ALL_FROM
-    end
-
-    # an account's look (fields of the User node: ui_preview, ui_preview_ts),
-    # once it may have the new design
-    def self.ui_preview_for_account(fields, admin, today = Date.today)
-        fields ||= {}
-        return !!fields[:ui_preview] unless new_design_for_all?(today)
-        return true unless admin
-        !(fields[:ui_preview] == false && fields[:ui_preview_ts].to_i >= NEW_DESIGN_FOR_ALL_FROM.to_time.to_i)
-    end
-
-    # without an account (login pages, help, a library device before its
-    # login …): from the day on every page, before it the login pages for
-    # whoever chose the new design in this browser (cookie)
-    def self.ui_preview_logged_out?(public_page, cookie_on, today = Date.today)
-        return true if new_design_for_all?(today)
-        public_page && cookie_on
-    end
-
-    def ui_preview_allowed?
-        return user_logged_in? if Main.new_design_for_all?
-        # test persons an admin chose (/design_feedback), whatever the stage
-        return true if user_logged_in? && (@session_user || {})[:ui_preview_granted]
-        case UI_PREVIEW_FOR
-        when :admins then admin_logged_in?
-        when :teachers then admin_logged_in? || teacher_logged_in?
-        else user_logged_in?
-        end
-    end
-
     def ui_preview?
         # monitors keep their own layout, also when an admin views them
         # (manage_monitor embeds them with the admin's session)
-        return false if ((request.path rescue '') || '').start_with?('/monitor')
-        return ui_preview_account? if user_logged_in?
-        Main.ui_preview_logged_out?(ui_preview_public_page?, UI_PREVIEW_COOKIE_VALUES.include?(ui_preview_cookie))
-    end
-
-    # the account's own setting (logged in)
-    def ui_preview_account?
-        ui_preview_allowed? && Main.ui_preview_for_account(@session_user, admin_logged_in?)
+        !((request.path rescue '') || '').start_with?('/monitor')
     end
 
     # Logged out (the login and code pages) there is no account to ask, so
-    # the browser remembers the look: whoever switches the preview on gets a
-    # long-lived cookie with nothing in it but "light" or "dark" – no session
-    # data, no name, never written into a page. Switching it off (or logging
-    # in with an account without the preview) removes it again. It is purely
-    # cosmetic: someone who sets it by hand only sees the public pages below
-    # in the new look (whose styles are public files anyway); switching the
-    # preview on for an account still needs ui_preview_allowed?, and logging
-    # in works exactly the same in both looks.
+    # the browser remembers light or dark: a long-lived cookie with nothing in
+    # it but "light" or "dark" – no session data, no name, never written into
+    # a page. It follows the account while someone is logged in.
     UI_PREVIEW_COOKIE = 'ui_preview'
-    UI_PREVIEW_COOKIE_VALUES = %w(light dark)
-    # the pages someone sees logged out that have a design in the preview
-    # ('' and 'index' are the login page when nobody is logged in)
-    UI_PREVIEW_PUBLIC_PAGES = %w(index login c login_otp otp)
-
-    def ui_preview_public_page?
-        # library devices have a login page of their own
-        return false if @session_device
-        page = ((request.path rescue '') || '').split('/')[1].to_s
-        UI_PREVIEW_PUBLIC_PAGES.include?(page.empty? ? 'index' : page)
-    end
 
     # Hell / Auto / Dunkel (new design: the menu and the profile; preview.js
     # switches in place). »Auto« follows the device.
@@ -142,33 +70,26 @@ class Main < Sinatra::Base
     # dark mode: the account's setting, logged out the remembered look
     def ui_dark?
         return !!@session_user[:dark] if user_logged_in?
-        ui_preview? && ui_preview_cookie == 'dark'
+        ui_preview_cookie == 'dark'
     end
 
     def ui_preview_cookie
         (request.cookies[UI_PREVIEW_COOKIE] rescue nil)
     end
 
-    def set_ui_preview_cookie(look)
-        if look
-            response.set_cookie(UI_PREVIEW_COOKIE,
-                                :value => look,
-                                :expires => Time.new + COOKIE_EXPIRY_TIME,
-                                :path => '/',
-                                :httponly => true,
-                                :same_site => :lax,
-                                :secure => DEVELOPMENT ? false : true)
-        else
-            response.delete_cookie(UI_PREVIEW_COOKIE, :path => '/')
-        end
-    end
-
-    # on every page while logged in: the cookie follows the account (the
-    # preview switched on for someone else, on another device, light / dark)
+    # on every page while logged in: the cookie follows the account (light /
+    # dark changed on another device)
     def sync_ui_preview_cookie
         return unless user_logged_in?
-        look = ui_preview_account? ? (@session_user[:dark] ? 'dark' : 'light') : nil
-        set_ui_preview_cookie(look) if look != ui_preview_cookie
+        look = @session_user[:dark] ? 'dark' : 'light'
+        return if look == ui_preview_cookie
+        response.set_cookie(UI_PREVIEW_COOKIE,
+                            :value => look,
+                            :expires => Time.new + COOKIE_EXPIRY_TIME,
+                            :path => '/',
+                            :httponly => true,
+                            :same_site => :lax,
+                            :secure => DEVELOPMENT ? false : true)
     end
 
     # body classes of the new design; pv-public: logged out (no navigation)
@@ -200,14 +121,6 @@ class Main < Sinatra::Base
     def design_preview_code_input_type
         return 'type="number"' unless ui_preview?
         'type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"'
-    end
-
-    # the role a feedback entry is filed under
-    def design_feedback_role
-        return 'Lehrkraft' if teacher_logged_in?
-        return 'Schüler:in' if schueler_logged_in?
-        return 'Elternvertretung' if gev_logged_in?
-        'andere'
     end
 
     # <style> with the tokens and the preview styles, only for those who opted in
@@ -269,224 +182,9 @@ class Main < Sinatra::Base
             "<link href='#{preview_asset('/preview.css')}' rel='stylesheet' />\n" +
             # one stylesheet per area of the new design (messages, polls, login …)
             Dir[File.join('/static', 'preview', '*.css')].sort.map { |f| "<link href='#{preview_asset('/preview/' + File.basename(f))}' rel='stylesheet' />\n" }.join +
-            "<script src='#{preview_asset('/preview.js')}'></script>\n" +
             "<script src='#{preview_asset('/preview.js')}'></script>\n"
     end
 
-    post '/api/set_ui_preview' do
-        require_user!
-        data = parse_request_data(:required_keys => [:mode], :optional_keys => [:reason],
-                                  :max_body_length => 4096, :max_value_lengths => {:reason => DESIGN_FEEDBACK_MAX_LENGTH})
-        assert(%w(on off).include?(data[:mode]))
-        on = data[:mode] == 'on'
-        # switching off is always allowed (from the day everyone has the new
-        # design: only for admins), switching on only for the current stage
-        assert(ui_preview_allowed?) if on
-        assert(admin_logged_in?, 'no way back') if !on && Main.new_design_for_all?
-        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :on => on, :ts => Time.now.to_i)
-            MATCH (u:User {email: $email})
-            SET u.ui_preview = $on
-            SET u.ui_preview_ts = $ts
-            SET u.ui_preview_tried = COALESCE(u.ui_preview_tried, false) OR $on;
-        END_OF_QUERY
-        # switching back: one optional question, filed like other feedback
-        reason = (data[:reason] || '').strip
-        store_design_feedback('opt_out', reason, nil, nil, false) if !on && !reason.empty?
-        # the look for the login pages of this browser (see UI_PREVIEW_COOKIE)
-        set_ui_preview_cookie(on ? (@session_user[:dark] ? 'dark' : 'light') : nil)
-        respond(:ok => true)
-    end
-
-    # Admins give the new design to single persons for testing (or take it
-    # back): allowed for them from now on and switched on at once; taking it
-    # back switches it off. They can still switch it off themselves.
-    post '/api/set_ui_preview_tester' do
-        require_admin!
-        data = parse_request_data(:required_keys => [:email, :mode], :max_body_length => 1024,
-                                  :max_value_lengths => {:email => 256})
-        assert(%w(on off).include?(data[:mode]))
-        email = data[:email].strip.downcase
-        assert(@@user_info.include?(email))
-        on = data[:mode] == 'on'
-        neo4j_query(<<~END_OF_QUERY, :email => email, :on => on, :ts => Time.now.to_i)
-            MATCH (u:User {email: $email})
-            SET u.ui_preview_granted = $on
-            SET u.ui_preview = $on
-            SET u.ui_preview_ts = $ts
-            SET u.ui_preview_tried = COALESCE(u.ui_preview_tried, false) OR $on;
-        END_OF_QUERY
-        respond(:ok => true)
-    end
-
-    def ui_preview_testers
-        require_admin!
-        neo4j_query(<<~END_OF_QUERY).map { |row| {:email => row['email'], :on => !!row['on']} }.select { |x| @@user_info.include?(x[:email]) }
-            MATCH (u:User)
-            WHERE u.ui_preview_granted = true
-            RETURN u.email AS email, u.ui_preview AS on;
-        END_OF_QUERY
-    end
-
-    post '/api/design_feedback' do
-        require_user!
-        assert(ui_preview?)
-        data = parse_request_data(:required_keys => [:text, :page, :device], :optional_keys => [:contact],
-                                  :max_body_length => 4096,
-                                  :max_value_lengths => {:text => DESIGN_FEEDBACK_MAX_LENGTH, :page => 200})
-        assert(%w(phone desktop).include?(data[:device]))
-        assert(%w(yes no).include?(data[:contact] || 'no'))
-        text = data[:text].strip
-        assert(!text.empty?)
-        store_design_feedback('feedback', text, data[:page], data[:device], data[:contact] == 'yes')
-        respond(:ok => true)
-    end
-
-    def store_design_feedback(kind, text, page, device, contact)
-        props = {
-            :id => RandomTag.generate(12), :ts => Time.now.to_i, :kind => kind, :text => text,
-            :page => (page || '').sub(/\?.*/, ''), :device => device || '', :role => design_feedback_role,
-            :dark => !!(@session_user || {})[:dark], :scheme => ((@session_user || {})[:color_scheme] || '')[0, 19],
-            :contact => contact ? @session_user[:email] : '',
-        }
-        neo4j_query(<<~END_OF_QUERY, :props => props)
-            CREATE (f:DesignFeedback)
-            SET f = $props;
-        END_OF_QUERY
-    end
-
-    # for /design_feedback (admins): numbers and all entries, newest first
-    def design_feedback_page_data
-        require_admin!
-        counts = neo4j_query_expect_one(<<~END_OF_QUERY)
-            MATCH (u:User)
-            RETURN sum(CASE WHEN u.ui_preview = true THEN 1 ELSE 0 END) AS active,
-                   sum(CASE WHEN u.ui_preview_tried = true AND COALESCE(u.ui_preview, false) = false THEN 1 ELSE 0 END) AS left;
-        END_OF_QUERY
-        entries = neo4j_query(<<~END_OF_QUERY).map { |row| row['f'] }
-            MATCH (f:DesignFeedback)
-            RETURN f ORDER BY f.ts DESC;
-        END_OF_QUERY
-        {:active => counts['active'], :left => counts['left'], :entries => entries}
-    end
-end
-
-class Main < Sinatra::Base
-    # feedback button and dialog in the template (preview only); the
-    # dashboard addresses everyone with "du"
-    def design_feedback_html
-        return '' unless ui_preview? && user_logged_in?
-        placeholder = 'Was gefällt dir, was fehlt, was klappt nicht?'
-        contact = 'Du darfst mich dazu ansprechen.'
-        thanks = 'Danke für deine Rückmeldung!'
-        <<~END_OF_HTML
-            <button type="button" class="btn btn-sm btn-secondary design-feedback-button" id="bu_design_feedback"><i class="ti ti-message"></i>&nbsp;&nbsp;Feedback zum neuen Design</button>
-            <div class="modal" id="designFeedbackModal" tabindex="-1" role="dialog" aria-labelledby="designFeedbackTitle">
-                <div class="modal-dialog" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header"><h5 class="modal-title" id="designFeedbackTitle">Feedback zum neuen Design</h5></div>
-                        <div class="modal-body">
-                            <textarea class="form-control" id="ti_design_feedback" rows="4" maxlength="#{DESIGN_FEEDBACK_MAX_LENGTH}" placeholder="#{placeholder}"></textarea>
-                            <div class="form-check mt-2">
-                                <input class="form-check-input" type="checkbox" id="ti_design_feedback_contact">
-                                <label class="form-check-label" for="ti_design_feedback_contact">#{contact}</label>
-                            </div>
-                            <p class="design-feedback-note">Gespeichert werden die Seite, Handy oder Desktop, hell oder dunkel, das Farbschema und die Rolle – der Name nur, wenn das Häkchen gesetzt ist.</p>
-                            <p class="design-feedback-thanks" style="display: none;">#{thanks}</p>
-                            <div class="api_messages" style="display: none;"></div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Schließen</button>
-                            <button type="button" class="btn btn-primary" id="bu_send_design_feedback">Senden</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <script>
-                window.addEventListener('load', function () {
-                    let modal = $('#designFeedbackModal');
-                    // the floating button (hidden for now, preview.css) or the link in the profile
-                    $('#bu_design_feedback, .bu-open-design-feedback').on('click', function () {
-                        modal.find('.design-feedback-thanks').hide();
-                        modal.find('textarea, .form-check, .design-feedback-note, #bu_send_design_feedback').show();
-                        modal.modal('show');
-                    });
-                    modal.on('shown.bs.modal', function () { $('#ti_design_feedback').focus(); });
-                    $('#bu_send_design_feedback').on('click', function () {
-                        let text = $('#ti_design_feedback').val().trim();
-                        if (text.length === 0) { $('#ti_design_feedback').focus(); return; }
-                        api_call('/api/design_feedback', {
-                            text: text,
-                            page: location.pathname,
-                            device: window.matchMedia('(max-width: 767px)').matches ? 'phone' : 'desktop',
-                            contact: $('#ti_design_feedback_contact').is(':checked') ? 'yes' : 'no',
-                        }, function (data) {
-                            if (data.success) {
-                                $('#ti_design_feedback').val('');
-                                $('#ti_design_feedback_contact').prop('checked', false);
-                                modal.find('textarea, .form-check, .design-feedback-note, #bu_send_design_feedback').hide();
-                                modal.find('.design-feedback-thanks').show();
-                            }
-                        });
-                    });
-                });
-            </script>
-        END_OF_HTML
-    end
-
-    # /design_feedback: numbers and entries for admins
-    def print_design_feedback
-        data = design_feedback_page_data
-        kinds = {'feedback' => 'Feedback', 'opt_out' => 'Zurück zum alten Design'}
-        StringIO.open do |io|
-            # test persons: the new design for single persons, whatever the stage
-            testers = ui_preview_testers.sort_by { |x| (@@user_info[x[:email]][:display_name] || '').downcase }
-            io.puts "<h3 class='mt-4'>Testpersonen</h3>"
-            io.puts "<p class='text-muted'>Diese Personen bekommen das neue Design zum Testen, auch wenn es sonst nur für Admins freigeschaltet ist. Hinzufügen schaltet es für sie gleich ein, Entfernen schaltet es aus; selbst abschalten können sie es im Profil.</p>"
-            if testers.empty?
-                io.puts "<p class='text-muted' id='pv_testers_empty'>Noch keine Testpersonen.</p>"
-            else
-                io.puts "<ul class='list-unstyled pv-testers' id='pv_testers'>"
-                testers.each do |x|
-                    info = @@user_info[x[:email]]
-                    extra = info[:teacher] ? 'Lehrkraft' : (info[:klasse] ? "Klasse #{tr_klasse(info[:klasse])}" : '')
-                    state = x[:on] ? 'eingeschaltet' : 'selbst abgeschaltet'
-                    io.puts "<li class='d-flex align-items-center' style='gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(128,128,128,0.2);' data-email='#{CGI.escapeHTML(x[:email])}'>" +
-                            "<span style='flex: 1;'><b>#{CGI.escapeHTML(info[:display_name].to_s)}</b> <span class='text-muted'>#{CGI.escapeHTML(extra)}, #{state}</span></span>" +
-                            "<button type='button' class='btn btn-sm btn-outline-secondary bu-remove-tester' data-email='#{CGI.escapeHTML(x[:email])}'>Entfernen</button></li>"
-                end
-                io.puts "</ul>"
-            end
-            io.puts "<div class='d-flex flex-wrap align-items-center' style='gap: 8px; margin: 10px 0 28px;'>"
-            io.puts "<input type='text' class='form-control' id='ti_preview_tester' list='dl_preview_tester' placeholder='Name oder E-Mail-Adresse' autocomplete='off' style='max-width: 26rem;'>"
-            io.puts "<button type='button' class='btn btn-secondary' id='bu_add_tester' disabled>Hinzufügen</button>"
-            io.puts "</div>"
-            io.puts "<datalist id='dl_preview_tester'>"
-            @@user_info.keys.sort_by { |e| (@@user_info[e][:display_name] || e).downcase }.each do |e|
-                info = @@user_info[e]
-                extra = info[:teacher] ? 'Lehrkraft' : (info[:klasse] ? "Klasse #{tr_klasse(info[:klasse])}" : '')
-                io.puts "<option value='#{CGI.escapeHTML(e)}'>#{CGI.escapeHTML(info[:display_name].to_s)}#{extra.empty? ? '' : ', ' + CGI.escapeHTML(extra)}</option>"
-            end
-            io.puts "</datalist>"
-            io.puts "<h3>Nutzung und Feedback</h3>"
-            io.puts "<p class='design-feedback-counts'><b>#{data[:active]}</b> nutzen das neue Design gerade, <b>#{data[:left]}</b> haben es ausprobiert und wieder abgeschaltet.</p>"
-            if data[:entries].empty?
-                io.puts "<p class='text-muted'>Noch kein Feedback.</p>"
-            else
-                by_role = data[:entries].group_by { |e| e[:role] }.map { |r, es| "#{CGI.escapeHTML(r.to_s)}: #{es.size}" }.join(', ')
-                io.puts "<p class='text-muted'>#{data[:entries].size} Rückmeldungen, #{by_role}</p>"
-                io.puts "<div class='table-responsive'><table class='table table-sm design-feedback-table'>"
-                io.puts "<thead><tr><th>Wann</th><th>Art</th><th>Rolle</th><th>Seite</th><th>Gerät</th><th>Text</th><th>Ansprechen</th></tr></thead><tbody>"
-                data[:entries].each do |e|
-                    device = [e[:device] == 'phone' ? 'Handy' : (e[:device] == 'desktop' ? 'Desktop' : ''), e[:dark] ? 'dunkel' : 'hell'].reject(&:empty?).join(', ')
-                    io.puts "<tr><td>#{Time.at(e[:ts].to_i).strftime('%d.%m.%Y %H:%M')}</td><td>#{kinds[e[:kind]] || ''}</td>" +
-                            "<td>#{CGI.escapeHTML(e[:role].to_s)}</td><td>#{CGI.escapeHTML(e[:page].to_s)}</td><td>#{device}</td>" +
-                            "<td style='white-space: pre-line;'>#{CGI.escapeHTML(e[:text].to_s)}</td><td>#{CGI.escapeHTML(e[:contact].to_s)}</td></tr>"
-                end
-                io.puts "</tbody></table></div>"
-            end
-            io.string
-        end
-    end
 end
 
 class Main < Sinatra::Base
@@ -766,77 +464,6 @@ class Main < Sinatra::Base
         END_OF_HTML
     end
 
-    def ui_preview_quick?
-        admin_logged_in? && ui_preview_allowed? && !!(@session_user || {})[:ui_preview_quick]
-    end
-
-    post '/api/set_ui_preview_quick' do
-        require_admin!
-        data = parse_request_data(:required_keys => [:mode])
-        assert(%w(on off).include?(data[:mode]))
-        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :on => data[:mode] == 'on')
-            MATCH (u:User {email: $email})
-            SET u.ui_preview_quick = $on;
-        END_OF_QUERY
-        respond(:ok => true)
-    end
-
-    def design_quick_toggle_html
-        return '' unless ui_preview_quick?
-        on = ui_preview?
-        label = on ? 'Zum bisherigen Design wechseln' : 'Zum neuen Design wechseln'
-        <<~END_OF_HTML
-            <button type="button" class="design-quick-toggle#{on ? ' on' : ''}" id="bu_design_quick_toggle" title="#{label}" aria-label="#{label}"><i class="ti ti-arrows-exchange"></i></button>
-            <style>
-                .design-quick-toggle {
-                    position: fixed;
-                    right: max(12px, env(safe-area-inset-right, 0px));
-                    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
-                    z-index: 100002;
-                    width: 34px;
-                    height: 34px;
-                    display: grid;
-                    place-items: center;
-                    border: 1px solid rgba(0, 0, 0, 0.15);
-                    border-radius: 50%;
-                    padding: 0;
-                    font-size: 15px;
-                    opacity: 0.75;
-                    background: #fff;
-                    color: #131b26;
-                    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-                    cursor: pointer;
-                }
-                body.modal-open .design-quick-toggle {
-                    display: none;
-                }
-                .design-quick-toggle:hover, .design-quick-toggle:focus-visible {
-                    opacity: 1;
-                }
-                body.dark .design-quick-toggle {
-                    background: #161d27;
-                    color: #e6ebf2;
-                    border-color: rgba(255, 255, 255, 0.2);
-                }
-                @media (max-width: 767px) {
-                    .ui-preview .design-quick-toggle {
-                        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-                    }
-                }
-            </style>
-            <script>
-                window.addEventListener('load', function () {
-                    $('#bu_design_quick_toggle').on('click', function (e) {
-                        e.currentTarget.disabled = true;
-                        api_call('/api/set_ui_preview', {mode: '#{on ? 'off' : 'on'}'}, function (data) {
-                            if (data.success) location.reload();
-                            else e.currentTarget.disabled = false;
-                        });
-                    });
-                });
-            </script>
-        END_OF_HTML
-    end
     # Marks on /design_palettes: which schemes go into the curated set
     # ('keep' as they are, 'tune' with adjusted colours) and which go ('drop')
     DESIGN_PALETTE_MARKS = %w(keep tune drop)

@@ -21,15 +21,17 @@ for (const [who, email] of [
   test(`${who} setzt das eigene Nextcloud-Passwort zurück`, async ({ page }) => {
     await login(page, email);
     await page.goto(PAGE);
-    const ncLogin = await page.locator('#ti_nc_login').inputValue();
-    const initialPassword = await page.locator('#ti_initial_nc_password').inputValue();
+    // the copy fields carry the login and the initial password
+    const ncLogin = (await page.locator('#bu_pv_nc_login').getAttribute('data-copy')) || '';
+    const initialPassword = (await page.locator('#bu_pv_nc_password').getAttribute('data-copy')) || '';
     expect(ncLogin.length).toBeGreaterThan(0);
     expect(initialPassword.length).toBeGreaterThan(0);
     const before = (await changesFor(ncLogin)).length;
 
-    await page.locator('.bu-reset-nc-password').click();
+    await page.locator('#bu_pv_reset_nc_password').click();
     await dashboardDialog(page).getByRole('button', { name: 'Zurücksetzen' }).click();
-    await expect(page.locator('.result-success')).toBeVisible();
+    await expect(page.locator('#pv_nc_reset_result')).toHaveAttribute('data-result', 'ok');
+    await expect(page.locator('#pv_nc_reset_result')).toBeVisible();
 
     const changes = await changesFor(ncLogin);
     expect(changes).toHaveLength(before + 1);
@@ -40,10 +42,14 @@ for (const [who, email] of [
 test('Nextcloud lehnt ab: die Seite meldet einen Fehler', async ({ page }) => {
   await login(page, ACCOUNTS.schueler_oberstufe);
   await page.goto(PAGE);
-  const ncLogin = await page.locator('#ti_nc_login').inputValue();
+  const ncLogin = (await page.locator('#bu_pv_nc_login').getAttribute('data-copy')) || '';
+  expect(ncLogin.length).toBeGreaterThan(0);
   await fetch(`${NEXTCLOUD}/_fail?login=${encodeURIComponent(ncLogin)}`, { method: 'POST' });
-  await page.locator('.bu-reset-nc-password').click();
+  await page.locator('#bu_pv_reset_nc_password').click();
   await dashboardDialog(page).getByRole('button', { name: 'Zurücksetzen' }).click();
-  await expect(page.locator('.result-error')).toBeVisible();
-  await expect(page.locator('.result-success')).toHaveCount(0);
+  const result = page.locator('#pv_nc_reset_result');
+  await expect(result).toHaveAttribute('data-result', 'error');
+  await expect(result).toBeVisible();
+  await expect(result).toContainText('ließ sich leider nicht zurücksetzen');
+  await expect(result.locator('.ti-circle-check')).toHaveCount(0);
 });

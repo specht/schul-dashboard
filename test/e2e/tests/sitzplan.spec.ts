@@ -88,9 +88,11 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
 
   // class page: one button for the seating plan; Shuffler, editor and manual
   // placing live on the seating plan page now
+  // (the links of the section »Unterricht« on the class page)
   await page.goto(`/directory/${KLASSE}`);
-  await expect(page.locator(`a[href="/sitzplanhelfer/${KLASSE}/${RAUM}"]`)).toHaveText(`Sitzplan Raum ${RAUM}`);
-  await expect(page.locator('#additional_teacher_content a[href^="/sitzplan/"], #additional_teacher_content a[href^="/sitzplanverteilen/"], #additional_teacher_content a[href^="/sitzplaneditor/"]')).toHaveCount(0);
+  const tools = page.locator('.pv-dir-tools-sec');
+  await expect(tools.locator(`a.pv-dir-link[href="/sitzplanhelfer/${KLASSE}/${RAUM}"]`).locator('.pv-dir-link-label')).toHaveText(`Sitzplan Raum ${RAUM}`);
+  await expect(tools.locator('a[href^="/sitzplan/"], a[href^="/sitzplanverteilen/"], a[href^="/sitzplaneditor/"]')).toHaveCount(0);
 
   await openSeatingPlan(page, RAUM);
   await expect(page.locator('#sph_link_editor')).toBeVisible();
@@ -111,7 +113,12 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
   // Max wishes to sit next to Mallory
   const student = await newUserPage();
   await login(student, ACCOUNTS.schueler);
-  await student.locator('.hint_poll', { hasText: /Sitz/ }).locator('.bu-launch-poll').click();
+  // the wish round in »Zu erledigen« on the start page (on phones the list
+  // may be folded)
+  const fold = student.locator('#pv_todo .pv-todo-fold');
+  await expect(student.locator('#pv_todo')).toBeVisible();
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await student.locator('#pv_todo .pv-todo-row', { hasText: /Sitz/ }).getByRole('button', { name: 'Teilnehmen' }).click();
   const pollModal = student.locator('#pollResponseModal');
   await expect(pollModal).toBeVisible();
   await pollModal.locator('.poll-items').getByText(/Mallory/).first().click();
@@ -577,10 +584,15 @@ test('Shuffler: Regeln vor dem Start ansehen und ändern', async ({ page }) => {
 test('Gruppenbildung: eigener Abschnitt, Gruppen für die Klasse mischen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
   await page.goto(`/directory/${KLASSE}`);
-  // a tool of its own, apart from the seating plan
-  await expect(page.locator('#additional_teacher_content h3', { hasText: 'Gruppenbildung' })).toBeVisible();
-  await expect(page.locator('#additional_teacher_content h3', { hasText: 'Sitzplan und' })).toHaveCount(0);
-  await page.locator(`a[href="/zufallsgruppen/${KLASSE}"]`).filter({ hasText: 'Gruppen bilden' }).click();
+  // a tool of its own, apart from the seating plan: a link of its own in the
+  // section »Unterricht«, not combined with the seating plan
+  const tools = page.locator('.pv-dir-tools-sec');
+  const groups = tools.locator(`a.pv-dir-link[href="/zufallsgruppen/${KLASSE}"]`);
+  await expect(groups).toBeVisible();
+  await expect(groups).toHaveText('Gruppen bilden');
+  await expect(tools.locator('.pv-dir-link', { hasText: /^Sitzplan Raum / }).first()).toBeVisible();
+  await expect(tools.locator('.pv-dir-link', { hasText: 'Sitzplan und' })).toHaveCount(0);
+  await groups.click();
   await expect(page.locator('h1')).toContainText('Gruppenbildung');
   await expect(page.locator('#zg_bu_mix')).toBeVisible();
   await page.locator('#zg_bu_mix').click();

@@ -305,7 +305,7 @@
             for (let w of liste) {
                 let box = $('<div>').addClass(`fx-warnung fx-stufe-${w.stufe}`).appendTo(ziel);
                 $('<div>').addClass('fx-w-titel').text(w.titel).appendTo(box);
-                $('<div>').addClass('fx-w-zeile').text(`${w.stufe_text}${w.gebiet ? ' · ' + w.gebiet : ''}`).appendTo(box);
+                $('<div>').addClass('fx-w-zeile').text(`${w.stufe_text}${w.gebiet ? ', ' + w.gebiet : ''}`).appendTo(box);
                 let zeit = w.gilt_jetzt ? 'Gilt jetzt' : `Gilt ab ${fx_zeit(w.beginn)}`;
                 if (w.ende) zeit += ` bis ${fx_zeit(w.ende)}`;
                 $('<div>').addClass('fx-w-zeile').text(zeit).appendTo(box);
@@ -401,7 +401,7 @@
             // heutiger Plan: Uhrzeit und Story
             const fx_story_name = (n) => $(`.bu_monitor_effekt_vorschau[data-effekt="${n}"]`).first().text() || n;
             const plan = (d.storyplan || []).map((e) => `${new Date(e.ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})} ${fx_story_name(e.story)}`);
-            let plan_text = plan.length ? `Heute: ${plan.join(' · ')}` : 'Heute keine Storys.';
+            let plan_text = plan.length ? `Heute: ${plan.join(', ')}` : 'Heute keine Storys.';
             if (d.storys_ruhen) plan_text = 'Gerade keine Storys: Es läuft ein Wettereffekt oder ein besonderer Tag.';
             $('.fx-storys-plan').text(d.storys === false ? '' : plan_text);
             if (!fx_pausen_geladen && d.story_pausen) { fx_pausen_zeigen(d.story_pausen); fx_pausen_geladen = true; }

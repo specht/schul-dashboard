@@ -1,8 +1,8 @@
-import { test, expect, login, loginOnCurrentPage, openProfileMenu, ACCOUNTS } from './fixtures';
+import { test, expect, login, loginOnCurrentPage, openProfileMenu, shownTimetable, ACCOUNTS } from './fixtures';
 
 test('Abmelden führt zurück zur Anmeldeseite', async ({ page }) => {
   await login(page, ACCOUNTS.schueler);
-  await expect(page.locator('#calendar')).toBeVisible();
+  await expect(shownTimetable(page)).toBeVisible();
   await openProfileMenu(page);
   await page.getByRole('link', { name: 'Abmelden' }).click();
   await expect(page.locator('#email')).toBeVisible();
@@ -19,7 +19,8 @@ test('Zweites Konto anmelden und zwischen den Konten wechseln', async ({ page })
   await expect(navbar).toContainText('Max Mustermann');
 
   await openProfileMenu(page);
-  await page.getByRole('link', { name: 'Zusätzliche Anmeldung…' }).click();
+  // (menus in the new design show their entries without the »…«)
+  await page.getByRole('link', { name: 'Zusätzliche Anmeldung' }).click();
   await loginOnCurrentPage(page, ACCOUNTS.schueler_oberstufe);
   await expect(navbar).toContainText('Alice Mustermann');
 

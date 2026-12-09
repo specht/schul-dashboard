@@ -1,5 +1,6 @@
 import { test, expect, login, typeEmail, clearLoginMails, waitForMailedCode, ACCOUNTS } from './fixtures';
 import { fakeSmsGateway, codeIn, addTelephoneNumber } from './sms-helpers';
+import type { Page } from '@playwright/test';
 
 // Moving teachers from SMS codes to a code app (OTP): /otp explains it, the
 // login page suggests it while someone waits for an SMS or when the SMS
@@ -10,6 +11,26 @@ import { fakeSmsGateway, codeIn, addTelephoneNumber } from './sms-helpers';
 
 const smsTeacher = (project: string) =>
   project === 'mobile' ? 'sms.zwei@beispielschule.de' : 'sms.eins@beispielschule.de';
+
+// The start page's reminder: a row in »Zu erledigen« (preview/start.js); on
+// phones the list may be folded into one line (more than two rows).
+async function otpTodo(page: Page) {
+  const todo = page.locator('#pv_todo');
+  await expect(todo).toBeVisible();
+  const fold = todo.locator('.pv-todo-fold');
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  const row = todo.locator('.pv-todo-row[data-kind="otp"]');
+  await expect(row).toHaveCount(1);
+  return row;
+}
+
+// after a reload: the server no longer sends the reminder, and none is drawn
+async function expectNoOtpTodo(page: Page) {
+  await page.waitForFunction(() => !!(window as any).pv_todo);
+  const kinds = await page.evaluate(() => ((window as any).pv_todo_data?.items || []).map((item: { kind: string }) => item.kind));
+  expect(kinds).not.toContain('otp');
+  await expect(page.locator('.pv-todo-row[data-kind="otp"]')).toHaveCount(0);
+}
 
 test('Authenticator-App: Erklärseite ohne Anmeldung, mit Apps und Einrichtung', async ({ page }, testInfo) => {
   await page.goto('/otp');
@@ -64,17 +85,17 @@ test('Authenticator-App: Hinweis beim Warten auf die SMS und auf der Startseite'
     await page.locator('#submit2').click();
     await page.waitForURL((url) => !url.pathname.startsWith('/c/'));
 
-    // start page: a reminder that can wait
-    const panel = page.locator('.otp-nudge-panel');
+    // start page: a reminder in »Zu erledigen« that can wait
+    const panel = await otpTodo(page);
     await expect(panel).toContainText('Anmelden ohne SMS');
+    await expect(panel).toContainText('Authenticator-App');
     await expect(panel).toContainText(/Schon \d+ von \d+ Lehrkräften/);
     await expect(panel.locator('a[href="/profil#anmeldung"]')).toBeVisible();
     await expect(panel.locator('a[href="/otp"]')).toBeVisible();
-    await panel.locator('.bu-otp-nudge-snooze').click();
+    await panel.getByRole('button', { name: 'Später' }).click();
     await expect(panel).toHaveCount(0);
     await page.reload();
-    await expect(page.locator('#start_page_panels')).toBeAttached();
-    await expect(panel).toHaveCount(0);
+    await expectNoOtpTodo(page);
   } finally {
     gateway.close();
   }
@@ -119,13 +140,12 @@ test('Authenticator-App: wer sie hat, aber SMS bevorzugt, kann umstellen', async
     await addTelephoneNumber(page, gateway);
     expect((await page.request.post('/api/set_preferred_login_method', { data: { method: 'sms' } })).status()).toBe(200);
     await page.goto('/');
-    const panel = page.locator('.otp-nudge-panel');
+    const panel = await otpTodo(page);
     await expect(panel).toContainText('Deine Authenticator-App kann mehr');
-    await panel.locator('.bu-otp-nudge-switch').click();
+    await panel.getByRole('button', { name: 'Umstellen' }).click();
     await expect(panel).toContainText('Umgestellt');
     await page.reload();
-    await expect(page.locator('#start_page_panels')).toBeAttached();
-    await expect(panel).toHaveCount(0);
+    await expectNoOtpTodo(page);
     await page.goto('/profil');
     await expect(page.locator('#bu_prefer_email')).toHaveClass(/(^|\s)btn-success(\s|$)/);
   } finally {

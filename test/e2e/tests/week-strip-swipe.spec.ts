@@ -4,9 +4,6 @@ import type { Page } from '@playwright/test';
 // New design, phones: swiping the day strip goes a week ahead or back, the
 // same weekday chosen; a tap on a day still chooses that day.
 
-test.afterEach(async ({ page }) => {
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
-});
 
 async function swipe(page: Page, selector: string, dx: number) {
   const box = (await page.locator(selector).boundingBox())!;
@@ -25,7 +22,6 @@ const activeDay = (page: Page) => page.locator('#pv_day_strip .pv-strip-active')
 test('Tagesleiste am Handy: wischen blättert wochenweise', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'nur am Handy');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/');
   await expect(page.locator('#pv_day_strip .pv-strip-day')).toHaveCount(5);
   // choose Wednesday by a tap, so the weekday is known

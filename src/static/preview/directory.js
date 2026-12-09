@@ -520,7 +520,16 @@
             a.type = 'button';
         }
         a.appendChild(icon(o.icon || 'arrow-right'));
-        a.appendChild(el('span', 'pv-dir-link-label', o.label));
+        var label = el('span', 'pv-dir-link-label', o.label);
+        if (o.sub) {
+            // a second, quiet line: what the link is for (e.g. whose seating plan)
+            var text = el('span', 'pv-dir-link-text');
+            text.appendChild(label);
+            text.appendChild(el('span', 'pv-dir-link-sub', o.sub));
+            a.appendChild(text);
+        } else {
+            a.appendChild(label);
+        }
         a.appendChild(icon('chevron-right')).classList.add('pv-dir-link-chev');
         if (o.run) a.addEventListener('click', function (e) { e.preventDefault(); o.run(); });
         return a;
@@ -618,12 +627,20 @@
         if (!old || !tools_box) return;
         var first = tools_box.firstChild;
         var notes = [];
+        // what holds for whom (classroom: the class teacher's plan for all;
+        // subject room: each teacher's own) – before the room notes
+        var info = old.querySelector('#sitzplan_raum_info');
+        if (info && info.textContent.trim()) notes.push(info.textContent.trim());
         Array.prototype.forEach.call(old.querySelectorAll('a[href]'), function (a) {
             var label = a.textContent.trim();
             var href = a.getAttribute('href');
+            // a room's link: its kind line (»Klassenraum: …«, »Fachraum: …«) below it
+            var room = a.closest('.sitzplan-raum');
+            var kind = room && room.firstElementChild && room.firstElementChild.tagName === 'DIV' ? room.firstElementChild.textContent.trim() : '';
             tools_box.insertBefore(link({
                 label: label,
                 href: href,
+                sub: kind,
                 icon: /^\/zufallsgruppen/.test(href) ? 'users-group' : 'layout-grid',
             }), first);
         });

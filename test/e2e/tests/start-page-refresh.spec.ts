@@ -1,7 +1,7 @@
 import { test, expect, login, apiLogin, ACCOUNTS } from './fixtures';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
-// The start page refreshes its side panels (polls …), the unread messages
+// The start page refreshes »Zu erledigen« (polls …), the unread messages
 // badge and the timetable every few minutes while it stays open – teachers
 // often leave it open for hours and saw polls that were long over.
 
@@ -10,6 +10,30 @@ const day = (offset: number) => {
   d.setDate(d.getDate() + offset);
   return d.toISOString().slice(0, 10);
 };
+
+// the start page has loaded: the week (desktop) or the day's agenda (phones,
+// where the calendar is hidden behind it)
+async function startPageShown(page: Page) {
+  const mobile = test.info().project.name === 'mobile';
+  await expect(page.locator(mobile ? '#pv_agenda' : '#calendar')).toBeVisible();
+}
+
+// the poll's row in »Zu erledigen« (on phones the list may be folded)
+async function todoRow(page: Page, title: string) {
+  const row = page.locator('#pv_todo .pv-todo-row', { hasText: title });
+  await expect(row).toHaveCount(1);
+  const fold = page.locator('#pv_todo .pv-todo-fold');
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  return row;
+}
+
+// the unread messages count the page shows: beside »Nachrichten« in the
+// sidebar (desktop), on the tab bar's »Nachrichten« (phones); 0 without badge
+async function unreadShown(page: Page) {
+  const badge = page.locator(".new-messages-indicator, .pv-tabbar a.pv-tab[href='/messages'] .pv-badge").filter({ visible: true });
+  if (await badge.count() === 0) return 0;
+  return parseInt((await badge.first().innerText()).trim(), 10) || 0;
+}
 
 // fake browser time: 5½ minutes later, the refresh timer has fired
 async function waitForRefresh(page: Page) {
@@ -26,8 +50,9 @@ test('Startseite aktualisiert Umfragen und ungelesene Nachrichten ohne Neuladen'
   // the student's start page is open, without that poll
   await page.clock.install({ time: new Date() });
   await login(page, ACCOUNTS.schueler);
-  await expect(page.locator('#calendar')).toBeVisible();
-  await expect(page.locator('.hint_poll', { hasText: title })).toHaveCount(0);
+  await startPageShown(page);
+  await expect(page.locator('#pv_todo .pv-todo-row', { hasText: title })).toHaveCount(0);
+  const unreadBefore = await unreadShown(page);
 
   // meanwhile the teacher starts a poll for the student and writes a message
   const poll = await teacher.post('/api/save_poll', { data: { title, items: '[]' } });
@@ -50,25 +75,27 @@ test('Startseite aktualisiert Umfragen und ungelesene Nachrichten ohne Neuladen'
 
   // after a while it shows up – and the button works in the new panel
   await waitForRefresh(page);
-  const hint = page.locator('.hint_poll', { hasText: title });
+  const hint = await todoRow(page, title);
   await expect(hint).toBeVisible();
-  await expect(page.locator('.new-messages-indicator, .new-messages-indicator-mini').filter({ visible: true }).first()).not.toHaveText('');
-  await hint.locator('.bu-launch-poll').click();
+  // the new message is counted (other tests may write to the student too)
+  await expect.poll(() => unreadShown(page)).toBeGreaterThan(unreadBefore);
+  await hint.getByRole('button', { name: 'Teilnehmen' }).click();
   await expect(page.locator('#pollResponseModal .poll-title')).toHaveText(title);
-  await page.locator('#bu_close_poll_response_modal').click();
+  // (on phones the sheet has no visible »Schließen«: it is pulled down)
+  await page.locator('#bu_close_poll_response_modal').evaluate((b: HTMLElement) => b.click());
   await expect(page.locator('#pollResponseModal')).toBeHidden();
 
   // the teacher deletes the run: it disappears again
   expect((await teacher.post('/api/delete_poll_run', { data: { prid } })).status()).toBe(200);
   await waitForRefresh(page);
-  await expect(page.locator('.hint_poll', { hasText: title })).toHaveCount(0);
+  await expect(page.locator('#pv_todo .pv-todo-row', { hasText: title })).toHaveCount(0);
   await teacher.dispose();
 });
 
 test('Startseite aktualisiert nicht, solange ein Dialog offen ist', async ({ page }) => {
   await page.clock.install({ time: new Date() });
   await login(page, ACCOUNTS.schueler);
-  await expect(page.locator('#calendar')).toBeVisible();
+  await startPageShown(page);
   const requests: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/refresh_start_page')) requests.push(r.url()); });
 

@@ -14,7 +14,8 @@ for (const effekt of EFFEKTE) {
     await login(page, ACCOUNTS.admin);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(`/monitor?effekt=${effekt}`);
-    const card = page.locator('.main .klasse').first();
+    await expect(page.getByTestId('monitor-neu')).toBeVisible();
+    const card = page.locator('.mn-kasten').first();
     await expect(card).toBeVisible();
     // both layers exist; the front one never takes clicks
     await expect(page.locator('canvas.fx-hinten-ebene')).toHaveCount(1);
@@ -22,21 +23,18 @@ for (const effekt of EFFEKTE) {
     for (const sel of ['canvas.fx-vorne-ebene', 'div.fx-vorne-ebene']) {
       expect(await page.locator(sel).evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
     }
-    // in the middle of a card there is the card, not an effect
+    // in the middle of a box there is the box, not an effect
     const b = (await card.boundingBox())!;
     const hit = await page.evaluate(([x, y]) => {
       const e = document.elementFromPoint(x, y);
-      return e ? !!e.closest('.klasse') : false;
+      return e ? !!e.closest('.mn-kasten') : false;
     }, [b.x + b.width / 2, b.y + b.height / 2]);
     expect(hit, 'Kasten verdeckt').toBe(true);
-    // the class name pebble stays on top of snow caps, drips and boots
-    const pebble = (await card.locator('h3').boundingBox())!;
-    const onPebble = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('h3') !== null,
-      [pebble.x + pebble.width / 2, pebble.y + pebble.height * 0.7]);
-    expect(onPebble, 'Kiesel verdeckt').toBe(true);
-    // the ticker band at the bottom always stays above every effect
-    const z = await page.locator('.ticker').evaluate((e) => parseInt(getComputedStyle(e).zIndex || '0', 10));
-    expect(z).toBeGreaterThan(60);
+    // the footer at the bottom always stays above every effect
+    const fuss = (await page.locator('.mn-fuss').boundingBox())!;
+    const onFuss = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.mn-fuss'),
+      [fuss.x + fuss.width / 2, fuss.y + fuss.height / 2]);
+    expect(onFuss, 'Fuß verdeckt').toBe(true);
     // no extra hint text on the monitor
     await expect(page.locator('.fx-hinweis')).toHaveCount(0);
     // let the effect run a little (runs into the error check of the fixtures)
@@ -73,7 +71,7 @@ test('Monitor-Effekte: Stand abfragen und auf „Monitore verwalten“ ab- und e
   expect((await (await page.request.get('/api/monitor_effekte')).json()).an).toBe(false);
   // switched off, the monitor shows no effect (a preview with ?effekt= still would)
   await page.goto('/monitor');
-  await expect(page.locator('.main .klasse').first()).toBeVisible();
+  await expect(page.getByTestId('monitor-neu')).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.locator('.fx-deko')).toHaveCount(0);
   await page.goto('/manage_monitor');
@@ -178,6 +176,9 @@ test('Monitor-Effekte: Schultermin eintragen, Forschertag mit drei Tagen, wieder
   await expect(liste).not.toContainText('E2E-Forschertage');
 });
 
+// The day's designs (looks) only exist in the old monitor layout
+// (monitor_effekte.js, lookSetzen: the new layout has its own design): their
+// tests look at it with ?design=alt, as an admin may.
 test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Look, wieder löschen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
   await page.goto('/manage_monitor');
@@ -200,7 +201,7 @@ test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Lo
   await expect(page.locator('.if_monitor_vorschau')).toHaveAttribute('src', '/monitor?effekt=klotzchen');
   // on the monitor itself the look is switched on for the day (no preview parameter needed)
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/monitor');
+  await page.goto('/monitor?design=alt');
   await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
   // entering and deleting a day while a monitor is running: it switches in place, without reloading the page
   await page.evaluate(() => { (window as any).__nichtNeuGeladen = true; });
@@ -227,7 +228,7 @@ test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Lo
   await liste.locator('li', { hasText: 'Klötzchen-Tag' }).locator('.bu_fx_look_loeschen').click();
   await expect(liste).not.toContainText('Klötzchen-Tag');
   expect((await (await page.request.get('/api/monitor_effekte')).json()).look).toBeNull();
-  await page.goto('/monitor');
+  await page.goto('/monitor?design=alt');
   await expect(page.locator('.klasse').first()).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/look-klotzchen/);
 });
@@ -252,7 +253,7 @@ test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({
   await login(page, ACCOUNTS.admin);
   await page.setViewportSize({ width: 1280, height: 720 });
   // in the preview, design and story together
-  await page.goto('/monitor?effekt=ufo,klotzchen');
+  await page.goto('/monitor?effekt=ufo,klotzchen&design=alt');
   await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
   await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
   // on the monitor: the day's design is on, a test of a story in the school shows the story and keeps the design
@@ -276,7 +277,7 @@ test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({
     expect(fest.fest.fest).toBe('nikolaus');
     expect(fest.look ?? null).toBeNull();
     await page.request.post('/api/monitor_effekte_test', { data: { effekt: 'ufo' } });
-    await page.goto('/monitor');
+    await page.goto('/monitor?design=alt');
     await expect(page.locator('body')).toHaveClass(/look-klotzchen/, { timeout: 15000 });
     await expect(page.locator('[data-fx-story]')).toHaveCount(1, { timeout: 25000 });
   } finally {
@@ -329,7 +330,7 @@ test('Monitor-Effekte: Feste und besondere Tage – Übersicht und eigener Termi
 test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel steht', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/monitor?look=bahnhof');
+  await page.goto('/monitor?look=bahnhof&design=alt');
   await expect(page.locator('body.look-bahnhof')).toHaveCount(1);
   await expect(page.locator('.klasse .fx-bh-band, .klasse .fx-bh-ruhe').first()).toBeAttached({ timeout: 10000 });
   // Einträge wie im Vertretungsplan (alt durchgestrichen, neu fett) in zwei Kacheln legen

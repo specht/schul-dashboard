@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import {
-  test, expect, login, ACCOUNTS, displayedSchoolWeek, isoDate, showDayInTimetable, fridayAndFollowingMonday,
+  test, expect, login, ACCOUNTS, displayedSchoolWeek, isoDate, showDayInTimetable, timetableEntries, fridayAndFollowingMonday,
 } from './fixtures';
 
 async function createEventFor5a(page: Page, title: string, day: Date) {
   await page.goto('/events');
-  await page.locator('.bu-new-event').click();
+  await page.locator('.bu-new-event').first().click();
   const modal = page.locator('#composeModal');
   await expect(modal).toBeVisible();
   await page.locator('#ti_title').fill(title);
@@ -22,10 +22,11 @@ async function createEventFor5a(page: Page, title: string, day: Date) {
   expect((await saved).status()).toBe(200);
 }
 
-// the event in the timetable column of `day` (shows that day first on phones)
+// the event among the entries of `day` in the timetable (its column in the
+// week, the day's agenda on phones)
 async function eventOnDay(student: Page, day: Date, title: string) {
   await showDayInTimetable(student, day);
-  return student.locator(`td.fc-timegrid-col[data-date="${isoDate(day)}"] .fc-event`, { hasText: title });
+  return timetableEntries(student, day).filter({ hasText: title });
 }
 
 test('Lehrkraft lädt Klasse 5a zu einem Termin ein, er erscheint im Stundenplan', async ({ page, newUserPage }) => {
@@ -69,7 +70,7 @@ test('Verschobener Termin verschwindet aus der alten Woche (kein Geister-Termin)
 
   // teacher moves the appointment to the following Monday
   await page.goto('/events');
-  await page.locator('.events-here tr', { hasText: title }).click();
+  await page.locator('.pv-events-upcoming .pv-event', { hasText: title }).locator('.pv-lrow-title').click();
   await expect(page.locator('#composeModal')).toBeVisible();
   await page.locator('#ti_date').fill(isoDate(newDay));
   const updated = page.waitForResponse('**/api/update_event');
@@ -94,7 +95,10 @@ test('Verschobener Termin verschwindet aus der alten Woche (kein Geister-Termin)
 // record its defaults as the starting point): »Schließen« was disabled and
 // only »Verwerfen« closed the dialog – also after an existing event had been
 // open, whose values then served as the starting point.
-test('Neuer Termin: Schließen geht, solange nichts geändert ist', async ({ page }) => {
+test('Neuer Termin: Schließen geht, solange nichts geändert ist', async ({ page }, testInfo) => {
+  // phones: the dialog is a sheet whose »Schließen« is only there for the
+  // keyboard (pulled down or tapped above, it closes as well)
+  const phone = testInfo.project.name === 'mobile';
   await login(page, ACCOUNTS.admin);
   await page.goto('/events');
   const modal = page.locator('#composeModal');
@@ -114,7 +118,8 @@ test('Neuer Termin: Schließen geht, solange nichts geändert ist', async ({ pag
     await page.locator('#ti_title').fill('');
     await page.locator('#ti_title').press('End');
     await expect(close).toBeEnabled();
-    await close.click();
+    if (phone) await close.press('Enter');
+    else await close.click();
     await expect(modal).toBeHidden();
   }
 });

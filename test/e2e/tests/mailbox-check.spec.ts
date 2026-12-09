@@ -114,14 +114,17 @@ test('E-Mails kommen an, werden aber nicht abgerufen: Prüfung ohne Inhalte, Ant
   expect(message.Attachments[0].FileName).toContain('E-Mail-Brief');
 });
 
-test('Nur eine Weiterleitung, fehlendes Eltern-Postfach', async ({ page }) => {
+test('Nur eine Weiterleitung, fehlendes Eltern-Postfach', async ({ page }, testInfo) => {
   await fakeMailbox(MAX, 'original', [{ name: 'INBOX', dates: [daysAgo(2)] }]);
   const modal = await openCheck(page, 'Alice', 'Alice');
   await expect(modal.locator('[data-key="forward"]')).toBeVisible();
   await expect(modal.locator('[data-fact="list"]')).toContainText('nur Weiterleitung');
   // no mailbox behind the address: the login fails
   await expect(modal.locator('[data-fact="login"]')).toContainText('abgelehnt');
-  await modal.locator('[data-dismiss="modal"]').click();
+  // phones: a sheet without »Schließen« (it closes by pulling it down, by
+  // tapping above it or with the keyboard)
+  if (testInfo.project.name === 'mobile') await page.keyboard.press('Escape');
+  else await modal.locator('[data-dismiss="modal"]').click();
   await expect(modal).toBeHidden();
 
   // the parents' mailbox directly from the search: only that one is checked

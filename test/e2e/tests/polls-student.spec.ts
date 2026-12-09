@@ -1,4 +1,4 @@
-import { test, expect, login, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS, listAction } from './fixtures';
 
 // Polls for a student who isn't in the SV: the role CAN_CREATE_POLLS alone
 // opens /polls, and the search for participants has its list (the timetable
@@ -28,10 +28,12 @@ test('Schülerin mit der Rolle für Umfragen: eigene Umfrage, Teilnehmer finden'
   const saved = page.waitForResponse('**/api/save_poll');
   await page.locator('#bu_save_poll').click();
   expect((await saved).status()).toBe(200);
-  await page.locator('#bu_close_poll_modal').click();
+  // (on phones the editor is a sheet, usually pulled down: closed from script)
+  await page.locator('#bu_close_poll_modal').evaluate((b: HTMLElement) => b.click());
+  await expect(modal).toBeHidden();
 
   // a run: the participants come from her list – her class is there
-  await page.locator('.poll-div', { hasText: title }).getByText('Neue Durchführung').click();
+  await listAction(page, page.locator('.pv-poll', { hasText: title }).locator('.pv-poll-row'), 'Neue Durchführung');
   const runModal = page.locator('#pollRunModal');
   await expect(runModal).toBeVisible();
   await runModal.locator('#ti_recipients').pressSequentially('Klasse 5a');

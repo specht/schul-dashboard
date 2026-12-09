@@ -10,9 +10,11 @@ test('Mathe im Advent erscheint im Dezember des laufenden Schuljahres', async ({
   await page.clock.setFixedTime(day);
   await login(page, ACCOUNTS.schueler); // 5a
   await page.goto('/');
-  // the timetable starts on the server's date – go to 3 December
+  // the timetable starts on the server's date – go to 3 December (with the
+  // arrows above the week, or the day strip on phones)
   await showDayInTimetable(page, day);
-  const entries = page.locator('.fc-event', { hasText: 'Mathe im Advent' });
+  // an all-day entry: in the week's all-day row, at the top of the agenda on phones
+  const entries = page.locator('body:not(.pv-agenda-on) .fc-event, body.pv-agenda-on #pv_agenda .pv-ag-allday', { hasText: 'Mathe im Advent' });
   await expect(entries.first()).toBeVisible({ timeout: 15_000 });
 });
 
@@ -23,7 +25,6 @@ test('Mathe im Advent im neuen Design', async ({ page, browser, baseURL }, testI
   const mobile = testInfo.project.name === 'mobile';
   const admin = await (await browser.newContext({ baseURL })).newPage();
   await login(admin, ACCOUNTS.admin);
-  expect((await admin.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.schueler, mode: 'on' } })).status()).toBe(200);
   try {
     const now = new Date();
     const year = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
@@ -45,7 +46,6 @@ test('Mathe im Advent im neuen Design', async ({ page, browser, baseURL }, testI
     await entry.first().click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { opened?: string }).opened)).toBe('https://www.mathe-im-advent.de/de/kalender/4-6/3/');
   } finally {
-    await admin.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.schueler, mode: 'off' } });
     await admin.context().close();
   }
 });

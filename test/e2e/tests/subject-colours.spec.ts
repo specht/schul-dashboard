@@ -10,7 +10,6 @@ const VIOLETT = '#5f3577';
 
 test.afterEach(async ({ page }) => {
   await page.request.post('/api/reset_subject_colours', { data: {} }).catch(() => {});
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
 });
 
 const rootColour = (page: Page, key: string) =>
@@ -19,7 +18,6 @@ const rootColour = (page: Page, key: string) =>
 test('Farben der Fächer: im Profil wählen, im Stundenplan sehen, zurücksetzen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
   await page.request.post('/api/reset_subject_colours', { data: {} });
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/profil');
   const chips = page.locator('.pv-subject-chip');
   expect(await chips.count()).toBeGreaterThan(0);
@@ -65,7 +63,6 @@ test('Farben der Fächer: im Profil wählen, im Stundenplan sehen, zurücksetzen
 
 test('Farben der Fächer: eigene Farbe im Dialog, lesbar gemacht', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/profil');
   const chip = page.locator('.pv-subject-chip').first();
   const key = (await chip.getAttribute('data-key'))!;

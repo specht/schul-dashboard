@@ -11,9 +11,6 @@ const QUERY = encodeURIComponent(`to:"${MAINTAINER}" subject:"Problem gemeldet"`
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 // the accounts as they were (the suite shares the test stack): back to the old design
-test.afterEach(async ({ page }) => {
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
-});
 
 async function reportMails(count: number) {
   const deadline = Date.now() + 15_000;
@@ -31,7 +28,6 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   test.skip(testInfo.project.name !== 'desktop', 'one mailbox for everybody');
   await fetch(`${MAILPIT}/api/v1/search?query=${QUERY}`, { method: 'DELETE' });
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.request.post('/api/problem_hint_seen', { data: { seen: 0 } });
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
@@ -113,7 +109,8 @@ test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die B
   const [mail] = await reportMails(1);
   expect(mail.ReplyTo.map((a: { Address: string }) => a.Address)).toEqual([ACCOUNTS.admin]);
   expect(mail.Text).toContain('Der Stundenplan zeigt die falsche Woche.');
-  expect(mail.Text).toContain('Design: neu');
+  expect(mail.Text).toMatch(/Darstellung: (hell|dunkel)/);
+  expect(mail.Text).toContain('Rolle: Lehrkraft');
   expect(mail.Attachments.map((a: { ContentType: string }) => a.ContentType)).toEqual(['image/jpeg']);
 
   // only real pictures
@@ -160,56 +157,51 @@ test('Problem melden: als Schüler, ein eigenes Bild, oder ganz ohne Bild', asyn
 test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.goto('/');
-    await page.evaluate(() => (window as any).pv_show_problem_hint());
-    const hint = page.locator('#pr_hint');
-    await expect(hint).toBeVisible();
-    await expect(hint).toContainText('Unter »Mehr« findest du »Problem melden«');
-    // above the tab bar's "Mehr", inside the screen
-    const more = (await page.locator('#bu_pv_more').boundingBox())!;
-    const bubble = (await hint.boundingBox())!;
-    expect(bubble.y + bubble.height).toBeLessThanOrEqual(more.y + 1);
-    expect(bubble.x).toBeGreaterThanOrEqual(0);
-    expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-    // the bubble only points at the entry (it doesn't come back once closed)
-    await expect(page.locator('#bu_pr_hint_report')).toHaveCount(0);
-    await page.locator('#bu_pr_hint_ok').click();
-    await expect(hint).toBeHidden();
-    // the picture over the whole width; nothing drawn until the pen is chosen
-    // (a finger on the picture scrolls), then it draws
-    await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
-    await expect(page.locator('#problemReportModal')).toBeHidden();
-    await page.evaluate(() => (window as any).pv_open_problem_report());
-    await expect(page.locator('#problemReportModal')).toBeVisible();
-    await page.locator('#bu_problem_shot').click();
-    await expect(page.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
-    const w = (await page.locator('#pr_base').boundingBox())!.width;
-    const sheet = (await page.locator('#problemReportModal .modal-body').boundingBox())!.width;
-    expect(w).toBeGreaterThan(sheet * 0.85);
-    await expect(page.locator('#bu_pr_pen')).not.toHaveClass(/active/);
-    await expect(page.locator('.pr-draw-tip')).toBeVisible();
-    await page.locator('#bu_pr_pen').click();
-    await expect(page.locator('.pr-draw-tip')).toBeHidden();
-    await expect(page.locator('#bu_pr_pen')).toHaveClass(/active/);
-    const c = (await page.locator('#pr_draw').boundingBox())!;
-    await page.mouse.move(c.x + 40, c.y + 60);
-    await page.mouse.down();
-    await page.mouse.move(c.x + 160, c.y + 90, { steps: 6 });
-    await page.mouse.up();
-    await expect(page.locator('#bu_pr_undo')).toBeEnabled();
-    await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
-    await expect(page.locator('#problemReportModal')).toBeHidden();
-    // and at the top of "Mehr" (a button, not a tile)
-    await page.locator('#bu_pv_more').click();
-    await expect(page.locator('.pv-more-report')).toBeVisible();
-    await expect(page.locator('#bu_report_problem')).toBeHidden();
-    await page.locator('.pv-more-report').click();
-    // only the report, not the search too
-    await expect(page.locator('#quick_search_panel')).toHaveCount(0);
-    await expect(page.locator('#problemReportModal')).toBeVisible({ timeout: 20_000 });
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
+  await page.goto('/');
+  await page.evaluate(() => (window as any).pv_show_problem_hint());
+  const hint = page.locator('#pr_hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('Unter »Mehr« findest du »Problem melden«');
+  // above the tab bar's "Mehr", inside the screen
+  const more = (await page.locator('#bu_pv_more').boundingBox())!;
+  const bubble = (await hint.boundingBox())!;
+  expect(bubble.y + bubble.height).toBeLessThanOrEqual(more.y + 1);
+  expect(bubble.x).toBeGreaterThanOrEqual(0);
+  expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // the bubble only points at the entry (it doesn't come back once closed)
+  await expect(page.locator('#bu_pr_hint_report')).toHaveCount(0);
+  await page.locator('#bu_pr_hint_ok').click();
+  await expect(hint).toBeHidden();
+  // the picture over the whole width; nothing drawn until the pen is chosen
+  // (a finger on the picture scrolls), then it draws
+  await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('#problemReportModal')).toBeHidden();
+  await page.evaluate(() => (window as any).pv_open_problem_report());
+  await expect(page.locator('#problemReportModal')).toBeVisible();
+  await page.locator('#bu_problem_shot').click();
+  await expect(page.locator('#pr_base')).toBeVisible({ timeout: 20_000 });
+  const w = (await page.locator('#pr_base').boundingBox())!.width;
+  const sheet = (await page.locator('#problemReportModal .modal-body').boundingBox())!.width;
+  expect(w).toBeGreaterThan(sheet * 0.85);
+  await expect(page.locator('#bu_pr_pen')).not.toHaveClass(/active/);
+  await expect(page.locator('.pr-draw-tip')).toBeVisible();
+  await page.locator('#bu_pr_pen').click();
+  await expect(page.locator('.pr-draw-tip')).toBeHidden();
+  await expect(page.locator('#bu_pr_pen')).toHaveClass(/active/);
+  const c = (await page.locator('#pr_draw').boundingBox())!;
+  await page.mouse.move(c.x + 40, c.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 160, c.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('#bu_pr_undo')).toBeEnabled();
+  await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('#problemReportModal')).toBeHidden();
+  // and at the top of "Mehr" (a button, not a tile)
+  await page.locator('#bu_pv_more').click();
+  await expect(page.locator('.pv-more-report')).toBeVisible();
+  await expect(page.locator('#bu_report_problem')).toBeHidden();
+  await page.locator('.pv-more-report').click();
+  // only the report, not the search too
+  await expect(page.locator('#quick_search_panel')).toHaveCount(0);
+  await expect(page.locator('#problemReportModal')).toBeVisible({ timeout: 20_000 });
 });

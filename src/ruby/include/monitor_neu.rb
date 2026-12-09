@@ -19,25 +19,16 @@
 # lesson, tokens from the day's colour scheme, the scheme's backdrop between
 # opaque boxes.
 #
-# From NEW_DESIGN_FOR_ALL_FROM (design_preview.rb) every screen has the new
-# design, the monitor accounts too; only an admin can still ask for today's
-# layout with ?design=alt (to compare while fixing).
+# Every screen has the new design, the monitor accounts too; only an admin
+# can still ask for the old layout with ?design=alt (to compare while fixing).
 class Main < Sinatra::Base
     # value of ?design= → dark?
     MONITOR_NEU_DESIGNS = {'neu' => false, 'neu-dunkel' => true}
 
-    # without ?design=neu / neu-dunkel: the new monitor or not (design: the
-    # parameter or nil; the block: the account's own new design, only asked
-    # where it counts)
-    def self.monitor_neu_without_choice?(design, is_monitor, admin, today = Date.today)
-        return !(design == 'alt' && admin) if new_design_for_all?(today)
-        # ?design=alt (or anything else given): today's layout
-        return false unless design.nil?
-        # the screens themselves log in with the monitor account, which never had it
-        return false if is_monitor
-        # someone who looks at the monitor with the new design switched on in
-        # their account (the previews in manage_monitor, /monitor opened by hand)
-        yield
+    # without ?design=neu / neu-dunkel: the new monitor, unless an admin asks
+    # for the old one (?design=alt)
+    def self.monitor_neu_without_choice?(design, admin)
+        !(design == 'alt' && admin)
     end
 
     def monitor_neu?
@@ -45,7 +36,7 @@ class Main < Sinatra::Base
         return false unless path == '/monitor' || path.start_with?('/monitor/')
         design = (params['design'] rescue nil)
         return true if design.is_a?(String) && MONITOR_NEU_DESIGNS.include?(design)
-        Main.monitor_neu_without_choice?(design, !!(@session_user || {})[:is_monitor], admin_logged_in?) { ui_preview_account? }
+        Main.monitor_neu_without_choice?(design, admin_logged_in?)
     end
 
     # which screen: by the monitor account, or by the path (the previews on

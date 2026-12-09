@@ -1,4 +1,4 @@
-import { test as base, expect, Page, APIRequestContext, Locator } from '@playwright/test';
+import { test as base, expect, Page, APIRequestContext, Locator, BrowserContext, TestInfo } from '@playwright/test';
 import type { Cookie } from '@playwright/test';
 import crypto from 'crypto';
 import path from 'path';
@@ -76,11 +76,24 @@ export function watchPage(page: Page) {
 // uncaught JavaScript error – for the default `page` and for every page
 // opened with `newUserPage`. Console errors are attached to the report.
 // Tests that expect a 5xx (see TODO.md) remove it from `serverErrors`.
+// The bubble that points at »Problem melden« (problem_report.rb) comes up on
+// its own once per account, 600 ms after a page loaded, and covers whatever
+// lies beside the entry – in the test stack, where most accounts never
+// confirmed it, on nearly every page. Tests keep it from starting by itself;
+// problem-report.spec.ts checks it (and starts it by hand there).
+async function quietProblemHint(context: BrowserContext, testInfo: TestInfo) {
+  if (path.basename(testInfo.file) === 'problem-report.spec.ts') return;
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'PR_HINT_AUTO', { configurable: true, get: () => false, set: () => {} });
+  });
+}
+
 export const test = base.extend<{
   serverErrors: string[];
   newUserPage: () => Promise<Page>;
 }>({
   serverErrors: [async ({ page }, use, testInfo) => {
+    await quietProblemHint(page.context(), testInfo);
     const watched = watchPage(page);
     await use(watched.serverErrors);
     await checkWatched(watched, testInfo, 'page');
@@ -91,6 +104,7 @@ export const test = base.extend<{
     const opened: { watched: ReturnType<typeof watchPage>; close: () => Promise<void> }[] = [];
     await use(async () => {
       const context = await browser.newContext();
+      await quietProblemHint(context, testInfo);
       const page = await context.newPage();
       opened.push({ watched: watchPage(page), close: () => context.close() });
       return page;
@@ -142,18 +156,104 @@ export function displayedSchoolWeek(now = new Date()) {
   });
 }
 
-// Navigates the timetable ("<" / ">") until `day` is shown – a single day on
-// phones, a week on larger screens.
+// The timetable shows the week as a grid from 768 px on (arrows in the header
+// above it) and a single day as an agenda on phones (the day strip above it:
+// swiped a week ahead or back, a tap chooses the day) – timetable.html.
+const timetableAsAgenda = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+
+// A swipe with one finger, as real touch events (phones only).
+export async function swipeOn(page: Page, selector: string, dx: number) {
+  const box = (await page.locator(selector).boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 8; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 8, y }] });
+    await page.waitForTimeout(30);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+// Navigates the timetable until `day` is shown: the week with its column on
+// larger screens, the day itself in the agenda on phones (school days only).
 export async function showDayInTimetable(page: Page, day: Date) {
   const target = isoDate(day);
+  if (timetableAsAgenda(page)) {
+    const weekday = day.getDay();
+    if (weekday === 0 || weekday === 6) throw new Error(`${target} is no school day`);
+    const strip = page.locator('#pv_day_strip');
+    const chips = strip.locator('.pv-strip-day');
+    await expect(page.locator('body.pv-agenda-on #pv_agenda')).toBeVisible();
+    await expect(chips).toHaveCount(5);
+    // the Monday of the shown week
+    const shownMonday = () => page.evaluate(() => {
+      const d = new Date((window as unknown as { calendar: { view: { currentStart: Date } } }).calendar.view.currentStart);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    });
+    const monday = new Date(day);
+    monday.setDate(day.getDate() - (weekday - 1));
+    const targetMonday = isoDate(monday);
+    // the weekday first: a tap on its chip (taps right after a swipe don't
+    // count, and that is measured with Date.now(), which tests may stop) …
+    const chip = chips.nth(weekday - 1);
+    await chip.click();
+    await expect(chip).toHaveClass(/pv-strip-active/);
+    // … then the week: swiping keeps the weekday
+    for (let i = 0; i < 40; i++) {
+      const shown = await shownMonday();
+      if (shown === targetMonday) break;
+      // a week ahead: to the left
+      await swipeOn(page, '#pv_day_strip', targetMonday > shown ? -220 : 220);
+      await expect.poll(shownMonday).not.toBe(shown);
+    }
+    expect(await shownMonday()).toBe(targetMonday);
+    await expect(chip).toHaveClass(/pv-strip-active/);
+    await expect(chip).toHaveAttribute('aria-label', new RegExp(`^\\S+ ${day.getDate()}\\.,`));
+    return;
+  }
   const column = page.locator(`td.fc-timegrid-col[data-date="${target}"]`);
   const shown = page.locator('td.fc-timegrid-col[data-date]');
   await expect(shown.first()).toBeVisible();
+  const head = page.locator('#pv_week_head');
   for (let i = 0; i < 40 && (await column.count()) === 0; i++) {
     const first = await shown.first().getAttribute('data-date');
-    await page.locator(target < first! ? '.fc-prev-button' : '.fc-next-button').click();
+    await head.getByRole('button', { name: target < first! ? 'Zurück' : 'Weiter', exact: true }).click();
   }
   await expect(column).toBeVisible();
+}
+
+// The timetable as it is shown: the week's grid, on phones the day's agenda
+// (the grid is hidden there).
+export function shownTimetable(page: Page) {
+  return page.locator('body:not(.pv-agenda-on) #calendar .fc-timegrid, body.pv-agenda-on #pv_agenda');
+}
+
+// The entries of `day` once showDayInTimetable showed it: its lessons,
+// appointments and duties – blocks in its column of the week grid, cards in
+// the agenda on phones. Clicking one opens the lesson dialog either way.
+export function timetableEntries(page: Page, day: Date) {
+  return page.locator([
+    `body:not(.pv-agenda-on) td.fc-timegrid-col[data-date="${isoDate(day)}"] .fc-event`,
+    'body.pv-agenda-on #pv_agenda .pv-ag-card',
+    'body.pv-agenda-on #pv_agenda .pv-ag-duty',
+  ].join(', '));
+}
+
+// The Kursbuch's first lesson of the week the timetable shows first, and its
+// day. Rows show the date as »Mo 7.12.«; opened by the date (the row's middle
+// may hold a link from an earlier test, which would open a new tab).
+export async function kursbuchLessonOfDisplayedWeek(page: Page) {
+  const week = displayedSchoolWeek();
+  const short = (d: Date) => `${d.getDate()}\\.${d.getMonth() + 1}\\.`;
+  const row = page.locator('tr.lesson').filter({
+    has: page.locator('.pv-kb-day', { hasText: new RegExp(`(?:^|\\D)(?:${week.map(short).join('|')})$`) }),
+  }).first();
+  await expect(row).toBeVisible();
+  const dayText = (await row.locator('.pv-kb-day').innerText()).trim();
+  const day = week.find((d) => new RegExp(`(?:^|\\D)${short(d)}$`).test(dayText))!;
+  return { row, day };
 }
 
 // The next Monday after today, and the Friday before it: two school days in
@@ -298,16 +398,19 @@ async function loginWithCode(page: Page, email: string) {
   await page.waitForURL((url) => !url.pathname.startsWith('/c/'));
 }
 
-// Opens the profile menu in the navbar (on phones the navbar is collapsed
-// behind the menu button first).
+// Opens the profile menu: from the profile at the bottom of the sidebar on
+// larger screens; on phones »Mehr« in the tab bar opens a sheet with the whole
+// menu, the profile's entries always open at its top.
 export async function openProfileMenu(page: Page) {
-  const toggler = page.locator('.navbar-toggler');
-  if (await toggler.isVisible()) {
-    await toggler.click();
-    // phones: the menu slides open first – a click while it moves got lost
-    await expect(page.locator('.navbar-collapse.show:not(.collapsing)')).toBeVisible();
-  }
   const menu = page.locator('[aria-labelledby="navbarDropdownProfile"]');
+  const more = page.locator('#bu_pv_more');
+  if (await more.isVisible()) {
+    const sheet = page.locator('#navbarTogglerDemo02');
+    if (!(await sheet.evaluate((el) => el.classList.contains('show')))) await more.click();
+    await expect(sheet).toHaveClass(/\bshow\b/);
+    await expect(menu).toBeVisible();
+    return;
+  }
   await expect(async () => {
     if (!(await menu.isVisible())) await page.locator('#navbarDropdownProfile').click();
     await expect(menu).toBeVisible({ timeout: 2000 });

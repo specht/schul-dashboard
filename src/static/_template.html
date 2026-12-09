@@ -905,6 +905,16 @@
             let label = ids.length > 99 ? '99+' : ('' + ids.length);
             $('.new-messages-indicator span, .new-messages-indicator-mini span').text(ids.length > 0 ? label : '');
             $('.new-messages-indicator, .new-messages-indicator-mini').prop('hidden', ids.length === 0);
+            // phones: the count on »Nachrichten« in the tab bar (design_preview.rb
+            // draws it only when there is something unread)
+            $('.pv-tabbar a.pv-tab[href="/messages"]').each(function() {
+                let badge = $(this).find('.pv-badge');
+                if (badge.length === 0) {
+                    if (ids.length === 0) return;
+                    badge = $("<span class='pv-badge'></span>").prependTo(this);
+                }
+                badge.text(ids.length > 0 ? label : '').prop('hidden', ids.length === 0);
+            });
         }
 
         function update_moment_countdowns() {
@@ -1219,9 +1229,7 @@
             });
         }
     </script>
-    #{design_feedback_html}
     #{problem_report_html}
-    #{design_quick_toggle_html}
 </body>
 
 </html>

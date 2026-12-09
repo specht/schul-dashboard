@@ -189,7 +189,12 @@
             } else {
                 text.appendChild(node('b', 'pv-todo-title', 'Anmelden ohne SMS'));
                 text.appendChild(facts(['Mit einer Authenticator-App steht dein Code sofort auf dem Handy, auch ohne Netz']));
+                if (item.stats) {
+                    text.appendChild(node('small', 'pv-todo-note', 'Schon ' + item.stats.otp + ' von ' + item.stats.total +
+                        ' Lehrkräften melden sich mit einer Authenticator-App an.'));
+                }
                 actions.appendChild(button('Einrichten', null, '/profil#anmeldung'));
+                actions.appendChild(button('So funktioniert’s', 'pv-todo-quiet', '/otp'));
                 actions.appendChild(button('Später', 'pv-todo-otp-later pv-todo-quiet'));
             }
         }

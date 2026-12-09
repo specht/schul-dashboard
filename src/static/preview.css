@@ -162,27 +162,6 @@ html {
     font-family: var(--pv-mono) !important;
 }
 
-/* feedback while the new design is a preview */
-.design-feedback-button {
-    position: fixed;
-    left: max(12px, env(safe-area-inset-left, 0px));
-    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
-    z-index: 7000;
-    border-radius: 999px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-}
-
-.design-feedback-note {
-    font-size: 0.85em;
-    color: #6c757d;
-    margin: 0.75em 0 0;
-}
-
-.design-feedback-thanks {
-    margin: 0;
-    font-weight: bold;
-}
-
 /* ---------- The new frame ----------
    Same navigation (nav_items) as today, laid out differently: a sidebar on
    larger screens, a tab bar at the bottom on phones ("Mehr" opens the full
@@ -625,9 +604,6 @@ body.ui-preview #table_here tbody tr:hover > td {
         left: var(--pv-sidebar);
     }
 
-    .ui-preview .design-feedback-button {
-        left: calc(var(--pv-sidebar) + 12px);
-    }
 }
 
 @media (max-width: 767px) {
@@ -790,10 +766,6 @@ body.ui-preview #table_here tbody tr:hover > td {
         padding: 0 4px;
     }
 
-    /* the feedback button sits above the tab bar */
-    .design-feedback-button {
-        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    }
 }
 
 /* ---------- Timetable on phones: the day as an agenda ---------- */
@@ -1646,11 +1618,6 @@ body.ui-preview #table_here tbody tr:hover > td {
         border-top: 0;
         min-height: 0;
     }
-}
-
-/* nothing floats over an open dialog */
-.ui-preview.modal-open .design-feedback-button {
-    display: none;
 }
 
 @keyframes pv-sheet-up {
@@ -2543,12 +2510,6 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
         max-width: none;
         margin: 12px 12px 24px;
     }
-}
-
-/* the floating feedback button is in the way; for now feedback is given
-   from the profile (next to the switch) */
-.ui-preview .design-feedback-button {
-    display: none !important;
 }
 
 /* dialogs above the tab bar (see the layers at .pv-tabbar) */

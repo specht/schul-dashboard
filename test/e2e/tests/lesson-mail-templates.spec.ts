@@ -1,4 +1,4 @@
-import { test, expect, login, dashboardDialog, showDayInTimetable, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
+import { test, expect, login, dashboardDialog, showDayInTimetable, timetableEntries, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /unterrichtsmails: admins change the texts teachers send to parents from a
@@ -135,8 +135,9 @@ async function openMailDialog(page: Page) {
   await page.goto('/');
   // the server's today (the browser here runs on UTC)
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  await showDayInTimetable(page, new Date(`${today}T12:00:00`)).catch(() => {});
-  const lessons = page.locator(`td.fc-timegrid-col[data-date="${today}"] .fc-event`);
+  const day = new Date(`${today}T12:00:00`);
+  await showDayInTimetable(page, day).catch(() => {});
+  const lessons = timetableEntries(page, day);
   let found = false;
   for (let i = 0; i < (await lessons.count()) && !found; i++) {
     await lessons.nth(i).click();
@@ -594,8 +595,9 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
 
   // in the timetable: the mail button on a lesson of last week
   await page.goto('/');
-  await showDayInTimetable(page, new Date(`${lastWeek}T12:00:00`)).catch(() => {});
-  const lessons = page.locator(`td.fc-timegrid-col[data-date="${lastWeek}"] .fc-event`);
+  const lastWeekDay = new Date(`${lastWeek}T12:00:00`);
+  await showDayInTimetable(page, lastWeekDay).catch(() => {});
+  const lessons = timetableEntries(page, lastWeekDay);
   let found = false;
   for (let i = 0; i < (await lessons.count()) && !found; i++) {
     await lessons.nth(i).click();

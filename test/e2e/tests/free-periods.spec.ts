@@ -6,14 +6,10 @@ import { test, expect, login, ACCOUNTS } from './fixtures';
 // periods; overlaps and events not bound to periods count as busy; before the
 // first entry of a late day too; between events by the clock.
 
-test.afterEach(async ({ page }) => {
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } }).catch(() => {});
-});
 
 test('Tag am Handy: Freistunden als leere Blöcke', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'die Tagesansicht am Handy');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   await page.goto('/');
   await expect(page.locator('#pv_agenda')).toBeVisible();
   const result = await page.evaluate(() => {

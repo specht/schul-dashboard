@@ -1,5 +1,26 @@
 import crypto from 'crypto';
-import { test, expect, login, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS, ROLE_ACCOUNTS, listAction } from './fixtures';
+import type { Page } from '@playwright/test';
+
+// The poll's row in the list on /polls (runs are sub-rows of its card).
+const pollCard = (page: Page, title: string) => page.locator('.pv-poll', { hasText: title });
+const pollRow = (page: Page, title: string) => pollCard(page, title).locator('.pv-poll-row');
+
+// Closes the editor after saving (on phones a sheet: closed from script, as
+// it is usually pulled down there).
+async function closeEditor(page: Page) {
+  await page.locator('#bu_close_poll_modal').evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('#composeModal')).toBeHidden();
+}
+
+// A participant opens the poll from »Zu erledigen« on the start page (on
+// phones the list may be folded); once answered, the button says »Ändern«.
+async function launchFromStartPage(page: Page, title: string, button = 'Teilnehmen') {
+  const fold = page.locator('#pv_todo .pv-todo-fold');
+  await expect(page.locator('#pv_todo')).toBeVisible();
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await page.locator('#pv_todo .pv-todo-row', { hasText: title }).getByRole('button', { name: button }).click();
+}
 
 test('Lehrkraft erstellt eine Umfrage für 5a, Schüler:in beantwortet sie', async ({ page, newUserPage }) => {
   const title = `Feedback ${Date.now().toString(36)}`;
@@ -26,10 +47,10 @@ test('Lehrkraft erstellt eine Umfrage für 5a, Schüler:in beantwortet sie', asy
   const saved = page.waitForResponse('**/api/save_poll');
   await page.locator('#bu_save_poll').click();
   expect((await saved).status()).toBe(200);
-  await page.locator('#bu_close_poll_modal').click();
+  await closeEditor(page);
 
   // start a run for class 5a, open for the next hour
-  await page.locator('.poll-div', { hasText: title }).getByText('Neue Durchführung').click();
+  await listAction(page, pollRow(page, title), 'Neue Durchführung');
   const runModal = page.locator('#pollRunModal');
   await expect(runModal).toBeVisible();
   // required choice, cannot be changed later
@@ -44,10 +65,10 @@ test('Lehrkraft erstellt eine Umfrage für 5a, Schüler:in beantwortet sie', asy
   await page.locator('#bu_save_poll_run').click();
   expect((await runSaved).status()).toBe(200);
 
-  // student sees it next to the timetable and answers
+  // student sees it in »Zu erledigen« on the start page and answers
   const student = await newUserPage();
   await login(student, ACCOUNTS.schueler);
-  await student.locator('.hint_poll', { hasText: title }).locator('.bu-launch-poll').click();
+  await launchFromStartPage(student, title);
   const responseModal = student.locator('#pollResponseModal');
   await expect(responseModal).toBeVisible();
   await expect(responseModal.locator('.poll-title')).toHaveText(title);
@@ -60,9 +81,8 @@ test('Lehrkraft erstellt eine Umfrage für 5a, Schüler:in beantwortet sie', asy
 
   // teacher: one of three students in 5a has answered
   await page.goto('/polls');
-  const run = page.locator('.poll-div', { hasText: title })
-    .locator('xpath=following-sibling::div[contains(@class, "poll-run-div")][1]');
-  await expect(run.getByRole('button', { name: /Ergebnisse/ })).toContainText('33% beantwortet');
+  const run = pollCard(page, title).locator('.pv-run');
+  await expect(run.locator('.pv-run-count')).toHaveText('1 von 3 beantwortet (33 %)');
 });
 
 test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die Reihenfolge', async ({ page, newUserPage }) => {
@@ -88,10 +108,10 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
   const saved = page.waitForResponse('**/api/save_poll');
   await page.locator('#bu_save_poll').click();
   expect((await saved).status()).toBe(200);
-  await page.locator('#bu_close_poll_modal').click();
+  await closeEditor(page);
 
   // run for 5a: the option only exists for runs with names
-  await page.locator('.poll-div', { hasText: title }).getByText('Neue Durchführung').click();
+  await listAction(page, pollRow(page, title), 'Neue Durchführung');
   const runModal = page.locator('#pollRunModal');
   await expect(runModal).toBeVisible();
   await expect(page.locator('#bu_poll_run_limited_places')).toBeHidden();
@@ -121,7 +141,7 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
   async function openPoll(email: string) {
     const student = await newUserPage();
     await login(student, email);
-    await student.locator('.hint_poll', { hasText: title }).locator('.bu-launch-poll').click();
+    await launchFromStartPage(student, title);
     const responseModal = student.locator('#pollResponseModal');
     await expect(responseModal.locator('.poll-title')).toHaveText(title);
     await expect(responseModal.locator('.poll-run-limited-places')).toBeVisible();
@@ -160,7 +180,7 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
   // participants only see how many places are left – never who booked
   await max.student.reload();
   const pollData = max.student.waitForResponse('**/api/get_poll_run');
-  await max.student.locator('.hint_poll', { hasText: title }).locator('.bu-launch-poll').click();
+  await launchFromStartPage(max.student, title, 'Ändern');
   const pollJson = JSON.stringify(await (await pollData).json());
   expect(pollJson).toContain('taken_by_others');
   expect(pollJson.toLowerCase()).not.toContain('elli');
@@ -171,10 +191,9 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
 
   // teacher: places and booking order in the results
   await page.goto('/polls');
-  const run = page.locator('.poll-div', { hasText: title })
-    .locator('xpath=following-sibling::div[contains(@class, "poll-run-div")][1]');
-  await expect(run).toContainText('begrenzte Plätze');
-  await run.getByRole('button', { name: /Ergebnisse/ }).click();
+  const run = pollCard(page, title).locator('.pv-run');
+  await expect(run.locator('.pv-lrow-facts')).toContainText('begrenzte Plätze');
+  await listAction(page, run, 'Ergebnisse');
   const results = page.locator('#pollRunResultsModal');
   await expect(results).toBeVisible();
   await expect(results).toContainText('Reihenfolge der Buchung');
@@ -193,7 +212,6 @@ test('Begrenzte Plätze: volle Antworten sind gesperrt, die Auswertung zeigt die
 
 test('Antwortmöglichkeit hinzufügen: auch ein Klick auf das Symbol im Knopf', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   await page.goto('/polls');
   const modal = page.locator('#composeModal');
   await page.locator('.bu-new-poll').click();

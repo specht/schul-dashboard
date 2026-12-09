@@ -24,35 +24,30 @@ test('Anmeldungen im neuen Design: Termine brechen um, Anmeldungen als Tabelle',
   await guest.dispose();
 
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.setViewportSize(testInfo.project.name === 'mobile' ? { width: 412, height: 839 } : { width: 1440, height: 900 });
-    await page.goto('/anmeldungen');
-    const event = page.locator('.pe-event[data-event-key="kennenlernen"]');
-    await expect(event.locator('h3')).toHaveText('Kennenlerngespräch');
-    // no column per slot: the page never scrolls sideways
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-    const busy = event.locator('.pe-rows').first().locator('.pe-row').filter({ has: page.locator('.pe-slot:nth-child(21)') });
-    await expect(busy.locator('.pe-slot')).toHaveCount(21);
-    const slot = event.locator('.pe-slot.pe-full', { hasText: key.slice(11, 16) }).first();
-    await expect(slot.locator('.pe-count')).toHaveText('1/1');
-    // the day that is over is folded away
-    const past = event.locator('details.pe-past', { hasText: 'Vergangene Termine' });
-    await expect(past).toContainText('(1)');
-    await expect(past).not.toHaveAttribute('open', '');
-    // the name as text, not as markup
-    const row = event.locator('.pe-table tr', { hasText: email });
-    await expect(row.locator('td').nth(1)).toHaveText(name);
-    await expect(row.locator('b')).toHaveCount(0);
-    // deleting asks first
-    await row.locator('.bu-delete-signup').click();
-    const dialog = page.locator('.modal.show');
-    await expect(dialog).toContainText('Anmeldung löschen');
-    await dialog.getByRole('button', { name: 'Löschen' }).click();
-    await expect(event.locator('.pe-table tr', { hasText: email })).toHaveCount(0);
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
+  await page.setViewportSize(testInfo.project.name === 'mobile' ? { width: 412, height: 839 } : { width: 1440, height: 900 });
+  await page.goto('/anmeldungen');
+  const event = page.locator('.pe-event[data-event-key="kennenlernen"]');
+  await expect(event.locator('h3')).toHaveText('Kennenlerngespräch');
+  // no column per slot: the page never scrolls sideways
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  const busy = event.locator('.pe-rows').first().locator('.pe-row').filter({ has: page.locator('.pe-slot:nth-child(21)') });
+  await expect(busy.locator('.pe-slot')).toHaveCount(21);
+  const slot = event.locator('.pe-slot.pe-full', { hasText: key.slice(11, 16) }).first();
+  await expect(slot.locator('.pe-count')).toHaveText('1/1');
+  // the day that is over is folded away
+  const past = event.locator('details.pe-past', { hasText: 'Vergangene Termine' });
+  await expect(past).toContainText('(1)');
+  await expect(past).not.toHaveAttribute('open', '');
+  // the name as text, not as markup
+  const row = event.locator('.pe-table tr', { hasText: email });
+  await expect(row.locator('td').nth(1)).toHaveText(name);
+  await expect(row.locator('b')).toHaveCount(0);
+  // deleting asks first
+  await row.locator('.bu-delete-signup').click();
+  const dialog = page.locator('.modal.show');
+  await expect(dialog).toContainText('Anmeldung löschen');
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await expect(event.locator('.pe-table tr', { hasText: email })).toHaveCount(0);
 });
 
 test('Anmeldungen löschen nur als Admin', async ({ baseURL }) => {

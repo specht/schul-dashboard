@@ -48,9 +48,9 @@ class Main < Sinatra::Base
             #{text}
 
             Von: #{name}, #{email}
-            Rolle: #{design_feedback_role}#{klasse}
+            Rolle: #{problem_report_role}#{klasse}
             Seite: #{WEB_ROOT}#{page}
-            Design: #{ui_preview? ? 'neu' : 'alt'}, #{@session_user[:dark] ? 'dunkel' : 'hell'}
+            Darstellung: #{@session_user[:dark] ? 'dunkel' : 'hell'}
             Gerät: #{data[:device]}
             Zeit: #{Time.now.strftime('%d.%m.%Y, %H:%M Uhr')}
 
@@ -96,6 +96,14 @@ class Main < Sinatra::Base
         !((request.path rescue '') || '').start_with?('/monitor')
     end
 
+    # the role a report is filed under
+    def problem_report_role
+        return 'Lehrkraft' if teacher_logged_in?
+        return 'Schüler:in' if schueler_logged_in?
+        return 'Elternvertretung' if gev_logged_in?
+        'andere'
+    end
+
     def problem_report_icon(tabler, cls = '')
         "<i class='ti ti-#{tabler}#{cls.empty? ? '' : ' ' + cls}' aria-hidden='true'></i>"
     end
@@ -128,7 +136,7 @@ class Main < Sinatra::Base
                     <button type="button" class="btn btn-sm pr-bubble-button" id="bu_pr_hint_ok">Verstanden</button>
                 </div>
             </div>
-            <script>window.PR_HINT_AUTO = #{Main.new_design_for_all? ? 'true' : 'false'}; window.PR_HINT_SEEN = #{(@session_user || {})[:problem_hint_seen] ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
+            <script>window.PR_HINT_AUTO = true; window.PR_HINT_SEEN = #{(@session_user || {})[:problem_hint_seen] ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
         END_OF_HTML
         <<~END_OF_HTML
             <style>

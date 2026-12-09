@@ -1,5 +1,5 @@
 import {
-  test, expect, login, typeEmail, clearLoginMails, waitForMailedCode, totp, ACCOUNTS,
+  test, expect, login, typeEmail, clearLoginMails, waitForMailedCode, totp, shownTimetable, ACCOUNTS,
 } from './fixtures';
 
 test('Ohne Anmeldung erscheint die Anmeldeseite', async ({ page }) => {
@@ -13,7 +13,7 @@ test('Ohne Anmeldung erscheint die Anmeldeseite', async ({ page }) => {
 test('Schüler:in meldet sich mit Code aus der E-Mail an', async ({ page }) => {
   await login(page, ACCOUNTS.schueler);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('#calendar')).toBeVisible();
+  await expect(shownTimetable(page)).toBeVisible();
 });
 
 test('Lehrkraft braucht einen zweiten Faktor (E-Mail-Code, dann OTP)', async ({ page }) => {
@@ -35,7 +35,7 @@ test('Lehrkraft braucht einen zweiten Faktor (E-Mail-Code, dann OTP)', async ({ 
 test('Lehrkraft meldet sich mit zwei Faktoren an und sieht den Stundenplan', async ({ page }) => {
   await login(page, ACCOUNTS.teacher);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('#calendar')).toBeVisible();
+  await expect(shownTimetable(page)).toBeVisible();
 });
 
 test('Anmeldung mit OTP-App als erstem Faktor', async ({ page }) => {
@@ -47,7 +47,7 @@ test('Anmeldung mit OTP-App als erstem Faktor', async ({ page }) => {
   await page.locator('#code').fill(totp());
   await page.locator('#submit').click();
   await page.waitForURL((url) => !url.pathname.startsWith('/c/'));
-  await expect(page.locator('#calendar')).toBeVisible();
+  await expect(shownTimetable(page)).toBeVisible();
 });
 
 test('Falscher Code wird abgelehnt', async ({ page, serverErrors }) => {

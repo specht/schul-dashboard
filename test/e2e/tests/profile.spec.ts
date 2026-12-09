@@ -1,44 +1,24 @@
 import { test, expect, login, ACCOUNTS } from './fixtures';
-import type { Page } from '@playwright/test';
 
-async function toggleDarkMode(page: Page) {
-  await page.goto('/profil');
-  const saved = page.waitForResponse('**/api/set_dark_css');
-  // the page reloads itself after saving – wait for that, otherwise the
-  // next page.goto() collides with the reload (net::ERR_ABORTED)
-  const reloaded = page.waitForEvent('load');
-  // bootstrap-toggle hides the checkbox and puts a clickable wrapper around it
-  await page.locator('.toggle:has(#dark_css_switch)').click();
-  expect((await saved).status()).toBe(200);
-  await reloaded;
-}
-
+// Hell / Dunkel in the profile switches in place and stays for the next page
+// (the font choice is the new design's pairs: design-preview.spec.ts)
 test('Dunkelmodus lässt sich im Profil ein- und ausschalten', async ({ page }) => {
   await login(page, ACCOUNTS.schueler_oberstufe);
-  await page.goto('/');
-  const wasDark = await page.locator('body.dark').count() > 0;
-
-  await toggleDarkMode(page);
-  await page.goto('/');
-  await expect(page.locator('body')).toHaveClass(wasDark ? /^(?!.*\bdark\b)/ : /\bdark\b/);
-
-  await toggleDarkMode(page);
-  await page.goto('/');
-  await expect(page.locator('body')).toHaveClass(wasDark ? /\bdark\b/ : /^(?!.*\bdark\b)/);
-});
-
-test('Schriftart lässt sich im Profil ändern', async ({ page }) => {
-  await login(page, ACCOUNTS.schueler_oberstufe);
-  const setFont = async (font: string) => {
+  const choose = async (mode: string) => {
     await page.goto('/profil');
-    const saved = page.waitForResponse('**/api/set_font');
-    await page.locator(`.bu_set_font[data-font="${font}"]`).click();
+    const saved = page.waitForResponse('**/api/set_dark_css');
+    await page.locator(`.pv-mode-field button[data-mode="${mode}"]`).click();
     expect((await saved).status()).toBe(200);
     await page.goto('/');
-    return page.evaluate(() => getComputedStyle(document.body).fontFamily);
   };
-  expect(await setFont('Roboto')).toContain('Roboto');
-  expect(await setFont('Alegreya')).toContain('Alegreya');
+  try {
+    await choose('dark');
+    await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+    await choose('light');
+    await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
+  } finally {
+    await page.request.post('/api/set_dark_css', { data: { mode: 'light' } });
+  }
 });
 
 test('Farbschema lässt sich im Profil wählen', async ({ page }) => {

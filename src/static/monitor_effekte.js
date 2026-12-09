@@ -2396,7 +2396,7 @@
         if (!uhrEl) { uhrEl = document.createElement('div'); uhrEl.className = 'fx-zeitraffer'; domV.appendChild(uhrEl); }
         const min = Math.round(FLUT_VON + (FLUT_BIS - FLUT_VON) * anteil);
         const zeit = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')} Uhr`;
-        uhrEl.textContent = anteil < 1 ? `Zeitraffer · ${zeit}` : `${zeit} · so bleibt es bis Schulschluss`;
+        uhrEl.textContent = anteil < 1 ? `Zeitraffer, ${zeit}` : `${zeit}, so bleibt es bis Schulschluss`;
     }
     function uhrWeg() { if (uhrEl) { uhrEl.remove(); uhrEl = null; } }
 

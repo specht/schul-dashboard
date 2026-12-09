@@ -1,5 +1,5 @@
 import { test, expect, login, apiLogin, dashboardDialog, ACCOUNTS } from './fixtures';
-import { request as playwrightRequest, type APIRequestContext, type TestInfo } from '@playwright/test';
+import { request as playwrightRequest, type APIRequestContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 // Resetting school mailbox passwords on /passwoerter
 // (include/mail_password_reset.rb): students request it for their own
@@ -81,6 +81,16 @@ async function botFinishes(baseURL: string | undefined, mailbox: string, ok: boo
   return password;
 }
 
+// One mailbox of a student in the Klassenleitung's list: a cell of the table
+// on larger screens; on phones the row opens a sheet with both mailboxes.
+async function mailboxOf(page: Page, studentRow: Locator, mailbox: string, testInfo: TestInfo) {
+  if (testInfo.project.name !== 'mobile') return studentRow.locator(`.pv-pw-cell[data-mailbox="${mailbox}"]`);
+  const sheet = page.locator('#mailPasswordModal');
+  if (!(await sheet.isVisible())) await studentRow.locator('.pv-pw-open').click();
+  await expect(sheet).toBeVisible();
+  return sheet.locator(`.pv-pw-mbox[data-mailbox="${mailbox}"]`);
+}
+
 type MailSummary = { ID: string; Subject: string };
 
 async function mails(to: string, subject: string) {
@@ -101,20 +111,23 @@ test('Schüler:in beantragt das Zurücksetzen, die Administration gibt frei, die
   const approvalsBefore = (await mails(ADMIN_MAIL, APPROVAL_NOTICE)).length;
   await login(page, student.email);
   await page.goto(PAGE);
-  const row = page.locator(`.mail-reset-row[data-mailbox="${student.email}"]`);
+  const row = page.locator(`.pv-pw-own[data-mailbox="${student.email}"]`);
   await expect(row).toBeVisible();
   // only the own mailbox
-  await expect(page.locator('.mail-reset-row')).toHaveCount(1);
+  await expect(page.locator('.pv-pw-own')).toHaveCount(1);
+  await expect(page.locator('.pv-pw-student')).toHaveCount(0);
+  const request = row.locator('.bu_pv_request_mail_reset');
   // fully on screen once scrolled to (no horizontal overflow on phones)
-  await row.locator('.bu_request_mail_reset').scrollIntoViewIfNeeded();
-  await expect(row.locator('.bu_request_mail_reset')).toBeInViewport({ ratio: 1 });
+  await request.scrollIntoViewIfNeeded();
+  await expect(request).toBeInViewport({ ratio: 1 });
 
-  await row.locator('.bu_request_mail_reset').click();
+  await request.click();
   const dialog = dashboardDialog(page);
   await expect(dialog).toContainText('Deine Eltern bekommen eine kurze Nachricht');
   await dialog.getByRole('button', { name: 'Beantragen' }).click();
-  await expect(row.locator('.mail-reset-state-label')).toHaveAttribute('data-state', 'open');
-  await expect(row.locator('.bu_request_mail_reset')).toBeDisabled();
+  await expect(row.locator('.pv-pw-st')).toHaveAttribute('data-state', 'open');
+  // no second request while one is open
+  await expect(request).toBeHidden();
   await expect.poll(async () => (await mails(ADMIN_MAIL, APPROVAL_NOTICE)).length).toBe(approvalsBefore + 1);
   // nothing happens before the admin decides
   expect((await botCases(baseURL, student.email)).open).toHaveLength(0);
@@ -136,11 +149,14 @@ test('Schüler:in beantragt das Zurücksetzen, die Administration gibt frei, die
 
   const password = await botFinishes(baseURL, student.email, true);
   await page.reload();
-  await expect(row.locator('.mail-reset-state-label')).toHaveAttribute('data-state', 'done');
-  await row.locator('.bu_show_mail_password').click();
-  await expect(row.locator('.mail-reset-password')).toHaveText(password);
-  await row.locator('.bu_request_mail_reset').scrollIntoViewIfNeeded();
-  await expect(row.locator('.bu_request_mail_reset')).toBeInViewport({ ratio: 1 });
+  await expect(row.locator('.pv-pw-st')).toHaveAttribute('data-state', 'done');
+  // the password stays hidden until »Anzeigen«
+  const shown = row.locator('.pv-pw-secret-field .pv-copy-text');
+  await expect(shown).not.toHaveText(password);
+  await row.locator('.bu_pv_show_password').click();
+  await expect(shown).toHaveText(password);
+  await request.scrollIntoViewIfNeeded();
+  await expect(request).toBeInViewport({ ratio: 1 });
 
   await expect.poll(async () => (await mails(`eltern.${student.email}`, PARENT_NOTICE)).length).toBe(1);
 });
@@ -194,26 +210,29 @@ test('Klassenleitung: Schüler- und Eltern-Postfach, die Antwort mit dem E-Mail-
   const parents = `eltern.${b.email}`;
   await login(page, KLASSENLEITUNG);
   await page.goto(PAGE);
-  await expect(page.locator('.mail-reset-forward-hint')).toContainText('leite sie bitte an');
-  const studentRow = page.locator(`.mail-reset-student[data-student="${b.email}"]`);
+  await expect(page.locator('#pv_pw_forward_hint')).toContainText('leite sie bitte an');
+  const studentRow = page.locator(`.pv-pw-student[data-student="${b.email}"]`);
   // two buttons: the student's and the parents' mailbox
-  await expect(studentRow.locator('.bu_request_mail_reset')).toHaveCount(2);
-  const parentsBox = studentRow.locator(`.mail-reset-row[data-mailbox="${parents}"]`);
-  await parentsBox.locator('.bu_request_mail_reset').scrollIntoViewIfNeeded();
-  await expect(parentsBox.locator('.bu_request_mail_reset')).toBeInViewport({ ratio: 1 });
-  await parentsBox.locator('.bu_request_mail_reset').click();
+  await expect(studentRow.locator('.bu_pv_request_mail_reset')).toHaveCount(2);
+  const parentsBox = await mailboxOf(page, studentRow, parents, testInfo);
+  const request = parentsBox.locator('.bu_pv_request_mail_reset');
+  await request.scrollIntoViewIfNeeded();
+  await expect(request).toBeInViewport({ ratio: 1 });
+  await request.click();
   await expect(dashboardDialog(page)).toContainText(parents);
   await dashboardDialog(page).getByRole('button', { name: 'Beantragen' }).click();
-  await expect(parentsBox.locator('.mail-reset-state-label')).toHaveAttribute('data-state', 'open');
+  await expect(dashboardDialog(page)).toBeHidden();
+  await expect((await mailboxOf(page, studentRow, parents, testInfo)).locator('.pv-pw-st')).toHaveAttribute('data-state', 'open');
 
   const admin = await apiAs(ACCOUNTS.admin, baseURL);
   const id = (await latestCase(admin, parents))!.id;
   await step(admin, id, 'approve');
   const password = await botFinishes(baseURL, parents, true);
   await page.reload();
-  await expect(parentsBox.locator('.mail-reset-state-label')).toHaveAttribute('data-state', 'done');
-  await parentsBox.locator('.bu_show_mail_password').click();
-  await expect(parentsBox.locator('.mail-reset-password')).toHaveText(password);
+  const done = await mailboxOf(page, studentRow, parents, testInfo);
+  await expect(done.locator('.pv-pw-st')).toHaveAttribute('data-state', 'done');
+  await done.locator('.bu_pv_show_password').click();
+  await expect(done.locator('.pv-pw-secret-field .pv-copy-text')).toHaveText(password);
 
   // the admin answers the Klassenleitung with the letter to pass on
   const draft = await (await admin.post('/api/mail_password_case_reply_draft', { data: { id } })).json();
@@ -402,18 +421,18 @@ test('Alte Adressen führen zur Seite Passwörter', async ({ page }) => {
     await expect(page).toHaveURL(/\/passwoerter$/);
   }
   // Nextcloud and the own mailbox on one page
-  await expect(page.locator('#ti_nc_login')).toBeVisible();
-  await expect(page.locator(`.mail-reset-row[data-mailbox="${ACCOUNTS.schueler_oberstufe}"]`)).toBeVisible();
+  await expect(page.locator('#pv_pw_nextcloud #bu_pv_nc_login')).toBeVisible();
+  await expect(page.locator(`.pv-pw-own[data-mailbox="${ACCOUNTS.schueler_oberstufe}"]`)).toBeVisible();
   // what to do when the parents lost their password
-  await expect(page.locator('.mail-reset-parents-hint')).toContainText(`eltern.${ACCOUNTS.schueler_oberstufe}`);
-  await expect(page.locator('.mail-reset-parents-hint')).toContainText('Klassenleitung');
+  await expect(page.locator('#pv_pw_parents_hint')).toContainText(`eltern.${ACCOUNTS.schueler_oberstufe}`);
+  await expect(page.locator('#pv_pw_parents_hint')).toContainText('Klassenleitung');
 });
 
 test('Administration: E-Mail-Brief suchen, Postfach in die Anfrage übernehmen; Passwörter-Seite verweist hierher', async ({ page, context }, testInfo) => {
   await login(page, ACCOUNTS.admin);
   // the admin menu leads here; the profile page only links to it
   await page.goto(PAGE);
-  await expect(page.locator('.mail-admin-link a')).toHaveAttribute('href', /\/postfaecher$/);
+  await expect(page.locator('#pv_pw_admin_link a')).toHaveAttribute('href', /\/postfaecher$/);
   await expect(page.locator('#mail_cases_open')).toHaveCount(0);
   await page.goto(ADMIN_PAGE);
   const search = page.locator('#ti_letter_search');
@@ -442,7 +461,8 @@ test('Administration: E-Mail-Brief suchen, Postfach in die Anfrage übernehmen; 
   await expect(page.locator('#letter_results')).toContainText('Niemand gefunden');
   // fully on screen on phones too
   await search.fill('mustermann max');
-  await row.locator('.bu_case_parents').scrollIntoViewIfNeeded();
+  // scrolled to the middle: at the window's edge a fraction of a pixel may be cut off
+  await row.locator('.bu_case_parents').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect(row.locator('.bu_case_parents')).toBeInViewport({ ratio: 1 });
 });
 

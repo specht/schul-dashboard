@@ -44,7 +44,6 @@ test('Neues Design: »Zu erledigen« zeigt Umfragen am richtigen Ort, »Teilnehm
   const mobile = testInfo.project.name === 'mobile';
   const title = `Zu erledigen ${testInfo.project.name} ${Date.now().toString(36)}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const pids: string[] = [];
   try {
     const { pid, prid } = await pollFor(page.request, title, 3 * 24 * 60);
@@ -127,7 +126,6 @@ test('Neues Design: »Zu erledigen« zeigt Umfragen am richtigen Ort, »Teilnehm
     await expect(open.getByRole('button', { name: 'Teilnehmen' })).toBeVisible();
   } finally {
     for (const pid of pids) await page.request.post('/api/delete_poll', { data: { pid } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -136,7 +134,6 @@ test('Neues Design: »Zu erledigen« zeigt Umfragen am richtigen Ort, »Teilnehm
 test('Neues Design: nur Ausgeblendetes zeigt eine leise Zeile statt der Box', async ({ page }, testInfo) => {
   const stamp = `${testInfo.project.name} ${Date.now().toString(36)}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   let pid = '';
   try {
     const run = await pollFor(page.request, `Leise ${stamp}`, 24 * 60);
@@ -163,7 +160,6 @@ test('Neues Design: nur Ausgeblendetes zeigt eine leise Zeile statt der Box', as
     await expect(todo.locator('.pv-todo-row', { hasText: `Leise ${stamp}` })).toContainText('ausgeblendet');
   } finally {
     if (pid) await page.request.post('/api/delete_poll', { data: { pid } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -173,7 +169,6 @@ test('Neues Design: mehr als zwei Aufgaben falten sich am Handy und Tablet zu ei
   // desktop project: a tablet (the tasks above the week)
   if (!mobile) await page.setViewportSize({ width: 820, height: 1100 });
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const runs: { pid: string, prid: string }[] = [];
   try {
     for (const n of [1, 2, 3, 4]) runs.push(await pollFor(page.request, `Falten ${n} ${stamp}`, 24 * 60 + n));
@@ -212,7 +207,6 @@ test('Neues Design: mehr als zwei Aufgaben falten sich am Handy und Tablet zu ei
     await expect(todo.locator('.pv-todo-row', { hasText: 'Noteneingabe im Datentresor' }).locator('.pv-todo-soon')).toHaveText(/^noch \d+ min$/);
   } finally {
     for (const { pid } of runs) await page.request.post('/api/delete_poll', { data: { pid } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -221,7 +215,6 @@ test('Neues Design: die Datentresor-Hotline steht als Leiste auf jeder Seite und
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     expect((await teacher.post('/api/create_ad_hoc_2fa_request', { data: {} })).status()).toBe(200);
     // on another page: the bar, with the name and the waiting time
@@ -257,15 +250,10 @@ test('Neues Design: die Datentresor-Hotline steht als Leiste auf jeder Seite und
     // not for others: a teacher who tries the new design
     const other = await newUserPage();
     await login(other, ACCOUNTS.teacher);
-    await page.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.teacher, mode: 'on' } });
-    try {
-      await other.goto('/polls');
-      await expect(other.locator('body')).toHaveClass(/ui-preview/);
-      await expect(other.locator('#pv_hotline')).toHaveCount(0);
-      expect((await other.request.post('/api/hotline_requests', { data: {} })).status()).not.toBe(200);
-    } finally {
-      await page.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.teacher, mode: 'off' } });
-    }
+    await other.goto('/polls');
+    await expect(other.locator('body')).toHaveClass(/ui-preview/);
+    await expect(other.locator('#pv_hotline')).toHaveCount(0);
+    expect((await other.request.post('/api/hotline_requests', { data: {} })).status()).not.toBe(200);
 
     // handled (here: withdrawn): the bar goes at the next look
     await page.goto('/polls');
@@ -279,37 +267,5 @@ test('Neues Design: die Datentresor-Hotline steht als Leiste auf jeder Seite und
   } finally {
     await teacher.post('/api/clear_ad_hoc_2fa_request', { data: {} });
     await teacher.dispose();
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
-});
-
-test('Neues Design: im bisherigen Design bleibt die Startseite, wie sie war', async ({ page, baseURL }, testInfo) => {
-  const title = `Bisher ${testInfo.project.name} ${Date.now().toString(36)}`;
-  const teacher = await playwrightRequest.newContext({ baseURL });
-  await apiLogin(teacher, ACCOUNTS.teacher);
-  await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  const { pid } = await pollFor(page.request, title, 24 * 60);
-  try {
-    expect((await teacher.post('/api/create_ad_hoc_2fa_request', { data: {} })).status()).toBe(200);
-    await page.goto('/');
-    await expect(page.locator('body')).not.toHaveClass(/ui-preview/);
-    // the boxes in their column, with the texts as before
-    const hint = page.locator('.side-panel .hint_poll', { hasText: title });
-    await expect(hint).toBeVisible();
-    await expect(hint).toContainText('hat dich zu einer Umfrage eingeladen');
-    await expect(hint.locator('.bu-launch-poll')).toContainText('Zur Umfrage');
-    await expect(page.locator('.side-panel .bu_open_ad_hoc_2fa_request', { hasText: 'Torsten' })).toBeVisible();
-    await expect(page.locator('#adHoc2FaRequestModal')).toContainText('Sie können nun den Zugang');
-    // nothing of the new design
-    await expect(page.locator('#pv_todo, #pv_hotline, .pv-todo-badge, .pv-badge')).toHaveCount(0);
-    expect(await page.evaluate(() => typeof (window as any).pv_todo)).toBe('undefined');
-    await page.goto('/polls');
-    await expect(page.locator('#pv_hotline, .pv-todo-badge')).toHaveCount(0);
-    await expect(page.locator(".navbar .nav-link[href='/']").first()).toHaveText('Stundenplan');
-  } finally {
-    await teacher.post('/api/clear_ad_hoc_2fa_request', { data: {} });
-    await teacher.dispose();
-    await page.request.post('/api/delete_poll', { data: { pid } });
   }
 });

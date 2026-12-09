@@ -477,6 +477,13 @@
     outline-offset: 1px;
 }
 
+.pv-dir-link-sub {
+    display: block;
+    color: var(--pv-muted);
+    font-weight: normal;
+    font-size: 0.86rem;
+}
+
 /* the icon level with the first line, quieter than the text */
 .pv-dir-link > .ti {
     flex: none;

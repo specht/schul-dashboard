@@ -62,7 +62,15 @@ class Main < Sinatra::Base
         books = ((@@bib_summoned_books || {})[email] || []).size
         todos << {:kind => 'books', :count => books} if books > 0
         otp = otp_nudge_kind
-        todos << {:kind => 'otp', :variant => otp} if otp
+        if otp
+            item = {:kind => 'otp', :variant => otp}
+            # »Schon 50 von 81 Lehrkräften …« (as otp_stats_sentence: from two on)
+            if otp == 'setup'
+                stats = otp_teacher_stats
+                item[:stats] = {:otp => stats[:otp], :total => stats[:total]} if stats[:otp] >= 2
+            end
+            todos << item
+        end
         todos += polls.select { |x| x[:answered] && !x[:hidden] }
         todos += polls.select { |x| x[:hidden] }
         @start_page_todos = todos

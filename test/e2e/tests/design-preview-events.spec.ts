@@ -26,7 +26,6 @@ test('Neues Design: Termine, Älteres nach Schuljahr nachgeladen, in Blöcken vo
   const tag = `${testInfo.project.name} ${Date.now().toString(36)}`;
   const year = testInfo.project.name === 'mobile' ? 2012 : 2011;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const eids: string[] = [];
   try {
     eids.push(await createEvent(page, `Bald ${tag}`, daysFromToday(3)));
@@ -93,14 +92,12 @@ test('Neues Design: Termine, Älteres nach Schuljahr nachgeladen, in Blöcken vo
     await expect(main).toHaveText(testInfo.project.name === 'mobile' ? 'Neu' : 'Neuer Termin', { useInnerText: true });
   } finally {
     for (const eid of eids) await page.request.post('/api/delete_event', { data: { eid } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
 test('Neues Design: /events#eid öffnet auch einen älteren Termin', async ({ page }, testInfo) => {
   const title = `Alt verlinkt ${testInfo.project.name} ${Date.now().toString(36)}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const eid = await createEvent(page, title, '2014-03-12');
   try {
     await page.goto(`/events#${eid}`);
@@ -108,7 +105,6 @@ test('Neues Design: /events#eid öffnet auch einen älteren Termin', async ({ pa
     await expect(page.locator('#ti_title')).toHaveValue(title);
   } finally {
     await page.request.post('/api/delete_event', { data: { eid } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -118,71 +114,41 @@ test('Neues Design: /events#eid öffnet auch einen älteren Termin', async ({ pa
 // participants: a quiet hint says why.
 test('Neues Design: Termin-Dialog, Externe Teilnehmer und Hinweis zum Speichern', async ({ page }, testInfo) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.goto('/events');
-    await page.locator('.bu-new-event').first().click();
-    const modal = page.locator('#composeModal');
-    await expect(modal).toBeVisible();
-    // the editor without colours and fonts, the placeholder in »du« form
-    await expect(modal.locator('.note-color, .note-fontname, .note-fontsize').first()).toBeHidden();
-    await expect(modal.locator('.note-placeholder')).toHaveText('Beschreibung des Termins (optional)');
-    const hint = modal.locator('.pv-ev-save-hint');
-    // nothing changed yet: no hint, »Schließen« works
-    await expect(hint).toBeHidden();
-    await page.locator('#ti_start_time').fill('17:00');
-    await expect(hint).toHaveText('Zum Speichern fehlen noch Titel und Teilnehmer.');
-    // »Verwerfen« and »Speichern« in one row (each was on a line of its
-    // own); the hint right before »Speichern«, on phones on its own line above
-    const [h, d, sv] = await Promise.all([hint, page.locator('#bu_discard_event'), page.locator('#bu_save_event')].map((l) => l.boundingBox()));
-    expect(Math.abs(d!.y - sv!.y)).toBeLessThan(2);
-    if (testInfo.project.name === 'mobile') {
-      expect(h!.y + h!.height).toBeLessThanOrEqual(d!.y + 1);
-    } else {
-      expect(Math.abs((h!.y + h!.height / 2) - (sv!.y + sv!.height / 2))).toBeLessThan(2);
-      expect(h!.x + h!.width).toBeLessThanOrEqual(sv!.x);
-    }
-    await expect(page.locator('#ti_title')).toHaveAttribute('placeholder', 'Titel des Termins');
-    await page.locator('#ti_title').fill('Elternabend');
-    await expect(page.locator('#bu_save_event')).toBeDisabled();
-    await expect(hint).toHaveText('Zum Speichern fehlen noch Teilnehmer.');
-    // the button takes the tap (not the label's text above it)
-    await page.locator('.bu_open_ext_users_modal').click({ timeout: 5000 });
-    await expect(page.locator('#externalUsersModal')).toBeVisible();
-    // (phones: a sheet without »Schließen« – it closes like every sheet)
-    if (testInfo.project.name === 'mobile') await page.keyboard.press('Escape');
-    else await page.locator('#bu_close_ext_user_modal').click();
-    await expect(page.locator('#externalUsersModal')).toBeHidden();
-    await page.locator('#bu_discard_event').click();
-    await expect(hint).toBeHidden();
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
+  await page.goto('/events');
+  await page.locator('.bu-new-event').first().click();
+  const modal = page.locator('#composeModal');
+  await expect(modal).toBeVisible();
+  // the editor without colours and fonts, the placeholder in »du« form
+  await expect(modal.locator('.note-color, .note-fontname, .note-fontsize').first()).toBeHidden();
+  await expect(modal.locator('.note-placeholder')).toHaveText('Beschreibung des Termins (optional)');
+  const hint = modal.locator('.pv-ev-save-hint');
+  // nothing changed yet: no hint, »Schließen« works
+  await expect(hint).toBeHidden();
+  await page.locator('#ti_start_time').fill('17:00');
+  await expect(hint).toHaveText('Zum Speichern fehlen noch Titel und Teilnehmer.');
+  // »Verwerfen« and »Speichern« in one row (each was on a line of its
+  // own); the hint right before »Speichern«, on phones on its own line above
+  const [h, d, sv] = await Promise.all([hint, page.locator('#bu_discard_event'), page.locator('#bu_save_event')].map((l) => l.boundingBox()));
+  expect(Math.abs(d!.y - sv!.y)).toBeLessThan(2);
+  if (testInfo.project.name === 'mobile') {
+    expect(h!.y + h!.height).toBeLessThanOrEqual(d!.y + 1);
+  } else {
+    expect(Math.abs((h!.y + h!.height / 2) - (sv!.y + sv!.height / 2))).toBeLessThan(2);
+    expect(h!.x + h!.width).toBeLessThanOrEqual(sv!.x);
   }
-});
-
-test('Termine ohne Vorschau: die Tabelle mit allen Terminen wie bisher', async ({ page }, testInfo) => {
-  const tag = `${testInfo.project.name} ${Date.now().toString(36)}`;
-  await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  const eids = [
-    await createEvent(page, `Wie bisher alt ${tag}`, '2013-10-01'),
-    await createEvent(page, `Wie bisher neu ${tag}`, daysFromToday(2)),
-  ];
-  try {
-    await page.goto('/events');
-    await expect(page.locator('body')).not.toHaveClass(/ui-preview/);
-    await expect(page.locator('.pv-events-list')).toHaveCount(0);
-    await expect(page.locator('.pv-lhead')).toHaveCount(0);
-    await expect(page.locator('.events-container')).toBeVisible();
-    // everything is embedded, the old one too
-    await expect(page.locator('.events-here tr', { hasText: `Wie bisher alt ${tag}` })).toHaveCount(1);
-    await expect(page.locator('.events-here tr', { hasText: `Wie bisher neu ${tag}` })).toHaveCount(1);
-    expect(await page.evaluate(() => typeof (window as any).pv_events_archive)).toBe('undefined');
-    await page.locator('.events-here tr', { hasText: `Wie bisher alt ${tag}` }).click();
-    await expect(page.locator('#composeModal')).toBeVisible();
-  } finally {
-    for (const eid of eids) await page.request.post('/api/delete_event', { data: { eid } });
-  }
+  await expect(page.locator('#ti_title')).toHaveAttribute('placeholder', 'Titel des Termins');
+  await page.locator('#ti_title').fill('Elternabend');
+  await expect(page.locator('#bu_save_event')).toBeDisabled();
+  await expect(hint).toHaveText('Zum Speichern fehlen noch Teilnehmer.');
+  // the button takes the tap (not the label's text above it)
+  await page.locator('.bu_open_ext_users_modal').click({ timeout: 5000 });
+  await expect(page.locator('#externalUsersModal')).toBeVisible();
+  // (phones: a sheet without »Schließen« – it closes like every sheet)
+  if (testInfo.project.name === 'mobile') await page.keyboard.press('Escape');
+  else await page.locator('#bu_close_ext_user_modal').click();
+  await expect(page.locator('#externalUsersModal')).toBeHidden();
+  await page.locator('#bu_discard_event').click();
+  await expect(hint).toBeHidden();
 });
 
 // Desktop: the dialog for a new Termin fits a usual screen without its own
@@ -190,25 +156,20 @@ test('Termine ohne Vorschau: die Tabelle mit allen Terminen wie bisher', async (
 test('Neues Design: Termin-Dialog ohne Scrollleiste', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Desktop-Dialog');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.setViewportSize({ width: 1280, height: 1000 });
-    await page.goto('/events');
-    await page.locator('.bu-new-event').first().click();
-    const body = page.locator('#composeModal > .modal-dialog > .modal-content > .modal-body');
-    await expect(body).toBeVisible();
-    await page.locator('#ti_start_time').fill('17:00');
-    await expect(page.locator('#composeModal .pv-ev-save-hint')).toBeVisible();
-    await page.waitForTimeout(300);
-    expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-    // a long text: the editor grows, then scrolls itself
-    await page.locator('#composeModal .note-editable').fill(Array(60).fill('Zeile').join('\n'));
-    const editor = await page.locator('#composeModal .note-editable').boundingBox();
-    expect(editor!.height).toBeLessThanOrEqual(1000 * 0.4 + 2);
-    await page.locator('#bu_discard_event').click();
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/events');
+  await page.locator('.bu-new-event').first().click();
+  const body = page.locator('#composeModal > .modal-dialog > .modal-content > .modal-body');
+  await expect(body).toBeVisible();
+  await page.locator('#ti_start_time').fill('17:00');
+  await expect(page.locator('#composeModal .pv-ev-save-hint')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  // a long text: the editor grows, then scrolls itself
+  await page.locator('#composeModal .note-editable').fill(Array(60).fill('Zeile').join('\n'));
+  const editor = await page.locator('#composeModal .note-editable').boundingBox();
+  expect(editor!.height).toBeLessThanOrEqual(1000 * 0.4 + 2);
+  await page.locator('#bu_discard_event').click();
 });
 
 // The editor's menus (format, alignment, table) open in full: the editor's
@@ -216,33 +177,28 @@ test('Neues Design: Termin-Dialog ohne Scrollleiste', async ({ page }, testInfo)
 test('Neues Design: Menüs im Texteditor nicht abgeschnitten', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Desktop-Dialog');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/events');
-    await page.locator('.bu-new-event').first().click();
-    await expect(page.locator('#composeModal')).toBeVisible();
-    for (const group of ['.note-style', '.note-para', '.note-table']) {
-      await page.locator(`#composeModal ${group} .dropdown-toggle`).first().click();
-      const menu = page.locator(`#composeModal ${group} .note-dropdown-menu`).first();
-      await expect(menu).toBeVisible();
-      // away from the button, so that its tooltip goes
-      await page.mouse.move(5, 5);
-      await expect(page.locator('.tooltip')).toHaveCount(0);
-      // every corner of the menu can be clicked (nothing cut off above it;
-      // 14 px inside, past the rounded corner)
-      const hidden = await menu.evaluate((m) => {
-        const r = m.getBoundingClientRect();
-        return [[r.left + 14, r.top + 14], [r.right - 14, r.top + 14], [r.left + 14, r.bottom - 14], [r.right - 14, r.bottom - 14]]
-          .filter(([x, y]) => !m.contains(document.elementFromPoint(x, y)))
-          .map(([x, y]) => `${Math.round(x - r.left)},${Math.round(y - r.top)} of ${Math.round(r.width)}x${Math.round(r.height)}: ${document.elementFromPoint(x, y)?.className}`);
-      });
-      expect(hidden, group).toEqual([]);
-      await page.locator('#composeModal .lb_title').click();
-      await expect(menu).toBeHidden();
-    }
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/events');
+  await page.locator('.bu-new-event').first().click();
+  await expect(page.locator('#composeModal')).toBeVisible();
+  for (const group of ['.note-style', '.note-para', '.note-table']) {
+    await page.locator(`#composeModal ${group} .dropdown-toggle`).first().click();
+    const menu = page.locator(`#composeModal ${group} .note-dropdown-menu`).first();
+    await expect(menu).toBeVisible();
+    // away from the button, so that its tooltip goes
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.tooltip')).toHaveCount(0);
+    // every corner of the menu can be clicked (nothing cut off above it;
+    // 14 px inside, past the rounded corner)
+    const hidden = await menu.evaluate((m) => {
+      const r = m.getBoundingClientRect();
+      return [[r.left + 14, r.top + 14], [r.right - 14, r.top + 14], [r.left + 14, r.bottom - 14], [r.right - 14, r.bottom - 14]]
+        .filter(([x, y]) => !m.contains(document.elementFromPoint(x, y)))
+        .map(([x, y]) => `${Math.round(x - r.left)},${Math.round(y - r.top)} of ${Math.round(r.width)}x${Math.round(r.height)}: ${document.elementFromPoint(x, y)?.className}`);
+    });
+    expect(hidden, group).toEqual([]);
+    await page.locator('#composeModal .lb_title').click();
+    await expect(menu).toBeHidden();
   }
 });
 
@@ -253,7 +209,6 @@ test('Neues Design: Menüs im Texteditor nicht abgeschnitten', async ({ page }, 
 // sends the waiting one itself, the dialog notices by asking again.
 test('Neues Design: Einladungen an externe Teilnehmer mit Stand und Fortschritt', async ({ page }, testInfo) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const tag = `${testInfo.project.name}-${Date.now().toString(36)}`;
   const a = `ext-a-${tag}@example.org`, b = `ext-b-${tag}@example.org`;
   await page.request.post('/api/add_external_users', { data: { text: `Anna Extern <${a}>, Bert Extern <${b}>` } });
@@ -301,6 +256,5 @@ test('Neues Design: Einladungen an externe Teilnehmer mit Stand und Fortschritt'
   } finally {
     await page.request.post('/api/delete_event', { data: { eid } });
     for (const email of [a, b]) await page.request.post('/api/delete_external_user', { data: { email } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });

@@ -161,7 +161,7 @@ test('Datenpflege: eine vorhandene Liste nur mit Bestätigung ersetzen', async (
   await expect(page.locator('.dp-uncommitted')).toHaveCount(0);
 });
 
-test('Namen melden: im Profil, erledigt auf /datenpflege', async ({ page, browser }, testInfo) => {
+test('Namen melden: im Profil, erledigt auf /datenpflege', async ({ page, newUserPage }, testInfo) => {
   // one student per project, so that desktop and mobile don't replace each
   // other's report
   const student = testInfo.project.name === 'mobile' ? ACCOUNTS.schueler_oberstufe : ACCOUNTS.schueler;
@@ -179,8 +179,7 @@ test('Namen melden: im Profil, erledigt auf /datenpflege', async ({ page, browse
   await page.goto('/passwoerter');
   await expect(page.locator('#bu_request_email')).toHaveCount(0);
 
-  const context = await browser.newContext();
-  const admin = await context.newPage();
+  const admin = await newUserPage();
   await login(admin, ACCOUNTS.admin);
   await admin.goto('/datenpflege');
   const row = admin.locator('.dp-reports tr', { hasText: note });
@@ -189,7 +188,6 @@ test('Namen melden: im Profil, erledigt auf /datenpflege', async ({ page, browse
   await expect(row).toHaveCount(0);
   await admin.reload();
   await expect(admin.locator('.dp-reports tr', { hasText: note })).toHaveCount(0);
-  await context.close();
 });
 
 test('Namen melden nur für Schüler:innen, erledigen nur mit der Rolle', async ({ baseURL }) => {
@@ -606,6 +604,11 @@ test('Datenpflege: im Ausland, zurück ab einem Tag', async ({ page }, testInfo)
   let email = '';
   try {
     await page.goto('/datenpflege');
+    // start clean even after an aborted earlier run
+    if (await page.locator('.dp-abroad-list tr', { hasText: 'Alice' }).count() > 0) {
+      await page.request.post('/api/datenpflege/abroad/remove', { data: { email: ACCOUNTS.schueler_oberstufe } });
+      await page.goto('/datenpflege');
+    }
     const section = page.locator('.dp-manual-abroad');
     await expect(section.locator('h5')).toHaveText('Im Ausland');
     await section.locator('#ti_abroad_student').fill('Alice Mustermann (11)');
@@ -1174,7 +1177,6 @@ test('Schülerliste prüfen: in »Zu erledigen« für die Klassenleitung', async
   test.setTimeout(90_000);
   await login(page, ACCOUNTS.admin);
   await page.request.post('/api/schuelerliste/reset', { data: {} });
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     await page.goto('/datenpflege');
     // Clarke leads 5a and teaches the LK LA-L108 (Alice in 11, Bob in 12)
@@ -1223,6 +1225,5 @@ test('Schülerliste prüfen: in »Zu erledigen« für die Klassenleitung', async
     await page.request.post('/api/schuelerliste/reset', { data: {} });
     const d = await (await page.request.post('/api/datenpflege/schueler/draft', { data: {} })).json().catch(() => ({}));
     if (d.ok && d.token) await page.request.post('/api/datenpflege/schueler/discard', { data: { token: d.token } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });

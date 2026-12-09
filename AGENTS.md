@@ -45,12 +45,8 @@ Further reading: [doc/Architektur.md](doc/Architektur.md),
   push and deploy. Each approval covers that one action only.
 - Before every push: `git fetch`, merge new commits from `origin/master`,
   **then run the full test suite** (`./test.sh all`) on the merged state.
-  Decided exception (2026-11-17), for changes that only affect the new
-  design preview (`preview.css`, `preview.js`, code paths that only run
-  with `ui_preview?`): unit tests plus the affected E2E specs
-  (`design-preview.spec.ts` and the specs of the changed pages) on the
-  merged state are enough to push and deploy; the full suite then runs
-  right after, and a failure is fixed or reverted at once.
+  No exceptions (the one for the new design preview was dropped on
+  2026-12-09: everything is the new design now).
 - No force push to `master`. Don't delete other people's branches; delete
   local branches only when they are fully contained in `master`.
 
@@ -111,10 +107,11 @@ Further reading: [doc/Architektur.md](doc/Architektur.md),
 
 **Pages (`src/static/*.html`)**
 
-- **New design:** everything that runs with `ui_preview?` follows
+- **Design:** every page has the new design (since 2026-12-01; the switch is
+  gone, the old design's code is being removed). Pages follow
   [doc/Gestaltung.md](doc/Gestaltung.md) (calm buttons, one surface per page,
   sheets on phones, top alignment, tokens instead of colours, no "·"
-  separators, the old design unchanged). New design decisions go there.
+  separators). New design decisions go there.
 
 - `#{…}` in pages and `_template.html` is evaluated as **Ruby**, also inside
   JavaScript and HTML comments. Use `${…}` in JS, never output `#{`.

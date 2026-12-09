@@ -29,7 +29,6 @@ test('Neues Design: Kursbuch zeigt Klassenarbeiten und trägt sie in den Kalende
   const stamp = Date.now().toString(36);
   const comment = `Brüche ${stamp}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   let datum = '';
   try {
     await page.goto('/lessons/Ma_5a');
@@ -104,7 +103,6 @@ test('Neues Design: Kursbuch zeigt Klassenarbeiten und trägt sie in den Kalende
         }
       }
     }
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 

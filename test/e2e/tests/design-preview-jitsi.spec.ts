@@ -32,33 +32,20 @@ async function layout(page: Page) {
 
 test('Neues Design: Jitsi-Raum als eine Fläche, Hinweise bündig, Tipps als Liste', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.goto('/jitsi/Lehrerzimmer');
-    await expect(page.locator('.container.pv-jitsi')).toHaveCount(1);
-    await expect(page.locator('.go_div .btn').first()).toBeVisible();
-    const l = await layout(page);
-    // every box in line with the text, none to the panel's edge
-    expect(l.warning).toBe(l.text);
-    expect(l.consent).toBe(l.text);
-    expect(l.tips).toBe(l.text);
-    expect(l.bullets).toBe('disc');
-    expect(l.consentBorder).toBe('0px');
-    expect(l.consentBackground).toBe('rgba(0, 0, 0, 0)');
-    expect(l.dividers).toBe(0);
-    expect(l.overflow).toBe(false);
-    // »Sie« stays (guests and parents are invited too)
-    await expect(page.locator('.pv-jitsi .alert-warning')).toContainText('Wenn Sie das Lehrerzimmer betreten');
-    await expect(page.locator('.pv-jitsi .alert-success')).toContainText('Stellen Sie bitte Ihr Mikrofon stumm');
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
-});
-
-test('Jitsi-Raum ohne Vorschau: wie bisher', async ({ page }) => {
-  await login(page, ACCOUNTS.admin);
   await page.goto('/jitsi/Lehrerzimmer');
+  await expect(page.locator('.container.pv-jitsi')).toHaveCount(1);
   await expect(page.locator('.go_div .btn').first()).toBeVisible();
-  await expect(page.locator('.pv-jitsi')).toHaveCount(0);
-  expect((await layout(page)).dividers).toBe(2);
+  const l = await layout(page);
+  // every box in line with the text, none to the panel's edge
+  expect(l.warning).toBe(l.text);
+  expect(l.consent).toBe(l.text);
+  expect(l.tips).toBe(l.text);
+  expect(l.bullets).toBe('disc');
+  expect(l.consentBorder).toBe('0px');
+  expect(l.consentBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(l.dividers).toBe(0);
+  expect(l.overflow).toBe(false);
+  // »Sie« stays (guests and parents are invited too)
+  await expect(page.locator('.pv-jitsi .alert-warning')).toContainText('Wenn Sie das Lehrerzimmer betreten');
+  await expect(page.locator('.pv-jitsi .alert-success')).toContainText('Stellen Sie bitte Ihr Mikrofon stumm');
 });

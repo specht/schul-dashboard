@@ -29,6 +29,9 @@ test('Termin-Archiv: nur die eigenen Termine des Schuljahres, mit denselben Date
     await createEvent(admin, `Archiv eigen C ${tag}`, '2011-08-01'),
   ];
   const theirs = await createEvent(other, `Archiv fremd ${tag}`, '2010-10-01');
+  // one coming up, which /events embeds
+  const soon = new Date(Date.now() + 14 * 24 * 3600 * 1000);
+  const recent = await createEvent(admin, `Archiv bald ${tag}`, soon.toISOString().slice(0, 10));
   try {
     const r = await admin.post('/api/get_events_archive', { data: { school_year: 2010 } });
     expect(r.status()).toBe(200);
@@ -40,14 +43,22 @@ test('Termin-Archiv: nur die eigenen Termine des Schuljahres, mit denselben Date
     expect(titles).not.toContain(`Archiv fremd ${tag}`);
     // newest first, as on the page
     expect(titles.indexOf(`Archiv eigen B ${tag}`)).toBeLessThan(titles.indexOf(`Archiv eigen A ${tag}`));
-    // the same entries the page of today's design embeds
     const a = events.find((e) => e.eid === mine[0]);
     expect(Object.keys(a).sort()).toEqual(['dow', 'eid', 'info', 'recipients']);
     expect(a.recipients).toEqual([ACCOUNTS.schueler]);
     expect(a.info.start_time).toBe('09:00');
+    // the page embeds only what is coming and the last four weeks – the
+    // archive's entries look exactly like those (one of them, by its id)
     const page = await (await admin.get('/events')).text();
     const embedded = JSON.parse(page.match(/var stored_events = (.*);\n/)![1]) as any[];
-    expect(embedded.find((e) => e.eid === mine[0])).toEqual(a);
+    expect(embedded.find((e) => e.eid === mine[0])).toBeUndefined();
+    const fromPage = embedded.find((e) => e.eid === recent);
+    expect(fromPage).toBeDefined();
+    const recentById = (await (await admin.post('/api/get_events_archive', { data: { eid: recent } })).json()).events;
+    expect(recentById).toEqual([fromPage]);
+    // the older school years as the page lists them, with their counts
+    const archive = JSON.parse(page.match(/var pv_events_archive = (.*);\n/)![1]) as { school_year: number; count: number }[];
+    expect(archive.find((y) => y.school_year === 2010)?.count).toBeGreaterThanOrEqual(2);
 
     // one event by its id: only one's own
     const byId = await admin.post('/api/get_events_archive', { data: { eid: mine[1] } });
@@ -66,7 +77,7 @@ test('Termin-Archiv: nur die eigenen Termine des Schuljahres, mit denselben Date
     expect((await admin.post('/api/get_events_archive', { data: { school_year: 1 } })).status()).not.toBe(200);
     expect((await admin.post('/api/get_events_archive', { data: {} })).status()).not.toBe(200);
   } finally {
-    for (const eid of mine) await admin.post('/api/delete_event', { data: { eid } });
+    for (const eid of [...mine, recent]) await admin.post('/api/delete_event', { data: { eid } });
     await other.post('/api/delete_event', { data: { eid: theirs } });
     await admin.dispose();
     await other.dispose();

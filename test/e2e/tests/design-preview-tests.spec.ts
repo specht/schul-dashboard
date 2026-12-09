@@ -55,7 +55,6 @@ test('Neues Design: Klassenarbeiten als ruhiger Monat, am Handy als Agenda', asy
   const day = aheadWeekday();
   const next = new Date(day.getTime() + 86400000);
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const ids: string[] = [];
   try {
     ids.push(await saveTest(page, {
@@ -178,7 +177,6 @@ test('Neues Design: Klassenarbeiten als ruhiger Monat, am Handy als Agenda', asy
     await expect(page.locator(`text=Brüche ${tag}`)).toHaveCount(0);
   } finally {
     for (const id of ids) await page.request.post('/api/delete_test', { data: { id } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -194,7 +192,6 @@ test('Neues Design: Klassenarbeiten für eine Lehrkraft ohne Unterricht in der K
     klasse: '5a', datum: isoDate(day), end_datum: isoDate(day), fach: 'Nawi',
     kommentar: `Zellen ${tag}`, typ: 'LEK', public_for_klasse: 'no',
   });
-  expect((await page.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.teacher, mode: 'on' } })).status()).toBe(200);
   try {
     const teacher = await newUserPage();
     await login(teacher, ACCOUNTS.teacher);
@@ -230,7 +227,6 @@ test('Neues Design: Klassenarbeiten für eine Lehrkraft ohne Unterricht in der K
     await expect(dialog.locator('.modal-body')).toContainText('Du unterrichtest nicht in der Klasse 5a');
   } finally {
     await page.request.post('/api/delete_test', { data: { id } });
-    await page.request.post('/api/set_ui_preview_tester', { data: { email: ACCOUNTS.teacher, mode: 'off' } });
   }
 });
 
@@ -259,7 +255,6 @@ test('Neues Design: Klassenarbeiten am Handy Woche für Woche, wischbar', async 
   const nextTuesday = mondayOf(today);
   nextTuesday.setDate(nextTuesday.getDate() + 8);
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   const id = await saveTest(page, {
     klasse: '5a', datum: isoDate(nextTuesday), end_datum: isoDate(nextTuesday), fach: 'Ma',
     kommentar: `Wischen ${tag}`, typ: 'KA', public_for_klasse: 'no',
@@ -315,7 +310,6 @@ test('Neues Design: Klassenarbeiten am Handy Woche für Woche, wischbar', async 
     await expect(title).toHaveText(weekLabel(today));
   } finally {
     await page.request.post('/api/delete_test', { data: { id } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -332,7 +326,6 @@ test('Klassenarbeiten: Vokabeltest als Typ', async ({ page }, testInfo) => {
     klasse: '5a', datum: isoDate(day), end_datum: isoDate(day), fach: 'En',
     kommentar: `Unit 3 ${tag}`, typ: 'Vokabeltest', public_for_klasse: 'yes',
   });
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     await page.goto('/tests/5a');
     await expect(page.locator('.pv-tests')).toBeVisible();
@@ -340,7 +333,6 @@ test('Klassenarbeiten: Vokabeltest als Typ', async ({ page }, testInfo) => {
     await expect(page.locator('#calendar .fc-event.pv-t-exam', { hasText: 'Vokabeltest' })).toHaveCount(1);
   } finally {
     await page.request.post('/api/delete_test', { data: { id } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -350,31 +342,26 @@ test('Klassenarbeiten: Vokabeltest als Typ', async ({ page }, testInfo) => {
 test('Neues Design: Klassenarbeiten mittig, jeder Monat gleich hoch', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Monat nur am Desktop');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/tests/5a');
-    const panel = page.locator('.pv-tests');
-    await expect(panel).toBeVisible();
-    const measure = () => panel.evaluate((p) => {
-      const r = p.getBoundingClientRect();
-      return { top: Math.round(r.top + window.scrollY), height: Math.round(r.height), below: Math.round(window.innerHeight - r.bottom - window.scrollY), weeks: p.querySelectorAll('.fc-daygrid-body tr').length };
-    });
-    const first = await measure();
-    expect(first.weeks).toBe(6);
-    // in the middle: about as much room above as below
-    expect(Math.abs(first.top - first.below)).toBeLessThan(8);
-    for (let i = 0; i < 4; i++) {
-      const title = await page.locator('#pv_tests_title').textContent();
-      await page.locator('#bu_pv_tests_next').click();
-      await expect(page.locator('#pv_tests_title')).not.toHaveText(title!);
-      const m = await measure();
-      expect(m.weeks, `month ${i + 1}`).toBe(6);
-      expect(Math.abs(m.height - first.height), `month ${i + 1}`).toBeLessThanOrEqual(2);
-      expect(Math.abs(m.top - first.top), `month ${i + 1}`).toBeLessThanOrEqual(2);
-    }
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/tests/5a');
+  const panel = page.locator('.pv-tests');
+  await expect(panel).toBeVisible();
+  const measure = () => panel.evaluate((p) => {
+    const r = p.getBoundingClientRect();
+    return { top: Math.round(r.top + window.scrollY), height: Math.round(r.height), below: Math.round(window.innerHeight - r.bottom - window.scrollY), weeks: p.querySelectorAll('.fc-daygrid-body tr').length };
+  });
+  const first = await measure();
+  expect(first.weeks).toBe(6);
+  // in the middle: about as much room above as below
+  expect(Math.abs(first.top - first.below)).toBeLessThan(8);
+  for (let i = 0; i < 4; i++) {
+    const title = await page.locator('#pv_tests_title').textContent();
+    await page.locator('#bu_pv_tests_next').click();
+    await expect(page.locator('#pv_tests_title')).not.toHaveText(title!);
+    const m = await measure();
+    expect(m.weeks, `month ${i + 1}`).toBe(6);
+    expect(Math.abs(m.height - first.height), `month ${i + 1}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.top - first.top), `month ${i + 1}`).toBeLessThanOrEqual(2);
   }
 });
 
@@ -383,31 +370,26 @@ test('Neues Design: Klassenarbeiten mittig, jeder Monat gleich hoch', async ({ p
 test('Neues Design: Tasten N, P, T in Klassenarbeiten und Terminfinder', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Tastatur');
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    for (const [path, title] of [['/tests/5a', '#pv_tests_title'], ['/terminfinder', '.pv-tf-week-label']]) {
-      await page.goto(path);
-      const label = page.locator(title);
-      await expect(label).not.toBeEmpty();
-      const now = (await label.textContent())!;
-      await page.keyboard.press('n');
-      await expect(label, path).not.toHaveText(now);
-      const next = (await label.textContent())!;
-      await page.keyboard.press('n');
-      await expect(label, path).not.toHaveText(next);
-      await page.keyboard.press('p');
-      await expect(label, path).toHaveText(next);
-      await page.keyboard.press('t');
-      await expect(label, path).toHaveText(now);
-    }
-    // typing in a field: no jump
-    await page.goto('/terminfinder');
-    const label = page.locator('.pv-tf-week-label');
+  for (const [path, title] of [['/tests/5a', '#pv_tests_title'], ['/terminfinder', '.pv-tf-week-label']]) {
+    await page.goto(path);
+    const label = page.locator(title);
+    await expect(label).not.toBeEmpty();
     const now = (await label.textContent())!;
-    await page.locator('#ti_tf_search').fill('n');
-    await page.locator('#ti_tf_search').press('n');
-    await expect(label).toHaveText(now);
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
+    await page.keyboard.press('n');
+    await expect(label, path).not.toHaveText(now);
+    const next = (await label.textContent())!;
+    await page.keyboard.press('n');
+    await expect(label, path).not.toHaveText(next);
+    await page.keyboard.press('p');
+    await expect(label, path).toHaveText(next);
+    await page.keyboard.press('t');
+    await expect(label, path).toHaveText(now);
   }
+  // typing in a field: no jump
+  await page.goto('/terminfinder');
+  const label = page.locator('.pv-tf-week-label');
+  const now = (await label.textContent())!;
+  await page.locator('#ti_tf_search').fill('n');
+  await page.locator('#ti_tf_search').press('n');
+  await expect(label).toHaveText(now);
 });

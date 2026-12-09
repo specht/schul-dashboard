@@ -433,44 +433,31 @@ test('Flurmonitor, neues Design: Effekte laufen hinter den Kästen', async ({ pa
   expect(Math.abs(boden.schnitt! - boden.erwartet)).toBeLessThan(1.5);
 });
 
-// Only for the hallway, and only with ?design=neu or the account's new
-// design: on the monitors of Sekretariat and Lehrerzimmer, with ?design=alt
-// (or any other value), and without the account's new design nothing of it
-// is loaded.
-test('Monitore, neues Design: nur mit ?design=neu (oder dem neuen Design im Konto)', async ({ page }) => {
+// Every monitor has the new design (since 1 December 2026, the monitors'
+// accounts too); only an admin can still look at the old layout with
+// ?design=alt (monitor_neu_without_choice?, design_switch_test.rb).
+test('Monitore, neues Design: überall, das alte Layout nur für Admins mit ?design=alt', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  // without the new design in the account (as the monitors' accounts): today's monitors
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  for (const path of ['/monitor', '/monitor/lz', '/monitor/sek', '/monitor/silentium']) {
+  for (const path of ['/monitor', '/monitor/lz', '/monitor/sek', '/monitor?design=', '/monitor?design[]=neu']) {
+    expect(await (await page.request.get(path)).text(), path).toContain('/preview/monitor/monitor.js');
+  }
+  expect(await (await page.request.get('/monitor/silentium')).text()).toContain('/preview/monitor/buchungen.css');
+  for (const path of ['/monitor?design=alt', '/monitor/lz?design=alt']) {
     const html = await (await page.request.get(path)).text();
+    expect(html, path).not.toContain('monitor_neu');
     expect(html, path).not.toContain('/preview/monitor/');
     expect(html, path).not.toContain("media='not all'");
+    expect(html, path).not.toContain('ui-preview');
   }
-  await page.goto('/monitor/lz');
+  await page.goto('/monitor/lz?design=alt');
   await expect(page.locator('.main_lz')).toBeVisible();
   await expect(page.getByTestId('monitor-neu')).toHaveCount(0);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
-  try {
-    // with it: the new monitors in the previews (manage_monitor's iframes)
-    for (const path of ['/monitor', '/monitor/lz', '/monitor/sek']) {
-      expect(await (await page.request.get(path)).text(), path).toContain('/preview/monitor/monitor.js');
-    }
-    expect(await (await page.request.get('/monitor/silentium')).text()).toContain('/preview/monitor/buchungen.css');
-    for (const path of ['/monitor?design=alt', '/monitor?design=', '/monitor?design[]=neu', '/monitor/lz?design=alt']) {
-      const html = await (await page.request.get(path)).text();
-      expect(html, path).not.toContain('monitor_neu');
-      expect(html, path).not.toContain('/preview/monitor/');
-      expect(html, path).not.toContain("media='not all'");
-      expect(html, path).not.toContain('ui-preview');
-    }
-    const html = await (await page.request.get('/monitor?design=neu')).text();
-    expect(html).toContain('/preview/monitor/monitor.js');
-    expect(html).not.toContain('ui-preview');
-    expect(html).not.toContain('pv-tabbar');
-    expect(html).not.toContain('/preview.css');
-  } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  }
+  // the monitors' own new design, not the pages' one
+  const html = await (await page.request.get('/monitor?design=neu')).text();
+  expect(html).toContain('/preview/monitor/monitor.js');
+  expect(html).not.toContain('ui-preview');
+  expect(html).not.toContain("<nav class='pv-tabbar'");
+  expect(html).not.toContain('/preview.css');
 });
 
 test('Flurmonitor, neues Design: Zeugniskonferenzen statt Vertretungsplan', async ({ page }) => {
@@ -660,13 +647,13 @@ test('Sekretariat, neues Design: Klassen links, Lehrkräfte rechts', async ({ pa
   await expect(page.locator('.mn-chip')).toHaveCount(0);
 });
 
-// The Silentium's bookings monitor: its new styles only with the opt-in
-test('Buchungsmonitor, neues Design: nur mit ?design=neu', async ({ page }) => {
+// The Silentium's bookings monitor: its new styles (the old ones only with ?design=alt)
+test('Buchungsmonitor, neues Design', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  await page.goto('/monitor/silentium');
+  await page.goto('/monitor/silentium?design=alt');
   await expect(page.locator('.bm-wrapper')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/mn-buchungen/);
-  await page.goto('/monitor/silentium?design=neu');
+  await page.goto('/monitor/silentium');
   await expect(page.locator('body')).toHaveClass(/mn-buchungen/);
   await expect(page.locator('.bm-header')).toBeVisible();
   // opaque boxes over the scheme's picture

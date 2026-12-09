@@ -1,4 +1,22 @@
-import { test, expect, login, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS, listAction } from './fixtures';
+import type { Page } from '@playwright/test';
+
+// Closes the editor after saving (on phones a sheet, usually pulled down:
+// closed from script) and starts a run from the poll's row.
+async function closeEditorAndStartRun(page: Page, marker: string) {
+  await page.locator('#bu_close_poll_modal').evaluate((b: HTMLElement) => b.click());
+  await expect(page.locator('#composeModal')).toBeHidden();
+  await listAction(page, page.locator('.pv-poll', { hasText: marker }).locator('.pv-poll-row'), 'Neue Durchführung');
+}
+
+// The participant's »Zu erledigen« on the start page (on phones the list
+// may be folded).
+async function todoRow(page: Page, marker: string) {
+  await expect(page.locator('#pv_todo')).toBeVisible();
+  const fold = page.locator('#pv_todo .pv-todo-fold');
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  return page.locator('#pv_todo .pv-todo-row', { hasText: marker });
+}
 
 // Text from the database (here: a poll title) is inserted into pages as it
 // is – the page renderer never evaluates it as a template expression.
@@ -24,9 +42,7 @@ test('Umfragetitel mit #{…} erscheint als Text, nicht ausgewertet', async ({ p
   const saved = page.waitForResponse('**/api/save_poll');
   await page.locator('#bu_save_poll').click();
   expect((await saved).status()).toBe(200);
-  await page.locator('#bu_close_poll_modal').click();
-
-  await page.locator('.poll-div', { hasText: marker }).getByText('Neue Durchführung').click();
+  await closeEditorAndStartRun(page, marker);
   const runModal = page.locator('#pollRunModal');
   await expect(runModal).toBeVisible();
   await page.locator('#bu_poll_run_anonymous').click();
@@ -41,7 +57,7 @@ test('Umfragetitel mit #{…} erscheint als Text, nicht ausgewertet', async ({ p
   // the invited student's start page shows the title literally
   const student = await newUserPage();
   await login(student, ACCOUNTS.schueler);
-  const hint = student.locator('.hint_poll', { hasText: marker });
+  const hint = await todoRow(student, marker);
   await expect(hint).toBeVisible();
   await expect(hint).toContainText(`Umfrage #{6*7} ${marker}`);
   await expect(hint).not.toContainText(`Umfrage 42 ${marker}`);
@@ -67,9 +83,7 @@ test('Freitext-Antworten erscheinen in der Auswertung als Text', async ({ page, 
   const saved = page.waitForResponse('**/api/save_poll');
   await page.locator('#bu_save_poll').click();
   expect((await saved).status()).toBe(200);
-  await page.locator('#bu_close_poll_modal').click();
-
-  await page.locator('.poll-div', { hasText: marker }).getByText('Neue Durchführung').click();
+  await closeEditorAndStartRun(page, marker);
   const runModal = page.locator('#pollRunModal');
   await expect(runModal).toBeVisible();
   await page.locator('#bu_poll_run_anonymous').click();
@@ -83,7 +97,7 @@ test('Freitext-Antworten erscheinen in der Auswertung als Text', async ({ page, 
 
   const student = await newUserPage();
   await login(student, ACCOUNTS.schueler);
-  await student.locator('.hint_poll', { hasText: marker }).locator('.bu-launch-poll').click();
+  await (await todoRow(student, marker)).getByRole('button', { name: 'Teilnehmen' }).click();
   const responseModal = student.locator('#pollResponseModal');
   await expect(responseModal).toBeVisible();
   // the answer is only taken over when the field loses focus (change event)
@@ -97,9 +111,7 @@ test('Freitext-Antworten erscheinen in der Auswertung als Text', async ({ page, 
 
   // teacher opens the results
   await page.goto('/polls');
-  const run = page.locator('.poll-div', { hasText: marker })
-    .locator('xpath=following-sibling::div[contains(@class, "poll-run-div")][1]');
-  await run.getByRole('button', { name: /Ergebnisse/ }).click();
+  await listAction(page, page.locator('.pv-poll', { hasText: marker }).locator('.pv-run'), 'Ergebnisse');
   const results = page.locator('#pollRunResultsModal .poll-run-results-here');
   await expect(results).toContainText(answer);
   await expect(results.locator('b', { hasText: 'fett' })).toHaveCount(0);

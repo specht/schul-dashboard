@@ -1,6 +1,6 @@
 class Main < Sinatra::Base
     # the admin page's own pages (also found by the search, quick_search.rb)
-    ADMIN_PAGE_LINKS = [['/dienste', 'Dienste', 'ti-heartbeat'], ['/sus_ohne_kurse', 'SuS ohne Kurse'], ['/sms_anmeldung', 'SMS-Anmeldung', 'ti-device-mobile'], ['/unterrichtsmails', 'Mails aus dem Unterricht', 'ti-mail'], ['/design_feedback', 'Neues Design: Testpersonen und Feedback', 'ti-message'], ['/design_palettes', 'Farbschemata neues Design', 'ti-brush'], ['/datenpflege', 'Datenpflege Schüler:innen', 'ti-upload'], ['/datenpflege_stundenplan', 'Datenpflege Stundenplan', 'ti-calendar']]
+    ADMIN_PAGE_LINKS = [['/dienste', 'Dienste', 'ti-heartbeat'], ['/sus_ohne_kurse', 'SuS ohne Kurse'], ['/sms_anmeldung', 'SMS-Anmeldung', 'ti-device-mobile'], ['/unterrichtsmails', 'Mails aus dem Unterricht', 'ti-mail'], ['/design_palettes', 'Farbschemata neues Design', 'ti-brush'], ['/datenpflege', 'Datenpflege Schüler:innen', 'ti-upload'], ['/datenpflege_stundenplan', 'Datenpflege Stundenplan', 'ti-calendar']]
 
     # Reloads the input data (/data) in every service, see data_version.rb.
     post '/api/reload_data' do

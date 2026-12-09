@@ -1,4 +1,4 @@
-import { test, expect, login, ACCOUNTS } from './fixtures';
+import { test, expect, login, shownTimetable, ACCOUNTS } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Personal events stay private: one's own timetable has a private id (its
@@ -31,7 +31,7 @@ test('Private Stundenplan-IDs gibt es nur für die Person selbst', async ({ page
   const lehrer = items.find((x) => x.kind === 'lehrer' && x.href.startsWith('/timetable/'))!;
   const id = lehrer.href.split('/').pop();
   await page.goto(lehrer.href);
-  await expect(page.locator('#calendar .fc-timegrid')).toBeVisible();
+  await expect(shownTimetable(page)).toBeVisible();
   expect(id).not.toBe(teacherId);
   // the student page: its links to timetables are public ones
   const sp = items.find((x) => x.kind === 'schueler')!;

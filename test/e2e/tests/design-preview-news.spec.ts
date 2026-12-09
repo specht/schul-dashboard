@@ -15,7 +15,6 @@ async function newsEntry(page: import('@playwright/test').Page, title: string) {
 test('Neues Design: News nach Jahren, ältere nachgeladen, Aktionen im Menü', async ({ page }, testInfo) => {
   const title = `Sportfest ${testInfo.project.name} ${Date.now().toString(36)}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   expect((await page.request.post('/api/store_news_entry', { data: { title, content: 'Am Freitag.' } })).status()).toBe(200);
   const entry = await newsEntry(page, title);
   expect(entry).toBeTruthy();
@@ -67,7 +66,6 @@ test('Neues Design: News nach Jahren, ältere nachgeladen, Aktionen im Menü', a
   } finally {
     if (await newsEntry(page, title))
       await page.request.post('/api/delete_news_entry', { data: { timestamp: entry.timestamp } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -76,7 +74,6 @@ test('Neues Design: News nach Jahren, ältere nachgeladen, Aktionen im Menü', a
 test('Neues Design: Link eines veröffentlichten Beitrags kopieren und öffnen', async ({ page }, testInfo) => {
   const title = `Link ${testInfo.project.name} ${Date.now().toString(36)}`;
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   expect((await page.request.post('/api/store_news_entry', { data: { title, content: 'Am Freitag.' } })).status()).toBe(200);
   const entry = await newsEntry(page, title);
   const url = `https://website.test.invalid/beitrag-${entry.timestamp.toString(36)}`;
@@ -119,17 +116,5 @@ test('Neues Design: Link eines veröffentlichten Beitrags kopieren und öffnen',
     await expect(page.locator('.pv-nb-link .pv-copy')).toContainText(url);
   } finally {
     await page.request.post('/api/delete_news_entry', { data: { timestamp: entry.timestamp } });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
-});
-
-test('News ohne Vorschau: die Tabelle mit allen Beiträgen wie bisher', async ({ page }) => {
-  await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  const first = page.waitForResponse((r) => r.url().endsWith('/api/get_news'));
-  await page.goto('/manage_news');
-  expect((await first).request().postDataJSON()).toEqual({});
-  await expect(page.locator('.pv-news-list')).toHaveCount(0);
-  await expect(page.locator('#news_here tr', { hasText: 'Archiv-Beitrag 2019 Nr. 1' })).toHaveCount(1);
-  await expect(page.locator('#news_here tr', { hasText: 'Archiv-Beitrag 2018 Nr. 1' })).toHaveCount(1);
 });

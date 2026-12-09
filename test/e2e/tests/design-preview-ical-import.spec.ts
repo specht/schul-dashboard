@@ -42,7 +42,6 @@ test('Neues Design: ein externer Kalender erscheint im eigenen Stundenplan', asy
   const tag = `k${Date.now().toString(36)}${desktop ? 'd' : 'm'}`;
   const thursday = displayedSchoolWeek()[3];
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     await serveFeed(page, tag, feed(tag, thursday, [
       'BEGIN:VEVENT', `UID:${tag}-3@test`, `DTSTART;TZID=Europe/Berlin:20261130T080000`, 'DURATION:PT45M',
@@ -116,7 +115,6 @@ test('Neues Design: ein externer Kalender erscheint im eigenen Stundenplan', asy
     expect((await state(page)).active).toBe(false);
   } finally {
     await page.request.post('/api/ical_import_delete', { data: {} });
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
 });
 
@@ -128,23 +126,17 @@ function isoWeek(d: Date) {
   return `${t.getUTCFullYear()}-${String(Math.ceil(((+t - +y) / 86400000 + 1) / 7)).padStart(2, '0')}`;
 }
 
-test('Kalender einbinden: nur mit der Rolle und nur im neuen Design', async ({ page, browser }) => {
-  // the admin in the old design: no section
-  await login(page, ACCOUNTS.admin);
-  await page.goto('/profil');
-  await expect(page.locator('#ical_import')).toHaveCount(0);
-  // a teacher without the role, new design: no section, no answer
+test('Kalender einbinden: nur mit der Rolle', async ({ browser }) => {
+  // a teacher without the role: no section, no answer
   const context = await browser.newContext();
   const teacher = await context.newPage();
   await login(teacher, ACCOUNTS.teacher);
-  await teacher.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     await teacher.goto('/profil');
     await expect(teacher.locator('#ical_import')).toHaveCount(0);
     const r = await teacher.request.post('/api/ical_import_set', { data: { url: 'http://nextcloud/cal/x.ics' } });
     expect(r.status()).not.toBe(200);
   } finally {
-    await teacher.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
     await context.close();
   }
 });

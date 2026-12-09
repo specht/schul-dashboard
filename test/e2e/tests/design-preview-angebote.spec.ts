@@ -36,7 +36,6 @@ test('Neues Design: AGs ansehen, suchen, teilen, zuweisen, löschen', async ({ p
   const own = await create(admin, `Pv-Theater-AG ${stamp}`, [ACCOUNTS.schueler, ACCOUNTS.schueler_oberstufe]);
   const foreign = await create(technik, `Pv-Robotik-AG ${stamp}`, [ACCOUNTS.schueler]);
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
     await page.goto('/angebote');
     await expect(page.locator('body')).toHaveClass(/ui-preview/);
@@ -187,7 +186,6 @@ test('Neues Design: AGs ansehen, suchen, teilen, zuweisen, löschen', async ({ p
     await expect(mine.locator('.pv-agb-row', { hasText: `Pv-Neue-AG ${stamp}` })).toBeVisible();
     await expect(mine.locator('.pv-agb-row', { hasText: `Pv-Neue-AG ${stamp}` }).locator('.pv-agb-count')).toHaveText('1 Teilnehmer');
   } finally {
-    await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
     const all = (await (await admin.get('/angebote')).text()).match(/var stored_angebote = (.*);\n/);
     const list = all ? JSON.parse(all[1]) : [];
     const zeugnis = await as(baseURL, ZEUGNIS);
@@ -205,7 +203,6 @@ test('Neues Design: geteilte AG und Übernehmen als Lehrkraft', async ({ page, b
   const admin = await as(baseURL, ACCOUNTS.admin);
   const sharedAg = await create(admin, `Pv-Chor ${stamp}`, [ACCOUNTS.schueler]);
   expect((await admin.post('/api/share_angebot', { data: { aid: sharedAg.aid, email: TECHNIK } })).ok()).toBe(true);
-  expect((await admin.post('/api/set_ui_preview_tester', { data: { email: TECHNIK, mode: 'on' } })).ok()).toBe(true);
   try {
     await login(page, TECHNIK);
     await page.goto('/angebote');
@@ -258,7 +255,6 @@ test('Neues Design: geteilte AG und Übernehmen als Lehrkraft', async ({ page, b
     await page.keyboard.press('Escape');
     await expect(page.locator('.pv-amenu')).toHaveCount(0);
   } finally {
-    await admin.post('/api/set_ui_preview_tester', { data: { email: TECHNIK, mode: 'off' } });
     await admin.post('/api/delete_angebot', { data: { aid: sharedAg.aid } });
     await admin.dispose();
   }

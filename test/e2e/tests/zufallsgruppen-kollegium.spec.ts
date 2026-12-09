@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, login, openProfileMenu, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS } from './fixtures';
 
 // Gruppenbildung for the staff (/zufallsgruppen/kollegium): admins may always
 // use it, other teachers only once an admin has added them to the list on
@@ -30,20 +30,37 @@ async function clearAccessList(page: Page) {
   await expect(page.locator('#zg_access_count')).toHaveText('(nur Admins)');
 }
 
+// The entry sits in the menu's section »Schule« (group »Gruppen & Verteiler«):
+// in the sidebar a panel that opens from the section's heading (desktop),
+// on phones under »Mehr«, where every section is open.
+async function openSchoolMenu(page: Page) {
+  const section = page.locator('nav.navbar .pv-nav-section[data-section="schule"]');
+  if (test.info().project.name === 'mobile') {
+    await page.locator('#bu_pv_more').click();
+    await expect(page.locator('#navbarTogglerDemo02')).toHaveClass(/\bshow\b/);
+  } else {
+    await section.locator('button.pv-nav-heading').click();
+  }
+  await expect(section.locator('.pv-nav-body')).toBeVisible();
+  return section.locator('a.pv-nav-entry', { hasText: MENU_LABEL });
+}
+
 async function expectMenuEntry(page: Page, visible: boolean) {
   await page.goto('/');
-  await openProfileMenu(page);
-  const entry = page.locator('[aria-labelledby="navbarDropdownProfile"] a', { hasText: MENU_LABEL });
-  await expect(entry).toHaveCount(visible ? 1 : 0);
+  const entry = await openSchoolMenu(page);
+  if (visible) await expect(entry).toBeVisible();
+  else await expect(entry).toHaveCount(0);
+  // nowhere else in the menu either (once, in one place)
+  await expect(page.locator('nav.navbar a.pv-nav-entry', { hasText: MENU_LABEL })).toHaveCount(visible ? 1 : 0);
+  return entry;
 }
 
 test('Gruppenbildung Kollegium: Admin mischt das Kollegium und gibt eine Lehrkraft frei', async ({ page, newUserPage }) => {
   await login(page, ACCOUNTS.admin);
   await clearAccessList(page);
 
-  // admin: menu entry next to the polls, groups from the whole staff
-  await expectMenuEntry(page, true);
-  await page.locator('[aria-labelledby="navbarDropdownProfile"] a', { hasText: MENU_LABEL }).click();
+  // admin: menu entry under Schule, groups from the whole staff
+  await (await expectMenuEntry(page, true)).click();
   await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
   await expect(page.locator('h1')).toHaveText('Gruppenbildung Kollegium');
   // no rules besides size and remainder for the staff

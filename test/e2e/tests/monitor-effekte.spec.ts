@@ -176,11 +176,24 @@ test('Monitor-Effekte: Schultermin eintragen, Forschertag mit drei Tagen, wieder
   await expect(liste).not.toContainText('E2E-Forschertage');
 });
 
-// The day's designs (looks) only exist in the old monitor layout
-// (monitor_effekte.js, lookSetzen: the new layout has its own design): their
-// tests look at it with ?design=alt, as an admin may.
+// The day designs on the old monitor layout (?design=alt, as an admin may);
+// on the new monitor: the tests at the end of this file.
+
+// A feast of today (e.g. Nikolaus) takes precedence over a day design – for the design tests switch it off
+// for the test and back to automatic afterwards, so that they do not depend on the date they run on
+const festeAus: string[] = [];
+async function ohneFestHeute(page: import('@playwright/test').Page) {
+  const stand = await (await page.request.get('/api/monitor_effekte')).json();
+  const fest = stand.fest ? stand.fest.fest : null;
+  if (fest && (await page.request.post('/api/set_monitor_fest', { data: { fest, modus: 'aus' } })).ok()) festeAus.push(fest);
+}
+test.afterEach(async ({ page }) => {
+  while (festeAus.length) await page.request.post('/api/set_monitor_fest', { data: { fest: festeAus.pop(), modus: 'auto' } });
+});
+
 test('Monitor-Effekte: Tages-Design eintragen, gilt heute, Vorschau zeigt den Look, wieder löschen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
+  await ohneFestHeute(page);
   await page.goto('/manage_monitor');
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const heute = new Date();
@@ -251,6 +264,7 @@ test('Monitor-Effekte: nur für Monitore und Monitor-Verwaltung', async ({ page 
 
 test('Monitor-Effekte: Storys und Effekte laufen auch im Tages-Design', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
+  await ohneFestHeute(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   // in the preview, design and story together
   await page.goto('/monitor?effekt=ufo,klotzchen&design=alt');
@@ -365,8 +379,37 @@ test('Monitor-Effekte: Bahnhofs-Tag – das Laufband sagt nur, was in der Kachel
   const ohne = page.locator('.main .klasse:not(:has(table)) ');
   if (await ohne.count()) {
     await expect(ohne.first().locator('.fx-bh-band')).toHaveCount(0);
-    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Bordrestaurant|Bahnlounge/);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).toHaveText(/Planmäßiger Betrieb|Verspätung|Fahrplan|Bahnsteigkante|Hausaufgaben/);
+    await expect(ohne.first().locator('.fx-bh-ruhe')).not.toHaveText(/Mensa|Cafeteria/);
   }
   // die Züge haben eine eigene Leinwand unter den Kacheln
   await expect(page.locator('.fx-look-deko.fx-bh canvas')).toHaveCount(1);
 });
+
+// Seit dem 1.12. zeigen alle Flur-Monitore das neue Design – die Tages-Designs müssen dort laufen
+for (const look of ['bahnhof', 'flughafen', 'kreide', 'klotzchen', 'adventskonzert']) {
+  test(`Monitor-Effekte: Tages-Design ${look} im neuen Monitor`, async ({ page }) => {
+    await login(page, ACCOUNTS.admin);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/monitor?design=neu&look=${look}`);
+    await expect(page.getByTestId('monitor-neu')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(new RegExp(`look-${look}`), { timeout: 15000 });
+    await expect(page.locator('body')).toHaveClass(/fx-neu/);
+    if (look === 'bahnhof' || look === 'flughafen' || look === 'adventskonzert') {
+      // leere Kacheln: ein stehender Satz, keine Werbung für Mensa oder Cafeteria
+      const leer = page.locator('.mn-kachel:not(:has(.mn-zeile)) > .fx-bh-ruhe').first();
+      await expect(leer).toBeVisible({ timeout: 10000 });
+      await expect(leer).not.toHaveText(/Mensa|Cafeteria/);
+      // die Szene steht in der Kopfzeile, über den Kacheln
+      const szene = page.locator('.fx-look-deko.fx-bh canvas');
+      await expect(szene).toBeVisible({ timeout: 10000 });
+      const s = (await szene.boundingBox())!, raster = (await page.locator('.mn-raster').boundingBox())!;
+      expect(s.y + s.height).toBeLessThanOrEqual(raster.y + 1);
+    }
+    // der Hinweis auf das Farbschema fehlt an Design-Tagen
+    await expect(page.locator('.mn-schema')).toBeHidden();
+    // Klassennamen bleiben sichtbar
+    await expect(page.locator('.mn-kachel h2').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+  });
+}

@@ -25,6 +25,20 @@
 
     let opt = null;
     let buehne = null;
+    // eine Zeile des Plans in einer Kachel: im bisherigen Monitor eine Tabellenzeile, im neuen ein .mn-zeile (start())
+    let ZEILE = 'table tr';
+    // Rechteck einer Zeile: die Zeilen des neuen Monitors haben display: contents und selbst keine Größe – dann aus ihren Zellen
+    function zeilenRect(z) {
+        const r = z.getBoundingClientRect();
+        if (r.width || r.height || !z.children.length) return r;
+        let l = 1e9, o = 1e9, re = -1e9, u = -1e9;
+        for (const c of z.children) {
+            const q = c.getBoundingClientRect();
+            if (!q.width && !q.height) continue;
+            l = Math.min(l, q.left); o = Math.min(o, q.top); re = Math.max(re, q.right); u = Math.max(u, q.bottom);
+        }
+        return l > re ? r : {left: l, top: o, right: re, bottom: u, width: re - l, height: u - o};
+    }
     let cvH = null, cxH = null;   // Leinwand hinter den Kästen
     let cvV = null, cxV = null;   // Leinwand vor den Kästen
     let domH = null, domV = null; // Ebenen für SVG-Figuren (hinten/vorne)
@@ -109,6 +123,12 @@
 
     /* Hitze: tropfende Kästen. Im SVG ist 1px eine Einheit des viewBox und die
        ist hier 1vw breit – daher px in den Längen. */
+    /* neuer Monitor: Name und Einträge liegen über der geschmolzenen Form (sie sind sonst nicht positioniert und würden verdeckt) */
+    .mn-kasten > .mn-name, .mn-kasten > .mn-zeilen { position: relative; }
+    /* Hitze im neuen Monitor: die Kachel bleibt deckend (Michas Regel), aber Tropfnasen und abgesackte Ecken dürfen über den
+       Rand hinaus – sonst schneidet die Kachel sie ab und es schmilzt nichts sichtbar (Jonas, 07.12.); die Einträge
+       schneidet ihr eigenes Fenster (.mn-zeilen) weiter ab */
+    .mn .mn-kachel.fx-geschmolzen { overflow: visible; }
     .fx-geschmolzen { background-color: transparent !important; box-shadow: none !important;
         -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     .fx-kiesel-schief { transform: translateY(.2vw) rotate(-7deg); transition: transform 3s ease-in; }
@@ -449,12 +469,16 @@
     // Schmuck-Ebene hinter den Kacheln und die Abwechslung zwischen Holz- und Steinkacheln dazu.
     // Nur im heutigen Monitor-Layout; das neue Layout (bandKante) hat sein eigenes Design.
     const LOOKS = ['klotzchen', 'kreide', 'bahnhof', 'flughafen', 'adventskonzert'];
+    // im neuen Monitor-Design schon umgebaut (der Rest folgt)
+    const LOOKS_NEU = ['adventskonzert', 'bahnhof', 'flughafen', 'kreide', 'klotzchen'];
     let lookName = '', lookDeko = null, lookFest = false, lookAnim = null;
     // „Bewegung reduzieren“ am Rechner: keine Effekte und Storys, aber das Tages-Design (ruhig) bleibt
     let reduziert = false;
     function lookSetzen(name) {
-        if (opt.bandKante) return;
+        // im neuen Monitor (bandKante) nur die Designs, die dafür umgebaut sind
+        if (opt.bandKante && LOOKS_NEU.indexOf(name) < 0) name = '';
         name = LOOKS.indexOf(name) >= 0 ? name : '';
+        document.body.classList.toggle('fx-neu', !!opt.bandKante);
         if (name === lookName) return;
         for (const c of Array.from(document.body.classList)) if (c.indexOf('look-') === 0 && c !== 'look-stein') document.body.classList.remove(c);
         if (lookDeko) { lookDeko.remove(); lookDeko = null; }
@@ -486,11 +510,38 @@
     const BH_GRUENDE = ['Verzögerungen im Betriebsablauf', 'verspätete Bereitstellung des Zuges', 'eine Signalstörung',
         'eine Weichenstörung', 'Bauarbeiten am Gleis', 'eine technische Störung am Zug', 'Warten auf Anschlussreisende'];
     // Kacheln ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas: spart Rechenleistung)
-    const BH_WERBUNG = ['Besuchen Sie unser Bordrestaurant (Cafeteria) in der zweiten Pause.',
-        'Wir freuen uns, Sie in unserer Bahnlounge (Mensa) begrüßen zu dürfen.'];
+    // Kacheln ohne Änderung (Jonas, 07.12.): keine Aufforderungen und keine Werbung für Mensa oder Cafeteria – nur ein
+    // Augenzwinkern, dass alles nach Plan läuft; wechselt jede Minute, damit immer etwas anderes dasteht
+    const BH_WERBUNG = ['Planmäßiger Betrieb – gute Fahrt durch den Schultag!', 'Heute ohne Verspätung. Wirklich.',
+        'Alles nach Fahrplan.', 'Bitte Vorsicht an der Bahnsteigkante.', 'Bitte lassen Sie Ihre Hausaufgaben nicht unbeaufsichtigt.'];
     function bhHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
     // die Einträge einer Kachel aus ihrer Tabelle lesen: je Feld alt (<s>) und neu (<b>), wie im Vertretungsplan
+    function bhEintraegeNeu(k) {
+        const out = [];
+        for (const z of k.querySelectorAll('.mn-zeile')) {
+            const st = z.querySelector('.mn-st');
+            const teil = (c) => {
+                if (!c) return {alt: '', neu: ''};
+                const s1 = c.querySelector('s'), b1 = c.querySelector('b');
+                const alt = s1 ? s1.textContent.trim() : '';
+                const neu = b1 ? b1.textContent.trim() : (s1 ? '' : c.textContent.trim());
+                return {alt, neu};
+            };
+            const std = st ? st.textContent.trim() : '';
+            if (!std) continue;
+            const marke = z.querySelector('.mn-marke');
+            if (marke && /test/i.test(marke.textContent)) continue;
+            const e = {std, fach: teil(z.querySelector('.mn-fach')), lehrer: teil(z.querySelector('.mn-wer:not(.mn-breit)')),
+                raum: teil(z.querySelector('.mn-raum')), text: ''};
+            if (marke && /entfall/i.test(marke.textContent)) { e.fach = {alt: e.fach.alt || e.fach.neu, neu: ''}; e.lehrer = {alt: '', neu: ''}; }
+            const t = z.querySelector('.mn-text:not(.mn-z1)');
+            if (t) e.text = t.textContent.trim();
+            out.push(e);
+        }
+        return out;
+    }
     function bhEintraege(k) {
+        if (opt.bandKante) return bhEintraegeNeu(k);
         const out = [];
         for (const tr of k.querySelectorAll('.content table tr')) {
             const vt = tr.querySelector('td.vertretungs_text');
@@ -520,8 +571,10 @@
         const monat = new Date().getMonth();
         return [0, 1, 11].indexOf(monat) >= 0 ? FH_GRUENDE.concat(['Glatteis auf dem Rollfeld']) : FH_GRUENDE;
     }
-    const FH_WERBUNG = ['Besuchen Sie unseren Duty-free-Shop (Cafeteria) in der zweiten Pause.',
-        'Wir freuen uns, Sie in unserer Lounge (Mensa) begrüßen zu dürfen.'];
+    const FH_WERBUNG = ['Alle Flüge planmäßig – guten Flug durch den Schultag!', 'Pünktlicher Abflug – ohne Umsteigen.',
+        'Bitte schnallen Sie sich an, wir starten pünktlich.', 'Kein Gatewechsel. Kein Crew-Wechsel. Nichts.',
+        'Lassen Sie Ihr Handgepäck und die Hausaufgaben nicht unbeaufsichtigt.',
+        'Hausaufgaben gehören ins Handgepäck. Für vergessene wird keine Haftung übernommen.'];
     // Adventskonzert (Jonas, 29.11.; andere Konzerte bekommen eigene Bildschirme): Programmansagen; die Gründe sind ganze Sätze
     const KZ_GRUENDE = ['Die Geige ist verstimmt.', 'Der Dirigentenstab ist unauffindbar.', 'Die Notenblätter sind vertauscht.',
         'Der Chor übt noch die zweite Strophe.', 'Das Klavier wird gerade gestimmt.', 'Die Triangel ist heiser.'];
@@ -555,18 +608,21 @@
         return s;
     }
     function bhBaender() {
+        // leere Kacheln der Reihe nach: so kommt jeder Satz nur einmal vor, solange es nicht mehr leere Kacheln als Sätze gibt (Jonas)
+        let leerNr = 0;
         Array.from(document.querySelectorAll(opt.kaesten)).forEach((k, i) => {
             const ein = bhEintraege(k);
             let band = k.querySelector(':scope > .fx-bh-band'), ruhe = k.querySelector(':scope > .fx-bh-ruhe');
+            // als Klassen an der Kachel (statt :has() im CSS, das ältere Browser an den Monitoren nicht kennen)
+            k.classList.toggle('fx-bh-leer', !ein.length);
+            k.classList.toggle('fx-bh-mitband', !!ein.length && lookName !== 'adventskonzert');
             if (!ein.length) {
                 // keine Änderung: fester Hinweis, nichts bewegt sich
                 if (band) band.remove();
-                if (!ruhe) {
-                    ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe';
-                    const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
-                    ruhe.textContent = wb[i % wb.length];
-                    k.appendChild(ruhe);
-                }
+                if (!ruhe) { ruhe = document.createElement('div'); ruhe.className = 'fx-bh-ruhe'; k.appendChild(ruhe); }
+                const wb = lookName === 'flughafen' ? FH_WERBUNG : lookName === 'adventskonzert' ? KZ_WERBUNG : BH_WERBUNG;
+                const satz = wb[(leerNr++ + Math.floor(Date.now() / 60000)) % wb.length];
+                if (ruhe.textContent !== satz) ruhe.textContent = satz;
                 return;
             }
             if (ruhe) ruhe.remove();
@@ -594,6 +650,34 @@
         });
         bhBeobachter.observe(buehne || document.body, {childList: true, subtree: true});
     }
+    // Fläche für die Szene unten (alter Monitor) bzw. in der Kopfzeile zwischen Titel und Uhr (neuer Monitor)
+    function bhFlaeche() {
+        if (!opt.bandKante) {
+            let oben = 0;
+            for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
+            return {x: 0, y: oben, w: W, h: SICHTBAR_UNTEN - oben};
+        }
+        const b = buehne.getBoundingClientRect();
+        const titel = document.querySelector('.mn-kopf > div:first-child'), uhr = document.querySelector('.mn-uhr'), raster = document.querySelector('.mn-raster');
+        if (!titel || !uhr || !raster) return null;
+        const links = titel.getBoundingClientRect().right - b.left + 2 * VW, rechts = uhr.getBoundingClientRect().left - b.left - 2 * VW;
+        const oben = 0.8 * VW, unten = raster.getBoundingClientRect().top - b.top - 0.8 * VW;
+        return {x: links, y: oben, w: rechts - links, h: unten - oben};
+    }
+    function bhMass(cv) {
+        const r = bhFlaeche();
+        if (!r || r.h < 2 * VW || r.w < 10 * VW) { cv.style.display = 'none'; return null; }
+        const g = `${r.x.toFixed(0)}x${r.y.toFixed(0)}x${r.w.toFixed(0)}x${r.h.toFixed(0)}`;
+        let neu = false;
+        if (g !== cv._fxGroesse) {
+            cv._fxGroesse = g; neu = true;
+            cv.style.display = ''; cv.style.left = `${r.x}px`; cv.style.top = `${r.y}px`; cv.style.width = `${r.w}px`; cv.style.height = `${r.h}px`;
+            cv.width = Math.round(r.w * DPR); cv.height = Math.round(r.h * DPR);
+        }
+        // mindestens 600 Einheiten breit (sonst passen Chor, Züge und Flugzeuge nicht); die Szene steht dann unten
+        const u = Math.min(r.h / 64, r.w / 520);
+        return {u, BW: r.w / u, neu, oy: r.h - 64 * u};
+    }
     function bahnhofStarten() {
         document.body.classList.toggle('fx-reduziert', reduziert);
         bhBaender();
@@ -613,19 +697,46 @@
     // Flughafen-Tag: Blick durch die Glasfront aufs Vorfeld. Ein Flugzeug steht am Gate, eins rollt langsam durchs
     // Bild und startet; danach bleibt das Vorfeld eine Weile ruhig (dann nur 2 Bilder pro Sekunde für die Weltuhren).
     function FlughafenTag(cv) {
-        const BODEN = 34, ZYKLUS = 60, ROLLEN = 24, STARTEN = 12;
+        // je Minute: eins landet (Nase leicht hoch, setzt auf), rollt zum Terminal; eins startet (rollt an, hebt die Nase, steigt)
+        const BODEN = 34, ZYKLUS = 60, LANDEN = 8, STARTEN = 12;
         let x = cv ? cv.getContext('2d') : null, BW = 0, naechsteBaender = 0, t0 = null, groesse = '', naechstesBild = 0;
-        function flugzeug(px, py, sk, farbe, heck) {
-            x.save(); x.translate(px, py); x.scale(-sk, sk);
-            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 78, 10, 5); x.fill();
-            x.beginPath(); x.moveTo(38, -7); x.quadraticCurveTo(48, -4, 44, 3); x.lineTo(36, 3); x.fill();
+        // dreh: Nase hoch (Bogenmaß, positiv = Nase nach oben) – beim Abheben und Aufsetzen (Jonas: nicht waagerecht hoch und runter)
+        function flugzeug(px, py, sk, farbe, heck, dreh) {
+            x.save(); x.translate(px, py); if (dreh) x.rotate(dreh); x.scale(-sk, sk);
+            // Rumpf, vorn eine schlanke, spitz zulaufende Nase (Jonas: nicht so stupsig)
+            x.fillStyle = farbe; x.beginPath(); x.roundRect(-40, -7, 76, 10, [5, 0, 0, 5]); x.fill();
+            x.beginPath(); x.moveTo(35, -7); x.quadraticCurveTo(47, -6.5, 54, -0.5); x.quadraticCurveTo(52, 2.6, 46, 3); x.lineTo(35, 3); x.fill();
             x.fillStyle = heck; x.beginPath(); x.moveTo(-40, -6); x.lineTo(-48, -20); x.lineTo(-38, -20); x.lineTo(-28, -6); x.fill();
             x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(-8, 0); x.lineTo(-20, 6); x.lineTo(4, 6); x.lineTo(10, 0); x.fill();
             x.fillStyle = '#5b6670'; x.fillRect(-4, 4, 8, 3);
             x.fillStyle = '#2a3440'; for (let i = 0; i < 10; i++) x.fillRect(-30 + i * 6, -4, 3, 3);
-            x.fillRect(38, -5, 5, 3);
+            x.beginPath(); x.moveTo(40, -5.6); x.lineTo(46.5, -4.4); x.lineTo(48.5, -2.6); x.lineTo(40, -2.6); x.fill();     // Cockpitfenster
             x.fillStyle = '#22272d'; x.fillRect(28, 3, 2, 4); x.fillRect(-6, 3, 2, 4); x.fillRect(-2, 3, 2, 4);
             x.restore();
+        }
+        // Reisende mit Rollkoffer laufen durch die Wartehalle (Jonas, 07.12.); einfache Flächen, schont ältere Rechner
+        const REISENDE = [
+            {v: 13, s: 0, dir: 1, f: '#e4572e', k: '#2e86ab', hose: '#2b3442'},
+            {v: 10, s: 210, dir: -1, f: '#5fad56', k: '#c8202f', hose: '#3d2f24'},
+            {v: 16, s: 420, dir: 1, f: '#9c6ade', k: '#f2a541', hose: '#22272d'},
+            {v: 11, s: 90, dir: -1, f: '#f2a541', k: '#3a424c', hose: '#2b3442'},
+        ];
+        function reisender(r, t) {
+            const weg = BW + 80, px = r.dir > 0 ? ((r.s + r.v * t) % weg) - 40 : weg - 40 - ((r.s + r.v * t) % weg);
+            const fuss = 62, sw = Math.sin(t * r.v * 0.9) * 1.6, d = r.dir;
+            // Gepäckwagen vor sich her (Jonas: die typischen Wagen vom Flughafen): Rahmen, Rollen, Schiebebügel, zwei Koffer
+            const w0 = px + d * 4, w1 = px + d * 17;                 // vom Griff bis zur Spitze des Wagens
+            const lo = Math.min(w0, w1), hi = Math.max(w0, w1);
+            x.strokeStyle = '#8d959e'; x.lineWidth = 1;
+            x.beginPath(); x.moveTo(w0, fuss - 10); x.lineTo(w0, fuss - 2); x.lineTo(w1, fuss - 2); x.lineTo(w1, fuss - 4); x.stroke();
+            x.beginPath(); x.moveTo(w0 - d * 1.5, fuss - 10.5); x.lineTo(w0 + d * 0.5, fuss - 10.5); x.stroke();      // Schiebebügel
+            x.fillStyle = '#22272d'; x.fillRect(lo + 0.5, fuss - 1.6, 1.8, 1.8); x.fillRect(hi - 2.3, fuss - 1.6, 1.8, 1.8);
+            x.fillStyle = r.k; x.fillRect(lo + 2, fuss - 6.5, hi - lo - 3, 4.5);                                   // großer Koffer
+            x.fillStyle = r.f2 || '#6b7580'; x.fillRect(lo + 4, fuss - 9.5, hi - lo - 8, 3);                     // Tasche obendrauf
+            // Person
+            x.strokeStyle = r.hose; x.lineWidth = 1.8; x.beginPath(); x.moveTo(px, fuss - 6); x.lineTo(px - 1.2 + sw, fuss); x.moveTo(px, fuss - 6); x.lineTo(px + 1.2 - sw, fuss); x.stroke();
+            x.fillStyle = r.f; x.fillRect(px - 2.6, fuss - 13, 5.2, 7.5);
+            x.fillStyle = '#e8c4a0'; x.beginPath(); x.arc(px, fuss - 15.5, 2.4, 0, 7); x.fill();
         }
         function sitzreihe(sx) {
             x.fillStyle = '#4a525a'; x.fillRect(sx, 52, 40, 2); x.fillRect(sx + 4, 54, 2, 6); x.fillRect(sx + 34, 54, 2, 6);
@@ -645,46 +756,59 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
                 if (t0 === null) t0 = t;
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x) return;
-                const z = (t - t0) % ZYKLUS, ruhig = z > ROLLEN + STARTEN;
+                const z = (t - t0) % ZYKLUS, ruhig = false;
                 if (t < naechstesBild) return;
                 naechstesBild = t + (ruhig ? 1 / 2 : 1 / 15);
-                let oben = 0;
-                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
-                const hoch = SICHTBAR_UNTEN - oben;
-                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
-                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
-                if (g !== groesse) {
-                    groesse = g;
-                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
-                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
-                }
-                const u = hoch / 64;
-                BW = W / u;
-                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                const m = bhMass(cv);
+                if (!m) return;
+                BW = m.BW;
+                x.setTransform(DPR * m.u, 0, 0, DPR * m.u, 0, DPR * m.oy); x.clearRect(0, -m.oy / m.u, BW, m.oy / m.u + 64);
                 // Himmel und Vorfeld hinter der Glasfront
                 x.fillStyle = '#b4dbf2'; x.fillRect(0, 0, BW, BODEN);
                 x.fillStyle = '#d6ecf8'; x.fillRect(0, BODEN - 10, BW, 10);
                 x.fillStyle = '#7b8590'; x.fillRect(0, BODEN, BW, 14);
                 x.fillStyle = '#f2d03b'; for (let i = 0; i < BW; i += 40) x.fillRect(i, BODEN + 6, 22, 1.2);
-                flugzeug(180, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');                     // steht am Gate
-                if (z < ROLLEN) flugzeug(BW + 60 - (BW * 0.95) * (z / ROLLEN), BODEN + 2, 1, '#f4f6f8', '#1f6fb5');
-                else if (z < ROLLEN + STARTEN) {
-                    const p = (z - ROLLEN) / STARTEN;
-                    flugzeug(BW * 0.05 + 60 - BW * 0.6 * p * p, BODEN + 2 - Math.max(0, p - 0.4) * 70, 1 - 0.3 * p, '#f4f6f8', '#1f6fb5');
+                flugzeug(BW * 0.12, BODEN + 3, 0.9, '#eef0f2', '#2a9d8f');               // steht am Gate
+                // nur innerhalb des Fensters zeichnen (sonst ragt ein steigendes Flugzeug über den Rahmen hinaus)
+                x.save(); x.beginPath(); x.rect(0, 0, BW, 48); x.clip();
+                // Landung (Jonas, 07.12.): gleichmäßig schräg anschweben, kurz vor dem Aufsetzen die Nase etwas hoch, mit Tempo
+                // aufsetzen und erst auf der Bahn abbremsen (nicht in der Luft stehen bleiben)
+                // früher aufsetzen, länger ausrollen bis vor das Terminal (Jonas); die Parkposition liegt immer links vom Aufsetzpunkt
+                const xT = BW * 0.8, xP = BW * 0.4, vA = (BW + 80 - xT) / LANDEN, dR = xT - xP, tR = Math.min(20, 2 * dR / vA);
+                if (z < LANDEN) {
+                    const p = z / LANDEN, flare = Math.max(0, (p - 0.8) / 0.2);
+                    flugzeug(BW + 80 - (BW + 80 - xT) * p, BODEN + 2 - 30 * (1 - p), 1, '#f4f6f8', '#e4572e', 0.05 + 0.06 * flare);
+                } else if (z < LANDEN + tR) {
+                    const p = (z - LANDEN) / tR;
+                    flugzeug(xT - dR * (1 - (1 - p) * (1 - p)), BODEN + 2, 1, '#f4f6f8', '#e4572e', p < 0.1 ? 0.11 * (1 - p / 0.1) : 0);
+                } else if (z < ZYKLUS - 6) {
+                    // steht vor dem Terminal, rollt später langsam aus dem Bild
+                    const p = Math.max(0, (z - (ZYKLUS - 18)) / 12);
+                    flugzeug(xP - (xP + 130) * p * p, BODEN + 2, 1, '#f4f6f8', '#e4572e');
                 }
-                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren
+                // Start: auf der Bahn kräftig beschleunigen, mit Tempo die Nase heben, flach steigen (wie ein Linienflugzeug)
+                const tS = LANDEN + tR + 2;
+                if (z >= tS && z < tS + STARTEN) {
+                    const p = (z - tS) / STARTEN;
+                    const nase = Math.min(1, Math.max(0, (p - 0.42) / 0.1)) * 0.15, steig = Math.max(0, (p - 0.5) / 0.5);
+                    flugzeug(BW * 0.95 - BW * 1.7 * p * p, BODEN + 2 - Math.pow(steig, 1.6) * 40, 1, '#f4f6f8', '#1f6fb5', nase);
+                }
+                x.restore();
+                // Glasfront mit Sprossen, Terminalboden, Wartesitze, Weltuhren (oben in der Mitte: rechts kommt die Landung herein, links steht das Flugzeug am Gate)
                 x.fillStyle = 'rgba(60,68,76,.85)'; for (let i = 0; i <= BW; i += 160) x.fillRect(i, 0, 4, 48); x.fillRect(0, 0, BW, 2);
                 x.fillStyle = '#b9bdc2'; x.fillRect(0, 48, BW, 16);
                 for (let sx = 40; sx < BW - 200; sx += 230) sitzreihe(sx);
-                weltuhr(BW - 205, 'BERLIN', 'Europe/Berlin');
-                weltuhr(BW - 155, 'NEW YORK', 'America/New_York');
-                weltuhr(BW - 105, 'TOKIO', 'Asia/Tokyo');
+                for (const r of REISENDE) reisender(r, t - t0);
+                weltuhr(BW / 2 - 75, 'BERLIN', 'Europe/Berlin');
+                weltuhr(BW / 2 - 23, 'NEW YORK', 'America/New_York');
+                weltuhr(BW / 2 + 29, 'TOKIO', 'Asia/Tokyo');
             },
         };
     }
@@ -732,6 +856,7 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
@@ -739,29 +864,23 @@
                 if (t > naechsteBaender) { naechsteBaender = t + 5; bhBaender(); }
                 if (!x || t < naechstesBild) return;
                 naechstesBild = t + 1 / 10;
-                let oben = 0;
-                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
-                const hoch = SICHTBAR_UNTEN - oben;
-                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
-                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
-                if (g !== groesse) {
-                    groesse = g;
-                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
-                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
-                }
-                const u = hoch / 64, tt = t - t0;
-                BW = W / u;
-                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                const m = bhMass(cv);
+                if (!m) return;
+                BW = m.BW;
+                x.setTransform(DPR * m.u, 0, 0, DPR * m.u, 0, DPR * m.oy); x.clearRect(0, -m.oy / m.u, BW, m.oy / m.u + 64);
+                const tt = t - t0;
                 x.fillStyle = '#3a2414'; x.fillRect(0, 0, BW, 36);
                 x.fillStyle = '#6b4423'; x.fillRect(0, 34, BW, 8);
                 x.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < BW; i += 22) x.fillRect(i, 34, 1, 8);
                 const farben = ['#7a1020', '#1f3b73', '#7a1020', '#1f3b73', '#7a1020'], mitte = BW / 2;
-                for (let gr = 0; gr < 2; gr++) for (let i = 0; i < 5; i++) saenger(mitte - 260 + gr * 360 + i * 16, farben[i], 1 + Math.abs(Math.sin(tt * 4 + i + gr)) * 1.4);
+                // schmal (neuer Monitor, Kopfzeile): alles enger zusammen
+                const eng = BW < 1000;
+                for (let gr = 0; gr < 2; gr++) for (let i = 0; i < 5; i++) saenger((gr ? (eng ? mitte + 36 : mitte + 100) : (eng ? mitte - 100 : mitte - 260)) + i * 16, farben[i], 1 + Math.abs(Math.sin(tt * 4 + i + gr)) * 1.4);
                 dirigentin(mitte, tt);
-                schild(mitte - 360);
-                baum(150); baum(BW - 200);
+                schild(eng ? mitte - 185 : mitte - 360);
+                if (eng) baum(BW - 22); else { baum(150); baum(BW - 200); }
                 x.fillStyle = 'rgba(243,215,122,.9)'; x.font = "12px serif";
-                for (let i = 0; i < 4; i++) { const p = (tt * 0.25 + i * 0.25) % 1; x.globalAlpha = 1 - p; x.fillText(i % 2 ? '♪' : '♫', mitte - 220 + i * 170, 32 - p * 28); }
+                for (let i = 0; i < 4; i++) { const p = (tt * 0.25 + i * 0.25) % 1; x.globalAlpha = 1 - p; x.fillText(i % 2 ? '♪' : '♫', (BW < 1000 ? mitte - 90 + i * 70 : mitte - 220 + i * 170), 32 - p * 28); }
                 x.globalAlpha = 1;
                 x.fillStyle = '#2a1a10'; x.fillRect(0, 42, BW, 22);
                 // Rampenlicht: einfache helle Flecken statt Verläufen (schont ältere Rechner)
@@ -980,6 +1099,7 @@
                 if (bhBeobachter) { bhBeobachter.disconnect(); bhBeobachter = null; }
                 clearTimeout(bhUhr);
                 for (const b of document.querySelectorAll('.fx-bh-band, .fx-bh-ruhe')) b.remove();
+                for (const k of document.querySelectorAll('.fx-bh-leer, .fx-bh-mitband')) k.classList.remove('fx-bh-leer', 'fx-bh-mitband');
                 document.body.classList.remove('fx-reduziert');
             },
             schritt(dt, t) {
@@ -990,19 +1110,11 @@
                 if (t < naechstesBild) return;
                 naechstesBild = t + (t0 !== null && !zustand(t - t0) && BW ? 1 / 2 : 1 / 15);
                 // der Streifen unter den Kacheln bis zum sichtbaren Rand
-                let oben = 0;
-                for (const k of kaesten) oben = Math.max(oben, k.y + k.h);
-                const hoch = SICHTBAR_UNTEN - oben;
-                if (hoch < 2 * VW) { cv.style.display = 'none'; return; }
-                const g = `${W}x${oben.toFixed(0)}x${hoch.toFixed(0)}`;
-                if (g !== groesse) {
-                    groesse = g; ziffern = null;
-                    cv.style.display = ''; cv.style.top = `${oben}px`; cv.style.height = `${hoch}px`;
-                    cv.width = Math.round(W * DPR); cv.height = Math.round(hoch * DPR);
-                }
-                const u = hoch / 64;
-                BW = W / u;
-                x.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+                const m = bhMass(cv);
+                if (!m) return;
+                if (m.neu) ziffern = null;
+                BW = m.BW;
+                x.setTransform(DPR * m.u, 0, 0, DPR * m.u, 0, DPR * m.oy); x.clearRect(0, -m.oy / m.u, BW, m.oy / m.u + 64);
                 const tt = t - t0;
                 x.fillStyle = '#4b5157'; x.fillRect(0, 0, BW, GLEIS + 2);
                 x.fillStyle = '#3a3530'; x.fillRect(0, GLEIS, BW, 2);
@@ -1078,7 +1190,7 @@
         const eimerOrt = () => [lift.x + 2.1 * VW, fuss() - 0.05 * VW];
 
         // ---------------- Tafelbilder auf leeren Tafeln
-        const leer = (el) => !el.querySelector('table tr');
+        const leer = (el) => !el.querySelector(ZEILE);
         const KREIS = (cx, cy, r, n) => { const p = []; for (let i = 0; i <= (n || 24); i++) { const a = i / (n || 24) * 6.283; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; };
         const BILDER = {
             smiley: () => [KREIS(0.5, 0.5, 0.42), KREIS(0.35, 0.38, 0.05, 10), KREIS(0.65, 0.38, 0.05, 10),
@@ -1255,9 +1367,9 @@
                 const frei = [], obenFrei = [];
                 for (const k of kaesten) {
                     if (k.el.dataset.fxStory || bilder.some((b) => b.el === k.el) || k.w < 8 * VW) continue;
-                    const rows = k.el.querySelectorAll('table tr');
+                    const rows = k.el.querySelectorAll(ZEILE);
                     let oben = k.y + 0.3 * VW;
-                    if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); oben = r.bottom - bo.top + 0.3 * VW; }
+                    if (rows.length) { const r = zeilenRect(rows[rows.length - 1]); oben = r.bottom - bo.top + 0.3 * VW; }
                     const y0 = Math.max(oben, UNTEN - 5.6 * VW), y1 = Math.min(k.y + k.h - 0.4 * VW, UNTEN - 1.2 * VW);
                     if (y1 - y0 >= 2.6 * VW && window.__fxSechsTest !== 'oben') frei.push({k, dy0: y0 - k.y, dy1: y1 - k.y, leer: !rows.length});
                     // weiter oben (nur wenn unten nichts frei ist): mit Leiter
@@ -1320,8 +1432,8 @@
                 G.kinder.forEach((k, i) => {
                     k.r = k.x < (G.kinder.reduce((a, b) => a + b.x, 0) / G.kinder.length) ? 1 : -1;
                     const w = Math.sin(t * 7 + i * 0.4) * 28;
-                    // ein Arm hoch, der andere runter, im Wechsel
-                    k.aL = -100 + w; k.aR = 256 - w;
+                    // beide Unterarme nach vorn, ein Arm hoch, der andere runter, im Wechsel (nicht wie Händchenhalten, Jonas)
+                    k.aL = -135 + w * 0.8; k.aR = -135 - w * 0.8;
                     k.hopp = Math.abs(Math.sin(t * 9 + i * 0.4)) * 0.15 * VW;
                 });
                 if (ps > 15) { G.kinder.forEach((k, i) => { k.aL = null; k.aR = null; k.hopp = 0; k.raus = G.von < 0 ? -5 * VW - i * 3 * VW : W + 5 * VW + i * 3 * VW; }); weiter('gehen'); }
@@ -1352,10 +1464,13 @@
             if (G.kreide) { cxV.fillStyle = '#fbfaf5'; cxV.fillRect(G.kreide[0] - 0.12 * VW, G.kreide[1] - 0.4 * VW, 0.24 * VW, 0.55 * VW); }
             // bei der 6-7-Bewegung: offene Handflächen nach oben an den Händen (wie eine Waage, abwechselnd hoch und runter)
             if (G.phase === 'handbewegung') for (const k of G.kinder) {
-                const w = (k.aL || -100) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
-                const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
-                cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
-                cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+                // an beiden Händen die gleiche offene Handfläche
+                for (const a of [k.aL, k.aR]) {
+                    const w = (a === null || a === undefined ? -135 : a) * Math.PI / 180, d = k.r > 0 ? -1 : 1;
+                    const hx = k.x + Math.sin(w) * d * 2.2 * VW, hy = UNTEN - 3.45 * VW - k.hopp - Math.cos(w) * 2.2 * VW;
+                    cxV.fillStyle = '#f3cfb4'; cxV.strokeStyle = 'rgba(120,80,60,.6)'; cxV.lineWidth = 0.06 * VW;
+                    cxV.beginPath(); cxV.ellipse(hx - d * 0.25 * VW, hy - 0.1 * VW, 0.55 * VW, 0.2 * VW, 0, 0, 6.283); cxV.fill(); cxV.stroke();
+                }
             }
             for (const f of G.putzer) figurSetzen(f, t);
             // Stangenwischer der Putzkolonne
@@ -1532,8 +1647,8 @@
                             if (i >= 0) bilder[i] = neu; besuch.bild = neu;
                         } else {
                             const or = T.el.getBoundingClientRect();
-                            zeilen = [...T.el.querySelectorAll('table tr')].map((tr) => {
-                                const r = tr.getBoundingClientRect(), zeichen = [];
+                            zeilen = [...T.el.querySelectorAll(ZEILE)].map((tr) => {
+                                const r = zeilenRect(tr), zeichen = [];
                                 const gang = document.createTreeWalker(tr, NodeFilter.SHOW_TEXT);
                                 for (let n = gang.nextNode(); n; n = gang.nextNode()) {
                                     for (let i = 0; i < n.length; i++) {
@@ -1658,7 +1773,7 @@
                     cxV.save(); cxV.globalAlpha = T.blass === undefined ? 1 : T.blass;
                     cxV.beginPath(); cxV.rect(o.x + rb, o.y + rb, o.w - 2 * rb, o.h - 2 * rb); cxV.clip();
                     // das Klassenschild bleibt immer ganz sichtbar (Jonas): zweiter Ausschnitt = alles außer dem Schild
-                    const sch = T.el.querySelector(':scope > ' + (opt.kiesel || 'h3'));
+                    const sch = opt.bandKante ? T.el.querySelector('.mn-name h2') : T.el.querySelector(':scope > ' + (opt.kiesel || 'h3'));
                     if (sch) {
                         const r = sch.getBoundingClientRect(), bo = b0(), cx = r.left - bo.left + r.width / 2, cy = r.top - bo.top + r.height / 2, rr = Math.max(r.width, r.height) / 2 + 0.3 * VW;
                         cxV.beginPath(); cxV.rect(0, 0, W, H); cxV.moveTo(cx + rr, cy); cxV.arc(cx, cy, rr, 0, 2 * Math.PI); cxV.clip('evenodd');
@@ -3554,7 +3669,16 @@
         // und würde als Schwarz gelesen – beim Zeitraffer wurden die Kacheln sonst schwarz.
         if (!el._fxSchmelz.farbe) {
             const roh = el.classList.contains('fx-geschmolzen') ? '' : getComputedStyle(el).backgroundColor;
-            el._fxSchmelz.farbe = (roh || '').match(/[\d.]+/g) || [255, 255, 255, 0.7];
+            // über eine Leinwand in 0–255 umrechnen: der neue Monitor liefert z. B. »color(srgb 1 1 1 / 0.8)« (0–1),
+            // das ergab sonst fast Schwarz (Hitze: leere Kacheln wurden schwarz)
+            let rgba = null;
+            try {
+                const c = document.createElement('canvas'); c.width = c.height = 1;
+                const g = c.getContext('2d'); g.fillStyle = roh || 'rgba(255,255,255,.7)'; g.fillRect(0, 0, 1, 1);
+                const d = g.getImageData(0, 0, 1, 1).data;
+                rgba = [d[0], d[1], d[2], (d[3] / 255).toFixed(2)];
+            } catch (e) { rgba = null; }
+            el._fxSchmelz.farbe = rgba || (roh || '').match(/[\d.]+/g) || [255, 255, 255, 0.7];
             if (el._fxSchmelz.farbe.length > 3 && parseFloat(el._fxSchmelz.farbe[3]) === 0) el._fxSchmelz.farbe = [255, 255, 255, 0.7];
         }
         const m = el._fxSchmelz.farbe;
@@ -3893,7 +4017,7 @@
             }
         }
         function istLeer(el) {
-            return !el.querySelector('table tr');
+            return !el.querySelector(ZEILE);
         }
         // weggeflogene Kacheln: el → {k, start, l0, vx, vy, vr, fertig}
         const weg = new Map();
@@ -4784,7 +4908,7 @@
             // eine zugefrorene, leere Kachel aussuchen
             const kandidaten = kaesten.filter((k) => {
                 const eis = k.el.querySelector(':scope > .fx-eisscheibe');
-                return eis && !k.el.querySelector('table tr') && !eis.dataset.fxTaut && k.w > 4 * VW;
+                return eis && !k.el.querySelector(ZEILE) && !eis.dataset.fxTaut && k.w > 4 * VW;
             });
             if (!kandidaten.length) return false;
             const k = auswahl(kandidaten);
@@ -5096,7 +5220,7 @@
     // den Ecken und vom unteren Rand. Bekommt die Kachel Einträge, taut sie sofort auf.
     function leereZufrieren() {
         for (const el of document.querySelectorAll(opt.kaesten)) {
-            const leer = !el.querySelector('table tr');
+            const leer = !el.querySelector(ZEILE);
             const eis = el.querySelector(':scope > .fx-eisscheibe');
             if (!leer) { if (eis) eis.remove(); continue; }
             if (eis) continue;
@@ -6804,7 +6928,7 @@
         const nurVolle = /^(frost|sturm)/.test(zustand.wetter);
         const kandidaten = kaesten.filter((k) => k.w > fb + 4 * VW && k.h > fh + 1 * VW && k.y > 0 && k.y + k.h < UNTEN - 1 * VW
             && !k.el.querySelector(':scope > .fx-eisscheibe') && !k.el.dataset.fxStory
-            && (!nurVolle || k.el.querySelector('table tr')));
+            && (!nurVolle || k.el.querySelector(ZEILE)));
         if (!kandidaten.length) return null;
         let frisch = kandidaten.filter((kk) => roehreZuletzt.indexOf(kachelName(kk.el)) < 0);
         if (!frisch.length) { roehreZuletzt = []; frisch = kandidaten; }
@@ -7077,7 +7201,7 @@
         const kandidaten = [];
         for (const k of kaesten) {
             const h = k.el.querySelector(sel);
-            if (!h || k.el.dataset.fxStory || (nurVolle && !k.el.querySelector('table tr'))) continue;
+            if (!h || k.el.dataset.fxStory || (nurVolle && !k.el.querySelector(ZEILE))) continue;
             const r = h.getBoundingClientRect();
             const cy = r.top - b0.top + r.height / 2;
             // unter dem Hubschrauber muss das Kind am Seil Platz haben
@@ -7442,7 +7566,7 @@
     function Rohrbruch() {
         const nurVolle = /^(frost|sturm)/.test(zustand.wetter);
         const kandidaten = kaesten.filter((k) => k.w > 8 * VW && k.y + k.h < LAUF_BODEN - 4 * VW && k.y + k.h > 6 * VW && !k.el.dataset.fxStory
-            && !k.el.querySelector(':scope > .fx-eisscheibe') && (!nurVolle || k.el.querySelector('table tr')));
+            && !k.el.querySelector(':scope > .fx-eisscheibe') && (!nurVolle || k.el.querySelector(ZEILE)));
         if (!kandidaten.length) return null;
         let frisch = kandidaten.filter((kk) => rohrZuletzt.indexOf(kachelName(kk.el)) < 0);
         if (!frisch.length) { rohrZuletzt = []; frisch = kandidaten; }
@@ -10284,7 +10408,7 @@
     }
     function Abflugtafel() {
         // nur auf einer leeren Kachel (Wunsch Jonas); darunter braucht die Leiter Platz
-        const kandidaten = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr')
+        const kandidaten = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector(ZEILE)
             && k.w > 14 * VW && k.h > 4.5 * VW && k.y > 1 * VW && k.y + k.h < UNTEN - 7.5 * VW);
         if (!kandidaten.length) return null;
         let frisch = kandidaten.filter((kk) => abflugZuletzt.indexOf(kachelName(kk.el)) < 0);
@@ -11061,7 +11185,7 @@
         for (let i = 1; i < zusammen.length; i++) { const a = zusammen[i - 1][1], b = zusammen[i][0]; if (b - a > 0.6 * VW) luecken.push({x: (a + b) / 2, b: b - a}); }
         const kandidaten = [];
         for (const k of kaesten) {
-            if (k.el.dataset.fxStory || k.el.querySelector('table tr') || k.w < 12 * VW || k.y < 14 * VW || k.y + k.h > UNTEN - 8 * VW) continue;
+            if (k.el.dataset.fxStory || k.el.querySelector(ZEILE) || k.w < 12 * VW || k.y < 14 * VW || k.y + k.h > UNTEN - 8 * VW) continue;
             // die nächste Lücke rechts oder links neben der Kachel (zur Bildmitte hin bevorzugt)
             const vorzug = k.x + k.w / 2 < W / 2 ? 1 : -1;
             const neben = (sd) => luecken.filter((l) => (sd > 0 ? l.x > k.x + k.w - 0.5 * VW && l.x < k.x + k.w + 3 * VW : l.x < k.x + 0.5 * VW && l.x > k.x - 3 * VW))[0];
@@ -14986,7 +15110,7 @@
         const b0 = () => (opt.fixiert ? {left: 0, top: 0} : buehne.getBoundingClientRect());
         const NG = 1.7;                                             // Nestgröße (Jonas: größer)
         // das Nest sitzt auf der Oberkante einer leeren Kachel in der oberen Hälfte (sonst etwas unter dem oberen Rand)
-        const leer = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector('table tr') && k.y > 6 * VW && k.y < LAUF_BODEN * 0.55 && k.w > 12 * VW);
+        const leer = kaesten.filter((k) => !k.el.dataset.fxStory && !k.el.querySelector(ZEILE) && k.y > 6 * VW && k.y < LAUF_BODEN * 0.55 && k.w > 12 * VW);
         const nk = leer.length ? auswahl(leer) : null;
         const nest = nk ? [Math.max(7 * VW, Math.min(W - 7 * VW, nk.x + nk.w * zufall(0.4, 0.6))), nk.y + 0.4 * VW] : [W * zufall(0.35, 0.65), 7.5 * VW];
         const kand = [];
@@ -16245,9 +16369,9 @@
         const test = window.__fxSechsTest || '';                 // nur zum Prüfen: 'oben' oder 'teil'
         for (const k of kaesten) {
             if (k.el.dataset.fxStory || k.w < 9 * VW) continue;
-            const rows = k.el.querySelectorAll('table tr');
+            const rows = k.el.querySelectorAll(ZEILE);
             let frei0 = k.y + 0.3 * VW;
-            if (rows.length) { const r = rows[rows.length - 1].getBoundingClientRect(); frei0 = r.bottom - b0().top + 0.3 * VW; }
+            if (rows.length) { const r = zeilenRect(rows[rows.length - 1]); frei0 = r.bottom - b0().top + 0.3 * VW; }
             const unten1 = Math.min(k.y + k.h - 0.4 * VW, LAUF_BODEN - 1.2 * VW);
             // vom Boden aus erreichbar (Schulter bei LAUF_BODEN − 3,45 vw, Arm 2,2 vw)
             const y0 = Math.max(frei0, LAUF_BODEN - 5.6 * VW);
@@ -16338,7 +16462,7 @@
                     if (geheHin(S, k.x + (s > 0 ? tx1 : tx0) + s * 1.8 * VW, 6, dt)) weiter('handbewegung');
                 } else if (phase === 'handbewegung') {
                     const mitteG = kinder.reduce((a, b) => a + b.x, 0) / 4;
-                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -100 + w; o.aR = 256 - w; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
+                    kinder.forEach((o, i) => { o.r = o.x < mitteG ? 1 : -1; const w = Math.sin(t * 7 + i * 0.5) * 28; o.aL = -135 + w * 0.8; o.aR = -135 - w * 0.8; o.hopp = Math.abs(Math.sin(t * 7 + i * 0.5)) * 0.15 * VW; });
                     if (ps > 15) { kinder.forEach((o) => { o.aL = null; o.aR = null; o.hopp = 0; }); weiter('gehen'); }      // 15 s (Jonas)
                 } else if (phase === 'gehen') {
                     let alleWeg = true;
@@ -16516,6 +16640,9 @@
     function anwenden(soll) {
         // Adventskonzert (Schultermin, auch Vorschau und Test): ganzer Bildschirm als Adventskonzert (Jonas, 29.11.)
         if (soll && soll.fest && soll.fest.fest === 'adventskonzert') soll = Object.assign({}, soll, {fest: null, look: 'adventskonzert'});
+        // ein per Adresse gezeigtes Design (…/monitor?look=…) kommt allein, ohne das Fest, Wetter oder die Storys des Tages
+        // (Jonas, 07.12.: sonst standen an Nikolaus die Stiefel mitten im Bahnhof)
+        if (lookFest && soll) soll = Object.assign({}, soll, {fest: null, wetter: null, story: null});
         if (reduziert) { if (!lookFest) lookSetzen(soll.look || ''); return; }
         const w = soll.wetter ? `${soll.wetter.effekt}:${soll.wetter.staerke}:${soll.wetter.zeus ? 'zeus' : ''}:${soll.wetter.stufe || ''}` : '';
         const f = soll.fest ? `${soll.fest.fest}:${soll.fest.nah ? 1 : 0}` : '';
@@ -16635,7 +16762,7 @@
                 if (test !== testLauf) { testLauf = test; anwenden({wetter: null, fest: null, story: null, storysPlan: false}); }
                 // Effekte und Storys haben je einen eigenen Schalter
                 const an = d.an !== false;
-                planSetzen(d.storyplan || [], d.jetzt_ms);
+                planSetzen(lookFest ? [] : (d.storyplan || []), d.jetzt_ms);
                 anwenden({wetter: an ? d.wetter || null : null, fest: an ? d.fest || null : null, look: d.look || '', story: d.story || null, storyEinmal: !!(testLauf && d.story), storysPlan: d.storys !== false});
                 // direkt nach dem Start des Servers sind die Warnungen evtl. noch unterwegs
                 if (d.bereit === false) setTimeout(abfragen, 30 * 1000);
@@ -16650,6 +16777,7 @@
         try {
             // bandKante: das Schriftband ist ein deckender Kasten (neues Design)
             opt = Object.assign({kaesten: '.klasse', kiesel: null, dunkel: false, fixiert: false, bandKante: false}, o || {});
+            ZEILE = opt.bandKante ? '.mn-zeile' : 'table tr';
             buehne = opt.buehne || document.body;
             const soll = vorschauLesen();
             folgen = !!(soll && soll.folgen);

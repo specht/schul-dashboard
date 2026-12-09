@@ -6,10 +6,10 @@
 /* ------------------------------------------------------------------
    Klötzchen-Tag: Holz- und Steinkacheln aus groben Pixelquadraten, viereckige Schilder, Gras und Erde */
 
-body.look-klotzchen .embed-responsive-item {
+body.look-klotzchen:not(.fx-neu) .embed-responsive-item {
     background: linear-gradient(#5aa9e6 0, #8fcdf5 60%, #b9e3fa 100%) !important;
 }
-body.look-klotzchen .klasse {
+body.look-klotzchen:not(.fx-neu) .klasse {
     -webkit-backdrop-filter: none; backdrop-filter: none;
     border-radius: 0;
     border: .28vw solid #3b2713;
@@ -20,51 +20,51 @@ body.look-klotzchen .klasse {
     box-shadow: inset .3vw .3vw 0 rgba(255,255,255,.34), inset -.3vw -.3vw 0 rgba(0,0,0,.28);
     transition: none;
 }
-body.look-klotzchen .klasse.look-stein {
+body.look-klotzchen:not(.fx-neu) .klasse.look-stein {
     background:
         conic-gradient(rgba(0,0,0,.07) 25%, transparent 0 50%, rgba(255,255,255,.08) 0 75%, transparent 0) 0 0 / .9vw .9vw,
         #b5b5b5;
 }
-body.look-klotzchen .klasse.highlight {
+body.look-klotzchen:not(.fx-neu) .klasse.highlight {
     background: conic-gradient(rgba(0,0,0,.08) 25%, transparent 0 50%, rgba(255,255,255,.2) 0 75%, transparent 0) 0 0 / 1.1vw 1.1vw, #f2c230;
     transition: none;
 }
 /* Die Schrift bleibt innerhalb des Feldes (Jonas, 24.11.): Feldgröße und Tabelle wie im normalen Monitor; die Tabelle läuft
    innerhalb von Rand und Kante, und Zeilen, die oben oder unten angeschnitten sind, blenden weich aus statt abgeschnitten zu wirken. */
-body.look-klotzchen .main .klasse .content {
+body.look-klotzchen:not(.fx-neu) .main .klasse .content {
     top: .1vw; bottom: .1vw; left: 1.75vw; right: .3vw;
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .5vw, #000 calc(100% - .5vw), transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0, #000 .5vw, #000 calc(100% - .5vw), transparent 100%);
 }
-body.look-klotzchen .main .klasse .content table { margin-top: .5vw; }
+body.look-klotzchen:not(.fx-neu) .main .klasse .content table { margin-top: .5vw; }
 /* Lesbarkeit (Jonas, 24.11.): die Schrift im Plan bekommt einen weißen Rahmen, damit sie auf Holz und Stein klar steht */
-body.look-klotzchen .klasse .content {
+body.look-klotzchen:not(.fx-neu) .klasse .content {
     text-shadow: .13vw 0 0 #fff, -.13vw 0 0 #fff, 0 .13vw 0 #fff, 0 -.13vw 0 #fff,
                  .1vw .1vw 0 #fff, -.1vw -.1vw 0 #fff, .1vw -.1vw 0 #fff, -.1vw .1vw 0 #fff;
 }
 /* die durchgestrichenen alten Werte ohne Rahmen: sonst überdeckt er die dünne Linie und es wirkt verschmiert */
-body.look-klotzchen .klasse .content s { text-shadow: none; color: #5a4630; opacity: .8; }
+body.look-klotzchen:not(.fx-neu) .klasse .content s { text-shadow: none; color: #5a4630; opacity: .8; }
 /* Klassenschild: viereckiges Holzschild mit Nagel statt des runden Kiesels */
-body.look-klotzchen .klasse > h3 {
+body.look-klotzchen:not(.fx-neu) .klasse > h3 {
     border-radius: 0;
     background: #e8d3a0;
     border: .22vw solid #3b2713;
     color: #3b1a05;
     box-shadow: inset .2vw .2vw 0 rgba(255,255,255,.6), inset -.2vw -.2vw 0 rgba(0,0,0,.25);
 }
-body.look-klotzchen .klasse > h3::after {
+body.look-klotzchen:not(.fx-neu) .klasse > h3::after {
     content: ""; position: absolute; left: 50%; top: -.05vw; width: .5vw; height: .5vw; margin-left: -.25vw; background: #7d8790;
 }
 /* Laufschrift: durchsichtig wie im normalen Monitor (Jonas, 29.11.) – ein deckender Balken verdeckt am Schulmonitor mit
    27 Klassen die unterste Kachelreihe; nur ein schmaler Holzbalken aus Pixelquadraten an der Oberkante */
-body.look-klotzchen .ticker,
-body.look-klotzchen .ticker.ticker-photo-bg {
+body.look-klotzchen:not(.fx-neu) .ticker,
+body.look-klotzchen:not(.fx-neu) .ticker.ticker-photo-bg {
     border-top: .35vw solid #8a5a2b;
     border-image: repeating-linear-gradient(90deg, #8a5a2b 0 1.1vw, #74481f 1.1vw 2.2vw) 1;
     border-image-width: .35vw 0 0 0;
 }
-body.look-klotzchen .ticker .ticker-message,
-body.look-klotzchen .ticker-photo-bg .ticker-message {
+body.look-klotzchen:not(.fx-neu) .ticker .ticker-message,
+body.look-klotzchen:not(.fx-neu) .ticker-photo-bg .ticker-message {
     color: #fff4d6;
     text-shadow: .13vw 0 0 #2b1a0a, -.13vw 0 0 #2b1a0a, 0 .13vw 0 #2b1a0a, 0 -.13vw 0 #2b1a0a;
 }
@@ -107,11 +107,11 @@ body.look-klotzchen .ticker-photo-bg .ticker-message {
    nach Kreide aus (körnig, leicht stäubend). Immer wieder kommt ein Kind auf einer Hebebühne, wischt eine Tafel ab und
    schreibt sie neu (monitor_effekte.js). Schrift und Feldgrößen bleiben die des Monitors – nur die Oberfläche ändert sich. */
 
-body.look-kreide .embed-responsive-item {
+body.look-kreide:not(.fx-neu) .embed-responsive-item {
     /* die Wand reicht bis zur Laufschrift (Kreideablage); kein zweiter brauner Streifen darüber (Jonas) */
     background: linear-gradient(#e9e2d0 0, #ded5bf 100%) !important;
 }
-body.look-kreide .klasse {
+body.look-kreide:not(.fx-neu) .klasse {
     -webkit-backdrop-filter: none; backdrop-filter: none;
     border-radius: .25vw;
     border: .38vw solid #8a5a2b;
@@ -123,25 +123,25 @@ body.look-kreide .klasse {
     box-shadow: inset 0 0 1.2vw rgba(0,0,0,.35), 0 .15vw .3vw rgba(0,0,0,.25);
     transition: none;
 }
-body.look-kreide .klasse.kt-v2 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 30 Q90 90 170 40 T300 75' stroke-width='30' stroke-opacity='.055'/%3E%3Cpath d='M60 10 Q140 55 250 12' stroke-width='16' stroke-opacity='.06'/%3E%3Cpath d='M200 95 Q250 60 300 90' stroke-width='12' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 60% 25%, rgba(255,255,255,.08), transparent 45%), #2e4a3b; }
-body.look-kreide .klasse.kt-v3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 50 Q60 5 110 50 T200 50 T290 50' stroke-width='22' stroke-opacity='.06'/%3E%3Cpath d='M0 90 Q150 60 300 95' stroke-width='14' stroke-opacity='.05'/%3E%3Cpath d='M240 5 Q260 40 300 30' stroke-width='18' stroke-opacity='.06'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 35% 75%, rgba(255,255,255,.08), transparent 50%), #304d3d; }
-body.look-kreide .klasse.highlight { border-color: #c9922f; }
+body.look-kreide:not(.fx-neu) .klasse.kt-v2 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 30 Q90 90 170 40 T300 75' stroke-width='30' stroke-opacity='.055'/%3E%3Cpath d='M60 10 Q140 55 250 12' stroke-width='16' stroke-opacity='.06'/%3E%3Cpath d='M200 95 Q250 60 300 90' stroke-width='12' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 60% 25%, rgba(255,255,255,.08), transparent 45%), #2e4a3b; }
+body.look-kreide:not(.fx-neu) .klasse.kt-v3 { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 50 Q60 5 110 50 T200 50 T290 50' stroke-width='22' stroke-opacity='.06'/%3E%3Cpath d='M0 90 Q150 60 300 95' stroke-width='14' stroke-opacity='.05'/%3E%3Cpath d='M240 5 Q260 40 300 30' stroke-width='18' stroke-opacity='.06'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(ellipse at 35% 75%, rgba(255,255,255,.08), transparent 50%), #304d3d; }
+body.look-kreide:not(.fx-neu) .klasse.highlight { border-color: #c9922f; }
 /* Kreideschrift: die Buchstaben selbst sind körnig (dunkle Pünktchen in der Farbe), dazu etwas Kreidestaub drumherum */
-body.look-kreide .klasse .content b,
-body.look-kreide .klasse .content s,
-body.look-kreide .klasse .content span {
+body.look-kreide:not(.fx-neu) .klasse .content b,
+body.look-kreide:not(.fx-neu) .klasse .content s,
+body.look-kreide:not(.fx-neu) .klasse .content span {
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent;
     text-shadow: 0 0 .12vw rgba(255,255,255,.25);
     letter-spacing: .01em;
 }
-body.look-kreide .klasse .content b { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #fff3c4; -webkit-background-clip: text; background-clip: text; }
-body.look-kreide .klasse .content span { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #cde9ff; -webkit-background-clip: text; background-clip: text; }
-body.look-kreide .klasse .content s { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, rgba(244,241,232,.6); -webkit-background-clip: text; background-clip: text; text-decoration-color: rgba(244,241,232,.55); text-shadow: none; }
-body.look-kreide .klasse .content { color: #f4f1e8; }
-body.look-kreide .klasse .content tr { border-color: rgba(255,255,255,.2) !important; }
+body.look-kreide:not(.fx-neu) .klasse .content b { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #fff3c4; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide:not(.fx-neu) .klasse .content span { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, #cde9ff; -webkit-background-clip: text; background-clip: text; }
+body.look-kreide:not(.fx-neu) .klasse .content s { background: repeating-linear-gradient(102deg, rgba(30,55,42,.14) 0 .03vw, transparent .03vw .17vw), radial-gradient(circle at 30% 40%, rgba(30,55,42,.5) .05vw, transparent .06vw) 0 0 / .37vw .31vw, radial-gradient(circle at 70% 60%, rgba(30,55,42,.4) .045vw, transparent .055vw) .13vw .09vw / .53vw .43vw, rgba(244,241,232,.6); -webkit-background-clip: text; background-clip: text; text-decoration-color: rgba(244,241,232,.55); text-shadow: none; }
+body.look-kreide:not(.fx-neu) .klasse .content { color: #f4f1e8; }
+body.look-kreide:not(.fx-neu) .klasse .content tr { border-color: rgba(255,255,255,.2) !important; }
 /* Klassenschild: mit Kreide auf ein kleines Tafelrund gemalt */
-body.look-kreide .klasse > h3 {
+body.look-kreide:not(.fx-neu) .klasse > h3 {
     background: #2f4c3c;
     color: #f4f1e8;
     border: .2vw solid rgba(244,241,232,.85);
@@ -150,12 +150,12 @@ body.look-kreide .klasse > h3 {
 }
 /* Laufschrift: durchsichtig wie im normalen Monitor – sonst verdeckt sie die unterste Kachelreihe (am Schulmonitor mit
    27 Klassen ragt sie unter das Band); nur eine schmale Kreideablage als Leiste an der Oberkante */
-body.look-kreide .ticker,
-body.look-kreide .ticker.ticker-photo-bg {
+body.look-kreide:not(.fx-neu) .ticker,
+body.look-kreide:not(.fx-neu) .ticker.ticker-photo-bg {
     border-top: .35vw solid #8a5a2b;
 }
-body.look-kreide .ticker .ticker-message,
-body.look-kreide .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow: 0 0 .25vw #fff, 0 0 .1vw #fff; }
+body.look-kreide:not(.fx-neu) .ticker .ticker-message,
+body.look-kreide:not(.fx-neu) .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow: 0 0 .25vw #fff, 0 0 .1vw #fff; }
 
 /* ------------------------------------------------------------------
    Bahnhofs-Tag (Jonas, 29.11.): jede Kachel eine Anzeigetafel wie am Bahnsteig (dunkelblau, weiße Schrift, Änderungen gelb),
@@ -165,12 +165,12 @@ body.look-kreide .ticker-photo-bg .ticker-message { color: #3b2713; text-shadow:
 @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 500; src: url(/fonts/BarlowSemiCondensed-Medium.ttf) format('truetype'); }
 @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 600; src: url(/fonts/BarlowSemiCondensed-SemiBold.ttf) format('truetype'); }
 @font-face { font-family: 'Barlow Semi Condensed'; font-weight: 700; src: url(/fonts/BarlowSemiCondensed-Bold.ttf) format('truetype'); }
-body.look-bahnhof .embed-responsive-item {
+body.look-bahnhof:not(.fx-neu) .embed-responsive-item {
     background:
         repeating-linear-gradient(90deg, transparent 0 24.4vw, rgba(40,44,50,.5) 24.4vw 25vw),
         linear-gradient(180deg, #5d646c 0, #7b838b 8%, #8c949c 70%, #6d747b 88%) !important;
 }
-body.look-bahnhof .klasse {
+body.look-bahnhof:not(.fx-neu) .klasse {
     -webkit-backdrop-filter: none; backdrop-filter: none;
     background: linear-gradient(180deg, #0d2a5c 0, #0a2250 100%);
     border: .22vw solid #2b3138;
@@ -180,15 +180,15 @@ body.look-bahnhof .klasse {
     font-family: 'Barlow Semi Condensed', sans-serif;
     transition: none;
 }
-body.look-bahnhof .klasse.highlight { background: linear-gradient(180deg, #17428a 0, #12387a 100%); transition: none; }
+body.look-bahnhof:not(.fx-neu) .klasse.highlight { background: linear-gradient(180deg, #17428a 0, #12387a 100%); transition: none; }
 /* Aufhängung an der Hallendecke */
-body.look-bahnhof .klasse::before, body.look-bahnhof .klasse::after {
+body.look-bahnhof:not(.fx-neu) .klasse::before, body.look-bahnhof:not(.fx-neu) .klasse::after {
     content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #3a4048;
 }
-body.look-bahnhof .klasse::before { left: 22%; }
-body.look-bahnhof .klasse::after { right: 22%; }
+body.look-bahnhof:not(.fx-neu) .klasse::before { left: 22%; }
+body.look-bahnhof:not(.fx-neu) .klasse::after { right: 22%; }
 /* Gleisschild statt Kiesel */
-body.look-bahnhof .klasse > h3 {
+body.look-bahnhof:not(.fx-neu) .klasse > h3 {
     position: absolute; left: .3vw; top: .3vw;
     width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .25vw 0;
     border-radius: .15vw; box-shadow: none;
@@ -196,46 +196,46 @@ body.look-bahnhof .klasse > h3 {
     font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
 }
 /* Laufband oben (wird von monitor_effekte.js eingesetzt) */
-body.look-bahnhof .klasse > .fx-bh-band {
+body.look-bahnhof:not(.fx-neu) .klasse > .fx-bh-band {
     position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 3.25vw;
     background: #f4f6fa; color: #0d2a5c; overflow: hidden; white-space: nowrap;
     font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
 }
-body.look-bahnhof .klasse > .fx-bh-band > span {
+body.look-bahnhof:not(.fx-neu) .klasse > .fx-bh-band > span {
     position: absolute; left: 0; padding-left: 100%;
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
     will-change: transform;          /* läuft auf der Grafikkarte, auch auf älteren Rechnern flüssig */
 }
-body.look-bahnhof.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-bahnhof:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
 /* Kachel ohne Änderung: kein Balken, nur stehender Text im blauen Feld (Jonas, 29.11.); hat die Kachel Zeilen, nie zeigen */
-body.look-bahnhof .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
-body.look-bahnhof .klasse > .fx-bh-ruhe {
+body.look-bahnhof:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
+body.look-bahnhof:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: .3vw; left: 3.4vw; right: .6vw; bottom: .3vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
     color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
 }
 @keyframes fx-bh-lauf { from { transform: translateX(0); } to { transform: translateX(-100%); } }
-body.look-bahnhof .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
-body.look-bahnhof .main .klasse .content table { margin-top: 0; }
-body.look-bahnhof .klasse .content table td { color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; }
-body.look-bahnhof .klasse .content table tr { border-top-color: rgba(255,255,255,.14) !important; }
-body.look-bahnhof .klasse .content table td s { opacity: .55; font-weight: 500; }
-body.look-bahnhof .klasse .content table td b { font-weight: 700; }
+body.look-bahnhof:not(.fx-neu) .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-bahnhof:not(.fx-neu) .main .klasse .content table { margin-top: 0; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td { color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table tr { border-top-color: rgba(255,255,255,.14) !important; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td s { opacity: .55; font-weight: 500; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td b { font-weight: 700; }
 /* was sich geändert hat, ist gelb wie eine geänderte Abfahrt */
-body.look-bahnhof .klasse .content table td s + b { color: #ffd400; }
-body.look-bahnhof .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
-body.look-bahnhof .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td s + b { color: #ffd400; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-bahnhof:not(.fx-neu) .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
 /* Laufschrift: durchsichtig, läuft vorn am Bahnsteig */
-body.look-bahnhof .ticker,
-body.look-bahnhof .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-bahnhof:not(.fx-neu) .ticker,
+body.look-bahnhof:not(.fx-neu) .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
 /* gleiche Schriftgröße, nur tiefer: die Schrift läuft vorn auf dem Bahnsteig, darüber fahren die Züge */
-body.look-bahnhof .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
-body.look-bahnhof .ticker .ticker-message,
-body.look-bahnhof .ticker-photo-bg .ticker-message {
+body.look-bahnhof:not(.fx-neu) .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-bahnhof:not(.fx-neu) .ticker .ticker-message,
+body.look-bahnhof:not(.fx-neu) .ticker-photo-bg .ticker-message {
     color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
     text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
 }
-body.look-bahnhof .attribution { color: #e9ecef; }
+body.look-bahnhof:not(.fx-neu) .attribution { color: #e9ecef; }
 .fx-look-deko.fx-bh canvas { position: absolute; left: 0; width: 100%; top: 0; }
 .fx-look-deko.fx-bh { overflow: hidden; }
 
@@ -244,69 +244,69 @@ body.look-bahnhof .attribution { color: #e9ecef; }
    Plättchen mit Trennfuge – reines CSS über der Schrift, der Inhalt bleibt unverändert; es klappt nichts, Jonas: „verwirrend“), die Klasse auf einem gelben
    Gate-Schild, ein dunkles Laufband mit oranger Leuchtschrift. Eigene Gestaltung, kein Flughafen- oder Airline-Design. */
 @font-face { font-family: 'PT Mono'; src: url(/fonts/PTMono-Regular.ttf) format('truetype'); }
-body.look-flughafen .embed-responsive-item {
+body.look-flughafen:not(.fx-neu) .embed-responsive-item {
     background:
         repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 .15vw, transparent .15vw 2vw),
         linear-gradient(180deg, #d9dee3 0, #c4cad0 60%, #aeb5bc 100%) !important;
 }
-body.look-flughafen .klasse {
+body.look-flughafen:not(.fx-neu) .klasse {
     -webkit-backdrop-filter: none; backdrop-filter: none;
     background: #0b0f14; border: .22vw solid #3a4048; border-radius: .3vw;
     box-shadow: 0 .25vw .6vw rgba(0,0,0,.35);
     color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; transition: none;
 }
-body.look-flughafen .klasse.highlight { background: #1b2430; transition: none; }
-body.look-flughafen .klasse::before, body.look-flughafen .klasse::after {
+body.look-flughafen:not(.fx-neu) .klasse.highlight { background: #1b2430; transition: none; }
+body.look-flughafen:not(.fx-neu) .klasse::before, body.look-flughafen:not(.fx-neu) .klasse::after {
     content: ""; position: absolute; top: -1vw; width: .22vw; height: .8vw; background: #6b737b;
 }
-body.look-flughafen .klasse::before { left: 22%; }
-body.look-flughafen .klasse::after { right: 22%; }
+body.look-flughafen:not(.fx-neu) .klasse::before { left: 22%; }
+body.look-flughafen:not(.fx-neu) .klasse::after { right: 22%; }
 /* Gate-Schild statt Kiesel */
-body.look-flughafen .klasse > h3 {
+body.look-flughafen:not(.fx-neu) .klasse > h3 {
     position: absolute; left: .3vw; top: .3vw;
     width: auto; min-width: 2.5vw; height: 1.7vw; padding: .15vw .3vw 0 .25vw;
     border-radius: .15vw; box-shadow: none; background: #ffcc00; color: #111;
     font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.35vw; font-weight: 700; line-height: 1.4vw;
 }
-body.look-flughafen .klasse > h3::before { content: "GATE "; font-size: .6vw; font-weight: 700; opacity: .75; vertical-align: .15vw; }
-body.look-flughafen .klasse > .fx-bh-band {
+body.look-flughafen:not(.fx-neu) .klasse > h3::before { content: "GATE "; font-size: .6vw; font-weight: 700; opacity: .75; vertical-align: .15vw; }
+body.look-flughafen:not(.fx-neu) .klasse > .fx-bh-band {
     position: absolute; top: .45vw; height: 1.25vw; right: .35vw; left: 4.3vw;
     background: #1c232b; color: #ffb000; overflow: hidden; white-space: nowrap; border-radius: .08vw;
     font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
 }
-body.look-flughafen .klasse > .fx-bh-band > span {
+body.look-flughafen:not(.fx-neu) .klasse > .fx-bh-band > span {
     position: absolute; left: 0; padding-left: 100%; will-change: transform;
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
 }
-body.look-flughafen.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-body.look-flughafen .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
-body.look-flughafen .klasse > .fx-bh-ruhe {
+body.look-flughafen:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-flughafen:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
+body.look-flughafen:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: 2.2vw; left: 1vw; right: .6vw; bottom: .3vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
     color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
 }
-body.look-flughafen .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
-body.look-flughafen .main .klasse .content table { margin-top: 0; }
-body.look-flughafen .klasse .content table td { color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; white-space: nowrap; padding: 0 .3vw; }
-body.look-flughafen .klasse .content table tr { border-top-color: rgba(255,255,255,.1) !important; }
+body.look-flughafen:not(.fx-neu) .main .klasse .content { top: 2.05vw; left: .3vw; right: .4vw; bottom: .15vw; }
+body.look-flughafen:not(.fx-neu) .main .klasse .content table { margin-top: 0; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td { color: #f2f4f7; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 1.1vw; white-space: nowrap; padding: 0 .3vw; }
+body.look-flughafen:not(.fx-neu) .klasse .content table tr { border-top-color: rgba(255,255,255,.1) !important; }
 /* Klappschilder */
-body.look-flughafen .klasse .content table td b,
-body.look-flughafen .klasse .content table td s {
+body.look-flughafen:not(.fx-neu) .klasse .content table td b,
+body.look-flughafen:not(.fx-neu) .klasse .content table td s {
     display: inline-block; font-family: 'PT Mono', monospace; font-weight: 400; font-size: .92vw; letter-spacing: 0; padding: .05vw 0;
     background:
         linear-gradient(180deg, rgba(255,255,255,.07) 0 47%, #000 47% 53%, rgba(0,0,0,.18) 53% 100%),
         repeating-linear-gradient(90deg, #3a424c 0 calc(1ch - .12vw), #05080b calc(1ch - .12vw) 1ch);
     border-radius: .06vw; text-decoration-thickness: .12vw;
 }
-body.look-flughafen .klasse .content table td s { opacity: .55; margin-right: .25vw; }
-body.look-flughafen .klasse .content table td.vertretungs_text { white-space: normal; }
-body.look-flughafen .klasse .content table td s + b { color: #ffcc00; }
-body.look-flughafen .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
-body.look-flughafen .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td s { opacity: .55; margin-right: .25vw; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td.vertretungs_text { white-space: normal; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td s + b { color: #ffcc00; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-flughafen:not(.fx-neu) .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; font-weight: 500; font-size: 1vw; }
 /* Laufschrift: durchsichtig, gleiche Größe, etwas tiefer (wie am Bahnhofs-Tag) */
-body.look-flughafen .ticker, body.look-flughafen .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
-body.look-flughafen .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
-body.look-flughafen .ticker .ticker-message, body.look-flughafen .ticker-photo-bg .ticker-message {
+body.look-flughafen:not(.fx-neu) .ticker, body.look-flughafen:not(.fx-neu) .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-flughafen:not(.fx-neu) .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-flughafen:not(.fx-neu) .ticker .ticker-message, body.look-flughafen:not(.fx-neu) .ticker-photo-bg .ticker-message {
     color: #1c2833; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
     text-shadow: 0 0 .2vw #fff, 0 0 .1vw #fff, 0 0 .35vw #fff;
 }
@@ -314,20 +314,20 @@ body.look-flughafen .ticker .ticker-message, body.look-flughafen .ticker-photo-b
 /* ------------------------------------------------------------------
    Adventskonzert (Jonas, 29.11.; nur am Schultermin Adventskonzert, andere Konzerte bekommen eigene Bildschirme): Samtvorhänge, Programmblätter mit Goldrahmen,
    Eintrittskarten als Klassenschilder, ein weinrotes Programm-Laufband, unten die Bühne mit Chor und Schild. */
-body.look-adventskonzert .embed-responsive-item {
+body.look-adventskonzert:not(.fx-neu) .embed-responsive-item {
     background:
         repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) left / 2vw 100% no-repeat,
         repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) right / 2vw 100% no-repeat,
         radial-gradient(ellipse 60% 70% at 50% 35%, #4a2a1a 0, #21130c 70%, #140b07 100%) !important;
 }
-body.look-adventskonzert .klasse {
+body.look-adventskonzert:not(.fx-neu) .klasse {
     -webkit-backdrop-filter: none; backdrop-filter: none;
     background: #f7f1e3; border: .16vw solid #c9a227; outline: .08vw solid #c9a227; outline-offset: -.4vw;
     border-radius: .25vw; box-shadow: 0 .25vw .6vw rgba(0,0,0,.5); color: #2b1d12; transition: none;
 }
-body.look-adventskonzert .klasse.highlight { background: #fff6d6; transition: none; }
+body.look-adventskonzert:not(.fx-neu) .klasse.highlight { background: #fff6d6; transition: none; }
 /* Eintrittskarte statt Kiesel */
-body.look-adventskonzert .klasse > h3 {
+body.look-adventskonzert:not(.fx-neu) .klasse > h3 {
     position: absolute; left: .35vw; top: .35vw;
     width: auto; min-width: 2.8vw; height: 1.65vw; padding: .18vw .45vw 0;
     border-radius: .15vw; box-shadow: none; background: linear-gradient(135deg, #e2c25a, #c9a227); color: #6d0f1f;
@@ -335,33 +335,245 @@ body.look-adventskonzert .klasse > h3 {
     -webkit-mask: radial-gradient(circle .3vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .3vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
     mask: radial-gradient(circle .3vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .3vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
 }
-body.look-adventskonzert .klasse > .fx-bh-band {
+body.look-adventskonzert:not(.fx-neu) .klasse > .fx-bh-band {
     position: absolute; top: .45vw; height: 1.25vw; right: .5vw; left: 3.6vw;
     background: #6d0f1f; color: #f3d77a; overflow: hidden; white-space: nowrap; border-radius: .12vw;
     font-size: .95vw; font-weight: 700; line-height: 1.25vw;
 }
-body.look-adventskonzert .klasse > .fx-bh-band > span {
+body.look-adventskonzert:not(.fx-neu) .klasse > .fx-bh-band > span {
     position: absolute; left: 0; padding-left: 100%; will-change: transform;
     animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
 }
-body.look-adventskonzert.fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
-body.look-adventskonzert .klasse:has(.content table tr) > .fx-bh-ruhe { display: none; }
-body.look-adventskonzert .klasse > .fx-bh-ruhe {
+body.look-adventskonzert:not(.fx-neu).fx-reduziert .klasse > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-adventskonzert:not(.fx-neu) .klasse:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
+body.look-adventskonzert:not(.fx-neu) .klasse > .fx-bh-ruhe {
     position: absolute; top: 2.1vw; left: .8vw; right: .8vw; bottom: .4vw; pointer-events: none;
     display: flex; align-items: center; justify-content: center; text-align: center;
     color: #2b1d12; font-size: 1.15vw; font-weight: 500; font-style: italic; line-height: 1.25;
 }
-body.look-adventskonzert .main .klasse .content { top: 2.05vw; left: .4vw; right: .5vw; bottom: .25vw; }
-body.look-adventskonzert .main .klasse .content table { margin-top: 0; }
-body.look-adventskonzert .klasse .content table td { color: #2b1d12; }
-body.look-adventskonzert .klasse .content table tr { border-top-color: rgba(201,162,39,.45) !important; }
-body.look-adventskonzert .klasse .content table td s { opacity: .5; }
-body.look-adventskonzert .klasse .content table td s + b { color: #6d0f1f; }
-body.look-adventskonzert .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
-body.look-adventskonzert .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; }
-body.look-adventskonzert .ticker, body.look-adventskonzert .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
-body.look-adventskonzert .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
-body.look-adventskonzert .ticker .ticker-message, body.look-adventskonzert .ticker-photo-bg .ticker-message {
+body.look-adventskonzert:not(.fx-neu) .main .klasse .content { top: 2.05vw; left: .4vw; right: .5vw; bottom: .25vw; }
+body.look-adventskonzert:not(.fx-neu) .main .klasse .content table { margin-top: 0; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table td { color: #2b1d12; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table tr { border-top-color: rgba(201,162,39,.45) !important; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table td s { opacity: .5; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table td s + b { color: #6d0f1f; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table td.fx-bh-gleich s + b { color: inherit; }
+body.look-adventskonzert:not(.fx-neu) .klasse .content table td.vertretungs_text { font-style: italic; opacity: .85; }
+body.look-adventskonzert:not(.fx-neu) .ticker, body.look-adventskonzert:not(.fx-neu) .ticker.ticker-photo-bg { background: none !important; box-shadow: none; }
+body.look-adventskonzert:not(.fx-neu) .ticker { padding-top: 0; padding-bottom: 0; line-height: 1.15; bottom: -.35vw; }
+body.look-adventskonzert:not(.fx-neu) .ticker .ticker-message, body.look-adventskonzert:not(.fx-neu) .ticker-photo-bg .ticker-message {
     color: #fff6dc; font-weight: 700; text-shadow: 0 0 .2vw #000, 0 0 .1vw #000;
 }
-body.look-adventskonzert .attribution { color: #e9d9b0; }
+body.look-adventskonzert:not(.fx-neu) .attribution { color: #e9d9b0; }
+
+/* ------------------------------------------------------------------
+   Adventskonzert im neuen Monitor (Jonas, 07.12.: seit 1.12. zeigen alle Monitore das neue Design). Gleiche Idee:
+   Samtvorhänge, Programmblätter mit Goldrand, Eintrittskarten als Klassennamen; die Bühne mit Chor und dem Schild
+   „Heute Adventskonzert“ steht in der Kopfzeile zwischen Titel und Uhr (monitor_effekte.js). */
+body.look-adventskonzert.fx-neu .mn {
+    --mn-kopf-l: #f3d77a; --mn-kopf-r: #f3d77a;
+    --mn-kopf-l-hof: 0 0 .3vw #000; --mn-kopf-r-hof: 0 0 .3vw #000;
+    background:
+        repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) left / 1.6vw 100% no-repeat,
+        repeating-linear-gradient(90deg, #7a1020 0 .45vw, #5c0b18 .45vw .8vw, #8e1527 .8vw 1vw) right / 1.6vw 100% no-repeat,
+        radial-gradient(ellipse 60% 70% at 50% 35%, #4a2a1a 0, #21130c 70%, #140b07 100%) !important;
+}
+body.look-adventskonzert.fx-neu .mn-kasten {
+    background: #f7f1e3; border: .16vw solid #c9a227; outline: .08vw solid #c9a227; outline-offset: -.4vw;
+    box-shadow: 0 .25vw .6vw rgba(0,0,0,.5); color: #2b1d12;
+}
+body.look-adventskonzert.fx-neu .mn-kachel.mn-still {
+    background: rgba(247, 241, 227, .94); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: #c9a227;
+}
+/* Eintrittskarte statt Klassenname */
+body.look-adventskonzert.fx-neu .mn-kachel h2,
+body.look-adventskonzert.fx-neu .mn-kachel.mn-still h2 {
+    display: inline-block; padding: .12vw .4vw; border-radius: .12vw; font-size: 1.25vw;
+    background: linear-gradient(135deg, #e2c25a, #c9a227); color: #6d0f1f;
+    -webkit-mask: radial-gradient(circle .28vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .28vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle .28vw at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle .28vw at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+body.look-adventskonzert.fx-neu .mn-kachel { grid-template-columns: 3.6vw minmax(0, 1fr); }
+body.look-adventskonzert.fx-neu .mn-kasten b { color: #6d0f1f; }
+body.look-adventskonzert.fx-neu .mn-kasten .mn-alt { color: #8a7a66; }
+body.look-adventskonzert.fx-neu .mn-kasten .mn-marke { background: #6d0f1f; color: #f3d77a; }
+/* leere Kacheln: ein stehender Satz zum Konzert */
+body.look-adventskonzert.fx-neu .mn-kachel > .fx-bh-ruhe {
+    grid-column: 2; grid-row: 1; align-self: center; text-align: center; pointer-events: none;
+    color: #2b1d12; font-size: 1.1vw; font-style: italic; line-height: 1.25;
+}
+body.look-adventskonzert.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
+/* Schriftband unten: weinrot mit Gold */
+body.look-adventskonzert.fx-neu .mn-fuss { background: #6d0f1f; border-color: #c9a227; color: #f3d77a; }
+body.look-adventskonzert.fx-neu .mn-fuss * { color: #f3d77a; }
+
+/* ------------------------------------------------------------------
+   Bahnhofs- und Flughafen-Tag im neuen Monitor (Jonas, 07.12.). Das Laufband steht in der Kachel über den Einträgen,
+   die Szene (Züge bzw. Vorfeld) in der Kopfzeile zwischen Titel und Uhr; leere Kacheln zeigen einen stehenden Satz. */
+body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-band,
+body.look-flughafen.fx-neu .mn-kachel > .fx-bh-band {
+    position: absolute; top: .4vw; left: 4.45vw; right: .75vw; height: 1.25vw;
+    overflow: hidden; white-space: nowrap; border-radius: .1vw;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: .95vw; font-weight: 700; line-height: 1.25vw;
+}
+body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-band > span,
+body.look-flughafen.fx-neu .mn-kachel > .fx-bh-band > span {
+    position: absolute; left: 0; padding-left: 100%; will-change: transform;
+    animation: fx-bh-lauf var(--fx-bh-d, 20s) linear infinite; animation-delay: var(--fx-bh-v, 0s);
+}
+body.fx-reduziert.fx-neu .mn-kachel > .fx-bh-band > span { animation: none; padding-left: .4vw; }
+body.look-bahnhof.fx-neu .mn-kachel.fx-bh-mitband .mn-zeilen,
+body.look-flughafen.fx-neu .mn-kachel.fx-bh-mitband .mn-zeilen { margin-top: 1.75vw; }
+body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-ruhe,
+body.look-flughafen.fx-neu .mn-kachel > .fx-bh-ruhe {
+    grid-column: 2; grid-row: 1; align-self: center; text-align: center; pointer-events: none;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.1vw; font-weight: 600; line-height: 1.25;
+}
+body.look-bahnhof.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe,
+body.look-flughafen.fx-neu .mn-kachel:not(.fx-bh-leer) > .fx-bh-ruhe { display: none; }
+
+/* Bahnhof: Bahnhofshalle, dunkelblaue Tafeln, Gleisschild, Änderungen gelb */
+body.look-bahnhof.fx-neu .mn {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 24.4vw, rgba(40,44,50,.5) 24.4vw 25vw),
+        linear-gradient(180deg, #5d646c 0, #7b838b 8%, #8c949c 70%, #6d747b 88%) !important;
+    --mn-kopf-l: #f4f6fa; --mn-kopf-r: #f4f6fa; --mn-kopf-l-hof: 0 0 .25vw rgba(0,0,0,.6); --mn-kopf-r-hof: 0 0 .25vw rgba(0,0,0,.6);
+}
+body.look-bahnhof.fx-neu .mn-kasten,
+body.look-bahnhof.fx-neu .mn-kachel.mn-still {
+    background: linear-gradient(180deg, #0d2a5c 0, #0a2250 100%); border: .2vw solid #2b3138;
+    box-shadow: 0 0 0 .08vw #9aa3ad inset, 0 .25vw .5vw rgba(0,0,0,.45);
+    -webkit-backdrop-filter: none; backdrop-filter: none; color: #f4f6fa;
+    font-family: 'Barlow Semi Condensed', sans-serif;
+}
+body.look-bahnhof.fx-neu .mn-kachel h2,
+body.look-bahnhof.fx-neu .mn-kachel.mn-still h2 {
+    display: inline-block; padding: .1vw .3vw; border-radius: .12vw; background: #f4f6fa; color: #0d2a5c;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.3vw;
+}
+body.look-bahnhof.fx-neu .mn-kachel { grid-template-columns: 3.7vw minmax(0, 1fr); }
+body.look-bahnhof.fx-neu .mn-kasten .mn-liste, body.look-bahnhof.fx-neu .mn-kasten .mn-liste * { color: #f4f6fa; font-family: 'Barlow Semi Condensed', sans-serif; }
+body.look-bahnhof.fx-neu .mn-kasten .mn-liste b { color: #ffd400; }
+body.look-bahnhof.fx-neu .mn-kasten .mn-liste .mn-alt { color: #9aa9c2; }
+body.look-bahnhof.fx-neu .mn-kasten .mn-marke { background: #ffd400; color: #111; }
+body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-band { background: #f4f6fa; color: #0d2a5c; }
+body.look-bahnhof.fx-neu .mn-kachel > .fx-bh-ruhe { color: #f4f6fa; }
+
+/* Flughafen: helles Terminal, schwarze Fluganzeigen mit Klappschildern, gelbes Gate-Schild, orange Leuchtschrift */
+body.look-flughafen.fx-neu .mn {
+    background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,.35) 0 .15vw, transparent .15vw 2vw),
+        linear-gradient(180deg, #d9dee3 0, #c4cad0 60%, #aeb5bc 100%) !important;
+}
+body.look-flughafen.fx-neu .mn-kasten,
+body.look-flughafen.fx-neu .mn-kachel.mn-still {
+    background: #0b0f14; border: .2vw solid #3a4048; box-shadow: 0 .25vw .6vw rgba(0,0,0,.35);
+    -webkit-backdrop-filter: none; backdrop-filter: none; color: #f2f4f7;
+}
+body.look-flughafen.fx-neu .mn-kachel h2,
+body.look-flughafen.fx-neu .mn-kachel.mn-still h2 {
+    display: inline-block; padding: .1vw .3vw; border-radius: .12vw; background: #ffcc00; color: #111;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-size: 1.3vw;
+}
+body.look-flughafen.fx-neu .mn-kachel { grid-template-columns: 3.7vw minmax(0, 1fr); }
+body.look-flughafen.fx-neu .mn-kasten .mn-liste, body.look-flughafen.fx-neu .mn-kasten .mn-liste * { color: #f2f4f7; }
+/* Klappschilder: jedes Zeichen der Spalten auf einem Plättchen mit Trennfuge (Schrift mit fester Breite) */
+body.look-flughafen.fx-neu .mn-kasten .mn-zeile > .mn-z1:not(.mn-breit) {
+    font-family: 'PT Mono', monospace; letter-spacing: 0;
+    background:
+        linear-gradient(180deg, rgba(255,255,255,.07) 0 47%, #000 47% 53%, rgba(0,0,0,.18) 53% 100%),
+        repeating-linear-gradient(90deg, #3a424c 0 calc(1ch - .12vw), #05080b calc(1ch - .12vw) 1ch);
+    background-clip: text, border-box;
+}
+body.look-flughafen.fx-neu .mn-kasten .mn-zeile > .mn-z1:not(.mn-breit) {
+    background-clip: border-box; width: fit-content;
+}
+body.look-flughafen.fx-neu .mn-kasten .mn-liste b { color: #ffcc00; }
+body.look-flughafen.fx-neu .mn-kasten .mn-liste .mn-alt { color: #8a97a6; }
+body.look-flughafen.fx-neu .mn-kasten .mn-marke { background: #ffcc00; color: #111; }
+body.look-flughafen.fx-neu .mn-kachel > .fx-bh-band { background: #1c232b; color: #ffb000; }
+body.look-flughafen.fx-neu .mn-kachel > .fx-bh-ruhe { color: #f2f4f7; }
+body.look-flughafen.fx-neu .mn { --mn-kopf-l: #131b26; --mn-kopf-r: #131b26; --mn-kopf-l-hof: 0 0 .25vw #fff; --mn-kopf-r-hof: 0 0 .25vw #fff; }
+body.look-flughafen.fx-neu .mn-kasten .mn-liste .mn-alt { color: #c3ccd6; }
+
+/* ------------------------------------------------------------------
+   Kreidetafel- und Klötzchen-Tag im neuen Monitor (Jonas, 07.12.): dieselbe Gestaltung auf den Kacheln des neuen Designs */
+body.look-kreide.fx-neu .mn {
+    background: linear-gradient(#e9e2d0 0, #ded5bf 100%) !important;
+    --mn-kopf-l: #2b1d12; --mn-kopf-r: #2b1d12; --mn-kopf-l-hof: none; --mn-kopf-r-hof: none;
+}
+body.look-kreide.fx-neu .mn-kasten,
+body.look-kreide.fx-neu .mn-kachel.mn-still {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-radius: .25vw; border: .38vw solid #8a5a2b; color: #f4f1e8;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M10 70 Q80 10 150 60 T290 40' stroke-width='26' stroke-opacity='.06'/%3E%3Cpath d='M30 95 Q120 40 210 85' stroke-width='18' stroke-opacity='.05'/%3E%3Cpath d='M180 15 Q230 50 295 20' stroke-width='14' stroke-opacity='.07'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+        radial-gradient(ellipse at 22% 30%, rgba(255,255,255,.08), transparent 45%), #2f4c3c;
+    box-shadow: inset 0 0 1.2vw rgba(0,0,0,.35), 0 .15vw .3vw rgba(0,0,0,.25);
+}
+body.look-kreide.fx-neu .mn-kasten.kt-v2 { background-color: #2e4a3b; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M0 30 Q90 90 170 40 T300 75' stroke-width='30' stroke-opacity='.055'/%3E%3Cpath d='M60 10 Q140 55 250 12' stroke-width='16' stroke-opacity='.06'/%3E%3C/g%3E%3C/svg%3E"); }
+body.look-kreide.fx-neu .mn-kasten.kt-v3 { background-color: #304d3d; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M20 50 Q60 5 110 50 T200 50 T290 50' stroke-width='22' stroke-opacity='.06'/%3E%3Cpath d='M0 90 Q150 60 300 95' stroke-width='14' stroke-opacity='.05'/%3E%3C/g%3E%3C/svg%3E"); }
+body.look-kreide.fx-neu .mn-kasten .mn-liste, body.look-kreide.fx-neu .mn-kasten .mn-liste * { color: #f4f1e8; border-color: rgba(255,255,255,.2); }
+/* Kreideschrift: körnig, mit etwas Kreidestaub */
+body.look-kreide.fx-neu .mn-kasten .mn-liste .mn-z1,
+body.look-kreide.fx-neu .mn-kasten .mn-liste .mn-text {
+    text-shadow: 0 0 .12vw rgba(255,255,255,.25); letter-spacing: .01em;
+}
+body.look-kreide.fx-neu .mn-kasten .mn-liste b { color: #fff3c4; }
+body.look-kreide.fx-neu .mn-kasten .mn-liste .mn-alt { color: rgba(244,241,232,.55); }
+body.look-kreide.fx-neu .mn-kasten .mn-liste .mn-text { color: #cde9ff; }
+body.look-kreide.fx-neu .mn-kasten .mn-marke { background: transparent; border: .1vw solid #f4f1e8; color: #f4f1e8; }
+body.look-kreide.fx-neu .mn-kachel h2,
+body.look-kreide.fx-neu .mn-kachel.mn-still h2 { color: #f4f1e8; text-shadow: 0 0 .18vw rgba(255,255,255,.45); }
+body.look-kreide.fx-neu .mn-fuss { background: #8a5a2b; border-color: #6b4423; }
+body.look-kreide.fx-neu .mn-fuss * { color: #fff4d6; }
+
+body.look-klotzchen.fx-neu .mn {
+    background: linear-gradient(#5aa9e6 0, #8fcdf5 60%, #b9e3fa 100%) !important;
+    --mn-kopf-l: #fff; --mn-kopf-r: #fff; --mn-kopf-l-hof: .12vw .12vw 0 #2b1a0a; --mn-kopf-r-hof: .12vw .12vw 0 #2b1a0a;
+}
+body.look-klotzchen.fx-neu .mn-kasten,
+body.look-klotzchen.fx-neu .mn-kachel.mn-still {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-radius: 0; border: .28vw solid #3b2713; color: #2b1a0a;
+    background: conic-gradient(rgba(0,0,0,.05) 25%, transparent 0 50%, rgba(255,255,255,.05) 0 75%, transparent 0) 0 0 / 1.1vw 1.1vw, #d2b27a;
+    box-shadow: inset .3vw .3vw 0 rgba(255,255,255,.34), inset -.3vw -.3vw 0 rgba(0,0,0,.28);
+}
+body.look-klotzchen.fx-neu .mn-kasten.look-stein {
+    background: conic-gradient(rgba(0,0,0,.07) 25%, transparent 0 50%, rgba(255,255,255,.08) 0 75%, transparent 0) 0 0 / .9vw .9vw, #b5b5b5;
+}
+body.look-klotzchen.fx-neu .mn-kasten .mn-liste, body.look-klotzchen.fx-neu .mn-kasten .mn-liste * { color: #2b1a0a; }
+body.look-klotzchen.fx-neu .mn-kasten .mn-liste .mn-z1,
+body.look-klotzchen.fx-neu .mn-kasten .mn-liste .mn-text {
+    text-shadow: .13vw 0 0 #fff, -.13vw 0 0 #fff, 0 .13vw 0 #fff, 0 -.13vw 0 #fff;
+}
+body.look-klotzchen.fx-neu .mn-kasten .mn-liste .mn-alt { color: #5a4630; text-shadow: none; }
+body.look-klotzchen.fx-neu .mn-kachel h2,
+body.look-klotzchen.fx-neu .mn-kachel.mn-still h2 {
+    display: inline-block; padding: .1vw .3vw; border-radius: 0; background: #e8d3a0; border: .2vw solid #3b2713; color: #3b1a05;
+    box-shadow: inset .2vw .2vw 0 rgba(255,255,255,.6), inset -.2vw -.2vw 0 rgba(0,0,0,.25);
+}
+body.look-klotzchen.fx-neu .mn-kachel { grid-template-columns: 3.7vw minmax(0, 1fr); }
+body.look-klotzchen.fx-neu .mn-kasten .mn-marke { text-shadow: none; background: #3b2713; color: #fff4d6; border-radius: 0; }
+/* stehender Satz in leeren Kacheln: etwas kleiner, mit Luft oben und unten, mittig in der Kachel (Jonas: stieß oben an) */
+body.fx-neu .mn .mn-kachel > .fx-bh-ruhe {
+    align-self: stretch; display: flex; align-items: center; justify-content: center;
+    padding: .35vw .4vw; box-sizing: border-box; font-size: .98vw; line-height: 1.2;
+}
+/* mittig in der ganzen Kachel (nicht nur rechts neben dem Namen); links und rechts gleich viel Rand, so bleibt der Name frei */
+body.fx-neu .mn .mn-kachel > .fx-bh-ruhe { position: absolute; inset: 0; grid-column: auto; grid-row: auto; padding: .35vw 3.3vw; }
+/* Platz (Jonas, 07.12.: im neuen Monitor sah man mit Laufband kaum noch Einträge): schmaleres Laufband, engere Zeilen,
+   die Klappschild-Schrift etwas kleiner – so passen etwa so viele Einträge wie ohne Design */
+body.look-bahnhof.fx-neu .mn .mn-kachel > .fx-bh-band,
+body.look-flughafen.fx-neu .mn .mn-kachel > .fx-bh-band { top: .3vw; height: 1.05vw; line-height: 1.05vw; font-size: .85vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-zeilen,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-zeilen { margin-top: 1.4vw; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-liste,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-liste { padding-block: .1vw; line-height: 1.12; }
+body.look-bahnhof.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-z1,
+body.look-flughafen.fx-neu .mn .mn-kachel.fx-bh-mitband .mn-z1 { padding-top: .05vw; padding-bottom: .05vw; }
+body.look-flughafen.fx-neu .mn .mn-kasten .mn-zeile > .mn-z1:not(.mn-breit) { font-size: .95vw; }
+/* an Design-Tagen stimmt der Hinweis auf das Farbschema nicht (Jonas, 07.12.): ausblenden, im neuen wie im bisherigen Monitor */
+body.look-bahnhof .mn-schema, body.look-flughafen .mn-schema, body.look-adventskonzert .mn-schema,
+body.look-kreide .mn-schema, body.look-klotzchen .mn-schema,
+body.look-bahnhof .attribution, body.look-flughafen .attribution, body.look-adventskonzert .attribution,
+body.look-kreide .attribution, body.look-klotzchen .attribution { display: none !important; }

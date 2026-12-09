@@ -198,15 +198,15 @@ class Main < Sinatra::Base
     def _include_file(name, label)
         icon = ''
         if name[-4, 4] == '.pdf'
-            icon = "<i class='file-type fa fa-file-pdf-o'></i>"
+            icon = "<i class='file-type ti ti-file-type-pdf'></i>"
         elsif name[-4, 4] == '.doc' || name[-5, 5] == '.docx'
-            icon = "<i class='file-type fa fa-file-word-o'></i>"
+            icon = "<i class='file-type ti ti-file-type-doc'></i>"
         elsif name[-4, 4] == '.xls' || name[-5, 5] == '.xlsx'
-            icon = "<i class='file-type fa fa-file-excel-o'></i>"
+            icon = "<i class='file-type ti ti-file-spreadsheet'></i>"
         elsif name[-4, 4] == '.ppt' || name[-5, 5] == '.pptx'
-            icon = "<i class='file-type fa fa-file-powerpoint-o'></i>"
+            icon = "<i class='file-type ti ti-file-type-ppt'></i>"
         elsif name[-4, 4] == '.zip'
-            icon = "<i class='file-type fa fa-file-zip-o'></i>"
+            icon = "<i class='file-type ti ti-file-zip'></i>"
         end
         "#{icon}<a href='https://#{WEBSITE_HOST}/f/#{name}' target='_blank'>#{label}</a>"
     end

@@ -52,9 +52,9 @@ function refresh() {
         $('#current-project-card').empty().append(card);
         let main = $('#main');
         main.empty();
-        let bu_disable_swap = $(`<button data-value='false' class='btn ${data.want_swap ? 'btn-outline-secondary' : 'btn-danger'}'><i class='fa fa-times'></i>&nbsp;&nbsp;Ich möchte mein Projekt nicht tauschen</button>`).appendTo(main);
+        let bu_disable_swap = $(`<button data-value='false' class='btn ${data.want_swap ? 'btn-outline-secondary' : 'btn-danger'}'><i class='ti ti-x'></i>&nbsp;&nbsp;Ich möchte mein Projekt nicht tauschen</button>`).appendTo(main);
         $(`<span> </span>`).appendTo(main);
-        let bu_enable_swap = $(`<button data-value='true' class='btn ${data.want_swap ? 'btn-success' : 'btn-outline-secondary'}'><i class='fa fa-check'></i>&nbsp;&nbsp;Ich möchte an der Tauschbörse teilnehmen</button>`).appendTo(main);
+        let bu_enable_swap = $(`<button data-value='true' class='btn ${data.want_swap ? 'btn-success' : 'btn-outline-secondary'}'><i class='ti ti-check'></i>&nbsp;&nbsp;Ich möchte an der Tauschbörse teilnehmen</button>`).appendTo(main);
         for (let button of [bu_disable_swap, bu_enable_swap]) {
             button.on('click', function() {
                 const value = `${$(this).data('value')}`;

@@ -7,11 +7,11 @@
             <hr />
             <div class='pull-right'>
                 <button class='btn btn-secondary bu-refresh-staging'><i id='refresh-icon-staging'
-                        class='fa fa-refresh'></i>&nbsp;&nbsp;Vorschau-Seite aktualisieren</button>
+                        class='ti ti-refresh'></i>&nbsp;&nbsp;Vorschau-Seite aktualisieren</button>
                 <button class='btn btn-success bu-refresh-live'><i id='refresh-icon-live'
-                        class='fa fa-refresh'></i>&nbsp;&nbsp;Live-Seite aktualisieren</button>
+                        class='ti ti-refresh'></i>&nbsp;&nbsp;Live-Seite aktualisieren</button>
             </div>
-            <button class='bu-compose btn btn-success'><i class='fa fa-pencil'></i>&nbsp;&nbsp;Artikel
+            <button class='bu-compose btn btn-success'><i class='ti ti-pencil'></i>&nbsp;&nbsp;Artikel
                 schreiben</button>
             <hr />
             <div style='max-width: 100%; overflow-x: auto;'>
@@ -25,7 +25,7 @@
                     </thead>
                     <tbody id='news_here'>
                         <tr>
-                            <td><i class='fa fa-cog fa-spin'></i></td>
+                            <td><i class='ti ti-settings ti-spin'></i></td>
                         </tr>
                     </tbody>
                 </table>
@@ -42,12 +42,12 @@
                     <div class='col-md-5 news-write-col' style='height: 100%; display: flex; flex-direction: column;'>
                         <input type='text' class='form-control ti_title' placeholder='Titel' value=''></input>
                         <div class='news-blocks' role='toolbar' aria-label='Baustein einfügen'>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_full' data-fa='picture-o' data-ti='photo' title='Ein Bild über die ganze Breite, zwischen zwei Absätzen'>Bild groß</button>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_left' data-fa='align-left' data-ti='columns' title='Ein Bild links neben einem langen Absatz'>Bild links</button>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_right' data-fa='align-right' data-ti='columns' title='Ein Bild rechts neben einem langen Absatz'>Bild rechts</button>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='row' data-fa='columns' data-ti='columns' title='Zwei oder drei Bilder nebeneinander, gleich zugeschnitten'>Bilderreihe</button>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='gallery' data-fa='th-large' data-ti='layout-grid' title='Mehrere Fotos als Raster, am besten am Ende'>Galerie</button>
-                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='file' data-fa='paperclip' data-ti='paperclip' title='Ein Link zum Herunterladen, etwa ein PDF'>Datei</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_full' data-ti='photo' title='Ein Bild über die ganze Breite, zwischen zwei Absätzen'>Bild groß</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_left' data-ti='columns' title='Ein Bild links neben einem langen Absatz'>Bild links</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='image_right' data-ti='columns' title='Ein Bild rechts neben einem langen Absatz'>Bild rechts</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='row' data-ti='columns' title='Zwei oder drei Bilder nebeneinander, gleich zugeschnitten'>Bilderreihe</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='gallery' data-ti='layout-grid' title='Mehrere Fotos als Raster, am besten am Ende'>Galerie</button>
+                            <button type='button' class='btn btn-sm btn-outline-secondary bu_news_block' data-block='file' data-ti='paperclip' title='Ein Link zum Herunterladen, etwa ein PDF'>Datei</button>
                         </div>
                         <textarea id='ta_markdown' class='form-control'
                             placeholder='Schreib hier deinen Artikel (Markdown). Wie ein guter Artikel aufgebaut ist, steht rechts unter »So baust du einen Artikel auf«.'
@@ -55,7 +55,7 @@
                     </div>
                     <div class='col-md-7 news-preview-col' style='height: 100%; display: flex; flex-direction: column;'>
                         <details class='news-guide' id='news_guide'>
-                            <summary><i data-fa='question-circle-o' data-ti='help-circle'></i><span>So baust du einen Artikel auf</span><i class='news-guide-chevron' data-fa='chevron-down' data-ti='chevron-down'></i></summary>
+                            <summary><i data-ti='help-circle'></i><span>So baust du einen Artikel auf</span><i class='news-guide-chevron' data-ti='chevron-down'></i></summary>
                             <div class='news-guide-body'>
                                 <ol class='news-guide-steps'>
                                     <li><strong>Titel:</strong> kurz und konkret, zum Beispiel »Sportfest der 7. Klassen«.</li>
@@ -103,12 +103,12 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
                     <em>Strg+Enter: Vorschau aktualisieren</em>
                 </div>
                 <button id='bu_render_preview' type="button" class="btn btn-outline-secondary"><i
-                        class='fa fa-eye'></i>&nbsp;&nbsp;Vorschau</button>
+                        class='ti ti-eye'></i>&nbsp;&nbsp;Vorschau</button>
                 <div id='save_news_btn_container'>
                     <button id='bu_discard' type="button" class="btn btn-outline-secondary"><i
-                            class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+                            class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
                     <button id='bu_save' type="button" class="btn btn-outline-secondary"><i
-                            class='fa fa-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
+                            class='ti ti-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
                 </div>
                 <button id='bu_close_edit_modal' type="button" class="btn btn-secondary"
                     data-dismiss="modal">Schließen</button>
@@ -465,8 +465,8 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
     };
 
     function news_icon(el) {
-        let fa = el.getAttribute('data-fa'), ti = el.getAttribute('data-ti');
-        return PV ? `ti ti-${ti}` : `fa fa-${fa}`;
+        let ti = el.getAttribute('data-ti');
+        return `ti ti-${ti}`;
     }
 
     function news_init_icons() {
@@ -669,7 +669,7 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         $('<div>').addClass('news-hints-title').text(hints.length === 1 ? 'Ein Hinweis zum Aufbau' : `${hints.length} Hinweise zum Aufbau`).appendTo(box);
         let ul = $('<ul>').appendTo(box);
         for (let hint of hints) {
-            $('<li>').append($('<i>').addClass(PV ? 'ti ti-bulb' : 'fa fa-lightbulb-o').attr('aria-hidden', 'true'))
+            $('<li>').append($('<i>').addClass(PV ? 'ti ti-bulb' : 'ti ti-bulb').attr('aria-hidden', 'true'))
                 .append($('<span>').text(hint)).appendTo(ul);
         }
     }
@@ -959,13 +959,13 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
                 tbody.append(row);
                 let bu_published = $('<button>').addClass('btn').addClass('btn-sm').
                     addClass(entry.published ? 'btn-success' : 'btn-outline-success').
-                    html(`<i class='fa ${entry.published ? 'fa-eye' : 'fa-eye-slash'}'></i>`);
+                    html(`<i class='ti ${entry.published ? 'ti-eye' : 'ti-eye-off'}'></i>`);
 
                 let bu_sticky = $('<button>').addClass('btn').addClass('btn-sm').
                     addClass(entry.sticky ? 'btn-info' : 'btn-outline-info').
-                    html("<i class='fa fa-map-pin'></i>");
+                    html("<i class='ti ti-map-pin'></i>");
 
-                let bu_delete = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='fa fa-times'></i>");
+                let bu_delete = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-x'></i>");
 
                 row.append($('<td>').append(bu_published).append(bu_sticky).append(bu_delete));
 
@@ -977,7 +977,7 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
                             $(e.target).closest('tr').data('published', data.published);
                             bu_published.removeClass('btn-success').removeClass('btn-outline-success').
                                 addClass(data.published ? 'btn-success' : 'btn-outline-success').
-                                html(`<i class='fa ${data.published ? 'fa-eye' : 'fa-eye-slash'}'></i>`);
+                                html(`<i class='ti ${data.published ? 'ti-eye' : 'ti-eye-off'}'></i>`);
                         }
                     });
                 });
@@ -999,7 +999,7 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
                     let data = $(e.target).closest('tr').data();
                     showTemplateModal('Eintrag löschen',
                         'Bist du sicher, dass du diesen News-Eintrag löschen möchtest?',
-                        "<i class='fa fa-trash'></i>&nbsp;&nbsp;Löschen", 'btn-danger',
+                        "<i class='ti ti-trash'></i>&nbsp;&nbsp;Löschen", 'btn-danger',
                         'Abbrechen', 'btn-secondary', function () {
                             api_call('/api/delete_news_entry', { timestamp: data.timestamp }, function (data) {
                                 if (data.success) {
@@ -1058,10 +1058,10 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         $('.ti_title').change(function (e) { update_buttons(); });
         $('#ta_markdown').change(function (e) { update_buttons(); });
         $('.bu-refresh-staging').click(function (e) {
-            $('#refresh-icon-staging').addClass('fa-spin');
+            $('#refresh-icon-staging').addClass('ti-spin');
             api_call('/api/refresh_news_on_website', { staging: 'yes' }, function (data) {
                 if (data.success) {
-                    $('#refresh-icon-staging').removeClass('fa-spin');
+                    $('#refresh-icon-staging').removeClass('ti-spin');
                     console.log('success');
                 }
             });
@@ -1069,12 +1069,12 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         $('.bu-refresh-live').click(function (e) {
             showTemplateModal('Website aktualisieren',
                 'Bist du sicher, dass du die Website aktualisieren möchtest?',
-                "<i class='fa fa-check'></i>&nbsp;&nbsp;Website aktualisieren", 'btn-success',
+                "<i class='ti ti-check'></i>&nbsp;&nbsp;Website aktualisieren", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
-                    $('#refresh-icon-live').addClass('fa-spin');
+                    $('#refresh-icon-live').addClass('ti-spin');
                     api_call('/api/refresh_news_on_website', { staging: 'no' }, function (data) {
                         if (data.success) {
-                            $('#refresh-icon-live').removeClass('fa-spin');
+                            $('#refresh-icon-live').removeClass('ti-spin');
                             console.log('success');
                         }
                     });

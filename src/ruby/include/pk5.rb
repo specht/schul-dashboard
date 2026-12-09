@@ -379,22 +379,22 @@ class Main < Sinatra::Base
                 :betreuende_lehrkraft => if pk5[:betreuende_lehrkraft] == @session_user[:email]
                     if pk5[:betreuende_lehrkraft_confirmed_by] != @session_user[:email]
                         if $pk5.get_current_phase >= 2
-                            "<i class='fa fa-clock-o'></i>&nbsp;&nbsp;<span class='hl'>#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}</span> <em>Anfrage erhalten &ndash; bitte bestätigen oder ablehnen</em>"
+                            "<i class='ti ti-clock'></i>&nbsp;&nbsp;<span class='hl'>#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}</span> <em>Anfrage erhalten &ndash; bitte bestätigen oder ablehnen</em>"
                         else
-                            "<i class='fa fa-clock-o'></i>&nbsp;&nbsp;#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
+                            "<i class='ti ti-clock'></i>&nbsp;&nbsp;#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
                         end
                     else
                         "#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
                     end
                 else
                     if pk5[:betreuende_lehrkraft_confirmed_by] != pk5[:betreuende_lehrkraft]
-                        "<i class='fa fa-clock-o'></i>&nbsp;&nbsp;#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
+                        "<i class='ti ti-clock'></i>&nbsp;&nbsp;#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
                     else
                         "#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft]] || {})[:display_name_official]) || '–')}"
                     end
                 end,
                 :betreuende_lehrkraft_fas => if fachleiter_for_faecher.include?(pk5[:fas]) && pk5[:betreuende_lehrkraft_fas].nil?
-                    "<i class='fa fa-clock-o'></i>&nbsp;&nbsp;bitte Lehrkraft zuweisen"
+                    "<i class='ti ti-clock'></i>&nbsp;&nbsp;bitte Lehrkraft zuweisen"
                 else
                     "#{CGI.escapeHTML(((@@user_info[pk5[:betreuende_lehrkraft_fas]] || {})[:display_name_official]) || '–')}"
                 end

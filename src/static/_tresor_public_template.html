@@ -138,7 +138,7 @@
     #bu-refresh-second-factor {
         transition: background 1s ease;
     }
-    #bu-refresh-second-factor .fa {
+    #bu-refresh-second-factor .ti {
         transition: color 1s ease;
     }
 
@@ -260,7 +260,7 @@
 <div id="device_navbar" class="container">
     <img src='#{NEXTCLOUD_URL}/index.php/avatar/#{@session_user[:nc_login]}/256' class='avatar-md'/>
     <span style="display: inline-block; margin-left: 5px; position: relative; top: 2px;">#{@session_user[:display_name]}</span>
-    <button id='bu_logout' class="pull-right btn btn-sm btn-danger"><i class='fa fa-sign-out'></i>&nbsp;&nbsp;Abmelden</button>
+    <button id='bu_logout' class="pull-right btn btn-sm btn-danger"><i class='ti ti-logout'></i>&nbsp;&nbsp;Abmelden</button>
 </div>
 <div id='submenu_container'>
 <div id='submenu' class='container' style='padding: 0; display: flex; background: white; border-radius: 0; display: #{second_factor_time_left.nil? ? 'none' : 'block'};'>
@@ -269,43 +269,43 @@
             style="border-bottom: 1px solid #eee; left: 0px; right: 0px; z-index: 100;">
             <li class="mx-1">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnisuebersicht"><i class='fa fa-dashboard'></i>&nbsp;&nbsp;Übersicht</a>
+                    href="/zeugnisuebersicht"><i class='ti ti-dashboard'></i>&nbsp;&nbsp;Übersicht</a>
             </li>
             <li class="mx-1" style="display: #{zeugnis_admin_logged_in? ? 'unset' : 'none'};">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnisformulare"><i class='fa fa-file-word-o'></i>&nbsp;&nbsp;Zeugnisformulare</a>
+                    href="/zeugnisformulare"><i class='ti ti-file-type-doc'></i>&nbsp;&nbsp;Zeugnisformulare</a>
             </li>
             <li class="mx-1">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnis_at"><i class='fa fa-star-o'></i>&nbsp;&nbsp;AT-Notizen</a>
+                    href="/zeugnis_at"><i class='ti ti-star'></i>&nbsp;&nbsp;AT-Notizen</a>
             </li>
             <!--<li class="mx-1">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnislisten"><i class='fa fa-table'></i>&nbsp;&nbsp;Zeugnislisten</a>
+                    href="/zeugnislisten"><i class='ti ti-table'></i>&nbsp;&nbsp;Zeugnislisten</a>
             </li>
             <li class="mx-1" style="display: #{((!@session_user[:klassenleitung].nil?) || zeugnis_admin_logged_in?) ? 'unset' : 'none'};">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnis_angebote_bemerkungen"><i class='fa fa-table'></i>&nbsp;&nbsp;Angebote und Bemerkungen</a>
+                    href="/zeugnis_angebote_bemerkungen"><i class='ti ti-table'></i>&nbsp;&nbsp;Angebote und Bemerkungen</a>
             </li>
             <li class="mx-1" style="display: #{((!@session_user[:klassenleitung].nil?) || zeugnis_admin_logged_in?) ? 'unset' : 'none'};">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnis_fehltage"><i class='fa fa-clock-o'></i>&nbsp;&nbsp;Fehltage</a>
+                    href="/zeugnis_fehltage"><i class='ti ti-clock'></i>&nbsp;&nbsp;Fehltage</a>
             </li> -->
             <li class="mx-1" style="display: #{((!@session_user[:klassenleitung].nil?) || zeugnis_admin_logged_in?) ? 'unset' : 'none'};">
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/zeugnisdruck"><i class='fa fa-print'></i>&nbsp;&nbsp;Zeugnisdruck</a>
+                    href="/zeugnisdruck"><i class='ti ti-printer'></i>&nbsp;&nbsp;Zeugnisdruck</a>
             </li>
             <li class="mx-1" style='#{need_sozialverhalten() ? '' : 'display: none;'}'>
                 <a class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"
-                    href="/anlage_sozialverhalten"><i class='fa fa-table'></i>&nbsp;&nbsp;Anlage Sozialverhalten</a>
+                    href="/anlage_sozialverhalten"><i class='ti ti-table'></i>&nbsp;&nbsp;Anlage Sozialverhalten</a>
             </li>
             <li style="border-left: 1px solid #ccc; height: 52px; margin: -10px 10px -10px 10px; margin-left: auto;">
             </li>
             <li class="mx-1">
-                <button id='bu-refresh-second-factor' style='white-space: nowrap;' class="inline-block bg-slate-900 border border-blue-500 rounded py-1 px-3"><i class='text-slate-600 fa fa-clock-o'></i>&nbsp;&nbsp;<span style='display: inline-block; width: 3em;' id="sf-time-left"></span></button>
+                <button id='bu-refresh-second-factor' style='white-space: nowrap;' class="inline-block bg-slate-900 border border-blue-500 rounded py-1 px-3"><i class='text-slate-600 ti ti-clock'></i>&nbsp;&nbsp;<span style='display: inline-block; width: 3em;' id="sf-time-left"></span></button>
             </li>
             <li class="mx-1">
-                <button id='bu-delete-second-factor' style='white-space: nowrap;' class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"><i class='text-slate-600 fa fa-sign-out'></i>&nbsp;&nbsp;Abmelden</button>
+                <button id='bu-delete-second-factor' style='white-space: nowrap;' class="inline-block bg-slate-900 border border-blue-500 hover:bg-slate-200 rounded py-1 px-3"><i class='text-slate-600 ti ti-logout'></i>&nbsp;&nbsp;Abmelden</button>
             </li>
         </ul>
     </section>
@@ -343,10 +343,10 @@ var finished_zeugniskonferenzen = #{finished_zeugniskonferenzen.to_json};
 function update_edit_button() {
     let button = $('#bu_toggle_edit');
     if (edit_enabled) {
-        button.html(`<i class='fa fa-unlock'></i>&nbsp;&nbsp;Tabelle für Bearbeitung schließen`);
+        button.html(`<i class='ti ti-lock-open'></i>&nbsp;&nbsp;Tabelle für Bearbeitung schließen`);
         button.removeClass('btn-secondary').addClass('btn-success');
     } else {
-        button.html(`<i class='fa fa-lock'></i>&nbsp;&nbsp;Tabelle für Bearbeitung öffnen`);
+        button.html(`<i class='ti ti-lock'></i>&nbsp;&nbsp;Tabelle für Bearbeitung öffnen`);
         button.removeClass('btn-success').addClass('btn-secondary');
     }
 }
@@ -366,13 +366,13 @@ function update_time_left() {
 
     if (seconds_left <= 60) {
         $('#bu-refresh-second-factor').removeClass('bg-slate-900 bg-amber-300').addClass('bg-red-400');
-        $('#bu-refresh-second-factor .fa').removeClass('text-slate-600 bg-amber-600').addClass('text-red-600');
+        $('#bu-refresh-second-factor .ti').removeClass('text-slate-600 bg-amber-600').addClass('text-red-600');
     } else if (seconds_left <= 120) {
         $('#bu-refresh-second-factor').removeClass('bg-slate-900 bg-red-400').addClass('bg-amber-300');
-        $('#bu-refresh-second-factor .fa').removeClass('text-slate-600 text-red-600').addClass('text-amber-600');
+        $('#bu-refresh-second-factor .ti').removeClass('text-slate-600 text-red-600').addClass('text-amber-600');
     } else {
         $('#bu-refresh-second-factor').removeClass('bg-red-400 bg-amber-300').addClass('bg-slate-900');
-        $('#bu-refresh-second-factor .fa').removeClass('text-red-600 text-amber-600').addClass('text-slate-600');
+        $('#bu-refresh-second-factor .ti').removeClass('text-red-600 text-amber-600').addClass('text-slate-600');
     }
 }
 
@@ -614,7 +614,7 @@ function input_tendenz_apply_style_and_fix(input, callback) {
 
 function style_consider_button(button, flag) {
     if (flag) {
-        button.removeClass('btn-outline-secondary').addClass('btn-danger').html(`<i class='fa fa-check'></i>&nbsp;&nbsp;besprechen`);
+        button.removeClass('btn-outline-secondary').addClass('btn-danger').html(`<i class='ti ti-check'></i>&nbsp;&nbsp;besprechen`);
     } else {
         button.removeClass('btn-danger').addClass('btn-outline-secondary').html(`nicht besprechen`);
     }
@@ -787,7 +787,7 @@ function load_noten_table(container, klasse, edit_noten) {
                             if (value !== $(e.target).data('old_value')) {
                                 let path = `Schuljahr:${ZEUGNIS_SCHULJAHR}/Halbjahr:${ZEUGNIS_HALBJAHR}/Fach:${fach}/Email:${email}`;
                                 input_note_apply_style_and_fix($(e.target), function(value) {
-                                    input.closest('td').find('i.fa').remove();
+                                    input.closest('td').find('i.ti').remove();
                                     tresor_api_call('/jwt/store', {path: path, key: 'Wert', value: value}, function(data) {
                                         if (data.success) {
                                             $(e.target).data('old_value', data.value);
@@ -796,7 +796,7 @@ function load_noten_table(container, klasse, edit_noten) {
                                         } else {
                                             $(e.target).val($(e.target).data('old_value'));
                                             input_note_apply_style_and_fix($(e.target), function(value) {
-                                                let icon = $(`<i class='fa fa-times tresor_icon text-danger'>`);
+                                                let icon = $(`<i class='ti ti-x tresor_icon text-danger'>`);
                                                 icon.appendTo(input.closest('td'));
                                             });
                                         }
@@ -923,14 +923,14 @@ function load_fehltage_table(container, klasse, edit_noten) {
                             if (value !== $(e.target).data('old_value')) {
                                 let path = `Schuljahr:${ZEUGNIS_SCHULJAHR}/Halbjahr:${ZEUGNIS_HALBJAHR}/Fehltage:${item}/Email:${email}`;
                                 input_anzahl_apply_style_and_fix($(e.target), function(value) {
-                                    input.closest('td').find('i.fa').remove();
+                                    input.closest('td').find('i.ti').remove();
                                     tresor_api_call('/jwt/store', {path: path, key: 'Wert', value: value}, function(data) {
                                         if (data.success) {
                                             $(e.target).data('old_value', value);
                                         } else {
                                             $(e.target).val($(e.target).data('old_value'));
                                             input_anzahl_apply_style_and_fix($(e.target), function(value) {
-                                                let icon = $(`<i class='fa fa-times tresor_icon text-danger'>`);
+                                                let icon = $(`<i class='ti ti-x tresor_icon text-danger'>`);
                                                 icon.appendTo(input.closest('td'));
                                             });
                                         }
@@ -1043,14 +1043,14 @@ function load_sozialverhalten_table(container, klasse, edit_noten) {
                             if (value !== $(e.target).data('old_value')) {
                                 let path = `Schuljahr:${ZEUGNIS_SCHULJAHR}/Halbjahr:${ZEUGNIS_HALBJAHR}/SV:${item}/Fach:${fach}/Email:${email}`;
                                 input_tendenz_apply_style_and_fix($(e.target), function(value) {
-                                    input.closest('td').find('i.fa').remove();
+                                    input.closest('td').find('i.ti').remove();
                                     tresor_api_call('/jwt/store', {path: path, key: 'Wert', value: value}, function(data) {
                                         if (data.success) {
                                             $(e.target).data('old_value', value);
                                         } else {
                                             $(e.target).val($(e.target).data('old_value'));
                                             input_tendenz_apply_style_and_fix($(e.target), function(value) {
-                                                let icon = $(`<i class='fa fa-times tresor_icon text-danger'>`);
+                                                let icon = $(`<i class='ti ti-x tresor_icon text-danger'>`);
                                                     icon.appendTo(input.closest('td'));
                                                 });
                                             }
@@ -1242,14 +1242,14 @@ function load_angebote_bemerkungen_table(container, klasse, edit_noten) {
                                 if (value !== $(e.target).data('old_value')) {
                                     let path = `Schuljahr:${ZEUGNIS_SCHULJAHR}/Halbjahr:${ZEUGNIS_HALBJAHR}/AB:${item}/Email:${email}`;
                                     input_versetzt_apply_style_and_fix($(e.target), function(value) {
-                                        input.closest('td').find('i.fa').remove();
+                                        input.closest('td').find('i.ti').remove();
                                         tresor_api_call('/jwt/store', {path: path, key: 'Wert', value: value}, function(data) {
                                             if (data.success) {
                                                 $(e.target).data('old_value', value);
                                             } else {
                                                 $(e.target).val($(e.target).data('old_value'));
                                                 input_versetzt_apply_style_and_fix($(e.target), function(value) {
-                                                    let icon = $(`<i class='fa fa-times tresor_icon text-danger'>`);
+                                                    let icon = $(`<i class='ti ti-x tresor_icon text-danger'>`);
                                                     icon.appendTo(input.closest('td'));
                                                 });
                                             }
@@ -1299,13 +1299,13 @@ function load_angebote_bemerkungen_table(container, klasse, edit_noten) {
                                 let value = $(e.target).val().trim();
                                 if (value !== $(e.target).data('old_value')) {
                                     let path = `Schuljahr:${ZEUGNIS_SCHULJAHR}/Halbjahr:${ZEUGNIS_HALBJAHR}/AB:${item}/Email:${email}`;
-                                    input.closest('td').find('i.fa').remove();
+                                    input.closest('td').find('i.ti').remove();
                                     tresor_api_call('/jwt/store', {path: path, key: 'Wert', value: value}, function(data) {
                                         if (data.success) {
                                             $(e.target).data('old_value', value);
                                         } else {
                                             $(e.target).val($(e.target).data('old_value'));
-                                            let icon = $(`<i class='fa fa-times tresor_icon text-danger'>`);
+                                            let icon = $(`<i class='ti ti-x tresor_icon text-danger'>`);
                                             icon.appendTo(input.closest('td'));
                                         }
                                     });

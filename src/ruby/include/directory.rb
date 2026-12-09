@@ -207,7 +207,7 @@ class Main < Sinatra::Base
             # if teacher_logged_in?
             #     io.puts "<div class='pull-right' style='position: relative; top: 10px;'>"
             #     [:salzh, :contact_person, :hotspot_klasse].each do |status|
-            #         salzh_label = "<span style='margin-left: 2em;'><span class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[status]}'><i class='fa #{SALZH_MODE_ICONS[status]}'></i></span>&nbsp;#{SALZH_MODE_LABEL[status]}</span>"
+            #         salzh_label = "<span style='margin-left: 2em;'><span class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[status]}'><i class='ti #{SALZH_MODE_ICONS[status]}'></i></span>&nbsp;#{SALZH_MODE_LABEL[status]}</span>"
             #         io.puts salzh_label
             #     end
             #     io.puts "</div>"
@@ -327,33 +327,33 @@ class Main < Sinatra::Base
                 end
                 # salzh_label = ''
                 # if salzh_status[email][:status]
-                #     salzh_label = "<span class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[(salzh_status[email] || {})[:status]]}'><i class='fa #{SALZH_MODE_ICONS[(salzh_status[email] || {})[:status]]}'></i></span>&nbsp;&nbsp;bis #{Date.parse(salzh_status[email][:status_end_date]).strftime('%d.%m.')}"
+                #     salzh_label = "<span class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[(salzh_status[email] || {})[:status]]}'><i class='ti #{SALZH_MODE_ICONS[(salzh_status[email] || {})[:status]]}'></i></span>&nbsp;&nbsp;bis #{Date.parse(salzh_status[email][:status_end_date]).strftime('%d.%m.')}"
 
-                #     # salzh_label = "<div class='bg-#{SALZH_MODE_COLORS[(salzh_status[email] || {})[:status]]}' style='text-align: center; padding: 4px; margin: -4px; border-radius: 4px;'><i class='fa #{SALZH_MODE_ICONS[(salzh_status[email] || {})[:status]]}'></i>&nbsp;&nbsp;bis #{Date.parse(salzh_status[email][:status_end_date]).strftime('%d.%m.')}</div>"
+                #     # salzh_label = "<div class='bg-#{SALZH_MODE_COLORS[(salzh_status[email] || {})[:status]]}' style='text-align: center; padding: 4px; margin: -4px; border-radius: 4px;'><i class='ti #{SALZH_MODE_ICONS[(salzh_status[email] || {})[:status]]}'></i>&nbsp;&nbsp;bis #{Date.parse(salzh_status[email][:status_end_date]).strftime('%d.%m.')}</div>"
                 # end
                 # io.puts "<td>#{salzh_label}</td>"
                 # if can_manage_salzh_logged_in?
                 #     io.puts "<td>"
                 #     testing_required = salzh_status[email][:testing_required]
                 #     if testing_required
-                #         io.puts "<button class='btn btn-sm btn-success bu_toggle_testing_required'><i class='fa fa-check'></i>&nbsp;&nbsp;notwendig</button>"
+                #         io.puts "<button class='btn btn-sm btn-success bu_toggle_testing_required'><i class='ti ti-check'></i>&nbsp;&nbsp;notwendig</button>"
                 #     else
-                #         io.puts "<button class='btn btn-sm btn-outline-secondary bu_toggle_testing_required'><i class='fa fa-times'></i>&nbsp;&nbsp;nicht notwendig</button>"
+                #         io.puts "<button class='btn btn-sm btn-outline-secondary bu_toggle_testing_required'><i class='ti ti-x'></i>&nbsp;&nbsp;nicht notwendig</button>"
                 #     end
                 #     io.puts "</td>"
 
                 #     io.puts "<td>"
                 #     freiwillig_salzh = salzh_status[email][:freiwillig_salzh]
-                #     io.puts "<div class='input-group'><input type='date' class='form-control ti_freiwillig_salzh' value='#{freiwillig_salzh}' /><div class='input-group-append'><button #{freiwillig_salzh.nil? ? 'disabled' : ''} class='btn #{freiwillig_salzh.nil? ? 'btn-outline-secondary' : 'btn-danger'} bu_delete_freiwillig_salzh'><i class='fa fa-trash'></i></button></div></div>"
+                #     io.puts "<div class='input-group'><input type='date' class='form-control ti_freiwillig_salzh' value='#{freiwillig_salzh}' /><div class='input-group-append'><button #{freiwillig_salzh.nil? ? 'disabled' : ''} class='btn #{freiwillig_salzh.nil? ? 'btn-outline-secondary' : 'btn-danger'} bu_delete_freiwillig_salzh'><i class='ti ti-trash'></i></button></div></div>"
                 #     io.puts "</td>"
                 # end
                 # if klassenleiter_logged_in
                 #     io.puts "<td>"
                 #     voluntary_testing = salzh_status[email][:voluntary_testing]
                 #     if voluntary_testing
-                #         io.puts "<button class='btn btn-sm btn-success bu_toggle_voluntary_testing'><i class='fa fa-check'></i>&nbsp;&nbsp;nimmt teil</button>"
+                #         io.puts "<button class='btn btn-sm btn-success bu_toggle_voluntary_testing'><i class='ti ti-check'></i>&nbsp;&nbsp;nimmt teil</button>"
                 #     else
-                #         io.puts "<button class='btn btn-sm btn-outline-secondary bu_toggle_voluntary_testing'><i class='fa fa-times'></i>&nbsp;&nbsp;nimmt nicht teil</button>"
+                #         io.puts "<button class='btn btn-sm btn-outline-secondary bu_toggle_voluntary_testing'><i class='ti ti-x'></i>&nbsp;&nbsp;nimmt nicht teil</button>"
                 #     end
                 #     io.puts "</td>"
                 # end
@@ -362,9 +362,9 @@ class Main < Sinatra::Base
                 io.puts "</td>"
                 # homeschooling_button_disabled = klassenleiter_logged_in ? '' : 'disabled'
                 # if all_homeschooling_users.include?(email)
-                #     io.puts "<td><button #{homeschooling_button_disabled} class='btn btn-info btn-xs btn-toggle-homeschooling' data-email='#{email}'><i class='fa fa-home'></i>&nbsp;&nbsp;zu Hause</button></td>"
+                #     io.puts "<td><button #{homeschooling_button_disabled} class='btn btn-info btn-xs btn-toggle-homeschooling' data-email='#{email}'><i class='ti ti-home'></i>&nbsp;&nbsp;zu Hause</button></td>"
                 # else
-                #     io.puts "<td><button #{homeschooling_button_disabled} class='btn btn-secondary btn-xs btn-toggle-homeschooling' data-email='#{email}'><i class='fa fa-building'></i>&nbsp;&nbsp;Präsenz</button></td>"
+                #     io.puts "<td><button #{homeschooling_button_disabled} class='btn btn-secondary btn-xs btn-toggle-homeschooling' data-email='#{email}'><i class='ti ti-building'></i>&nbsp;&nbsp;Präsenz</button></td>"
                 # end
                 if teacher_logged_in?
                     if ['11', '12'].include?(klasse)
@@ -377,9 +377,9 @@ class Main < Sinatra::Base
                 if teacher_logged_in?
                     if klassenleiter_for_klasse_logged_in?(klasse)
                         if dashboard_amt.include?(email)
-                            io.puts "<td><button class='bu-toggle-dashboard-amt btn btn-sm btn-success' data-state='true'><i class='fa fa-check'></i>&nbsp;&nbsp;Dashboard-Amt</button></td>"
+                            io.puts "<td><button class='bu-toggle-dashboard-amt btn btn-sm btn-success' data-state='true'><i class='ti ti-check'></i>&nbsp;&nbsp;Dashboard-Amt</button></td>"
                         else
-                            io.puts "<td><button class='bu-toggle-dashboard-amt btn btn-sm btn-outline-secondary' data-state='false'><i class='fa fa-times'></i>&nbsp;&nbsp;Dashboard-Amt</button></td>"
+                            io.puts "<td><button class='bu-toggle-dashboard-amt btn btn-sm btn-outline-secondary' data-state='false'><i class='ti ti-x'></i>&nbsp;&nbsp;Dashboard-Amt</button></td>"
                         end
                     end
                     io.puts "<td><div class='group2-button group2-#{group2_for_email[email]}' data-email='#{email}'>#{group2_for_email[email]}</div></td>"
@@ -390,7 +390,7 @@ class Main < Sinatra::Base
                     io.puts "</td>"
                     if klassenleiter_for_klasse_logged_in?(klasse) || admin_logged_in? || user_with_role_logged_in?(:sekretariat)
                         io.puts "<td>"
-                        io.puts "<button class='bu_print_email_letter btn btn-outline-secondary btn-sm'><i class='fa fa-envelope-o'></i>&nbsp;&nbsp;E-Mail-Brief</button>"
+                        io.puts "<button class='bu_print_email_letter btn btn-outline-secondary btn-sm'><i class='ti ti-mail'></i>&nbsp;&nbsp;E-Mail-Brief</button>"
                         io.puts "</td>"
                     end
                     if has_oberstufe
@@ -450,14 +450,14 @@ class Main < Sinatra::Base
                     end
                 end
                 if teacher_logged_in?
-                    io.puts "<a class='btn btn-primary' href='/show_login_codes/#{klasse}'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Live-Anmeldungen der Klasse zeigen</a>"
-                    io.puts "<a class='btn btn-warning' href='/klassenmail/#{klasse}'><i class='fa fa-send'></i>&nbsp;&nbsp;Mail an Eltern schicken</a>" if klassenleitung_of?(klasse)
-                    io.puts "<a class='btn btn-warning' href='/email_overview/#{klasse}'><i class='fa fa-envelope-o'></i>&nbsp;&nbsp;Bisherige E-Mails aus dem Unterricht</a>"
+                    io.puts "<a class='btn btn-primary' href='/show_login_codes/#{klasse}'><i class='ti ti-login'></i>&nbsp;&nbsp;Live-Anmeldungen der Klasse zeigen</a>"
+                    io.puts "<a class='btn btn-warning' href='/klassenmail/#{klasse}'><i class='ti ti-send'></i>&nbsp;&nbsp;Mail an Eltern schicken</a>" if klassenleitung_of?(klasse)
+                    io.puts "<a class='btn btn-warning' href='/email_overview/#{klasse}'><i class='ti ti-mail'></i>&nbsp;&nbsp;Bisherige E-Mails aus dem Unterricht</a>"
                     io.puts "<button class='btn btn-primary bu-email-letters'>Alle E-Mail-Briefe (Zugangsdaten)</button>"
                 end
             end
             # if teacher_logged_in?
-            #     io.puts "<a class='btn btn-warning' href='/at_overview/#{klasse}'><i class='fa fa-star-o'></i>&nbsp;&nbsp;AT-Notizen</a>"
+            #     io.puts "<a class='btn btn-warning' href='/at_overview/#{klasse}'><i class='ti ti-star'></i>&nbsp;&nbsp;AT-Notizen</a>"
             # end
             # io.puts print_stream_restriction_table(klasse)
             if teacher_logged_in?
@@ -468,11 +468,11 @@ class Main < Sinatra::Base
                     io.puts "<h3>Schülerlisten #{@@lessons[:lesson_keys][klasse][:pretty_folder_name]}</h3>"
                 end
     #             io.puts "<div style='text-align: center;'>"
-                io.puts "<a href='/api/directory_xlsx/#{klasse}' class='btn btn-primary'><i class='fa fa-file-excel-o'></i>&nbsp;&nbsp;Excel-Tabelle herunterladen</a>"
-                io.puts "<a href='/api/directory_kursbuch_pdf/by_last_name/#{klasse}' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Kursbuch-PDF herunterladen</a>"
-                io.puts "<a href='/api/directory_timetex_pdf/by_last_name/#{klasse}' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Timetex-PDF herunterladen</a>"
-                io.puts "<a href='/api/directory_timetex_pdf/by_first_name/#{klasse}' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Timetex-PDF herunterladen (nach Vornamen sortiert)</a>"
-                io.puts "<a href='/api/directory_json/#{klasse}' class='btn btn-primary'><i class='fa fa-file-code-o'></i>&nbsp;&nbsp;JSON herunterladen</a>"
+                io.puts "<a href='/api/directory_xlsx/#{klasse}' class='btn btn-primary'><i class='ti ti-file-spreadsheet'></i>&nbsp;&nbsp;Excel-Tabelle herunterladen</a>"
+                io.puts "<a href='/api/directory_kursbuch_pdf/by_last_name/#{klasse}' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Kursbuch-PDF herunterladen</a>"
+                io.puts "<a href='/api/directory_timetex_pdf/by_last_name/#{klasse}' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Timetex-PDF herunterladen</a>"
+                io.puts "<a href='/api/directory_timetex_pdf/by_first_name/#{klasse}' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Timetex-PDF herunterladen (nach Vornamen sortiert)</a>"
+                io.puts "<a href='/api/directory_json/#{klasse}' class='btn btn-primary'><i class='ti ti-file-code'></i>&nbsp;&nbsp;JSON herunterladen</a>"
             end
             if is_klasse
                 io.puts "<hr>"
@@ -486,15 +486,15 @@ class Main < Sinatra::Base
                     end
                 end
                 if teacher_logged_in?
-                    io.puts "<a href='/api/get_timetable_pdf_for_klasse/#{klasse}' target='_blank' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Klassensatz Stundenpläne (#{@@schueler_for_klasse[klasse].size} Seiten)</a>"
+                    io.puts "<a href='/api/get_timetable_pdf_for_klasse/#{klasse}' target='_blank' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Klassensatz Stundenpläne (#{@@schueler_for_klasse[klasse].size} Seiten)</a>"
                     # unless ['11', '12'].include?(klasse)
-                    #     io.puts "<a href='/api/get_room_timetable_pdf/#{klasse}' target='_blank' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Raumplan für die Klassenzimmertür</a>"
+                    #     io.puts "<a href='/api/get_room_timetable_pdf/#{klasse}' target='_blank' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Raumplan für die Klassenzimmertür</a>"
                     # end
                     io.puts "<div id='additional_teacher_content'></div>"
                 elsif schueler_logged_in?
                     unless hide_from_sus
-                        io.puts "<a href='/api/get_single_timetable_pdf' target='_blank' class='btn btn-primary'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;PDF herunterladen</a>"
-                        io.puts "<a href='/api/get_single_timetable_with_png_addition_pdf' target='_blank' class='btn btn-success'><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;PDF herunterladen (mit Symbolen)</a>"
+                        io.puts "<a href='/api/get_single_timetable_pdf' target='_blank' class='btn btn-primary'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;PDF herunterladen</a>"
+                        io.puts "<a href='/api/get_single_timetable_with_png_addition_pdf' target='_blank' class='btn btn-success'><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;PDF herunterladen (mit Symbolen)</a>"
                     end
                 end
                 unless schueler_logged_in? && hide_from_sus
@@ -1279,7 +1279,7 @@ class Main < Sinatra::Base
         print_email_field(io, list_email)
         io.puts "</td>"
         if mailing_list_recipients_visible?
-            io.puts "<td style='text-align: right;'><button data-list-email='#{list_email}' class='btn btn-warning btn-sm bu-toggle-adresses'>#{info[:recipients].size} Adressen&nbsp;&nbsp;<i class='fa fa-chevron-down'></i></button></td>"
+            io.puts "<td style='text-align: right;'><button data-list-email='#{list_email}' class='btn btn-warning btn-sm bu-toggle-adresses'>#{info[:recipients].size} Adressen&nbsp;&nbsp;<i class='ti ti-chevron-down'></i></button></td>"
             io.puts "</tr>"
             io.puts "<tbody style='display: none;' class='list_email_emails' data-list-email='#{list_email}'>"
             emails = []

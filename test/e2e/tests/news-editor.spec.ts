@@ -63,7 +63,7 @@ for (const preview of ['off', 'on'] as const) {
       // icons of the design: Tabler in the new one
       const blocks = page.locator('.news-blocks .bu_news_block');
       await expect(blocks).toHaveText(['Bild groß', 'Bild links', 'Bild rechts', 'Bilderreihe', 'Galerie', 'Datei']);
-      await expect(blocks.first().locator('i')).toHaveClass(preview === 'on' ? 'ti ti-photo' : 'fa fa-picture-o');
+      await expect(blocks.first().locator('i')).toHaveClass('ti ti-photo');
 
       // the cursor in the middle of a paragraph: the block goes after it,
       // on its own line with blank lines around, the image name selected
@@ -143,7 +143,7 @@ for (const preview of ['off', 'on'] as const) {
         /»ende« hat keine Bildunterschrift/,
         /endet mit einem einzelnen Bild/,
       ]);
-      await expect(hints.locator('li i').first()).toHaveClass(preview === 'on' ? 'ti ti-bulb' : 'fa fa-lightbulb-o');
+      await expect(hints.locator('li i').first()).toHaveClass('ti ti-bulb');
 
       // a side image next to a short paragraph, and placeholders left over
       await renderPreview(page, 'Einstieg.\n\nimage{BILDNAME, r5, "Bildunterschrift. Foto: Name"}\nZwei Zeilen Text.\n\n## Weiter\n\nSchluss.');

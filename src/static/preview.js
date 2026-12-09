@@ -426,7 +426,7 @@
         bar.setAttribute('aria-label', 'Wird geladen');
         document.body.appendChild(bar);
         var update = function() {
-            var busy = !!document.querySelector('.api_messages .fa-spin');
+            var busy = !!document.querySelector('.api_messages .ti-spin');
             if (bar.hidden === busy) bar.hidden = !busy;
         };
         new MutationObserver(update).observe(document.body, { childList: true, subtree: true });
@@ -451,7 +451,7 @@
         // come later); Kursbuch and class lists are solid pages of their own
         if (document.body.classList.contains('pv-bib')) return;
         var OWN = '.fc, .modal, .container-fluid.solid, .lesson_table, .lesson_table_table, .schueler_table, .schueler_table_table, [class*="pv-"]';
-        var busy = function() { return !!document.querySelector('.api_messages .fa-spin'); };
+        var busy = function() { return !!document.querySelector('.api_messages .ti-spin'); };
         var header_row = function(table) {
             if (table.tHead) return table.tHead.rows.length === 1 ? table.tHead.rows[0] : null;
             var first = table.tBodies[0] && table.tBodies[0].rows[0];
@@ -915,7 +915,7 @@
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'pv-more-search pv-search-button';
-        b.innerHTML = "<i class='fa fa-search'></i><span>Suchen</span>";
+        b.innerHTML = "<i class='ti ti-search'></i><span>Suchen</span>";
         b.addEventListener('click', function() { if (window.pv_menu_hide_now) window.pv_menu_hide_now(); });
         nav.insertBefore(b, nav.firstChild);
     }
@@ -974,7 +974,7 @@
         var parts = [];
         if (school) { var s = school.cloneNode(true); s.textContent = '© ' + new Date().getFullYear() + ' ' + school.textContent.replace(/\s+/g, ' ').trim(); parts.push(s); }
         if (imprint) parts.push(imprint.cloneNode(true));
-        if (github) { var g = document.createElement('a'); g.href = github.href; g.target = '_blank'; g.rel = 'noopener'; g.className = 'pv-legal-icon'; g.setAttribute('aria-label', 'Quelltext auf GitHub'); g.title = 'Quelltext auf GitHub'; g.innerHTML = "<i class='fa fa-github'></i>"; parts.push(g); }
+        if (github) { var g = document.createElement('a'); g.href = github.href; g.target = '_blank'; g.rel = 'noopener'; g.className = 'pv-legal-icon'; g.setAttribute('aria-label', 'Quelltext auf GitHub'); g.title = 'Quelltext auf GitHub'; g.innerHTML = "<i class='ti ti-brand-github'></i>"; parts.push(g); }
         // the tablet rail has no room for words: the Impressum as one quiet
         // icon there (preview.css), the line itself hidden
         if (imprint) { var r = document.createElement('a'); r.href = '/impressum'; r.className = 'pv-legal-rail'; r.title = 'Impressum'; r.setAttribute('aria-label', 'Impressum'); r.innerHTML = "<i class='ti ti-info-circle' aria-hidden='true'></i>"; parts.push(r); }
@@ -1135,7 +1135,7 @@
             b.classList.toggle('nav-dark', !dark);
             b.classList.toggle('nav-light', dark);
             var i = b.querySelector('.icon i');
-            if (i) i.className = dark ? 'fa fa-sun-o' : 'fa fa-moon';
+            if (i) i.className = dark ? 'ti ti-sun' : 'ti ti-moon';
             var label = b.querySelector('.label');
             if (label) label.textContent = dark ? 'Hell' : 'Dunkel';
         });

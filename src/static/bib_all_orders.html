@@ -87,7 +87,7 @@
                                     e.stopPropagation();
                                     showTemplateModal('Bestellung löschen',
                                         'Bist du sicher, dass du die Bestellung löschen möchtest?',
-                                        "<i class='fa fa-trash'></i>&nbsp;&nbsp;Bestellung löschen", 'btn-danger',
+                                        "<i class='ti ti-trash'></i>&nbsp;&nbsp;Bestellung löschen", 'btn-danger',
                                         'Abbrechen', 'btn-secondary', function () {
                                             console.log(order.o.id);
                                             bib_api_call('/jwt/cancel_order', {oid: order.o.id}, function(data) {

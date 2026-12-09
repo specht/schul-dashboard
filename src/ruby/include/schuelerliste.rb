@@ -1134,7 +1134,7 @@ class Main < Sinatra::Base
             end
             if state[:confirmed] && open_keys.empty?
                 by = (@@user_info[state[:confirmed][:confirmed_by]] || {})[:display_name] || state[:confirmed][:confirmed_by]
-                io.puts "<p class='sl-confirmed'><i class='fa fa-check'></i> Bestätigt am #{Time.at(state[:confirmed][:confirmed_at]).strftime('%d.%m.%Y')} von #{sl_h(by)}.</p>"
+                io.puts "<p class='sl-confirmed'><i class='ti ti-check'></i> Bestätigt am #{Time.at(state[:confirmed][:confirmed_at]).strftime('%d.%m.%Y')} von #{sl_h(by)}.</p>"
                 io.puts "<button type='button' class='btn btn-secondary' id='bu_sl_unconfirm'>Ändern</button>"
             else
                 open = open_keys.size
@@ -1171,7 +1171,7 @@ class Main < Sinatra::Base
         elsif check.nil? || !valid
             "<button type='button' class='btn btn-secondary btn-sm bu_sl_ok'>Stimmt</button> <button type='button' class='btn btn-secondary btn-sm bu_sl_correct'>Korrigieren…</button>"
         elsif check[:status] == 'ok'
-            "<span class='sl-done'><i class='fa fa-check'></i> stimmt</span>#{schuelerliste_by_other(check)} <button type='button' class='btn btn-link btn-sm bu_sl_reopen'>Ändern</button>"
+            "<span class='sl-done'><i class='ti ti-check'></i> stimmt</span>#{schuelerliste_by_other(check)} <button type='button' class='btn btn-link btn-sm bu_sl_reopen'>Ändern</button>"
         else
             "<button type='button' class='btn btn-link btn-sm bu_sl_correct' data-check='#{sl_h({ 'fields' => check[:fields], 'text' => check[:text], 'gone' => check[:gone], 'gone_since' => check[:gone_since], 'dashboard_only' => check[:dashboard_only] || [] }.to_json)}'>Ändern</button> <button type='button' class='btn btn-link btn-sm bu_sl_withdraw'>Zurücknehmen</button>"
         end

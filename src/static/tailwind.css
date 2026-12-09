@@ -721,6 +721,10 @@ Ensure the default browser behavior of the `hidden` attribute.
   cursor: pointer;
 }
 
+.cursor-text {
+  cursor: text;
+}
+
 .resize {
   resize: both;
 }

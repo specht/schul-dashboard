@@ -3,7 +3,7 @@
     <div class='row'>
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>Umfragen</h2>
-            <button class='btn btn-success bu-new-poll'><i class='fa fa-plus-circle'></i>&nbsp;&nbsp;Neue
+            <button class='btn btn-success bu-new-poll'><i class='ti ti-circle-plus'></i>&nbsp;&nbsp;Neue
                 Umfrage</button>
             <hr />
             <div class='polls-here'>
@@ -38,20 +38,20 @@
                         <div class="btn-group">
                             <button type="button" class="btn btn-success dropdown-toggle" data-toggle="dropdown"
                                 aria-haspopup="true" aria-expanded="false">
-                                <i class='fa fa-plus-circle'></i>&nbsp;&nbsp;Eintrag hinzufügen
+                                <i class='ti ti-circle-plus'></i>&nbsp;&nbsp;Eintrag hinzufügen
                             </button>
                             <div class="dropdown-menu">
                                 <a class='dropdown-item bu-poll-add-paragraph btn btn-success'><i
-                                        class='fa fa-align-left'></i>&nbsp;&nbsp;Text hinzufügen</a>
+                                        class='ti ti-align-left'></i>&nbsp;&nbsp;Text hinzufügen</a>
                                 <a class='dropdown-item bu-poll-add-image btn btn-success'><i
-                                        class='fa fa-photo'></i>&nbsp;&nbsp;Bild hinzufügen</a>
+                                        class='ti ti-photo'></i>&nbsp;&nbsp;Bild hinzufügen</a>
                                 <a class='dropdown-item bu-poll-add-radio btn btn-success'><i
-                                        class='fa fa-list'></i>&nbsp;&nbsp;Auswahl hinzufügen</a>
+                                        class='ti ti-list'></i>&nbsp;&nbsp;Auswahl hinzufügen</a>
                                 <a class='dropdown-item bu-poll-add-checkbox btn btn-success'><i
-                                        class='fa fa-list'></i>&nbsp;&nbsp;Mehrfachauswahl hinzufügen</a>
+                                        class='ti ti-list'></i>&nbsp;&nbsp;Mehrfachauswahl hinzufügen</a>
                                 <a class='dropdown-item bu-poll-add-textarea btn btn-success'><i
-                                        class='fa fa-i-cursor'></i>&nbsp;&nbsp;Freitextfeld hinzufügen</a>
-                                <!--                                 <a class='dropdown-item bu-poll-add-likert btn btn-success'><i class='fa fa-list'></i>&nbsp;&nbsp;Likert-Skala hinzufügen</a> -->
+                                        class='ti ti-cursor-text'></i>&nbsp;&nbsp;Freitextfeld hinzufügen</a>
+                                <!--                                 <a class='dropdown-item bu-poll-add-likert btn btn-success'><i class='ti ti-list'></i>&nbsp;&nbsp;Likert-Skala hinzufügen</a> -->
                             </div>
                         </div>
                     </div>
@@ -60,9 +60,9 @@
             <div class="modal-footer">
                 <div id='save_poll_btn_container'>
                     <button id='bu_discard_poll' class='btn btn-outline-secondary' disabled><i
-                            class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+                            class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
                     <button id='bu_save_poll' class='btn btn-outline-secondary' disabled><i
-                            class='fa fa-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
+                            class='ti ti-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
                 </div>
                 <button id='bu_close_poll_modal' type="button" class="btn btn-secondary"
                     data-dismiss="modal">Schließen</button>
@@ -91,7 +91,7 @@
                             <label>Sichbarkeit (Dev)</label>
                             <div class='button-with-label'>
                                 <button id='visible' data-state='yes' class='btn_visible btn btn-info'><i
-                                        class='fa fa-check'></i>&nbsp;&nbsp;Sichtbar</button>
+                                        class='ti ti-check'></i>&nbsp;&nbsp;Sichtbar</button>
                             </div>
                         </div>
                     </div>
@@ -106,14 +106,14 @@
                     <div class='col-md-6'>
                         <div class="form-group">
                             <button id='bu_poll_run_anonymous' class='form-control' style='overflow: hidden;'><i
-                                    class='fa fa-user-secret'></i>&nbsp;&nbsp;Anonyme Erfassung der
+                                    class='ti ti-spy'></i>&nbsp;&nbsp;Anonyme Erfassung der
                                 Umfrageergebnisse</button>
                         </div>
                     </div>
                     <div class='col-md-6'>
                         <div class="form-group">
                             <button id='bu_poll_run_non_anonymous' class='form-control' style='overflow: hidden;'><i
-                                    class='fa fa-user'></i>&nbsp;&nbsp;Personengebundene Erfassung der
+                                    class='ti ti-user'></i>&nbsp;&nbsp;Personengebundene Erfassung der
                                 Umfrageergebnisse</button>
                         </div>
                     </div>
@@ -123,7 +123,7 @@
                         <div class="form-group">
                             <button id='bu_poll_run_limited_places' class='form-control btn-outline-secondary'
                                 style='height: auto; white-space: normal; text-align: left;'><i
-                                    class='fa fa-square-o'></i>&nbsp;&nbsp;Begrenzte Plätze: Höchstzahl je
+                                    class='ti ti-square'></i>&nbsp;&nbsp;Begrenzte Plätze: Höchstzahl je
                                 Antwortmöglichkeit festlegen und die Reihenfolge der Anmeldungen erfassen</button>
                         </div>
                         <div class='limited_places_config' style='display: none;'>
@@ -225,7 +225,7 @@
                         </ol>
                         <div style='text-align: center;'>
                             <button class='btn btn-success' id='bu_send_missing_invitations' disabled><i
-                                    class='fa fa-send'></i>&nbsp;&nbsp;Fehlende Einladungen versenden</button>
+                                    class='ti ti-send'></i>&nbsp;&nbsp;Fehlende Einladungen versenden</button>
                         </div>
                     </div>
                     <div class='alert alert-warning div_invites_requested' style='display: none;'>
@@ -253,9 +253,9 @@
             <div class="modal-footer">
                 <div id='save_poll_run_btn_container'>
                     <button id='bu_discard_poll_run' class='btn btn-outline-secondary' disabled><i
-                            class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+                            class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
                     <button id='bu_save_poll_run' class='btn btn-outline-secondary' disabled><i
-                            class='fa fa-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
+                            class='ti ti-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
                 </div>
                 <button id='bu_close_poll_run_modal' type="button" class="btn btn-secondary"
                     data-dismiss="modal">Schließen</button>
@@ -606,10 +606,10 @@
         button.prop('disabled', old_prid !== null);
         if (current_poll_run.limited_places) {
             button.removeClass('btn-outline-secondary').addClass('btn-primary');
-            button.find('.fa').removeClass('fa-square-o').addClass('fa-check-square-o');
+            button.find('.ti').removeClass('ti-square').addClass('ti-square-check');
         } else {
             button.addClass('btn-outline-secondary').removeClass('btn-primary');
-            button.find('.fa').removeClass('fa-check-square-o').addClass('fa-square-o');
+            button.find('.ti').removeClass('ti-square-check').addClass('ti-square');
         }
         let config = $('#pollRunModal .limited_places_config');
         let div = $('#pollRunModal .limited-places-items-here');
@@ -900,7 +900,7 @@
                     }
                     if (this_invitation_requested)
                         requested_invites = true;
-                    let bu_invite = $('<button>').data('email', email).data('prid', old_prid).addClass('btn').addClass('btn-xs').addClass('btn-success').addClass('bu-send-invitation').html("<i class='fa fa-send'></i>&nbsp;&nbsp;Einladung senden");
+                    let bu_invite = $('<button>').data('email', email).data('prid', old_prid).addClass('btn').addClass('btn-xs').addClass('btn-success').addClass('bu-send-invitation').html("<i class='ti ti-send'></i>&nbsp;&nbsp;Einladung senden");
                     if ((old_prid || '').length === 0)
                         bu_invite.removeClass('btn-success').addClass('btn-outline-secondary').prop('disabled', true);
                     row.append($('<td>').append(bu_invite));
@@ -1039,9 +1039,9 @@
             let div = $('<div>').addClass('poll-div').data('pid', poll.pid);
             $('.polls-here').append(div);
             let bu_container = $('<div>').addClass('float-right').addClass('button-container');
-            let bu_run_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-success').html("<i class='fa fa-play'></i>&nbsp;&nbsp;Neue Durchführung");
-            let bu_delete_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='fa fa-trash'></i>&nbsp;&nbsp;Löschen");
-            let bu_edit_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-secondary').html("<i class='fa fa-edit'></i>&nbsp;&nbsp;Bearbeiten");
+            let bu_run_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-success').html("<i class='ti ti-player-play'></i>&nbsp;&nbsp;Neue Durchführung");
+            let bu_delete_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-trash'></i>&nbsp;&nbsp;Löschen");
+            let bu_edit_poll = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-secondary').html("<i class='ti ti-edit'></i>&nbsp;&nbsp;Bearbeiten");
             div.append(bu_container);
             bu_container.append(bu_edit_poll);
             bu_container.append(bu_delete_poll);
@@ -1059,7 +1059,7 @@
                 (function (pid) {
                     showTemplateModal('Umfrage löschen',
                         'Bist du sicher, dass du diese Umfrage löschen möchtest?',
-                        "<i class='fa fa-trash'></i>&nbsp;&nbsp;Umfrage löschen", 'btn-danger',
+                        "<i class='ti ti-trash'></i>&nbsp;&nbsp;Umfrage löschen", 'btn-danger',
                         'Abbrechen', 'btn-secondary', function () {
                             delete_poll(pid);
                         }
@@ -1098,7 +1098,7 @@
                     if (diff_to_start_time > 0) {
                         // we're before the poll run
                         state = 'pending';
-                        icon = 'clock-o';
+                        icon = 'clock';
                         color = 'warning';
                         label = 'ausstehend';
                     } else if (diff_to_end_time > 0) {
@@ -1110,7 +1110,7 @@
                     } else {
                         // we're within the poll run
                         state = 'running';
-                        icon = 'play'
+                        icon = 'player-play'
                         color = 'success';
                         label = 'läuft';
                     }
@@ -1118,10 +1118,10 @@
                     if (isNaN(percent))
                         percent = 0;
                     let bu_container = $('<div>').addClass('float-right').addClass('button-container-vertical');
-                    let bu_poll_run_show_results = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-primary').addClass('btn-sm').html(`<i class='fa fa-bar-chart'></i>&nbsp;&nbsp;Ergebnisse (${percent}% beantwortet)`);
-                    let bu_poll_run_edit = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-secondary').addClass('btn-sm').html("<i class='fa fa-edit'></i>&nbsp;&nbsp;Durchführung bearbeiten");
-                    let bu_poll_run_stop = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='fa fa-times'></i>&nbsp;&nbsp;Umfrage stoppen`);
-                    let bu_poll_run_delete = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='fa fa-trash'></i>&nbsp;&nbsp;Durchführung löschen`);
+                    let bu_poll_run_show_results = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-primary').addClass('btn-sm').html(`<i class='ti ti-chart-bar'></i>&nbsp;&nbsp;Ergebnisse (${percent}% beantwortet)`);
+                    let bu_poll_run_edit = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-secondary').addClass('btn-sm').html("<i class='ti ti-edit'></i>&nbsp;&nbsp;Durchführung bearbeiten");
+                    let bu_poll_run_stop = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='ti ti-x'></i>&nbsp;&nbsp;Umfrage stoppen`);
+                    let bu_poll_run_delete = $('<button>').css('margin-left', '4px').addClass('btn').addClass('btn-danger').addClass('btn-sm').html(`<i class='ti ti-trash'></i>&nbsp;&nbsp;Durchführung löschen`);
                     let cell = $('<td>').css('text-align', 'right').css('overflow', 'visible');
                     if (state === 'running')
                         bu_container.append(bu_poll_run_stop);
@@ -1133,7 +1133,7 @@
                         bu_container.append(bu_poll_run_delete);
                     run_div.append(bu_container);
                     run_div.append($('<p>').text(`Durchführung mit ${poll_run.recipients.length} Teilnehmern am ${m_start.format('ddd, D.M.Y')}`));
-                    run_div.append($('<div>').html(`Status:&nbsp;&nbsp;<i class='fa fa-${icon} text-${color}'></i>&nbsp;&nbsp;${label}`));
+                    run_div.append($('<div>').html(`Status:&nbsp;&nbsp;<i class='ti ti-${icon} text-${color}'></i>&nbsp;&nbsp;${label}`));
                     run_div.append($('<div>').html(`${m_start.format('ddd, D.M.Y, HH:mm')} Uhr (${duration_parts.join(', ')})`));
                     run_div.append($('<div>').html(`${poll_run.recipients.length} Teilnehmer (${poll_run.info.anonymous ? 'anonym' : 'personengebunden'}${poll_run.info.limited_places ? ', begrenzte Plätze' : ''})`));
                     bu_poll_run_show_results.click(function (e) {
@@ -1154,7 +1154,7 @@
                         let prid = $(e.target).closest('.poll-run-div').data('prid');
                         showTemplateModal('Umfrage stoppen',
                             'Bist du sicher, dass du diese Umfrage stoppen möchtest?',
-                            "<i class='fa fa-times'></i>&nbsp;&nbsp;Umfrage stoppen", 'btn-danger',
+                            "<i class='ti ti-x'></i>&nbsp;&nbsp;Umfrage stoppen", 'btn-danger',
                             'Abbrechen', 'btn-secondary', function () {
                                 stop_poll_run(prid);
                             }
@@ -1166,7 +1166,7 @@
                         let prid = $(e.target).closest('.poll-run-div').data('prid');
                         showTemplateModal('Durchführung löschen',
                             'Bist du sicher, dass du diese Durchführung löschen möchtest?',
-                            "<i class='fa fa-trash'></i>&nbsp;&nbsp;Durchführung löschen", 'btn-danger',
+                            "<i class='ti ti-trash'></i>&nbsp;&nbsp;Durchführung löschen", 'btn-danger',
                             'Abbrechen', 'btn-secondary', function () {
                                 delete_poll_run(prid);
                             }
@@ -1183,14 +1183,14 @@
             let row = $('<tr>');
             row.append($('<td>').html(external_users_for_session_user.recipients[email].label));
             row.append($('<td>').html(email));
-            //         let bu_toggle = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-secondary').html("<i class='fa fa-times'></i>&nbsp;&nbsp;nicht eingeladen");
+            //         let bu_toggle = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-secondary').html("<i class='ti ti-x'></i>&nbsp;&nbsp;nicht eingeladen");
             //         row.append($('<td>').append(bu_toggle));
-            let bu_delete = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-danger').html("<i class='fa fa-trash'></i>");
+            let bu_delete = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-danger').html("<i class='ti ti-trash'></i>");
             row.append($('<td>').append(bu_delete));
             bu_delete.click(function (e) {
                 showTemplateModal('Externen Teilnehmer löschen',
                     'Bist du sicher, dass du diesen externen Teilnehmer aus deinem Adressbuch löschen möchtest?',
-                    "<i class='fa fa-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
+                    "<i class='ti ti-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
                     'Abbrechen', 'btn-secondary', function () {
                         let email = $(e.target).closest('.btn').data('email');
                         api_call('/api/delete_external_user', { email: email }, function (data) {
@@ -1226,9 +1226,9 @@
             let target = PV ? $('<div>').addClass('pv-poll-entry').attr('data-type', item.type).appendTo(div) : div;
 
             let button_div = $('<div>').addClass('float-right');//.css('margin', '10px 0');
-            let bu_rm = $('<button>').attr('title', 'Eintrag löschen').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='fa fa-trash'></i>").data('item-index', item_index);
-            let bu_up = $('<button>').attr('title', 'Eintrag nach oben verschieben').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-primary').html("<i class='fa fa-arrow-up'></i>").data('item-index', item_index);
-            let bu_down = $('<button>').attr('title', 'Eintrag nach untern verschieben').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-primary').html("<i class='fa fa-arrow-down'></i>").data('item-index', item_index);
+            let bu_rm = $('<button>').attr('title', 'Eintrag löschen').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-danger').html("<i class='ti ti-trash'></i>").data('item-index', item_index);
+            let bu_up = $('<button>').attr('title', 'Eintrag nach oben verschieben').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-primary').html("<i class='ti ti-arrow-up'></i>").data('item-index', item_index);
+            let bu_down = $('<button>').attr('title', 'Eintrag nach untern verschieben').addClass('ml-1').addClass('btn').addClass('btn-sm').addClass('btn-primary').html("<i class='ti ti-arrow-down'></i>").data('item-index', item_index);
             if (item_index === 0)
                 bu_up.prop('disabled', true);
             if (item_index === current_poll.items.length - 1)
@@ -1259,15 +1259,15 @@
                 // Neues Design: the entry as a card, its kind and the buttons in one row
                 let kinds = {
                     paragraph: ['align-left', 'Text', 'zur Information'],
-                    radio: ['dot-circle-o', 'Auswahl', 'eine Antwort'],
-                    checkbox: ['check-square-o', 'Mehrfachauswahl', 'mehrere Antworten'],
+                    radio: ['circle-dot', 'Auswahl', 'eine Antwort'],
+                    checkbox: ['square-check', 'Mehrfachauswahl', 'mehrere Antworten'],
                     image: ['photo', 'Bild', ''],
-                    textarea: ['i-cursor', 'Freitext', 'eigene Antwort'],
-                }[item.type] || ['question', item.type, ''];
+                    textarea: ['cursor-text', 'Freitext', 'eigene Antwort'],
+                }[item.type] || ['question-mark', item.type, ''];
                 let head = $('<div>').addClass('pv-entry-head').appendTo(target);
                 head.append($('<span>').addClass('pv-entry-num').text(`${item_index + 1}`));
                 let kind = $('<span>').addClass('pv-entry-kind').appendTo(head);
-                kind.append($('<i>').addClass(`fa fa-${kinds[0]}`)).append($('<b>').text(kinds[1]));
+                kind.append($('<i>').addClass(`ti ti-${kinds[0]}`)).append($('<b>').text(kinds[1]));
                 if (kinds[2]) kind.append($('<span>').text(kinds[2]));
                 button_div.removeClass('float-right').addClass('pv-entry-buttons');
                 bu_rm.attr('aria-label', 'Eintrag löschen');
@@ -1317,9 +1317,9 @@
                     let input_group = $('<div>').addClass('input-group');
                     let ti = $('<input>').attr('placeholder', 'Bitte gib eine Antwortmöglichkeit ein').addClass('form-control').val(answer).attr('data-item-index', item_index).attr('data-answer-index', answer_index);
                     let button_div = $('<div>').addClass('input-group-append');
-                    let bu_rm = $('<button>').attr('title', 'Antwortmöglichkeit löschen').addClass('btn').addClass('btn-outline-secondary').html("<i class='fa fa-trash'></i>").data('item-index', item_index).data('answer-index', answer_index);
-                    let bu_up = $('<button>').attr('title', 'Antwortmöglichkeit nach oben verschieben').addClass('btn').addClass('btn-outline-secondary').html("<i class='fa fa-arrow-up'></i>").data('item-index', item_index).data('answer-index', answer_index);
-                    let bu_down = $('<button>').attr('title', 'Antwortmöglichkeit nach unten verschieben').addClass('btn').addClass('btn-outline-secondary').html("<i class='fa fa-arrow-down'></i>").data('item-index', item_index).data('answer-index', answer_index);
+                    let bu_rm = $('<button>').attr('title', 'Antwortmöglichkeit löschen').addClass('btn').addClass('btn-outline-secondary').html("<i class='ti ti-trash'></i>").data('item-index', item_index).data('answer-index', answer_index);
+                    let bu_up = $('<button>').attr('title', 'Antwortmöglichkeit nach oben verschieben').addClass('btn').addClass('btn-outline-secondary').html("<i class='ti ti-arrow-up'></i>").data('item-index', item_index).data('answer-index', answer_index);
+                    let bu_down = $('<button>').attr('title', 'Antwortmöglichkeit nach unten verschieben').addClass('btn').addClass('btn-outline-secondary').html("<i class='ti ti-arrow-down'></i>").data('item-index', item_index).data('answer-index', answer_index);
                     ti.change(function (e) {
                         let item_index = $(e.target).data('item-index');
                         let answer_index = $(e.target).data('answer-index');
@@ -1366,7 +1366,7 @@
                 }
                 target.append(bc);
                 let bu_add_answer_div = $('<div>').addClass('button-with-label-relaxed');
-                let bu_add_answer = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-success').html("<i class='fa fa-plus'></i>&nbsp;&nbsp;Antwortmöglichkeit hinzufügen").data('item-index', item_index);
+                let bu_add_answer = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-success').html("<i class='ti ti-plus'></i>&nbsp;&nbsp;Antwortmöglichkeit hinzufügen").data('item-index', item_index);
                 bu_add_answer.click(function (e) {
                     let item_index = $(e.currentTarget).data('item-index');
                     current_poll.items[item_index].answers.push('');
@@ -1541,12 +1541,12 @@
         if (current_poll_run.visible == 'no') {
             $('#visible').data('state', current_poll_run.visible).prop('disabled', true);
             $('#visible').removeClass('btn-info').addClass('btn-outline-secondary');
-            $('#visible').find('.fa').removeClass('fa-check').removeClass('fa-question-circle').addClass('fa-times');
+            $('#visible').find('.ti').removeClass('ti-check').removeClass('ti-help-circle').addClass('ti-x');
             $('#visible').blur();
         } else {
             $('#visible').data('state', current_poll_run.visible).prop('disabled', true);
             $('#visible').removeClass('btn-outline-secondary').addClass('btn-info');
-            $('#visible').find('.fa').removeClass('fa-times').removeClass('fa-question-circle').addClass('fa-check');
+            $('#visible').find('.ti').removeClass('ti-x').removeClass('ti-help-circle').addClass('ti-check');
         }
         if (current_poll_run.anonymous) {
             $('#bu_poll_run_anonymous').removeClass('btn-outline-secondary').addClass('btn-primary');
@@ -1605,14 +1605,14 @@
             pv_list.page(document.querySelector('.pv-polls-page'), { main: document.querySelector('.bu-new-poll') });
             // Neues Design: the choices in the run dialog as cards with a line of explanation
             let choice = function (icon, title, text) {
-                return $('<span>').append($('<i>').addClass(`fa fa-${icon}`))
+                return $('<span>').append($('<i>').addClass(`ti ti-${icon}`))
                     .append($('<span>').addClass('pv-choice-text').append($('<b>').text(title)).append($('<small>').text(text))).html();
             };
-            $('#bu_poll_run_anonymous').html(choice('user-secret', 'Anonym',
+            $('#bu_poll_run_anonymous').html(choice('spy', 'Anonym',
                 'Du siehst die Antworten, aber nicht, wer sie gegeben hat.'));
             $('#bu_poll_run_non_anonymous').html(choice('user', 'Mit Namen',
                 'Du siehst, wer welche Antworten gegeben hat.'));
-            $('#bu_poll_run_limited_places').html(choice('square-o', 'Begrenzte Plätze',
+            $('#bu_poll_run_limited_places').html(choice('square', 'Begrenzte Plätze',
                 'Höchstzahl je Antwortmöglichkeit festlegen und die Reihenfolge der Anmeldungen erfassen.'));
             $('#pollRunModal .anonymous_hint').text('Bitte wähle – das lässt sich später nicht mehr ändern.');
         }
@@ -1769,13 +1769,13 @@
             let button = $(e.target);
             if (button.data('state') === 'yes') {
                 button.removeClass('btn-info').addClass('btn-outline-secondary');
-                button.find('.fa').removeClass('fa-check').removeClass('fa-question-circle').addClass('fa-times');
+                button.find('.ti').removeClass('ti-check').removeClass('ti-help-circle').addClass('ti-x');
                 button.data('state', 'no');
                 button.blur();
             }
             else {
                 button.removeClass('btn-outline-secondary').addClass('btn-info');
-                button.find('.fa').removeClass('fa-times').removeClass('fa-question-circle').addClass('fa-check');
+                button.find('.ti').removeClass('ti-x').removeClass('ti-help-circle').addClass('ti-check');
                 button.data('state', 'yes');
             }
             update_buttons();

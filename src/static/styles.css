@@ -1471,7 +1471,7 @@ span.bv {
     top: 5px;
 }
 
-.audio-player .player-button .fa-play {
+.audio-player .player-button .ti-player-play {
     position: relative;
     top: 0px;
     left: 1px;
@@ -1523,7 +1523,7 @@ span.bv {
     position: relative;
 }
 
-.new-messages-indicator-mini .fa {
+.new-messages-indicator-mini .ti {
     font-size: 180%;
     transition: color 0.3s ease;
 }
@@ -1828,7 +1828,7 @@ tr.sep td {
     width: 2.4em;
 }
 
-.user_row .input-group .btn .fa {
+.user_row .input-group .btn .ti {
     position: relative;
     top: -3px;
     left: -3px;
@@ -1957,7 +1957,7 @@ tr.sep td {
     padding-top: 4px;
 }
 
-.ranking.complete .fa {
+.ranking.complete .ti {
     color: rgba(255, 255, 255, 0.3);
     position: absolute;
     left: 4px;
@@ -2014,7 +2014,7 @@ tr.sep td {
     padding-left: 2em;
 }
 
-.hint .dropdown-item .fa {
+.hint .dropdown-item .ti {
     position: relative;
     left: -1em;
 }
@@ -2475,7 +2475,7 @@ hr.poll-entry-divider {
     padding-top: 0px;
 }
 
-li.nav-item a.nav-link i.fa {
+li.nav-item a.nav-link i.ti {
     position: relative;
     top: -1px;
 }
@@ -2519,7 +2519,7 @@ li.nav-item a.nav-link i.fa {
     text-align: center;
 }
 
-.salzh-badge-big .fa {
+.salzh-badge-big .ti {
     position: relative;
     /* top: -6px; */
 }
@@ -3052,7 +3052,7 @@ body.dark .quick-search-row.active {
     gap: 0 0.6em;
 }
 
-.quick-search-main .fa {
+.quick-search-main .ti {
     width: 1.2em;
     text-align: center;
     opacity: 0.6;

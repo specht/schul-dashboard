@@ -367,7 +367,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             let card = generate_projekt_card(projekt);
                             window.direct_swap_preview_box.empty();
                             window.direct_swap_preview_box.append(card);
-                            let button = $(`<button class='btn btn-success'>`).html("<i class='fa fa-exchange'></i>&nbsp;&nbsp;In dieses Projekt wechseln").appendTo(card);
+                            let button = $(`<button class='btn btn-success'>`).html("<i class='ti ti-arrows-exchange'></i>&nbsp;&nbsp;In dieses Projekt wechseln").appendTo(card);
                             button.on('click', function() {
                                 api_call('/api/swap_project_direct', {nr: projekt.nr}, function(data) {
                                     if (data.success) {

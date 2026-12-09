@@ -40,7 +40,7 @@
             </p>
             <hr />
             <div style="text-align: center;">
-                <a class="btn btn-success" href="/profil#anmeldung"><i class='fa fa-plus'></i>&nbsp;&nbsp;Zweiten Faktor hinterlegen…</a>
+                <a class="btn btn-success" href="/profil#anmeldung"><i class='ti ti-plus'></i>&nbsp;&nbsp;Zweiten Faktor hinterlegen…</a>
             </div>
         </div>
     </div>
@@ -48,20 +48,20 @@
         <div class='#{tablet_logged_in? ? 'col-md-6 offset-md-1' : 'col-md-2'} timetable_chooser' style='#{tablet_logged_in? ? 'margin-top: 23px;' : 'display: none;'}'>
             <div class='hint'>
                 <div style='position: relative; top: 8px;'>
-                <span class='bullet'><i class='fa fa-check'></i></span><b>Schritt 1:</b> Seite aktualisieren
-                <a style='position: relative; top: -8px;' class='btn btn-success float-right' href='/'><i class='fa fa-refresh'></i>&nbsp;&nbsp;Jetzt aktualisieren</a>
+                <span class='bullet'><i class='ti ti-check'></i></span><b>Schritt 1:</b> Seite aktualisieren
+                <a style='position: relative; top: -8px;' class='btn btn-success float-right' href='/'><i class='ti ti-refresh'></i>&nbsp;&nbsp;Jetzt aktualisieren</a>
                 </div>
                 <div style='clear: both;'></div>
             </div>
             <div class='hint' style='#{(kurs_tablet_logged_in? || teacher_tablet_logged_in?) ? '' : 'display: none;'}'>
                 <div style='position: relative; top: 8px;'>
-                <span class='bullet'><i class='fa fa-check'></i></span><b>Schritt 2:</b> Kürzel auswählen<br /><br />
+                <span class='bullet'><i class='ti ti-check'></i></span><b>Schritt 2:</b> Kürzel auswählen<br /><br />
                     #{print_timetable_chooser()}
                 </div>
             </div>
             <div class='hint' style='#{(klassenraum_logged_in?) ? '' : 'display: none;'}'>
                 <div style='position: relative; top: 8px;'>
-                <span class='bullet'><i class='fa fa-check'></i></span><b>Schritt 2:</b> Klasse auswählen<br /><br />
+                <span class='bullet'><i class='ti ti-check'></i></span><b>Schritt 2:</b> Klasse auswählen<br /><br />
                     #{print_timetable_chooser()}
                 </div>
             </div>
@@ -80,7 +80,7 @@
             <!--
             <div class='hint' style='display: #{(@session_user[:user_agent] || '').include?('WebView') ? 'block' : 'none'};'>
                 <p>
-                    <i class="fa fa-exclamation-triangle" style="font-size: 200%; color: #888; float: left; margin-right: 15px; margin-top: 5px; position: relative; top: 3px;"></i>
+                    <i class="ti ti-alert-triangle" style="font-size: 200%; color: #888; float: left; margin-right: 15px; margin-top: 5px; position: relative; top: 3px;"></i>
                     <strong>Hinweis:</strong> Du benutzt die Dashboard-App für Android, die nicht mehr unterstützt wird.
                     Bitte lösche die App und richte dir ggfs. einen Shortcut zur Dashboard-Website ein:
                 </p>
@@ -129,13 +129,13 @@
         <div class='#{user_with_role_logged_in?(:praktikum) ? 'col-lg-12' : (tablet_logged_in? ? 'col-md-4' : 'col-lg-8 col-md-12')}'>
             <div class='card' style='margin-bottom: 20px; display: #{session_user_has_streaming_button? ? 'block' : 'none'};'>
                 <div class='card-body' style='padding: 5px 15px;'>
-                    <i class='fa fa-lightbulb-o' style='font-size: 200%;'></i>&nbsp;&nbsp;<span style='position: relative; top: -4px;'>Hier kommst du zu deinem ggf. aktivierten Klassenstream:</span>&nbsp;&nbsp;<a class='float-right btn btn fc-button-primary streaming-button' href='#{class_stream_link_for_session_user}' target='_blank'><i class='fa fa-microphone'></i>&nbsp;&nbsp;Zum Klassenstream&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i></a>
+                    <i class='ti ti-bulb' style='font-size: 200%;'></i>&nbsp;&nbsp;<span style='position: relative; top: -4px;'>Hier kommst du zu deinem ggf. aktivierten Klassenstream:</span>&nbsp;&nbsp;<a class='float-right btn btn fc-button-primary streaming-button' href='#{class_stream_link_for_session_user}' target='_blank'><i class='ti ti-microphone'></i>&nbsp;&nbsp;Zum Klassenstream&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i></a>
                     <div style='clear: both;'></div>
                 </div>
             </div>
             <div class='hint' style='height: 60px; position: relative; top: 23px; #{tablet_logged_in? ? '' : 'display: none;'}'>
                 <div style='position: relative; top: 8px;'>
-                    <span class='bullet'><i class='fa fa-check'></i></span><b>Schritt #{(kurs_tablet_logged_in? || teacher_tablet_logged_in? || klassenraum_logged_in?) ? '3' : '2'}:</b> Stunde auswählen
+                    <span class='bullet'><i class='ti ti-check'></i></span><b>Schritt #{(kurs_tablet_logged_in? || teacher_tablet_logged_in? || klassenraum_logged_in?) ? '3' : '2'}:</b> Stunde auswählen
                 </div>
             </div>
             <div id='pv_week_head' class='pv-week-head' hidden></div>
@@ -184,13 +184,13 @@
                 <div class="ha-amt-container" style='display: none; width: 100%;'>
                     <textarea class='form-control' id='ta_ha_amt_text' placeholder='Hier kannst du die Hausaufgaben zu dieser Stunde eintragen'></textarea>
                 </div>
-                <button style="#{teacher_logged_in? ? '' : 'display: none;'}" class="btn btn-warning bu-at-notes"><i class='fa fa-star-o'></i>&nbsp;&nbsp;AT</button>
-                <button style="#{(teacher_logged_in? || user_with_role_logged_in?(:otium)) ? '' : 'display: none;'}" class="btn btn-warning bu-mail"><i class='fa fa-envelope-o'></i>&nbsp;&nbsp;Mail</button>
-                <a class="btn btn-success bu-edit-lesson"><i class='fa fa-edit'></i>&nbsp;&nbsp;Bearbeiten</a>
-                <button class="show-ha-amt-only btn btn-secondary bu-discard-ha-amt-text-changes"><i class='fa fa-trash'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
-                <button class="show-ha-amt-only btn btn-success bu-save-ha-amt-text-changes"><i class='fa fa-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
-                <button class="show-ha-amt-only btn btn-success bu-enter-ha-amt-text"><i class='fa fa-pencil'></i>&nbsp;&nbsp;Hausaufgaben eintragen</button>
-                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+                <button style="#{teacher_logged_in? ? '' : 'display: none;'}" class="btn btn-warning bu-at-notes"><i class='ti ti-star'></i>&nbsp;&nbsp;AT</button>
+                <button style="#{(teacher_logged_in? || user_with_role_logged_in?(:otium)) ? '' : 'display: none;'}" class="btn btn-warning bu-mail"><i class='ti ti-mail'></i>&nbsp;&nbsp;Mail</button>
+                <a class="btn btn-success bu-edit-lesson"><i class='ti ti-edit'></i>&nbsp;&nbsp;Bearbeiten</a>
+                <button class="show-ha-amt-only btn btn-secondary bu-discard-ha-amt-text-changes"><i class='ti ti-trash'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
+                <button class="show-ha-amt-only btn btn-success bu-save-ha-amt-text-changes"><i class='ti ti-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
+                <button class="show-ha-amt-only btn btn-success bu-enter-ha-amt-text"><i class='ti ti-pencil'></i>&nbsp;&nbsp;Hausaufgaben eintragen</button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
             </div>
         </div>
     </div>
@@ -207,7 +207,7 @@
                 </h5>
             </div>
             <div class="modal-body">
-                <button class="bu-sort-at-table-by-recency btn btn-sm btn-secondary"><i class='fa fa-check'></i>&nbsp;&nbsp;Nach Dringlichkeit sortieren</button>
+                <button class="bu-sort-at-table-by-recency btn btn-sm btn-secondary"><i class='ti ti-check'></i>&nbsp;&nbsp;Nach Dringlichkeit sortieren</button>
                 <div style='max-width: 100%; overflow-x: auto; margin-top: 1em;'>
                     <table class='table table-sm' id='div_at_sus_table'>
                         <thead>
@@ -223,7 +223,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
             </div>
         </div>
     </div>
@@ -279,10 +279,10 @@
         </div>
       </div>
       <div class="modal-footer">
-        <div class='feedback_submit_success mr-auto'><i class='fa fa-check-circle text-success'></i>&nbsp;&nbsp;Dein Feedback wurde gespeichert.</div>
-        <div class='feedback_submit_error mr-auto'><i class='fa fa-exclamation-circle text-danger'></i>&nbsp;&nbsp;Dein Feedback konnte nicht gespeichert werden<span class='poll_submit_error_message'></span></div>
-        <button id='bu_send_homework_feedback' type='button' class="btn btn-success"><i class='fa fa-send'></i>&nbsp;&nbsp;Feedback speichern</button>
-        <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+        <div class='feedback_submit_success mr-auto'><i class='ti ti-circle-check text-success'></i>&nbsp;&nbsp;Dein Feedback wurde gespeichert.</div>
+        <div class='feedback_submit_error mr-auto'><i class='ti ti-alert-circle text-danger'></i>&nbsp;&nbsp;Dein Feedback konnte nicht gespeichert werden<span class='poll_submit_error_message'></span></div>
+        <button id='bu_send_homework_feedback' type='button' class="btn btn-success"><i class='ti ti-send'></i>&nbsp;&nbsp;Feedback speichern</button>
+        <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
       </div>
     </div>
   </div>
@@ -302,7 +302,7 @@
                     #{ui_preview? ? 'Du kannst' : 'Sie können'} nun den Zugang zum Datentresor für <strong><span class="ad_hoc_login_name_here"></span></strong> (<span id="ad_hoc_login_email_here"></span>) freischalten.
                     </p>
                     <div class='alert alert-warning'>
-                          <i class='fa fa-exclamation-circle'></i>&nbsp;&nbsp;<b>Achtung!</b> #{ui_preview? ? 'Bitte vergewissere dich, dass du' : 'Bitte vergewissern Sie sich, dass Sie'} die richtige Person am Telefon haben.
+                          <i class='ti ti-alert-circle'></i>&nbsp;&nbsp;<b>Achtung!</b> #{ui_preview? ? 'Bitte vergewissere dich, dass du' : 'Bitte vergewissern Sie sich, dass Sie'} die richtige Person am Telefon haben.
                     </div>
                     <div class='alert alert-secondary div_ad_hoc_fresh_sms'>
                         Für <span class="ad_hoc_login_name_here"></span> wurde heute eine neue Telefonnummer hinterlegt, die erst ab morgen zur Anmeldung am Datentresor verwendet werden kann.
@@ -316,10 +316,10 @@
           </div>
         </div>
         <div class="modal-footer">
-        <button class="btn btn-secondary div_ad_hoc_fresh_sms bu_unlock_2fa_sms"><i class='fa fa-mobile'></i>&nbsp;&nbsp;SMS jetzt freigeben</button>
-        <button class="btn btn-secondary div_ad_hoc_fresh_otp bu_unlock_2fa_otp"><i class='fa fa-qrcode'></i>&nbsp;&nbsp;OTP jetzt freigeben</button>
-        <button id='bu_perform_ad_hoc_signin' type='button' class="btn btn-success"><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Anmeldung erlauben</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Anmeldung ablehnen</button>
+        <button class="btn btn-secondary div_ad_hoc_fresh_sms bu_unlock_2fa_sms"><i class='ti ti-device-mobile'></i>&nbsp;&nbsp;SMS jetzt freigeben</button>
+        <button class="btn btn-secondary div_ad_hoc_fresh_otp bu_unlock_2fa_otp"><i class='ti ti-qrcode'></i>&nbsp;&nbsp;OTP jetzt freigeben</button>
+        <button id='bu_perform_ad_hoc_signin' type='button' class="btn btn-success"><i class='ti ti-login'></i>&nbsp;&nbsp;Anmeldung erlauben</button>
+          <button type="button" class="btn btn-danger" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Anmeldung ablehnen</button>
         </div>
       </div>
     </div>
@@ -494,7 +494,7 @@ function render_timetable(result, successCallback) {
             $('.weekend_events').append($('<p>' + time_str + '<br /><b>' + event.event_title + '</b><br />' + event.organized_by));
             $('.weekend_events').append(fix_bad_html($('<div>').html(event.description)));
             if (event.jitsi == true) {
-                $('.weekend_events').append($('<a href="/jitsi/event/' + event.eid + '" target="_blank" class="btn btn-sm btn-primary"><i class="fa fa-microphone"></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class="fa fa-angle-double-right"></i></a></p>'));
+                $('.weekend_events').append($('<a href="/jitsi/event/' + event.eid + '" target="_blank" class="btn btn-sm btn-primary"><i class="ti ti-microphone"></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class="ti ti-chevrons-right"></i></a></p>'));
             }
             wrote_weekend_event_header = true;
         }
@@ -796,7 +796,7 @@ function preview_agenda_fill_day(box, day, all, now, open) {
             let duty = $('<button type="button">').addClass('pv-ag-duty');
             // where, right away – the place is what one needs to know
             let duty_label = $('<span>').addClass('pv-ag-duty-label');
-            duty_label.append($('<i>').addClass('fa fa-eye'), $('<span>').text('Aufsicht'));
+            duty_label.append($('<i>').addClass('ti ti-eye'), $('<span>').text('Aufsicht'));
             if (x.raum) duty_label.append($('<b>').addClass('pv-ag-duty-where').html(x.raum));
             duty.append(duty_label);
             duty.append($('<span>').addClass('pv-ag-time').text(preview_hhmm(e.start) + '–' + preview_hhmm(e.end)));
@@ -839,10 +839,10 @@ function preview_agenda_fill_day(box, day, all, now, open) {
         // a changed room as a notice: "Raum 211 statt 108"
         let room_change = preview_room_change(x.raum);
         if (room_change) marks.append($('<span>').addClass('pv-ag-mark pv-ag-change').text('Raum ' + room_change[1] + ' statt ' + room_change[0]));
-        if (data.stundenthema_text) marks.append($('<span>').addClass('pv-ag-mark pv-ag-topic').append($('<i>').addClass('fa fa-info-circle'), $('<span>').text(data.stundenthema_text)));
+        if (data.stundenthema_text) marks.append($('<span>').addClass('pv-ag-mark pv-ag-topic').append($('<i>').addClass('ti ti-info-circle'), $('<span>').text(data.stundenthema_text)));
         if (data.hausaufgaben_text) marks.append($('<span>').addClass('pv-ag-mark').text('HA'));
         if (data.lesson_nc || data.homework_nc) marks.append($('<span>').addClass('pv-ag-mark').text('NC'));
-        if (per_user.text_comments || per_user.audio_comments) marks.append($('<span>').addClass('pv-ag-mark').append($('<i>').addClass('fa fa-comment')));
+        if (per_user.text_comments || per_user.audio_comments) marks.append($('<span>').addClass('pv-ag-mark').append($('<i>').addClass('ti ti-message')));
         if (marks.children().length > 0) card.append(marks);
         if (running) {
             card.addClass('pv-ag-running');
@@ -854,9 +854,9 @@ function preview_agenda_fill_day(box, day, all, now, open) {
             if (typeof my_lessons !== 'undefined' && my_lessons.indexOf(x.lesson_key) >= 0 && x.lesson_offset !== null && x.lesson_offset >= 0) {
                 let actions = $('<div>').addClass('pv-ag-actions');
                 actions.append($('<a>').addClass('pv-ag-action').attr('href', '/lessons/' + x.lesson_key + '#' + x.lesson_offset)
-                    .append($('<i>').addClass('fa fa-edit'), $('<span>').text('Planung')).on('click', function(ev) { ev.stopPropagation(); }));
+                    .append($('<i>').addClass('ti ti-edit'), $('<span>').text('Planung')).on('click', function(ev) { ev.stopPropagation(); }));
                 if ('#{teacher_logged_in?}' === 'true') {
-                    let mail = $('<button type="button">').addClass('pv-ag-action').append($('<i>').addClass('fa fa-envelope-o'), $('<span>').text('Mail'));
+                    let mail = $('<button type="button">').addClass('pv-ag-action').append($('<i>').addClass('ti ti-mail'), $('<span>').text('Mail'));
                     mail.on('click', function(ev) {
                         ev.stopPropagation();
                         open(e)(ev);
@@ -915,7 +915,7 @@ function render_preview_day_band(day, label, is_today, subtitle) {
     if (preview_plan_items().length > 1) {
         let active = $('.timetable_chooser .ttc.active').first().text().trim();
         let plan = $('<button type="button" class="pv-band-plan pv-plan-button" aria-haspopup="dialog">')
-            .append($('<span>').text('Plan ' + (active || 'wählen')), $('<i class="fa fa-caret-down">'));
+            .append($('<span>').text('Plan ' + (active || 'wählen')), $('<i class="ti ti-caret-down">'));
         plan.on('click', function(ev) {
             if ($('.pv-plan-menu').length) preview_close_plan_menu(true); else preview_open_plan_menu(ev.currentTarget);
         });
@@ -923,7 +923,7 @@ function render_preview_day_band(day, label, is_today, subtitle) {
     }
     let corner = $('<div>').addClass('pv-band-corner');
     if (document.getElementById('bu_quick_search'))
-        corner.append($('<button type="button" class="pv-band-search pv-search-button" aria-label="Suchen">').append($('<i class="fa fa-search">')));
+        corner.append($('<button type="button" class="pv-band-search pv-search-button" aria-label="Suchen">').append($('<i class="ti ti-search">')));
     let avatar = $('#navbarDropdownProfile .icon').first().clone();
     if (avatar.length > 0)
         corner.append($('<a>').addClass('pv-band-avatar').attr('href', '/profil').attr('aria-label', 'Profil').append(avatar.contents()));
@@ -1471,14 +1471,14 @@ function render_preview_week_head() {
     // the week only: a single day is the phone's agenda
     let tools = $('<div class="pv-wh-tools">');
     if (preview_plan_items().length > 1) {
-        let plan = $('<button type="button" class="pv-wh-btn pv-plan-button" aria-haspopup="dialog">').append($('<span>').text('Plan ' + (active || 'wählen')), $('<i class="fa fa-caret-down">'));
+        let plan = $('<button type="button" class="pv-wh-btn pv-plan-button" aria-haspopup="dialog">').append($('<span>').text('Plan ' + (active || 'wählen')), $('<i class="ti ti-caret-down">'));
         plan.on('click', function(e) {
             if ($('.pv-plan-menu').length) preview_close_plan_menu(false); else preview_open_plan_menu(e.currentTarget);
         });
         tools.append($('<div class="pv-plan-wrap">').append(plan));
     }
     if ($('.fc-print-button').length && $('.fc-print-button').css('display') !== 'none') {
-        let print = $('<button type="button" class="pv-wh-btn" aria-label="Drucken" title="Drucken">').append($('<i class="fa fa-print">'));
+        let print = $('<button type="button" class="pv-wh-btn" aria-label="Drucken" title="Drucken">').append($('<i class="ti ti-printer">'));
         print.on('click', function() { $('.fc-print-button').trigger('click'); });
         tools.append(print);
     }
@@ -1486,8 +1486,8 @@ function render_preview_week_head() {
     let today = $('<button type="button" class="pv-wh-btn" title="Heute (T)">').text('Heute').prop('disabled', now >= view.currentStart && now < view.currentEnd);
     today.on('click', preview_go_today);
     let nav = $('<div class="pv-wh-seg">');
-    nav.append($('<button type="button" aria-label="Zurück" title="Zurück (P)">').append($('<i class="fa fa-chevron-left">')).on('click', function() { window.calendar.prev(); }));
-    nav.append($('<button type="button" aria-label="Weiter" title="Weiter (N)">').append($('<i class="fa fa-chevron-right">')).on('click', function() { window.calendar.next(); }));
+    nav.append($('<button type="button" aria-label="Zurück" title="Zurück (P)">').append($('<i class="ti ti-chevron-left">')).on('click', function() { window.calendar.prev(); }));
+    nav.append($('<button type="button" aria-label="Weiter" title="Weiter (N)">').append($('<i class="ti ti-chevron-right">')).on('click', function() { window.calendar.next(); }));
     tools.append(today, nav);
     head.append(tools);
     render_preview_side();
@@ -1622,8 +1622,8 @@ function render_preview_side() {
         }
         if (typeof my_lessons !== 'undefined' && my_lessons.indexOf(x.lesson_key) >= 0 && x.lesson_offset !== null && x.lesson_offset >= 0) {
             let actions = $('<div>').addClass('pv-ag-actions');
-            actions.append($('<a>').addClass('pv-ag-action').attr('href', '/lessons/' + x.lesson_key + '#' + x.lesson_offset).append($('<i>').addClass('fa fa-edit'), $('<span>').text('Planung')));
-            let mail = $('<button type="button">').addClass('pv-ag-action').append($('<i>').addClass('fa fa-envelope-o'), $('<span>').text('Mail'));
+            actions.append($('<a>').addClass('pv-ag-action').attr('href', '/lessons/' + x.lesson_key + '#' + x.lesson_offset).append($('<i>').addClass('ti ti-edit'), $('<span>').text('Planung')));
+            let mail = $('<button type="button">').addClass('pv-ag-action').append($('<i>').addClass('ti ti-mail'), $('<span>').text('Mail'));
             mail.on('click', function(ev) {
                 open(e)(ev);
                 if ($('#lessonModal .bu-mail').is(':visible')) $('#lessonModal .bu-mail').trigger('click');
@@ -2159,7 +2159,7 @@ function rsag() {
 function porsche() {
     $('#porsche').show();
     $('#porsche').click(function() {
-        showTemplateModal('Porsche 918 Spyder', '<iframe src="https://de.wikipedia.org/wiki/Porsche_918#918_Spyder" style="width: 100%; height: 600px; border: none; border-radius: 4px;"></iframe>', '<i class="fa fa-wikipedia-w"></i>&nbsp;&nbsp;Wikipedia', 'btn-success', 'Schließen', 'btn-secondary', function() {
+        showTemplateModal('Porsche 918 Spyder', '<iframe src="https://de.wikipedia.org/wiki/Porsche_918#918_Spyder" style="width: 100%; height: 600px; border: none; border-radius: 4px;"></iframe>', '<i class="ti ti-brand-wikipedia"></i>&nbsp;&nbsp;Wikipedia', 'btn-success', 'Schließen', 'btn-secondary', function() {
             window.location.href = 'https://de.wikipedia.org/wiki/Porsche_918#918_Spyder';
         });
     });
@@ -2242,7 +2242,7 @@ function reload_print_button(room_id) {
     current_room_id = room_id;
     console.log(room_id);
     if ((timetable_id == '#{@session_user[:id]}' && #{schueler_logged_in?}) || (room_id !== null)) {
-        $('.fc-print-button').html('<i class="fa fa-print"></i>');
+        $('.fc-print-button').html('<i class="ti ti-printer"></i>');
         $('.fc-print-button').show();
     } else {
         console.log("hide")
@@ -2635,7 +2635,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     div1b.append($('<span>').addClass('pv-ev-inline-topic').text($('<div>').html(String(event_data.stundenthema_text).replace(/<br\s*\/?>/g, '; ')).text()));
                 // the ⓘ only where the topic is not shown (today's design; the new one shows it)
                 else if (event_data.stundenthema_text && !pv_design)
-                    markers.append($('<span>').html("<i class='fa fa-info-circle'></i>"));
+                    markers.append($('<span>').html("<i class='ti ti-info-circle'></i>"));
                 if (event_data.lesson_jitsi) {
                     if (event_data.breakout_rooms)
                         markers.append($('<span>').addClass('mute').html('Jitsi / GR'));
@@ -2645,15 +2645,15 @@ document.addEventListener('DOMContentLoaded', function() {
                         markers.append($(event_data.booked_tablet_label_short));
                 }
                 if (event_data.booked_tablet_sets) {
-                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='fa fa-laptop'></i> <i class='fa fa-tablet'></i> &times;${event_data.booked_tablet_sets_total_count}`));
+                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='ti ti-device-laptop'></i> <i class='ti ti-device-tablet'></i> &times;${event_data.booked_tablet_sets_total_count}`));
                 }
                 let contact_person_sus = arg.event.extendedProps.contact_person_sus || [];
                 if (contact_person_sus.length > 0) {
-                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='fa fa-exclamation-circle'></i> &times;${contact_person_sus.length}`));
+                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='ti ti-alert-circle'></i> &times;${contact_person_sus.length}`));
                 }
                 let salzh_sus = arg.event.extendedProps.salzh_sus || [];
                 if (salzh_sus.length > 0) {
-                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='fa fa-home'></i> &times;${salzh_sus.length}`));
+                    markers.append($('<span>').css('font-weight', 'normal').html(`<i class='ti ti-home'></i> &times;${salzh_sus.length}`));
                 }
                 if (event_data.lesson_nc || event_data.homework_nc)
                     markers.append($('<span>').addClass('mute').html('NC'));
@@ -2664,14 +2664,14 @@ document.addEventListener('DOMContentLoaded', function() {
                         markers.append($('<span>').html('HA'));
                 }
                 if (per_user.text_comments || per_user.audio_comments)
-                    markers.append($('<span>').html("<i class='fa fa-comment'></i>"));
+                    markers.append($('<span>').html("<i class='ti ti-message'></i>"));
                 if (per_user.can_have_sus_feedback) {
                     if (teacher_logged_in) {
                         if ((Object.keys(per_user.lesson_notes || {})).length > 0) {
-                            markers.append($('<span>').html(`${Object.keys(per_user.lesson_notes).length}x <i class='fa fa-file-text-o'></i>`));
+                            markers.append($('<span>').html(`${Object.keys(per_user.lesson_notes).length}x <i class='ti ti-file-text'></i>`));
                         }
                     } else {
-                        markers.append($('<span>').html(`<i id='icon_hybrid_notes_${arg.event.extendedProps.lesson_key}_${arg.event.extendedProps.lesson_offset}' class='fa ${(((lesson_notes[arg.event.extendedProps.lesson_key] || {})[arg.event.extendedProps.lesson_offset] || '').length > 0) ? 'fa-file-text-o': 'fa-file-o'}'></i>`));
+                        markers.append($('<span>').html(`<i id='icon_hybrid_notes_${arg.event.extendedProps.lesson_key}_${arg.event.extendedProps.lesson_offset}' class='ti ${(((lesson_notes[arg.event.extendedProps.lesson_key] || {})[arg.event.extendedProps.lesson_offset] || '').length > 0) ? 'ti-file-text': 'ti-file'}'></i>`));
                     }
                 }
                 div1b.append(markers);
@@ -2968,7 +2968,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 let button = $(`<button data-value='${i}' class='${stored_note == i ? 'active' : ''} bu-at-note btn btn-xs btn-outline-secondary' style='white-space: nowrap; width: 2.5em;'>`).html(`<strong>${symbol_for_note[i]}</strong>`).appendTo(group);
                             }
                             group = $(`<div class='btn-group'>`).appendTo(toolbar);
-                            let button = $(`<button data-value='0' class='bu-at-note btn btn-xs btn-outline-secondary' style='white-space: nowrap; width: 2.5em;'>`).html(`<i class='fa fa-times'></i>`).appendTo(group);
+                            let button = $(`<button data-value='0' class='bu-at-note btn btn-xs btn-outline-secondary' style='white-space: nowrap; width: 2.5em;'>`).html(`<i class='ti ti-x'></i>`).appendTo(group);
 
                             $(`<td>`).append(toolbar).appendTo(row);
 
@@ -3074,7 +3074,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 body.append('<hr />');
                 if (event.jitsi) {
                     let jitsi_link = '/jitsi/event/' + event.eid;
-                    body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('float-right').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
+                    body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('float-right').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
                     body.append($('<div>').html('Die Veranstaltung findet per Jitsi Meet statt.'));
                     body.append("<hr style='margin-top: 30px;'/>");
                 }
@@ -3085,7 +3085,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     $('#lessonModal .bu-edit-lesson').attr('href', '/events#' + event.eid).show();
                 else
                     $('#lessonModal .bu-edit-lesson').hide();
-//                 body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
+//                 body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
             }
             let event_data = event.data || {};
             let per_user = event.per_user || {};
@@ -3157,7 +3157,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     body.append(p);
                 }
                 if (event_data.lesson_jitsi) {
-                    body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
+                    body.append($('<a>').attr('href', jitsi_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-microphone'></i>&nbsp;&nbsp;Zum Jitsi-Raum&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
                     let names_div = $('<div>');
                     body.append(names_div);
                     jitsi_refresh_config.jitsi_names_div = names_div;
@@ -3167,7 +3167,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             body.append($('<p>').text(`Für diese Unterrichtsstunde stehen außerdem die folgenden Gruppenräume zur Verfügung. Bitte geh zuerst in den normalen Jitsi-Raum.`));
                             for (let group_room_name of event_data.breakout_rooms) {
                                 let breakout_room_link = `/jitsi/lesson/${event.lesson_key}/${group_room_name}`;
-                                body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='fa fa-microphone'></i>&nbsp;&nbsp;${group_room_name}&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>`));
+                                body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='ti ti-microphone'></i>&nbsp;&nbsp;${group_room_name}&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>`));
                             }
                             body.append($('<hr />'));
                         } else {
@@ -3176,7 +3176,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             let breakout_room_link = `/jitsi/lesson/${event.lesson_key}/${group_room_name}`;
                             body.append($('<hr />'));
                             body.append($('<p>').text(`Du bist außerdem in den Gruppenraum »${group_room_name}« eingeteilt. Bitte geh zuerst in den normalen Jitsi-Raum.`));
-                            body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='fa fa-microphone'></i>&nbsp;&nbsp;Zum Gruppenraum »${group_room_name}«&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>`));
+                            body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='ti ti-microphone'></i>&nbsp;&nbsp;Zum Gruppenraum »${group_room_name}«&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>`));
                             body.append($('<hr />'));
                         }
                     }
@@ -3187,7 +3187,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             for (let group_room_name of event_data.breakout_rooms) {
                                 body.append($('<hr />'));
                                 let breakout_room_link = `/jitsi/lesson/${event.lesson_key}/${group_room_name}`;
-                                body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='fa fa-microphone'></i>&nbsp;&nbsp;${group_room_name}&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>`));
+                                body.append($('<a>').attr('href', breakout_room_link).attr('target', '_blank').addClass('btn').addClass('btn-sm').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html(`<i class='ti ti-microphone'></i>&nbsp;&nbsp;${group_room_name}&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>`));
                                 let names_div = $('<div>');
                                 body.append(names_div);
                                 jitsi_refresh_config.jitsi_breakout_rooms_names_divs.push(names_div);
@@ -3209,8 +3209,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (event_data.lesson_nc)
                     body.append('<p>Es befindet sich Unterrichtsmaterial in der Nextcloud.</p>');
                 if (event_data.lesson_nc) {
-                    body.append($('<a>').attr('href', nc_ausgabe_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-nextcloud'></i>&nbsp;&nbsp;Zum Ausgabe-Ordner&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
-                    body.append($('<a>').attr('href', nc_einsammel_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-nextcloud'></i>&nbsp;&nbsp;Zum Einsammel-Ordner&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
+                    body.append($('<a>').attr('href', nc_ausgabe_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-cloud'></i>&nbsp;&nbsp;Zum Ausgabe-Ordner&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
+                    body.append($('<a>').attr('href', nc_einsammel_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-cloud'></i>&nbsp;&nbsp;Zum Einsammel-Ordner&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
                 }
                 wrote_something = true;
             }
@@ -3219,7 +3219,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (event.lesson_key !== 0) {
                         console.log(event);
                         body.append($('<div>').addClass('alert').addClass('alert-warning').html("Diese Stunde ist bisher nicht als Jitsi-Stunde markiert. Du kannst dies nun nachholen und den Raum betreten. Beachte bitte, dass es eine Minute dauern kann, bis diese Änderung bei deinen Schülerinnen und Schülern zu sehen ist (diese müssen dafür auch ihren Stundenplan neu laden). Bitte markiere die Stunden &ndash; wenn möglich &ndash; mit etwas Vorlauf, damit die Information rechtzeitig bei deinen Schülerinnen und Schülern angezeigt wird."));
-                        let button = $('<button>').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-microphone'></i>&nbsp;&nbsp;Jitsi für diese Stunde aktivieren und per Jitsi Meet beitreten&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>");
+                        let button = $('<button>').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-microphone'></i>&nbsp;&nbsp;Jitsi für diese Stunde aktivieren und per Jitsi Meet beitreten&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>");
                         button.data('jitsi_link', jitsi_link);
                         button.data('lesson_key', event.lesson_key);
                         button.data('lesson_offset', event.lesson_offset);
@@ -3245,8 +3245,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     body.append(appendTextWithBreaks($("<p style='white-space: pre-line;'>"), event_data.hausaufgaben_text, true));
                 if (event_data.homework_nc) {
                     body.append('<p><b>Nextcloud</b></p>');
-                    body.append($('<a>').attr('href', nc_ausgabe_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-nextcloud'></i>&nbsp;&nbsp;Zum Ausgabe-Ordner&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
-                    body.append($('<a>').attr('href', nc_einsammel_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='fa fa-nextcloud'></i>&nbsp;&nbsp;Zum Einsammel-Ordner&nbsp;&nbsp;<i class='fa fa-angle-double-right'></i>"));
+                    body.append($('<a>').attr('href', nc_ausgabe_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-cloud'></i>&nbsp;&nbsp;Zum Ausgabe-Ordner&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
+                    body.append($('<a>').attr('href', nc_einsammel_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-cloud'></i>&nbsp;&nbsp;Zum Einsammel-Ordner&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
                 }
                 if (per_user.homework_feedback)
                 {
@@ -3451,14 +3451,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     bu_done.data('homework', entry);
                     let mi_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('dropdown-toggle').attr('data-toggle', 'dropdown').css('margin-bottom', '5px');
                     let dropdown_menu = $('<div>').addClass('dropdown-menu');
-                    let mi_set_undone = $('<button>').addClass('dropdown-item').addClass('bu-set-undone').html("<i class='fa fa-clock-o'></i>noch nicht erledigt");
-                    let mi_set_done = $('<button>').addClass('dropdown-item').addClass('bu-set-done').html("<i class='fa fa-check'></i>erledigt");
-                    let mi_feedback = $('<button>').addClass('dropdown-item').html("<i class='fa fa-comment-o'></i>Feedback geben…");
+                    let mi_set_undone = $('<button>').addClass('dropdown-item').addClass('bu-set-undone').html("<i class='ti ti-clock'></i>noch nicht erledigt");
+                    let mi_set_done = $('<button>').addClass('dropdown-item').addClass('bu-set-done').html("<i class='ti ti-check'></i>erledigt");
+                    let mi_feedback = $('<button>').addClass('dropdown-item').html("<i class='ti ti-message'></i>Feedback geben…");
                     if (homework_feedback[`${entry.lesson_key}/${entry.offset}`].done) {
-                        mi_button.addClass('btn-success').html("<i class='fa fa-check'></i>&nbsp;&nbsp;erledigt");
+                        mi_button.addClass('btn-success').html("<i class='ti ti-check'></i>&nbsp;&nbsp;erledigt");
                         mi_set_done.hide();
                     } else {
-                        mi_button.addClass('btn-outline-secondary').html("<i class='fa fa-clock-o'></i>&nbsp;&nbsp;noch nicht erledigt");
+                        mi_button.addClass('btn-outline-secondary').html("<i class='ti ti-clock'></i>&nbsp;&nbsp;noch nicht erledigt");
                         mi_set_undone.hide();
                     }
                     bu_done.append(mi_button);
@@ -3476,7 +3476,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         api_call('/api/mark_homework_done', {lesson_key: lesson_key, offset: offset}, function(data) {
                             if (data.success) {
                                 homework_feedback[`${lesson_key}/${offset}`].done = true;
-                                button.removeClass('btn-outline-secondary').addClass('btn-success').html("<i class='fa fa-check'></i>&nbsp;&nbsp;erledigt");
+                                button.removeClass('btn-outline-secondary').addClass('btn-success').html("<i class='ti ti-check'></i>&nbsp;&nbsp;erledigt");
                                 parent.find('.bu-set-done').hide();
                                 parent.find('.bu-set-undone').show();
                             }
@@ -3487,13 +3487,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         let lesson_key = parent.data('lesson_key');
                         let offset = parent.data('offset');
                         let button = parent.find('.dropdown-toggle');
-                        button.removeClass('btn-success').addClass('btn-outline-secondary').html("<i class='fa fa-clock-o'></i>&nbsp;&nbsp;noch nicht erledigt");
+                        button.removeClass('btn-success').addClass('btn-outline-secondary').html("<i class='ti ti-clock'></i>&nbsp;&nbsp;noch nicht erledigt");
                         parent.find('.bu-set-undone').hide();
                         parent.find('.bu-set-done').show();
                         api_call('/api/mark_homework_undone', {lesson_key: lesson_key, offset: offset}, function(data) {
                             if (data.success) {
                                 homework_feedback[`${lesson_key}/${offset}`].done = false;
-                                button.removeClass('btn-success').addClass('btn-outline-secondary').html("<i class='fa fa-clock-o'></i>&nbsp;&nbsp;noch nicht erledigt");
+                                button.removeClass('btn-success').addClass('btn-outline-secondary').html("<i class='ti ti-clock'></i>&nbsp;&nbsp;noch nicht erledigt");
                                 parent.find('.bu-set-done').show();
                                 parent.find('.bu-set-undone').hide();
                             }
@@ -3695,7 +3695,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('.bu-add-self-test').click(function(e) {
         showTemplateModal('Testung protokollieren',
                 'Falls du dich <strong>heute</strong> getestet hast oder getestet worden bist <strong>und der Test negativ war</strong>, protokolliere dieses Ergebnis nun bitte.',
-                "<i class='fa fa-check'></i>&nbsp;&nbsp;Negativen Test protokollieren", 'btn-success',
+                "<i class='ti ti-check'></i>&nbsp;&nbsp;Negativen Test protokollieren", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
                     api_call('/api/add_self_test_for_today', {}, function (data) {
                         if (data.success) {
@@ -3717,9 +3717,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     lesson_notes[data.lesson_key] = {};
                 lesson_notes[data.lesson_key][data.lesson_offset] = data.text;
                 if (data.text.length === 0)
-                    $(`#icon_hybrid_notes_${data.lesson_key}_${data.lesson_offset}`).removeClass('fa-file-text-o').addClass('fa-file-o');
+                    $(`#icon_hybrid_notes_${data.lesson_key}_${data.lesson_offset}`).removeClass('ti-file-text').addClass('ti-file');
                 else
-                    $(`#icon_hybrid_notes_${data.lesson_key}_${data.lesson_offset}`).removeClass('fa-file-o').addClass('fa-file-text-o');
+                    $(`#icon_hybrid_notes_${data.lesson_key}_${data.lesson_offset}`).removeClass('ti-file').addClass('ti-file-text');
             }
         });
     });
@@ -3771,7 +3771,7 @@ document.addEventListener('DOMContentLoaded', function() {
         button.disabled = true;
         api_call('/api/set_preferred_login_method', {method: 'email'}, function(data) {
             if (!data.success) { button.disabled = false; return; }
-            $(button).closest('.otp-nudge-panel').html("<div class='otp-nudge-panel-title'><i class='fa fa-check'></i>&nbsp;&nbsp;Umgestellt</div><p>Ab jetzt kommt dein erster Code per E-Mail, der zweite aus deiner Authenticator-App.</p>");
+            $(button).closest('.otp-nudge-panel').html("<div class='otp-nudge-panel-title'><i class='ti ti-check'></i>&nbsp;&nbsp;Umgestellt</div><p>Ab jetzt kommt dein erster Code per E-Mail, der zweite aus deiner Authenticator-App.</p>");
         });
     });
     $(document).on('click', '.bu-otp-nudge-snooze', function(e) {

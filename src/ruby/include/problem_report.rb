@@ -96,11 +96,8 @@ class Main < Sinatra::Base
         !((request.path rescue '') || '').start_with?('/monitor')
     end
 
-    # an icon: Tabler in the new design, Fork Awesome in the old one (admins
-    # comparing until it goes)
-    def problem_report_icon(tabler, fork, cls = '')
-        name = ui_preview? ? "ti ti-#{tabler}" : "fa fa-#{fork}"
-        "<i class='#{name}#{cls.empty? ? '' : ' ' + cls}' aria-hidden='true'></i>"
+    def problem_report_icon(tabler, cls = '')
+        "<i class='ti ti-#{tabler}#{cls.empty? ? '' : ' ' + cls}' aria-hidden='true'></i>"
     end
 
     # the turning icon: Tabler's »loader-2« as SVG – its centre is the box's
@@ -110,7 +107,7 @@ class Main < Sinatra::Base
     # the entry in the navigation (next to the search)
     def problem_report_nav_item
         return '' unless problem_report_here?
-        "<li class='nav-item nav-report-item'><a href='#' role='button' id='bu_report_problem' class='nav-link nav-icon' title='Problem melden'><div class='icon'><i class='fa fa-bug'></i></div><span class='nav-report-label'>Problem melden</span></a></li>"
+        "<li class='nav-item nav-report-item'><a href='#' role='button' id='bu_report_problem' class='nav-link nav-icon' title='Problem melden'><div class='icon'><i class='ti ti-bug'></i></div><span class='nav-report-label'>Problem melden</span></a></li>"
     end
 
     # the dialog (every page, logged in); in the new design also the bubble
@@ -205,9 +202,9 @@ class Main < Sinatra::Base
                                 <textarea class="form-control" id="ti_problem_text" rows="3" maxlength="#{PROBLEM_REPORT_MAX_TEXT}" placeholder="Was wolltest du tun, und was ist stattdessen passiert?"></textarea>
                                 <div class="pr-shot">
                                     <div class="pr-shot-bar">
-                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_shot">#{problem_report_icon('camera', 'camera')} Bildschirmfoto anhängen</button>
-                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_file">#{problem_report_icon('photo', 'picture-o')} Anderes Bild</button>
-                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_noshot" hidden>#{problem_report_icon('x', 'times')} Bild entfernen</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_shot">#{problem_report_icon('camera')} Bildschirmfoto anhängen</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_file">#{problem_report_icon('photo')} Anderes Bild</button>
+                                        <button type="button" class="btn btn-secondary btn-sm pr-shot-button" id="bu_problem_noshot" hidden>#{problem_report_icon('x')} Bild entfernen</button>
                                         <input type="file" id="ti_problem_file" accept="image/png,image/jpeg,image/*" hidden>
                                     </div>
                                     <p class="pr-hint">Ein Bildschirmfoto zeigt, was gerade auf der Seite steht. Häng es nur an, wenn nichts Privates darauf ist.</p>
@@ -216,9 +213,9 @@ class Main < Sinatra::Base
                                         <div class="pr-tools-row">
                                             <span class="pr-tools-label">Markieren:</span>
                                             <div class="pr-tools" role="group" aria-label="Auf dem Bild markieren">
-                                                <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil', 'pencil')}<span>Stift</span></button>
-                                                <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser', 'eraser')}<span>Radierer</span></button>
-                                                <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up', 'undo')}<span>Rückgängig</span></button>
+                                                <button type="button" class="pr-tool active" id="bu_pr_pen" aria-pressed="true" title="Stift: zeig, wo das Problem ist">#{problem_report_icon('pencil')}<span>Stift</span></button>
+                                                <button type="button" class="pr-tool" id="bu_pr_eraser" aria-pressed="false" title="Radierer: löscht nur, was du gemalt hast">#{problem_report_icon('eraser')}<span>Radierer</span></button>
+                                                <button type="button" class="pr-tool" id="bu_pr_undo" title="Rückgängig" disabled>#{problem_report_icon('arrow-back-up')}<span>Rückgängig</span></button>
                                             </div>
                                         </div>
                                         <div class="pr-shot-preview pr-has-image" id="pr_shot_preview"></div>

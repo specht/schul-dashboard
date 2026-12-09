@@ -25,7 +25,7 @@
     <div class='row'>
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>Termine</h2>
-            <button class='btn btn-success bu-new-event'><i class='fa fa-calendar-plus-o'></i>&nbsp;&nbsp;Neuer Termin</button>
+            <button class='btn btn-success bu-new-event'><i class='ti ti-calendar-plus'></i>&nbsp;&nbsp;Neuer Termin</button>
             <hr />
             <div class='events-container' style='max-width: 100%; overflow-x: auto;'>
                 <table class='table table-striped narrow' style='width: unset; min-width: 100%;'>
@@ -63,7 +63,7 @@
                         <div class="form-group">
                             <label>Videokonferenz</label>
                             <div class='button-with-label'>
-                                <button id='ti_event_jitsi' data-state='no' class='btn_lesson_data btn btn-outline-secondary'><i class='fa fa-times'></i>&nbsp;&nbsp;Jitsi Meet</button>
+                                <button id='ti_event_jitsi' data-state='no' class='btn_lesson_data btn btn-outline-secondary'><i class='ti ti-x'></i>&nbsp;&nbsp;Jitsi Meet</button>
                             </div>
                         </div>
                     </div>
@@ -129,10 +129,10 @@
             </div>
             <div class="modal-footer">
                 <div id='save_event_btn_container'>
-                    <button id='bu_discard_event' class='btn btn-outline-secondary' disabled><i class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
-                    <button id='bu_save_event' class='btn btn-outline-secondary' disabled><i class='fa fa-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
+                    <button id='bu_discard_event' class='btn btn-outline-secondary' disabled><i class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+                    <button id='bu_save_event' class='btn btn-outline-secondary' disabled><i class='ti ti-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
                 </div>
-                <button id='bu_delete_event' type="button" class="btn btn-outline-secondary" disabled style='display: none;'><i class='fa fa-trash'></i>&nbsp;&nbsp;Termin löschen</button>
+                <button id='bu_delete_event' type="button" class="btn btn-outline-secondary" disabled style='display: none;'><i class='ti ti-trash'></i>&nbsp;&nbsp;Termin löschen</button>
                 <button id='bu_close_event_modal' type="button" class="btn btn-secondary" data-dismiss="modal">Schließen</button>
             </div>
         </div>
@@ -340,10 +340,9 @@ let ext_invites_sending = {};      // email => true while a single one is sent
 
 function ext_icon(name) {
     const ui = document.body.classList.contains('ui-preview');
-    const map = {check: ['ti-check', 'fa-check'], send: ['ti-send', 'fa-send'], wait: ['ti-loader-2 ext-spin', 'fa-spinner fa-spin'],
-                 warn: ['ti-alert-triangle', 'fa-exclamation-triangle'], clock: ['ti-clock', 'fa-clock-o']};
-    const m = map[name];
-    return $('<i>').addClass(ui ? 'ti ' + m[0] : 'fa ' + m[1]).attr('aria-hidden', 'true');
+    const map = {check: 'ti-check', send: 'ti-send', wait: ui ? 'ti-loader-2 ext-spin' : 'ti-loader-2 ti-spin',
+                 warn: 'ti-alert-triangle', clock: 'ti-clock'};
+    return $('<i>').addClass('ti ' + map[name]).attr('aria-hidden', 'true');
 }
 
 function ext_when(ts) {
@@ -572,14 +571,14 @@ function update_external_users_for_session_user() {
         let row = $('<tr>');
         row.append($('<td>').html(external_users_for_session_user.recipients[email].label));
         row.append($('<td>').html(email));
-//         let bu_toggle = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-secondary').html("<i class='fa fa-times'></i>&nbsp;&nbsp;nicht eingeladen");
+//         let bu_toggle = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-secondary').html("<i class='ti ti-x'></i>&nbsp;&nbsp;nicht eingeladen");
 //         row.append($('<td>').append(bu_toggle));
-        let bu_delete = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-danger').html("<i class='fa fa-trash'></i>");
+        let bu_delete = $('<button>').data('email', email).addClass('btn').addClass('btn-xs').addClass('btn-danger').html("<i class='ti ti-trash'></i>");
         row.append($('<td>').append(bu_delete));
         bu_delete.click(function(e) {
             showTemplateModal('Externen Teilnehmer löschen',
                 'Bist du sicher, dass du diesen externen Teilnehmer aus deinem Adressbuch löschen möchtest?',
-                "<i class='fa fa-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
+                "<i class='ti ti-trash'></i>&nbsp;&nbsp;Externen Teilnehmer löschen", 'btn-danger',
                 'Abbrechen', 'btn-secondary', function() {
                     let email = $(e.target).closest('.btn').data('email');
                     api_call('/api/delete_external_user', {email: email}, function(data) {
@@ -679,7 +678,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#bu_delete_event').click(function(e) {
         showTemplateModal('Termin löschen',
             'Bist du sicher, dass du diesen Termin löschen möchtest?',
-            "<i class='fa fa-trash'></i>&nbsp;&nbsp;Termin löschen", 'btn-danger',
+            "<i class='ti ti-trash'></i>&nbsp;&nbsp;Termin löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 delete_event();
             }
@@ -775,13 +774,13 @@ document.addEventListener('DOMContentLoaded', function() {
         let button = $(e.target);
         if (button.data('state') === 'yes') {
             button.removeClass('btn-info').addClass('btn-outline-secondary');
-            button.find('.fa').removeClass('fa-check').removeClass('fa-question-circle').addClass('fa-times');
+            button.find('.ti').removeClass('ti-check').removeClass('ti-help-circle').addClass('ti-x');
             button.data('state', 'no');
             button.blur();
         }
         else {
             button.removeClass('btn-outline-secondary').addClass('btn-info');
-            button.find('.fa').removeClass('fa-times').removeClass('fa-question-circle').addClass('fa-check');
+            button.find('.ti').removeClass('ti-x').removeClass('ti-help-circle').addClass('ti-check');
             button.data('state', 'yes');
         }
         update_buttons();

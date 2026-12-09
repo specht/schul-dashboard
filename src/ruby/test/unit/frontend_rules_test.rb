@@ -1,5 +1,6 @@
 require_relative 'test_helper'
 require 'digest'
+require 'set'
 
 # Static checks for rules from AGENTS.md that are easy to break unnoticed.
 class FrontendRulesTest < Minitest::Test
@@ -33,6 +34,44 @@ class FrontendRulesTest < Minitest::Test
         css = File.read(File.join(STATIC_DIR, 'include', 'tabler', 'tabler-icons.css'), encoding: 'utf-8')
         sha = Digest::SHA1.file(font).hexdigest[0, 10]
         assert_includes css, "tabler-icons-subset.woff2?v=#{sha}", 'after changing the icon subset: set ?v= in tabler-icons.css to the first 10 hex digits of its SHA-1'
+    end
+
+    # Tabler is the only icon font (Fork Awesome and the script that swapped
+    # its icons in the browser are gone): no fa classes anymore, and every
+    # Tabler icon a page, script or Ruby file names is in the subset – one
+    # that is missing shows as an empty square.
+    NOT_ICONS = %w(spin mail-text mail-pick mail-comment).freeze
+
+    def own_icon_files
+        root = File.expand_path('../..', __dir__)
+        Dir[File.join(STATIC_DIR, '**', '*.{html,js,css}')].reject { |p| p.include?('/include/') } +
+            Dir[File.join(root, '**', '*.rb')].reject { |p| p.include?('/test/') }
+    end
+
+    def test_no_fork_awesome_icons
+        offenders = []
+        own_icon_files.each do |path|
+            File.readlines(path, encoding: 'utf-8').each_with_index do |line, i|
+                if line =~ /(?<![\w-])fa-[a-z][a-z0-9-]*(?![\w-])|['"\s]fa\s+(fa|ti)-|\.fa(?![\w-])/
+                    offenders << "#{path}:#{i + 1}: #{line.strip[0, 80]}"
+                end
+            end
+        end
+        assert_empty offenders, "Icons are Tabler only (ti ti-…):\n" + offenders.join("\n")
+    end
+
+    def test_every_tabler_icon_is_in_the_subset
+        css = File.read(File.join(STATIC_DIR, 'include', 'tabler', 'tabler-icons.css'), encoding: 'utf-8')
+        known = css.scan(/\.ti-([a-z0-9-]+):before/).flatten.to_set
+        missing = {}
+        own_icon_files.each do |path|
+            File.read(path, encoding: 'utf-8').scan(/(?<![\w-])ti-([a-z0-9-]+)(?![\w-])/).flatten.each do |name|
+                next if known.include?(name) || NOT_ICONS.include?(name)
+                (missing[name] ||= []) << File.basename(path)
+            end
+        end
+        assert_empty missing, "Tabler icons missing from the subset (add them to tabler-icons-subset.woff2 and tabler-icons.css):\n" +
+            missing.map { |k, v| "ti-#{k} (#{v.uniq.join(', ')})" }.join("\n")
     end
 
     # A block left open (a missing "}" after an @media) silently moves every

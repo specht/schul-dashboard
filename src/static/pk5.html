@@ -118,13 +118,13 @@
                 <div class="input-group mb-3">
                     <input id='ti_add_sus' type='text' placeholder='Bitte gib einen Namen ein' class='form-control' list='li_sus_q2'>
                     <div class="input-group-append">
-                      <button class="btn btn-success" type="button" id="bu_send_sus_invitation" disabled><i class='fa fa-send'></i>&nbsp;&nbsp;Einladung senden</button>
+                      <button class="btn btn-success" type="button" id="bu_send_sus_invitation" disabled><i class='ti ti-send'></i>&nbsp;&nbsp;Einladung senden</button>
                     </div>
                 </div>
             </div>
         </div>
         <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
         </div>
       </div>
     </div>
@@ -136,12 +136,12 @@
         <div class='col-md-12'>
             <div style="float: right;" class="mt-1">
                 <div style="display: #{user_with_role_logged_in?(:schueler) ? 'unset' : 'none'}">
-                    <a target='_blank' href='/api/print_my_voucher' class="btn btn-success"><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Dokumentationsbogen (Voucher)</a>
-                    <!-- <a target='_blank' href='/api/print_my_antrag' class="btn btn-success"><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Antrag drucken</a> -->
+                    <a target='_blank' href='/api/print_my_voucher' class="btn btn-success"><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Dokumentationsbogen (Voucher)</a>
+                    <!-- <a target='_blank' href='/api/print_my_antrag' class="btn btn-success"><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Antrag drucken</a> -->
                 </div>
                 <div style="display: #{user_with_role_logged_in?(:oko) ? 'unset' : 'none'}">
-                    <button id="bu_print_voucher" data-email="#{user_email}" class="btn btn-success"><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Dokumentationsbogen (Voucher)</button>
-                    <!-- <button id="bu_print_antrag" data-email="#{user_email}" class="btn btn-success"><i class='fa fa-file-pdf-o'></i>&nbsp;&nbsp;Antrag drucken</button> -->
+                    <button id="bu_print_voucher" data-email="#{user_email}" class="btn btn-success"><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Dokumentationsbogen (Voucher)</button>
+                    <!-- <button id="bu_print_antrag" data-email="#{user_email}" class="btn btn-success"><i class='ti ti-file-type-pdf'></i>&nbsp;&nbsp;Antrag drucken</button> -->
                 </div>
             </div>
             <h2 style='margin-bottom: 30px;'>5. Prüfungskomponente im Abitur</h2>
@@ -150,8 +150,8 @@
                 <p>Du hast eine Anfrage zur Betreuung der 5. PK im Referenzfach von #{CGI.escapeHTML(join_with_sep(get_my_pk5(user_email)[:sus] || [], ', ', ' und '))} bekommen. Bitte prüfe die angegebenen Daten und sag anschließend die Betreuung zu oder ab. #{(get_my_pk5(user_email)[:sus] || []).size > 1 ? 'Die' : (@@user_info[user_email][:geschlecht] == 'w' ? 'Die': ' Der')} Prüfungskandidat#{(get_my_pk5(user_email)[:sus] || []).size > 1 ? 'en werden' : (@@user_info[user_email][:geschlecht] == 'w' ? 'in wird': ' wird')} automatisch per E-Mail über deine Entscheidung benachrichtigt.</p>
                 <p>#{get_invited_and_accepted_pk5_for_teacher()}</p>
                 <div style="text-align: center;">
-                    <button id='bu_accept_betreuung' class="btn btn-success" #{(get_remaining_pk5_projects_for_teacher()[:left] || 0) > 0 ? '' : 'disabled'}><i class='fa fa-check'></i>&nbsp;&nbsp;Betreuung annehmen</button>
-                    <button id='bu_reject_betreuung' class="btn btn-danger"><i class='fa fa-times'></i>&nbsp;&nbsp;Betreuung ablehnen</button>
+                    <button id='bu_accept_betreuung' class="btn btn-success" #{(get_remaining_pk5_projects_for_teacher()[:left] || 0) > 0 ? '' : 'disabled'}><i class='ti ti-check'></i>&nbsp;&nbsp;Betreuung annehmen</button>
+                    <button id='bu_reject_betreuung' class="btn btn-danger"><i class='ti ti-x'></i>&nbsp;&nbsp;Betreuung ablehnen</button>
                 </div>
             </div>
             <p>
@@ -187,7 +187,7 @@
                             <div class="input-group mb-3">
                                 <input type='text' value='#{CGI.escapeHTML(join_with_sep(get_my_pk5(user_email)[:sus] || [], ', ', ' und '))}' class='form-control' readonly disabled>
                                 <div class="input-group-append" style="#{(user_with_role_logged_in?(:oko) || (@session_user[:klasse] == PK5_CURRENT_KLASSE && !($pk5.phases[$pk5.get_current_phase][:flags].include?(:no_sus_edit)))) ? '' : 'display: none;'}">
-                                  <button class="btn btn-outline-secondary" type="button" id="bu_add_sus"><i class='fa fa-user-plus'></i></button>
+                                  <button class="btn btn-outline-secondary" type="button" id="bu_add_sus"><i class='ti ti-user-plus'></i></button>
                                 </div>
                             </div>
                         </div>
@@ -211,10 +211,10 @@
                                 <input id='ti_betreuende_lehrkraft' type='text' value='#{CGI.escapeHTML(get_my_pk5(user_email)[:betreuende_lehrkraft_display_name] || '')}' placeholder='keine Lehrkraft gewählt' class='form-control' list='li_lehrkraft' readonly>
                                 <div class="input-group-append">
                                     #{get_my_pk5(user_email)[:betreuende_lehrkraft_is_confirmed] ? '<!--' : ''}
-                                    <span class="input-group-text text-secondary" title="Die Lehrkraft hat die Übernahme der Betreuung noch nicht bestätigt"><i class='fa fa-clock-o'></i></span>
+                                    <span class="input-group-text text-secondary" title="Die Lehrkraft hat die Übernahme der Betreuung noch nicht bestätigt"><i class='ti ti-clock'></i></span>
                                     #{get_my_pk5(user_email)[:betreuende_lehrkraft_is_confirmed] ? '-->' : ''}
                                     #{get_my_pk5(user_email)[:betreuende_lehrkraft_is_confirmed] ? '' : '<!--'}
-                                    <span class="input-group-text text-success" title="Die Lehrkraft hat die Übernahme der Betreuung bestätigt"><i class='fa fa-check'></i></span>
+                                    <span class="input-group-text text-success" title="Die Lehrkraft hat die Übernahme der Betreuung bestätigt"><i class='ti ti-check'></i></span>
                                     #{get_my_pk5(user_email)[:betreuende_lehrkraft_is_confirmed] ? '' : '-->'}
                                 </div>
                             </div>
@@ -243,7 +243,7 @@
                         <div class='form-group'>
                             <label>#{PK5_KEY_LABELS[:fragestellung]}</label>
                             <!-- <div class='alert alert-warning' style="padding: 0.5em 1em; display: #{$pk5.get_current_phase == 12 ? 'block' : 'none'};">
-                                <i class='fa fa-clock-o'></i>&nbsp;&nbsp;Trage hier deine vorläufige problemorientierte Frage-/Themenstellung <strong>bis #{WEEKDAYS_LONG[Date.parse($pk5.phases[12][:t1]).wday] rescue '-'}, den #{Date.parse($pk5.phases[12][:t1]).strftime('%d.%m.%Y') rescue '-'} um #{DateTime.parse($pk5.phases[12][:t1]).strftime('%H:%M') rescue '-'} Uhr</strong> ein, damit sie auf deinen Voucher II gedruckt werden kann.
+                                <i class='ti ti-clock'></i>&nbsp;&nbsp;Trage hier deine vorläufige problemorientierte Frage-/Themenstellung <strong>bis #{WEEKDAYS_LONG[Date.parse($pk5.phases[12][:t1]).wday] rescue '-'}, den #{Date.parse($pk5.phases[12][:t1]).strftime('%d.%m.%Y') rescue '-'} um #{DateTime.parse($pk5.phases[12][:t1]).strftime('%H:%M') rescue '-'} Uhr</strong> ein, damit sie auf deinen Voucher II gedruckt werden kann.
                                 Die Fragestellung muss noch nicht perfekt sein, sie wird später noch verfeinert und konkretisiert.
                             </div> -->
                             <textarea id='ti_fragestellung' placeholder='keine Fragestellung formuliert' class='form-control' readonly>#{CGI.escapeHTML(get_my_pk5(user_email)[:fragestellung] || '')}</textarea>
@@ -263,15 +263,15 @@
                                 </div>
                             </div>
                             <div style="display: #{get_my_pk5(user_email)[:thema_confirmed] ? 'block' : 'none'}; margin-top: 1em;">
-                                <p><i class='fa fa-check text-success'></i>&nbsp;&nbsp;Du hast den Erhalt der genehmigten problemorientierten Frage-/Themenstellung bereits bestätigt.</p>
+                                <p><i class='ti ti-check text-success'></i>&nbsp;&nbsp;Du hast den Erhalt der genehmigten problemorientierten Frage-/Themenstellung bereits bestätigt.</p>
                             </div>
                         </div>
                     </div>
 
                     <div class='col-md-12' style="text-align: right; #{(user_with_role_logged_in?(:oko) || (teacher_logged_in? && (@@pk5_faecher_for_email[@session_user[:email]] || Set.new()).include?(get_my_pk5(user_email)[:fas])) || (@session_user[:klasse] == PK5_CURRENT_KLASSE && (!$pk5.phases[$pk5.get_current_phase][:flags].include?(:no_sus_edit)))) ? '' : 'display: none;'}">
-                        <button id='bu_edit' class='btn btn-success'><i class='fa fa-edit'></i>&nbsp;&nbsp;Bearbeiten</button>
-                        <button id='bu_discard_changes' style='display: none;' class='btn btn-outline-secondary'><i class='fa fa-times'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
-                        <button id='bu_save_changes' style='display: none;' class='btn btn-success'><i class='fa fa-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
+                        <button id='bu_edit' class='btn btn-success'><i class='ti ti-edit'></i>&nbsp;&nbsp;Bearbeiten</button>
+                        <button id='bu_discard_changes' style='display: none;' class='btn btn-outline-secondary'><i class='ti ti-x'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
+                        <button id='bu_save_changes' style='display: none;' class='btn btn-success'><i class='ti ti-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
                     </div>
 
                     <div class="col-md-12" style="#{$pk5.get_current_phase() == 9 ? '' : 'display: none;'}">
@@ -415,9 +415,9 @@ function update_extra_consultations(pk5) {
         let row = $(`<div class='row mb-1'>`);
         $(`<div class='col-md-9'>`).text(`Ich möchte einen Gesprächstermin mit ${data.display_name_dativ} erhalten:`).appendTo(row);
         let button_div = $(`<div class='col-md-3' style='text-align: right;'>`).appendTo(row);
-        let button_yes = $(`<button class="btn btn-sm ${data.want ? 'btn-success' : 'btn-outline-secondary'}"><i class='fa fa-check'></i>&nbsp;&nbsp;ja</button>`).appendTo(button_div);
+        let button_yes = $(`<button class="btn btn-sm ${data.want ? 'btn-success' : 'btn-outline-secondary'}"><i class='ti ti-check'></i>&nbsp;&nbsp;ja</button>`).appendTo(button_div);
         $(`<span>&nbsp;</span>`).appendTo(button_div);
-        let button_no = $(`<button class="btn btn-sm ${data.want ? 'btn-outline-secondary' : 'btn-secondary'}"><i class='fa fa-times'></i>&nbsp;&nbsp;nein</button>`).appendTo(button_div);
+        let button_no = $(`<button class="btn btn-sm ${data.want ? 'btn-outline-secondary' : 'btn-secondary'}"><i class='ti ti-x'></i>&nbsp;&nbsp;nein</button>`).appendTo(button_div);
         $('#extra_consultations_here').append(row);
         if ('#{@session_user[:email] != user_email && !user_with_role_logged_in?(:oko)}' === 'true') {
             button_yes.attr('disabled', true);
@@ -555,7 +555,7 @@ window.addEventListener('load', function() {
     $('#bu_accept_betreuung').on('click', function(e) {
         showTemplateModal('Betreuung annehmen',
             'Bist du sicher, dass du die Betreuung der Prüfung annehmen möchtest? Es wird automatisch eine E-Mail mit deiner Entscheidung versendet.',
-            "<i class='fa fa-check'></i>&nbsp;&nbsp;Betreuung annehmen", 'btn-success',
+            "<i class='ti ti-check'></i>&nbsp;&nbsp;Betreuung annehmen", 'btn-success',
             'Abbrechen', 'btn-secondary', function () {
                 api_call('/api/accept_or_reject_pk5_betreuung', {email: '#{user_email}', accept: 'true'}, function(data) {
                     if (data.success) window.location.reload();
@@ -566,7 +566,7 @@ window.addEventListener('load', function() {
     $('#bu_reject_betreuung').on('click', function(e) {
         showTemplateModal('Betreuung ablehnen',
             'Bist du sicher, dass du die Betreuung der Prüfung ablehnen möchtest? Es wird automatisch eine E-Mail mit deiner Entscheidung versendet.',
-            "<i class='fa fa-check'></i>&nbsp;&nbsp;Betreuung ablehnen", 'btn-danger',
+            "<i class='ti ti-check'></i>&nbsp;&nbsp;Betreuung ablehnen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function () {
                 api_call('/api/accept_or_reject_pk5_betreuung', {email: '#{user_email}', accept: 'false'}, function(data) {
                     if (data.success) window.location.reload();

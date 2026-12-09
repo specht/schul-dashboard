@@ -162,7 +162,7 @@ class Main < Sinatra::Base
         StringIO.open do |io|
             io.puts "<h3>SMS-Anmeldung</h3>"
             io.puts "<div class='sms-usage-summary'>"
-            io.puts "<div><span class='sms-usage-label'>SMS-Gateway</span><span id='sms_gateway_status'>#{Main.sms_gateway_ready? ? '<i class=\'fa fa-check text-success\'></i>&nbsp;online' : '<i class=\'fa fa-times text-danger\'></i>&nbsp;offline – Codes gehen per E-Mail'}</span></div>"
+            io.puts "<div><span class='sms-usage-label'>SMS-Gateway</span><span id='sms_gateway_status'>#{Main.sms_gateway_ready? ? '<i class=\'ti ti-check text-success\'></i>&nbsp;online' : '<i class=\'ti ti-x text-danger\'></i>&nbsp;offline – Codes gehen per E-Mail'}</span></div>"
             io.puts "<div><span class='sms-usage-label'>Gesendet</span><span>#{totals[30]} SMS in 30 Tagen, #{totals[90]} in 90 Tagen</span></div>"
             io.puts "<div><span class='sms-usage-label'>Telefonnummer</span><span id='sms_usage_counts'>#{people.values.count { |x| x[:phone] }} Personen, davon <strong>#{without_otp.size} ohne OTP</strong></span></div>"
             since = recorded_since ? "seit #{Time.at(recorded_since).strftime('%d.%m.%Y')}" : 'ab der nächsten SMS'
@@ -170,7 +170,7 @@ class Main < Sinatra::Base
             io.puts "</div>"
             unless without_otp.empty?
                 addresses = without_otp.map { |x| x[:email] }.sort.join(', ')
-                io.puts "<p><button class='btn btn-sm btn-outline-secondary' id='bu_copy_sms_addresses' data-addresses='#{CGI.escapeHTML(addresses)}'><i class='fa fa-clipboard'></i>&nbsp;&nbsp;Adressen ohne OTP kopieren</button></p>"
+                io.puts "<p><button class='btn btn-sm btn-outline-secondary' id='bu_copy_sms_addresses' data-addresses='#{CGI.escapeHTML(addresses)}'><i class='ti ti-clipboard'></i>&nbsp;&nbsp;Adressen ohne OTP kopieren</button></p>"
             end
             io.puts "<div style='max-width: 100%; overflow-x: auto;'>"
             io.puts "<table class='table table-sm narrow sms-usage-table'>"
@@ -186,7 +186,7 @@ class Main < Sinatra::Base
                 login << '<span class=\'text-muted\'>Nummer gelöscht</span>' unless x[:phone]
                 io.puts "<tr class='sms-usage-row' data-email='#{CGI.escapeHTML(x[:email])}' data-sms30='#{recent}' data-sms90='#{x[:sends].size}'>"
                 io.puts "<td>#{CGI.escapeHTML(name.to_s)}#{shorthand ? " <span class='text-muted'>(#{CGI.escapeHTML(shorthand)})</span>" : ''}</td>"
-                io.puts "<td class='sms-usage-otp'>#{x[:otp] ? '<i class=\'fa fa-check text-success\'></i>&nbsp;ja' : '<strong>nein</strong>'}</td>"
+                io.puts "<td class='sms-usage-otp'>#{x[:otp] ? '<i class=\'ti ti-check text-success\'></i>&nbsp;ja' : '<strong>nein</strong>'}</td>"
                 io.puts "<td>#{login.empty? ? '&ndash;' : login.join(', ')}</td>"
                 io.puts "<td class='text-right'>#{recent}</td>"
                 io.puts "<td class='text-right'>#{x[:sends].size}</td>"

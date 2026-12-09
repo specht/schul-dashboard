@@ -72,7 +72,7 @@
                                 <button id='ti_publish_for_klasse'
                                     data-state='no'
                                     class='btn btn-outline-secondary'><i
-                                        class='fa fa-times'></i>Diesen Eintrag
+                                        class='ti ti-x'></i>Diesen Eintrag
                                     im Stundenplan der <strong>Klasse
                                         #{klasse}</strong> anzeigen</button>
                             </div>
@@ -84,16 +84,16 @@
             <div class="modal-footer">
                 <button id='bu_delete_test' type="button"
                     class="btn btn-danger"><i
-                        class='fa fa-trash'></i>&nbsp;&nbsp;<span>Löschen</span></button>
+                        class='ti ti-trash'></i>&nbsp;&nbsp;<span>Löschen</span></button>
                 <button id='bu_discard_test' type="button"
                     class="btn btn-secondary" disabled><i
-                        class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+                        class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
                 <button id='bu_save_test' type="button" class="btn btn-success"
                     disabled><i
-                        class='fa fa-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
+                        class='ti ti-check'></i>&nbsp;&nbsp;<span>Speichern</span></button>
                 <button id='bu_close_test' type="button"
                     class="btn btn-secondary" disabled data-dismiss='modal'><i
-                        class='fa fa-times'></i>&nbsp;&nbsp;<span>Schließen</span></button>
+                        class='ti ti-x'></i>&nbsp;&nbsp;<span>Schließen</span></button>
             </div>
         </div>
     </div>
@@ -111,7 +111,7 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary"
                     data-dismiss='modal'><i
-                        class='fa fa-times'></i>&nbsp;&nbsp;<span>Schließen</span></button>
+                        class='ti ti-x'></i>&nbsp;&nbsp;<span>Schließen</span></button>
             </div>
         </div>
     </div>
@@ -260,7 +260,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 $('#ti_comment').val('');
                 $('#ti_publish_for_klasse').data('state', 'no');
                 $('#ti_publish_for_klasse').addClass('btn-outline-secondary').removeClass('btn-success');
-                $('#ti_publish_for_klasse').find('i').addClass('fa-times').removeClass('fa-check');
+                $('#ti_publish_for_klasse').find('i').addClass('ti-x').removeClass('ti-check');
 
                 stored_test_id = null;
                 stored_test_json = null;
@@ -270,7 +270,7 @@ document.addEventListener('DOMContentLoaded', function() {
             } else {
                 showTemplateModal('Keine Berechtigung', 
                     `Du kannst in der Klasse ${klasse} keine Arbeiten eintragen, da du in dieser Klasse nicht unterrichtest.`,
-                    "<i class='fa fa-times'></i>&nbsp;&nbsp;Schließen", 'btn-secondary',
+                    "<i class='ti ti-x'></i>&nbsp;&nbsp;Schließen", 'btn-secondary',
                     null, null, function() {});
             }
         },
@@ -291,11 +291,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (test.public_for_klasse === 'yes') {
                         $('#ti_publish_for_klasse').data('state', 'yes');
                         $('#ti_publish_for_klasse').removeClass('btn-outline-secondary').addClass('btn-success');
-                        $('#ti_publish_for_klasse').find('i').removeClass('fa-times').addClass('fa-check');
+                        $('#ti_publish_for_klasse').find('i').removeClass('ti-x').addClass('ti-check');
                     } else {
                         $('#ti_publish_for_klasse').data('state', 'no');
                         $('#ti_publish_for_klasse').addClass('btn-outline-secondary').removeClass('btn-success');
-                        $('#ti_publish_for_klasse').find('i').addClass('fa-times').removeClass('fa-check');
+                        $('#ti_publish_for_klasse').find('i').addClass('ti-x').removeClass('ti-check');
                     }
                     stored_test_id = test.id;
                     stored_test_json = JSON.stringify(collect_data());
@@ -354,7 +354,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#bu_delete_test').click(function(e) {
         showTemplateModal('Eintrag löschen', 
             'Bist du sicher, dass du diesen Eintrag löschen möchtest?',
-            "<i class='fa fa-trash'></i>&nbsp;&nbsp;Eintrag löschen", 'btn-danger',
+            "<i class='ti ti-trash'></i>&nbsp;&nbsp;Eintrag löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 api_call('/api/delete_test', {id: stored_test_id}, function(data) {
                     if (data.success) {
@@ -388,11 +388,11 @@ document.addEventListener('DOMContentLoaded', function() {
         if (button.data('state') === 'no') {
             button.data('state', 'yes');
             button.removeClass('btn-outline-secondary').addClass('btn-success');
-            button.find('i').removeClass('fa-times').addClass('fa-check');
+            button.find('i').removeClass('ti-x').addClass('ti-check');
         } else {
             button.data('state', 'no');
             button.addClass('btn-outline-secondary').removeClass('btn-success');
-            button.find('i').addClass('fa-times').removeClass('fa-check');
+            button.find('i').addClass('ti-x').removeClass('ti-check');
         }
         update_buttons();
     });

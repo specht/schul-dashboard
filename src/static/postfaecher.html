@@ -29,14 +29,14 @@
           <textarea id='ta_reply_body' class='form-control' rows='9'></textarea>
         </div>
         <p class='text-muted' style='margin-bottom: 0;'>
-        <span id='reply_case_attachment'><i class='fa fa-paperclip'></i>&nbsp;&nbsp;<span id='reply_attachment'></span></span>
-        <label id='reply_check_attachment' class='mb-0' hidden><input type='checkbox' id='cb_reply_attach_letter' />&nbsp;&nbsp;<i class='fa fa-paperclip'></i>&nbsp;&nbsp;<span id='reply_check_attachment_label'></span> anhängen</label>
-        <button id='bu_preview_reply_letter' class='btn btn-xs btn-outline-secondary' style='margin-left: 0.5em;'><i class='fa fa-eye'></i>&nbsp;&nbsp;Ansehen</button><br />
+        <span id='reply_case_attachment'><i class='ti ti-paperclip'></i>&nbsp;&nbsp;<span id='reply_attachment'></span></span>
+        <label id='reply_check_attachment' class='mb-0' hidden><input type='checkbox' id='cb_reply_attach_letter' />&nbsp;&nbsp;<i class='ti ti-paperclip'></i>&nbsp;&nbsp;<span id='reply_check_attachment_label'></span> anhängen</label>
+        <button id='bu_preview_reply_letter' class='btn btn-xs btn-outline-secondary' style='margin-left: 0.5em;'><i class='ti ti-eye'></i>&nbsp;&nbsp;Ansehen</button><br />
         Antworten gehen an dich, du bekommst eine Kopie.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-dismiss="modal">Abbrechen</button>
-        <button id='bu_send_mail_case_reply' class="btn btn-success"><i class='fa fa-paper-plane'></i>&nbsp;&nbsp;Senden</button>
+        <button id='bu_send_mail_case_reply' class="btn btn-success"><i class='ti ti-send'></i>&nbsp;&nbsp;Senden</button>
       </div>
     </div>
   </div>
@@ -63,7 +63,7 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-dismiss="modal">Schließen</button>
         <button type="button" id='bu_mailbox_check_reset' class="btn btn-outline-secondary" title='Übernimmt das Postfach in „Neue Anfrage“ – zurückgesetzt wird erst nach der Freigabe' disabled>Zurücksetzen beantragen…</button>
-        <button type="button" id='bu_mailbox_check_reply' class="btn btn-outline-secondary" disabled><i class='fa fa-reply'></i>&nbsp;&nbsp;Antwort schreiben…</button>
+        <button type="button" id='bu_mailbox_check_reply' class="btn btn-outline-secondary" disabled><i class='ti ti-corner-up-left'></i>&nbsp;&nbsp;Antwort schreiben…</button>
       </div>
     </div>
   </div>
@@ -141,11 +141,11 @@
     .mailbox-check-assessment { list-style: none; padding: 0; margin: 0 0 1em 0; }
     .mailbox-check-assessment li { display: flex; gap: 0.6em; padding: 0.45em 0.7em; border-radius: 0.4em; margin-bottom: 0.4em;
         background: #f6f7f8; border: 1px solid #e1e4e8; }
-    .mailbox-check-assessment li .fa { flex: none; margin-top: 0.2em; width: 1em; text-align: center; }
-    .mailbox-check-assessment li[data-level="ok"] .fa { color: #1f9d55; }
-    .mailbox-check-assessment li[data-level="warn"] .fa { color: #d99a06; }
-    .mailbox-check-assessment li[data-level="problem"] .fa { color: #c0392b; }
-    .mailbox-check-assessment li[data-level="info"] .fa { color: #5f6368; }
+    .mailbox-check-assessment li .ti { flex: none; margin-top: 0.2em; width: 1em; text-align: center; }
+    .mailbox-check-assessment li[data-level="ok"] .ti { color: #1f9d55; }
+    .mailbox-check-assessment li[data-level="warn"] .ti { color: #d99a06; }
+    .mailbox-check-assessment li[data-level="problem"] .ti { color: #c0392b; }
+    .mailbox-check-assessment li[data-level="info"] .ti { color: #5f6368; }
     body.dark .mailbox-check-assessment li { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.14); }
     .mailbox-check-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25em 1em; margin-bottom: 1em; }
     .mailbox-check-facts dt { font-weight: 500; }
@@ -158,7 +158,7 @@
     body.dark .mailbox-check-note summary, body.dark .mailbox-check-note p { color: #b0b5ba; }
     #mailbox_check_title_name { font-weight: normal; }
     .mailbox-check-progress { display: flex; gap: 0.75em; align-items: flex-start; padding: 0.75em 0; }
-    .mailbox-check-progress .fa { margin-top: 0.2em; }
+    .mailbox-check-progress .ti { margin-top: 0.2em; }
     .mailbox-check-error { padding: 0.65em 0.9em; border-radius: 0.4em; border: 1px solid #e1e4e8; background: #fdf6e3; margin-bottom: 0.5em; }
     .mailbox-check-error .btn { margin-top: 0.5em; }
     body.dark .mailbox-check-error { background: rgba(255, 200, 0, 0.08); border-color: rgba(255, 255, 255, 0.14); }
@@ -228,7 +228,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const wrap = $('<div>').css('margin-top', '0.3em');
         const code = $('<span>').addClass('mail-reset-password').text(password).hide();
         const show = $('<button>').addClass('btn btn-sm btn-outline-secondary bu_show_mail_password')
-            .html("<i class='fa fa-eye'></i>&nbsp;&nbsp;Passwort anzeigen");
+            .html("<i class='ti ti-eye'></i>&nbsp;&nbsp;Passwort anzeigen");
         show.on('click', function(e) {
             $(e.currentTarget).hide();
             code.show();
@@ -240,7 +240,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function state_label(entry) {
         const label = $('<span>').addClass('mail-reset-state-label').attr('data-state', entry.state)
             .text(STATE_LABELS[entry.state] || entry.state);
-        if (entry.state === 'approved') label.prepend("<i class='fa fa-cog fa-spin'></i>&nbsp;");
+        if (entry.state === 'approved') label.prepend("<i class='ti ti-settings ti-spin'></i>&nbsp;");
         if (entry.state === 'done') label.addClass('text-success');
         if (['failed', 'rejected', 'cancelled'].indexOf(entry.state) >= 0) label.addClass('text-danger');
         return label;
@@ -367,7 +367,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!bot.paused && bot.activity) {
             const act = $('<div>').addClass('mail-bot-activity mail-bot-detail').attr('data-activity', bot.activity);
             if (bot.activity === 'working') {
-                act.append($('<i>').addClass('fa fa-cog fa-spin')).append(document.createTextNode(' Arbeitet gerade beim Mail-Anbieter.'));
+                act.append($('<i>').addClass('ti ti-settings ti-spin')).append(document.createTextNode(' Arbeitet gerade beim Mail-Anbieter.'));
             } else {
                 act.append(document.createTextNode('Angemeldet beim Mail-Anbieter'));
                 if (bot.waiting_until) {
@@ -511,7 +511,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                        $('<div>').addClass('text-muted letter-email').text(st.email)));
             tr.append($('<td>').text(st.klasse));
             const actions = $('<div>').addClass('letter-actions');
-            const letter = $('<button>').addClass('btn btn-sm btn-outline-secondary bu_open_letter').html("<i class='fa fa-envelope-o'></i>&nbsp;&nbsp;E-Mail-Brief");
+            const letter = $('<button>').addClass('btn btn-sm btn-outline-secondary bu_open_letter').html("<i class='ti ti-mail'></i>&nbsp;&nbsp;E-Mail-Brief");
             letter.on('click', (e) => open_letter(st.email, $(e.currentTarget)));
             actions.append($('<span>'), letter.addClass('letter-brief'));
             // one row per mailbox: check it (right away – so nobody's mailbox is
@@ -540,7 +540,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let check_student = null;
     let check_result = null;
     let reply_mode = 'case';
-    const CHECK_ICONS = { ok: 'fa-check-circle', warn: 'fa-exclamation-triangle', problem: 'fa-times-circle', info: 'fa-info-circle' };
+    const CHECK_ICONS = { ok: 'ti-circle-check', warn: 'ti-alert-triangle', problem: 'ti-circle-x', info: 'ti-info-circle' };
     const LIST_LABELS = { mailbox: 'Postfach', forward: 'nur Weiterleitung, kein Postfach', missing: 'nicht vorhanden' };
     const LOGIN_LABELS = { ok: 'klappt', refused: 'abgelehnt – das Passwort wurde geändert', error: 'Mail-Server nicht erreichbar' };
 
@@ -576,7 +576,7 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#bu_check_parents').toggleClass('active', parents);
         $('#bu_mailbox_check_reply, #bu_mailbox_check_reset, #bu_check_student, #bu_check_parents').prop('disabled', true);
         $('#mailbox_check_result').empty().append($('<div>').addClass('mailbox-check-progress').append(
-            $('<i>').addClass('fa fa-spinner fa-pulse'),
+            $('<i>').addClass('ti ti-loader-2 ti-spin'),
             $('<div>').append($('<div>').text(`Prüfe ${mailbox} …`),
                               $('<div>').addClass('text-muted').text('Das Dashboard meldet sich beim Mail-Server an – das kann bis zu 30 Sekunden dauern.'))));
         post_json('/api/check_mailbox', { mailbox: mailbox })
@@ -630,7 +630,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const list = $('<ul>').addClass('mailbox-check-assessment');
         for (const item of data.assessment) {
             const li = $('<li>').attr('data-level', item.level).attr('data-key', item.key);
-            li.append($('<i>').addClass('fa ' + CHECK_ICONS[item.level]));
+            li.append($('<i>').addClass('ti ' + CHECK_ICONS[item.level]));
             li.append($('<span>').text(item.text));
             list.append(li);
         }
@@ -700,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const div = $('#mail_case_mailboxes').empty();
         for (const mailbox of case_mailboxes) {
             const chip = $('<span>').addClass('badge badge-secondary mail-case-mailbox').text(mailbox + ' ');
-            const remove = $('<a>').attr('href', '#').addClass('text-white').html("<i class='fa fa-times'></i>");
+            const remove = $('<a>').attr('href', '#').addClass('text-white').html("<i class='ti ti-x'></i>");
             remove.on('click', function(e) {
                 e.preventDefault();
                 case_mailboxes = case_mailboxes.filter((x) => x !== mailbox);

@@ -217,8 +217,8 @@ class Main < Sinatra::Base
             invitations.each do |emails|
                 io.puts "<p>Du hast eine Einladung von <strong>#{join_with_sep(emails.map { |x| @@user_info[x][:display_name]}, ', ', ' und ')}</strong> #{group[:incoming]} erhalten.</p>"
                 io.puts "<p>"
-                io.puts "<button class='btn btn-success bu-accept-invitation' data-email='#{emails.first}'><i class='fa fa-check'></i>&nbsp;&nbsp;Einladung annehmen</button>"
-                io.puts "<button class='btn btn-danger bu-reject-invitation' data-email='#{emails.first}'><i class='fa fa-times'></i>&nbsp;&nbsp;Einladung ablehnen</button>"
+                io.puts "<button class='btn btn-success bu-accept-invitation' data-email='#{emails.first}'><i class='ti ti-check'></i>&nbsp;&nbsp;Einladung annehmen</button>"
+                io.puts "<button class='btn btn-danger bu-reject-invitation' data-email='#{emails.first}'><i class='ti ti-x'></i>&nbsp;&nbsp;Einladung ablehnen</button>"
                 io.puts "</p>"
             end
             io.puts "<hr>"
@@ -238,7 +238,7 @@ class Main < Sinatra::Base
             emails.each do |email|
                 io.puts "<p>Du hast <strong>#{@@user_info[email][:display_name]}</strong> #{group[:outgoing]} eingeladen.</p>"
                 io.puts "<p>"
-                io.puts "<button class='btn btn-danger bu-delete-invitation' data-email='#{email}'><i class='fa fa-times'></i>&nbsp;&nbsp;Einladung zurücknehmen</button>"
+                io.puts "<button class='btn btn-danger bu-delete-invitation' data-email='#{email}'><i class='ti ti-x'></i>&nbsp;&nbsp;Einladung zurücknehmen</button>"
                 io.puts "</p>"
             end
             io.puts "<hr>"

@@ -1,14 +1,18 @@
-/* Tabler Icons 3.50.0 (MIT, see LICENSE), cut down to
-   the icons the dashboard uses (see fa-to-tabler.js). Only for the new design preview. */
+/* Tabler Icons 3.50.0 (MIT, see LICENSE), cut down to the icons the
+   dashboard uses (a unit test checks that every ti-… in the pages is here).
+   The dashboard's only icons, in the new design and the old one. */
 @font-face {
     font-family: "tabler-icons";
     font-style: normal;
     font-weight: 400;
     font-display: block;
-    src: url("tabler-icons-subset.woff2?v=301c562e3c") format("woff2");
+    src: url("tabler-icons-subset.woff2?v=54ef1e5e52") format("woff2");
 }
 
 .ti {
+    display: inline-block;
+    font-size: inherit;
+    text-rendering: auto;
     font-family: "tabler-icons" !important;
     speak: none;
     font-style: normal;
@@ -18,6 +22,16 @@
     line-height: 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+}
+
+/* turning (loading, busy) */
+.ti-spin {
+    animation: ti-spin 1.2s linear infinite;
+}
+
+@keyframes ti-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
 .ti-address-book:before { content: "\f021"; }
@@ -63,10 +77,13 @@
 .ti-brand-android:before { content: "\ec16"; }
 .ti-brand-apple:before { content: "\ec17"; }
 .ti-brand-chrome:before { content: "\ec18"; }
+.ti-brand-edge:before { content: "\ecfc"; }
 .ti-brand-facebook:before { content: "\ec1a"; }
 .ti-brand-firefox:before { content: "\ecfd"; }
 .ti-brand-github:before { content: "\ec1c"; }
 .ti-brand-instagram:before { content: "\ec20"; }
+.ti-brand-opera:before { content: "\ec21"; }
+.ti-brand-safari:before { content: "\ec23"; }
 .ti-brand-telegram:before { content: "\ec26"; }
 .ti-brand-ubuntu:before { content: "\ef59"; }
 .ti-brand-whatsapp:before { content: "\ec74"; }
@@ -240,6 +257,7 @@
 .ti-player-pause:before { content: "\ed45"; }
 .ti-player-play:before { content: "\ed46"; }
 .ti-player-stop:before { content: "\ed4a"; }
+.ti-player-track-next:before { content: "\ed4b"; }
 .ti-plug:before { content: "\ebd9"; }
 .ti-plus:before { content: "\eb0b"; }
 .ti-pointer:before { content: "\f265"; }

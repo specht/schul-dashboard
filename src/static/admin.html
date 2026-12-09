@@ -114,9 +114,9 @@
                 console.log('yay', data);
                 if (data.success) {
                     if (data.homeschooling) {
-                        $(e.target).removeClass('btn-secondary').addClass('btn-info').html("<i class='fa fa-home'></i>&nbsp;&nbsp;zu Hause");
+                        $(e.target).removeClass('btn-secondary').addClass('btn-info').html("<i class='ti ti-home'></i>&nbsp;&nbsp;zu Hause");
                     } else {
-                        $(e.target).removeClass('btn-info').addClass('btn-secondary').html("<i class='fa fa-building'></i>&nbsp;&nbsp;Präsenz");;
+                        $(e.target).removeClass('btn-info').addClass('btn-secondary').html("<i class='ti ti-building'></i>&nbsp;&nbsp;Präsenz");;
                     }
                 }
             });
@@ -203,10 +203,10 @@
             });
         });
         $('.bu-refresh-staging').click(function (e) {
-            $('#refresh-icon-staging').addClass('fa-spin');
+            $('#refresh-icon-staging').addClass('ti-spin');
             api_call('/api/refresh_entire_website', { staging: 'yes' }, function (data) {
                 if (data.success) {
-                    $('#refresh-icon-staging').removeClass('fa-spin');
+                    $('#refresh-icon-staging').removeClass('ti-spin');
                     console.log('success');
                 }
             });
@@ -214,12 +214,12 @@
         $('.bu-refresh-live').click(function (e) {
             showTemplateModal('Website aktualisieren',
                 'Bist du sicher, dass du die Website aktualisieren möchtest?',
-                "<i class='fa fa-check'></i>&nbsp;&nbsp;Website aktualisieren", 'btn-success',
+                "<i class='ti ti-check'></i>&nbsp;&nbsp;Website aktualisieren", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
-                    $('#refresh-icon-live').addClass('fa-spin');
+                    $('#refresh-icon-live').addClass('ti-spin');
                     api_call('/api/refresh_entire_website', { staging: 'no' }, function (data) {
                         if (data.success) {
-                            $('#refresh-icon-live').removeClass('fa-spin');
+                            $('#refresh-icon-live').removeClass('ti-spin');
                             console.log('success');
                         }
                     });

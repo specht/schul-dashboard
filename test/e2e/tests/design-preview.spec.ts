@@ -470,36 +470,23 @@ test('Neues Design: eigenes Farbschema bleibt, mit Hinweis im Profil', async ({ 
   }
 });
 
-// Icons: in the preview Tabler instead of Fork Awesome, without changing the
-// pages – also for icons created later and when a page swaps an icon.
-test('Neues Design: Tabler-Icons statt Fork Awesome', async ({ page }) => {
+// Icons: Tabler only, written into the pages – no Fork Awesome and no script
+// that swaps icons after loading (old icons showed for a moment). The old
+// design (admins comparing) has the same icons.
+test('Tabler-Icons ohne Umweg, in beiden Designs', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
-  await page.goto('/messages');
-  await expect(page.locator('.ti')).toHaveCount(0);
-  await page.request.post('/api/set_ui_preview', { data: { mode: 'on' } });
   try {
-    await page.goto('/messages');
-    const admin = page.locator('#navbarDropdownAdmin .fa');
-    await expect(admin).toHaveClass(/\bti ti-tool\b/);
-    // the old class stays (pages check it), the Tabler font draws the glyph
-    await expect(admin).toHaveClass(/\bfa-wrench\b/);
-    expect(await admin.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('tabler-icons');
-    // an icon a page adds later, and one it swaps
-    const swapped = await page.evaluate(async () => {
-      const i = document.createElement('i');
-      i.className = 'fa fa-eye';
-      document.body.appendChild(i);
-      await new Promise((r) => setTimeout(r, 50));
-      const added = i.className;
-      i.classList.remove('fa-eye');
-      i.classList.add('fa-eye-slash');
-      await new Promise((r) => setTimeout(r, 50));
-      return { added, swapped: i.className };
-    });
-    expect(swapped.added).toMatch(/\bti-eye\b/);
-    expect(swapped.swapped).toMatch(/\bti-eye-off\b/);
-    expect(swapped.swapped).not.toMatch(/\bti-eye\b(?!-)/);
+    for (const mode of ['on', 'off']) {
+      await page.request.post('/api/set_ui_preview', { data: { mode } });
+      await page.goto('/messages');
+      const admin = page.locator('#navbarDropdownAdmin i').first();
+      await expect(admin).toHaveClass(/^ti ti-tool$/);
+      expect(await admin.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('tabler-icons');
+      await expect(page.locator('.fa, [class*=" fa-"], [class^="fa-"]'), mode).toHaveCount(0);
+      expect(await page.locator('script[src*="fa-to-tabler"], link[href*="fork-awesome"]').count(), mode).toBe(0);
+      // the font is there and draws the icons
+      expect(await page.evaluate(() => document.fonts.check('16px tabler-icons')), mode).toBe(true);
+    }
   } finally {
     await page.request.post('/api/set_ui_preview', { data: { mode: 'off' } });
   }
@@ -964,7 +951,7 @@ test('Neues Design: Dateien mit Version, damit Änderungen ankommen', async ({ p
   try {
     await page.goto('/');
     for (const selector of ['link[href^="/preview.css"]', 'script[src^="/preview.js"]', 'link[href^="/include/fonts-v2/fonts.css"]',
-      'link[href^="/include/tabler/tabler-icons.css"]', 'script[src^="/include/tabler/fa-to-tabler.js"]']) {
+      'link[href^="/include/tabler/tabler-icons.css"]']) {
       const url = await page.locator(selector).first().evaluate((el) => el.getAttribute('href') || el.getAttribute('src'));
       expect(url, selector).toMatch(/\?v=\d{9,}$/);
       expect((await page.request.get(url!)).status(), selector).toBe(200);

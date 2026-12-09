@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const wrap = $('<div>').css('margin-top', '0.3em');
         const code = $('<span>').addClass('mail-reset-password').text(password).hide();
         const show = $('<button>').addClass('btn btn-sm btn-outline-secondary bu_show_mail_password')
-            .html("<i class='fa fa-eye'></i>&nbsp;&nbsp;Passwort anzeigen");
+            .html("<i class='ti ti-eye'></i>&nbsp;&nbsp;Passwort anzeigen");
         show.on('click', function(e) {
             $(e.currentTarget).hide();
             code.show();
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function state_label(entry) {
         const label = $('<span>').addClass('mail-reset-state-label').attr('data-state', entry.state)
             .text(STATE_LABELS[entry.state] || entry.state);
-        if (entry.state === 'approved') label.prepend("<i class='fa fa-cog fa-spin'></i>&nbsp;");
+        if (entry.state === 'approved') label.prepend("<i class='ti ti-settings ti-spin'></i>&nbsp;");
         if (entry.state === 'done') label.addClass('text-success');
         if (['failed', 'rejected', 'cancelled'].indexOf(entry.state) >= 0) label.addClass('text-danger');
         return label;

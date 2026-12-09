@@ -95,29 +95,29 @@ class Main < Sinatra::Base
             <tr><th>Adresse:</th><td>
                 <div class='input-group'>
                     <input type='text' class='form-control' value='#{url}' readonly />
-                    <div class='input-group-append'><a class='btn btn-secondary' target='_blank' href='#{login_url}'><i class='fa fa-external-link'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Öffnen…</span></a></div>
+                    <div class='input-group-append'><a class='btn btn-secondary' target='_blank' href='#{login_url}'><i class='ti ti-external-link'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Öffnen…</span></a></div>
                 </div>
             </td></tr>
             <tr><th>Login:</th><td>
                 <div class='input-group'>
                     <input id='ti_nc_login' type='text' class='form-control' value='#{nc_login}' readonly />
-                    <div class='input-group-append'><button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-target='#ti_nc_login'><i class='fa fa-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button></div>
+                    <div class='input-group-append'><button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-target='#ti_nc_login'><i class='ti ti-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button></div>
                 </div>
             </td></tr>
             <tr><th>Initialpasswort:</th><td>
                 <div class='input-group'>
                     <input id='ti_initial_nc_password' type='password' class='form-control' value='#{password}' readonly />
                     <div class='input-group-append'>
-                        <button class='btn bu-show-password btn-secondary' style='border-right: 2px solid #444;'><i class='fa fa-eye'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Anzeigen</span></button>
-                        <button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-text='#{password}'><i class='fa fa-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button>
+                        <button class='btn bu-show-password btn-secondary' style='border-right: 2px solid #444;'><i class='ti ti-eye'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Anzeigen</span></button>
+                        <button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' data-clipboard-text='#{password}'><i class='ti ti-clipboard'></i><span class='d-none d-sm-inline'>&nbsp;&nbsp;Kopieren</span></button>
                     </div>
                 </div>
             </td></tr>
             </tbody></table>
             <p>Du kannst dein Nextcloud-Passwort jederzeit in der Nextcloud ändern. Falls du ein selbst gewähltes Passwort vergessen hast, kannst du es hier sofort wieder auf dein Initialpasswort zurücksetzen:</p>
             <div class='nc-actions' style='text-align: center;'>
-                <a href='#{login_url}' target='_blank' class='btn btn-success'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Zur Nextcloud-Anmeldung…</a>
-                <button class='btn btn-outline-secondary bu-reset-nc-password'><i class='fa fa-key'></i>&nbsp;&nbsp;Nextcloud-Passwort zurücksetzen</button>
+                <a href='#{login_url}' target='_blank' class='btn btn-success'><i class='ti ti-login'></i>&nbsp;&nbsp;Zur Nextcloud-Anmeldung…</a>
+                <button class='btn btn-outline-secondary bu-reset-nc-password'><i class='ti ti-key'></i>&nbsp;&nbsp;Nextcloud-Passwort zurücksetzen</button>
             </div>
             <div id='nc_reset_result' style='margin-top: 1em;'></div>
         END_OF_HTML
@@ -129,7 +129,7 @@ class Main < Sinatra::Base
         io.puts "<tr class='mail-reset-row' data-mailbox='#{CGI.escapeHTML(mailbox)}'>"
         io.puts "<td>#{CGI.escapeHTML(label)}<br /><small class='text-muted'>#{CGI.escapeHTML(mailbox)}</small></td>"
         io.puts "<td class='mail-reset-state'></td>"
-        io.puts "<td class='mail-reset-action' style='text-align: right;'><button class='btn btn-sm btn-outline-secondary bu_request_mail_reset' data-mailbox='#{CGI.escapeHTML(mailbox)}' data-label='#{CGI.escapeHTML(label)}'><i class='fa fa-key'></i>&nbsp;&nbsp;Zurücksetzen beantragen</button></td>"
+        io.puts "<td class='mail-reset-action' style='text-align: right;'><button class='btn btn-sm btn-outline-secondary bu_request_mail_reset' data-mailbox='#{CGI.escapeHTML(mailbox)}' data-label='#{CGI.escapeHTML(label)}'><i class='ti ti-key'></i>&nbsp;&nbsp;Zurücksetzen beantragen</button></td>"
         io.puts "</tr>"
     end
 
@@ -141,7 +141,7 @@ class Main < Sinatra::Base
         io.puts "<td class='mail-reset-name'>#{CGI.escapeHTML(info[:display_name])}</td>"
         [[student, 'Postfach', info[:display_name]], ["eltern.#{student}", 'Eltern-Postfach', "Eltern von #{info[:display_name]}"]].each do |mailbox, title, label|
             io.puts "<td class='mail-reset-row mail-reset-sub' data-mailbox='#{CGI.escapeHTML(mailbox)}' data-title='#{title}'>"
-            io.puts "<button class='btn btn-sm btn-outline-secondary bu_request_mail_reset' data-mailbox='#{CGI.escapeHTML(mailbox)}' data-label='#{CGI.escapeHTML(label)}' title='#{CGI.escapeHTML(mailbox)}'><i class='fa fa-key'></i>&nbsp;&nbsp;Zurücksetzen…</button>"
+            io.puts "<button class='btn btn-sm btn-outline-secondary bu_request_mail_reset' data-mailbox='#{CGI.escapeHTML(mailbox)}' data-label='#{CGI.escapeHTML(label)}' title='#{CGI.escapeHTML(mailbox)}'><i class='ti ti-key'></i>&nbsp;&nbsp;Zurücksetzen…</button>"
             io.puts "<div class='mail-reset-state'></div>"
             io.puts "</td>"
         end
@@ -160,7 +160,7 @@ class Main < Sinatra::Base
                 io.puts "<div class='table-responsive'><table class='table'><tbody>"
                 print_mail_password_reset_row(io, email, @session_user[:display_name])
                 io.puts "</tbody></table></div>"
-                io.puts "<p class='text-muted mail-reset-parents-hint'><i class='fa fa-info-circle'></i>&nbsp;&nbsp;Haben deine Eltern das Passwort für ihr Postfach <b>eltern.#{CGI.escapeHTML(email)}</b> vergessen? Dann sag bitte deiner Klassenleitung Bescheid – sie kann es zurücksetzen lassen. Deine Eltern können auch eine E-Mail an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{CGI.escapeHTML(WEBSITE_MAINTAINER_EMAIL)}) schreiben.</p>"
+                io.puts "<p class='text-muted mail-reset-parents-hint'><i class='ti ti-info-circle'></i>&nbsp;&nbsp;Haben deine Eltern das Passwort für ihr Postfach <b>eltern.#{CGI.escapeHTML(email)}</b> vergessen? Dann sag bitte deiner Klassenleitung Bescheid – sie kann es zurücksetzen lassen. Deine Eltern können auch eine E-Mail an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{CGI.escapeHTML(WEBSITE_MAINTAINER_EMAIL)}) schreiben.</p>"
             end
             mail_password_reset_klassen.each do |klasse|
                 io.puts "<h4>Klasse #{CGI.escapeHTML(tr_klasse(klasse))}</h4>"
@@ -176,7 +176,7 @@ class Main < Sinatra::Base
                 io.puts "</tbody></table></div>"
             end
             if admin_logged_in?
-                io.puts "<p class='alert alert-secondary mail-admin-link'><i class='fa fa-inbox'></i>&nbsp;&nbsp;Anfragen bearbeiten und E-Mail-Briefe suchen: <a href='#{WEB_ROOT}/postfaecher'>Postfächer (Administration)</a></p>"
+                io.puts "<p class='alert alert-secondary mail-admin-link'><i class='ti ti-inbox'></i>&nbsp;&nbsp;Anfragen bearbeiten und E-Mail-Briefe suchen: <a href='#{WEB_ROOT}/postfaecher'>Postfächer (Administration)</a></p>"
             end
             io.string
         end
@@ -324,13 +324,13 @@ class Main < Sinatra::Base
             io.puts "<div class='form-group'><label for='ti_mail_case_mailbox'>Postfächer</label>"
             io.puts "<div class='input-group'>"
             io.puts "<input id='ti_mail_case_mailbox' class='form-control' list='li_mail_reset_mailboxes' placeholder='E-Mail-Adresse (auch eltern.…)' autocomplete='off' />"
-            io.puts "<div class='input-group-append'><button id='bu_add_mail_case_mailbox' class='btn btn-outline-secondary'><i class='fa fa-plus'></i>&nbsp;&nbsp;Hinzufügen</button></div>"
+            io.puts "<div class='input-group-append'><button id='bu_add_mail_case_mailbox' class='btn btn-outline-secondary'><i class='ti ti-plus'></i>&nbsp;&nbsp;Hinzufügen</button></div>"
             io.puts "</div><div id='mail_case_mailboxes' style='margin-top: 0.5em;'></div></div>"
             io.puts "<div class='form-group'><label for='ti_mail_case_reply_to'>Antwort an</label>"
             io.puts "<input id='ti_mail_case_reply_to' type='email' class='form-control' placeholder='Absender der E-Mail' autocomplete='off' /></div>"
             io.puts "<div class='form-group'><label for='ti_mail_case_note'>Notiz</label>"
             io.puts "<input id='ti_mail_case_note' class='form-control' maxlength='500' autocomplete='off' /></div>"
-            io.puts "<button id='bu_create_mail_case' class='btn btn-primary'><i class='fa fa-plus'></i>&nbsp;&nbsp;Zur Liste hinzufügen</button>"
+            io.puts "<button id='bu_create_mail_case' class='btn btn-primary'><i class='ti ti-plus'></i>&nbsp;&nbsp;Zur Liste hinzufügen</button>"
             io.puts "</div></div>"
             io.puts "<details style='margin-top: 1em;'><summary>Abgeschlossen (letzte #{MAIL_PASSWORD_RESET_SHOW_DAYS} Tage): <span id='mail_cases_closed_count'>0</span></summary>"
             io.puts "<div class='table-responsive'><table class='table table-sm mail-cases' id='mail_cases_closed'>"

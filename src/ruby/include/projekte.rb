@@ -1588,10 +1588,10 @@ class Main < Sinatra::Base
                 end
                 motivation = "#{PROJEKT_VOTE_CODEPOINTS[this_project_vote].chr(Encoding::UTF_8)}"
                 if swapped
-                    motivation += " <i class='fa fa-plus text-success'></i> "
+                    motivation += " <i class='ti ti-plus text-success'></i> "
                 end
                 if want_swap
-                    motivation += " <i class='fa fa-minus text-danger'></i> "
+                    motivation += " <i class='ti ti-minus text-danger'></i> "
                 end
                 io.puts "<tr class='user_row'>"
                 io.puts "<td>#{i + 1}.</td>"
@@ -1619,8 +1619,8 @@ class Main < Sinatra::Base
             (0..3).each do |vote|
                 io.puts "<tr><td>#{PROJEKT_VOTE_CODEPOINTS[vote].chr(Encoding::UTF_8)}</td><td>»#{PROJEKT_VOTE_LABELS[vote]}«</td></tr>"
             end
-            io.puts "<tr><td style='text-align: center;'><i class='fa fa-plus text-success'></i></td><td>Teilnehmer:in ist nach der Auslosung ins Projekt gewechselt</td></tr>"
-            io.puts "<tr><td style='text-align: center;'><i class='fa fa-minus text-danger'></i></td><td>Teilnehmer:in ist auf der Suche nach einem anderen Projekt</td></tr>"
+            io.puts "<tr><td style='text-align: center;'><i class='ti ti-plus text-success'></i></td><td>Teilnehmer:in ist nach der Auslosung ins Projekt gewechselt</td></tr>"
+            io.puts "<tr><td style='text-align: center;'><i class='ti ti-minus text-danger'></i></td><td>Teilnehmer:in ist auf der Suche nach einem anderen Projekt</td></tr>"
             io.puts "</table>"
 
             io.string

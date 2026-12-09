@@ -30,7 +30,7 @@
             <div class='bk-head'>
                 <h3>Buchungen</h3>
                 <button id='bu-book-tablet-set' class='btn btn-success'><i
-                        class='fa fa-tablet'></i>&nbsp;&nbsp;Gerät/Tabletsatz buchen</button>
+                        class='ti ti-device-tablet'></i>&nbsp;&nbsp;Gerät/Tabletsatz buchen</button>
             </div>
             <hr />
             <div class="table-responsive" style="max-width: 100%; overflow-x: auto;">
@@ -61,9 +61,9 @@
             </div>
             <div class="modal-footer">
                 <button id='bu_delete_tablet_set_booking' type="button" class="btn btn-danger"><i
-                        class='fa fa-trash'></i>&nbsp;&nbsp;Buchung aufheben</button>
+                        class='ti ti-trash'></i>&nbsp;&nbsp;Buchung aufheben</button>
                 <button type="button" class="btn btn-secondary" data-dismiss="modal"><i
-                        class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+                        class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
             </div>
         </div>
     </div>
@@ -119,9 +119,9 @@
             </div>
             <div class="modal-footer">
                 <button id='bu_perform_tablet_set_booking' type="button" class="btn btn-success"><i
-                        class='fa fa-check'></i>&nbsp;&nbsp;Buchen</button>
+                        class='ti ti-check'></i>&nbsp;&nbsp;Buchen</button>
                 <button type="button" class="btn btn-secondary" data-dismiss="modal"><i
-                        class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+                        class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
             </div>
         </div>
     </div>
@@ -263,17 +263,17 @@
             let bu_book_tablet_set = $('<button>').addClass('btn').addClass('btn-sm').data('tablet_set_id', key).css('width', '120px');
             bu_book_tablet_set.prop('disabled', true);
             bu_book_tablet_set.click(update_booking_widgets);
-            bu_book_tablet_set.addClass('btn-outline-secondary').html("<i class='fa fa-times'></i>&nbsp;&nbsp;Nicht gebucht");
+            bu_book_tablet_set.addClass('btn-outline-secondary').html("<i class='ti ti-x'></i>&nbsp;&nbsp;Nicht gebucht");
             bu_book_tablet_set.click(function(e) {
                 let button = $(e.target).closest('button');
                 let tablet_set_id = button.data('tablet_set_id');
                 if (booked_tablet_sets_config.indexOf(tablet_set_id) >= 0) {
                     button.removeClass('btn-info').addClass('btn-outline-secondary');
-                    button.html("<i class='fa fa-times'></i>&nbsp;&nbsp;Nicht gebucht");
+                    button.html("<i class='ti ti-x'></i>&nbsp;&nbsp;Nicht gebucht");
                     booked_tablet_sets_config = booked_tablet_sets_config.filter(item => item !== tablet_set_id);
                 } else {
                     button.removeClass('btn-outline-secondary').addClass('btn-info');
-                    button.html("<i class='fa fa-check'></i>&nbsp;&nbsp;Gebucht");
+                    button.html("<i class='ti ti-check'></i>&nbsp;&nbsp;Gebucht");
                     booked_tablet_sets_config = booked_tablet_sets_config.filter(item => item !== tablet_set_id);
                     booked_tablet_sets_config.push(tablet_set_id);
                     booked_tablet_sets_config.sort();
@@ -315,7 +315,7 @@
         $('#bu_delete_tablet_set_booking').click(function (e) {
             showTemplateModal('Website aktualisieren',
                 `Bist du sicher, dass du diese Buchung aufheben möchtest? ${booking_to_be_deleted.last_name} wird per E-Mail über die Stornierung informiert.`,
-                "<i class='fa fa-trash'></i>&nbsp;&nbsp;Buchung aufheben", 'btn-danger',
+                "<i class='ti ti-trash'></i>&nbsp;&nbsp;Buchung aufheben", 'btn-danger',
                 'Abbrechen', 'btn-secondary', function () {
                     let data = {
                         datum: booking_to_be_deleted.booking.datum,

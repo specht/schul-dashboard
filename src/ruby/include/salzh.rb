@@ -1,5 +1,5 @@
 SALZH_MODE_COLORS = {:contact_person => 'warning', :salzh => 'danger', :hotspot_klasse => 'pink'}
-SALZH_MODE_ICONS = {:contact_person => 'fa-exclamation', :salzh => 'fa-home', :hotspot_klasse => 'fa-fire'}
+SALZH_MODE_ICONS = {:contact_person => 'ti-exclamation-mark', :salzh => 'ti-home', :hotspot_klasse => 'ti-flame'}
 SALZH_MODE_LABEL = {:contact_person => 'Kontaktperson', :salzh => 'saLzH', :hotspot_klasse => 'Hotspot-Klasse'}
 
 class Main < Sinatra::Base
@@ -244,7 +244,7 @@ class Main < Sinatra::Base
                 # io.puts "<td>#{@@schueler_for_klasse[klasse].size}</td>"
                 io.puts "<td>"
                 hotspot_end_date = hotspot_dates[klasse]
-                io.puts "<div class='input-group input-group-sm'><input type='date' class='form-control ti_hotspot_end_date' value='#{hotspot_end_date}' /><div class='input-group-append'><button #{hotspot_end_date.nil? ? 'disabled' : ''} class='btn #{hotspot_end_date.nil? ? 'btn-outline-secondary' : 'btn-danger'} bu_delete_hotspot_end_date'><i class='fa fa-trash'></i></button></div></div>"
+                io.puts "<div class='input-group input-group-sm'><input type='date' class='form-control ti_hotspot_end_date' value='#{hotspot_end_date}' /><div class='input-group-append'><button #{hotspot_end_date.nil? ? 'disabled' : ''} class='btn #{hotspot_end_date.nil? ? 'btn-outline-secondary' : 'btn-danger'} bu_delete_hotspot_end_date'><i class='ti ti-trash'></i></button></div></div>"
                 io.puts "</td>"
             io.puts "</tr>"
             end
@@ -505,7 +505,7 @@ class Main < Sinatra::Base
                             io.puts "<tbody style='display: none;'>"
                         end
                         first_row = false
-                        badge = "<span style='position: relative; top: -1px;' class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[entry_for_email[email][:status]]}'><i class='fa #{SALZH_MODE_ICONS[entry_for_email[email][:status]]}'></i></span>"
+                        badge = "<span style='position: relative; top: -1px;' class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[entry_for_email[email][:status]]}'><i class='ti #{SALZH_MODE_ICONS[entry_for_email[email][:status]]}'></i></span>"
                         io.puts "<tr><td colspan='2'>#{badge}#{@@user_info[email][:display_name]}</td></tr>"
                     end
                     unless first_row
@@ -829,7 +829,7 @@ class Main < Sinatra::Base
                 [true, false].each do |regular_test_required|
                     [:salzh, :contact_person, :hotspot_klasse, nil].each do |status|
                         io.puts "<tr>"
-                        io.puts "<td><span style='position: relative; top: -1px;' class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[status]}'><i class='fa #{SALZH_MODE_ICONS[status]}'></i></span>#{SALZH_MODE_LABEL[status] || '&ndash;'}</td>"
+                        io.puts "<td><span style='position: relative; top: -1px;' class='salzh-badge salzh-badge-big bg-#{SALZH_MODE_COLORS[status]}'><i class='ti #{SALZH_MODE_ICONS[status]}'></i></span>#{SALZH_MODE_LABEL[status] || '&ndash;'}</td>"
                         io.puts "<td>#{regular_test_required ? 'notwendig' : 'nicht notwendig'}</td>"
                         io.puts "<td>#{regular_test_day ? 'ja' : 'nein'}</td>"
                         label_type = Main.get_test_list_label_type(status, regular_test_required, regular_test_day)
@@ -970,7 +970,7 @@ class Main < Sinatra::Base
                         flag = data[email][(d0 + i).strftime('%Y-%m-%d')]
                         io.print "<td>"
                         if flag 
-                            io.puts "<i class='fa fa-home'></i>"
+                            io.puts "<i class='ti ti-home'></i>"
                         else
                             io.puts "&ndash;"
                         end
@@ -1080,7 +1080,7 @@ class Main < Sinatra::Base
             end
             io.puts "Du hast dich in dieser Woche <strong>#{label}</strong> getestet#{days_label}."
             io.puts "<hr />"
-            io.puts "<button #{days.map { |x| x[:datum] }.include?(today) ? 'disabled' : ''} class='bu-add-self-test btn btn-success btn-sm float-right'><i class='fa fa-pencil'></i>&nbsp;&nbsp;Testung protokollieren…</button><div style='clear: both;'></div>"
+            io.puts "<button #{days.map { |x| x[:datum] }.include?(today) ? 'disabled' : ''} class='bu-add-self-test btn btn-success btn-sm float-right'><i class='ti ti-pencil'></i>&nbsp;&nbsp;Testung protokollieren…</button><div style='clear: both;'></div>"
             io.puts "</div>"
             io.puts "</div>"
             io.string

@@ -96,15 +96,8 @@
         return e;
     }
     function $id(id) { return document.getElementById(id); }
-    // Tabler in the new design, Fork Awesome in today's
-    var FA = { bolt: 'fa-bolt', check: 'fa-check', list: 'fa-list', x: 'fa-times', star: 'fa-star', keyboard: 'fa-keyboard-o', flame: 'fa-fire', trophy: 'fa-trophy', 'arrow-up': 'fa-arrow-up',
-        'arrows-maximize': 'fa-expand', 'arrows-minimize': 'fa-compress', 'arrow-left': 'fa-arrow-left', lock: 'fa-lock',
-        target: 'fa-bullseye', 'cloud-rain': 'fa-tint', 'ghost-2': 'fa-snapchat-ghost', clock: 'fa-clock-o', headphones: 'fa-headphones',
-        heart: 'fa-heart', 'player-play': 'fa-play', refresh: 'fa-refresh', backspace: 'fa-long-arrow-left', 'flag-3': 'fa-flag-checkered',
-        volume: 'fa-volume-up', 'device-gamepad-2': 'fa-gamepad' };
     function icon(name) {
-        var preview = document.body.classList.contains('ui-preview');
-        var i = el('i', preview ? 'ti ti-' + name : 'fa ' + (FA[name] || ''));
+        var i = el('i', 'ti ti-' + name);
         i.setAttribute('aria-hidden', 'true');
         return i;
     }

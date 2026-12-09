@@ -189,7 +189,7 @@ class Main < Sinatra::Base
                         io.puts "<td>#{CGI.escapeHTML(entry[:name].to_s)}</td>"
                         io.puts "<td>#{CGI.escapeHTML([(row_description_for_key_and_key[event[:key]] || {})[key], description_for_key_and_key[event[:key]][key]].reject { |x| x.nil? }.join(' / '))}</td>"
                         if admin_logged_in?
-                            io.puts "<td><button class='btn btn-xs btn-danger bu-delete-signup' data-tag='#{CGI.escapeHTML(entry[:tag].to_s)}'><i class='fa fa-trash'></i>&nbsp;&nbsp;Löschen</button></td>"
+                            io.puts "<td><button class='btn btn-xs btn-danger bu-delete-signup' data-tag='#{CGI.escapeHTML(entry[:tag].to_s)}'><i class='ti ti-trash'></i>&nbsp;&nbsp;Löschen</button></td>"
                         else
                             io.puts "<td></td>"
                         end
@@ -536,7 +536,7 @@ class Main < Sinatra::Base
                     io.puts "</div>"
                 end
                 if more_rows
-                    io.puts "<div class='alert alert-info' style='margin-top: 0.5em;'><i class='fa fa-info-circle'></i>&nbsp;&nbsp;#{public_event_more_note(event)}</div>"
+                    io.puts "<div class='alert alert-info' style='margin-top: 0.5em;'><i class='ti ti-info-circle'></i>&nbsp;&nbsp;#{public_event_more_note(event)}</div>"
                 end
             end
             io.string

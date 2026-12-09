@@ -334,7 +334,7 @@
 
 .pv-bib #subsubmenu.pv-bib-subnav li > .ti,
 .pv-bib #subsubmenu.pv-bib-subnav a > .ti,
-.pv-bib #subsubmenu.pv-bib-subnav a > .fa {
+.pv-bib #subsubmenu.pv-bib-subnav a > .ti {
     color: var(--pv-muted);
 }
 

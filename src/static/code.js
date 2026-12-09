@@ -83,7 +83,7 @@ jQuery.extend({
 function show_error_message(message) {
     var div = $('<div>').css('text-align', 'center').css('padding', '15px').addClass('bg-light text-danger').html(message);
     $('.api_messages').empty();
-    let button = $("<button class='text-stone-400 btn pull-right form-control' style='width: unset; margin: 8px;' ><i class='fa fa-times'></i></button>");
+    let button = $("<button class='text-stone-400 btn pull-right form-control' style='width: unset; margin: 8px;' ><i class='ti ti-x'></i></button>");
     $('.api_messages').append(button).append(div).show();
     button.click(function(e) { $('.api_messages').hide(); });
 }
@@ -105,7 +105,7 @@ function api_call(url, data, callback, options) {
         // show 'please wait' message after 500 ms
         (function () {
             window.please_wait_timeout = setTimeout(function () {
-                var div = $('<div>').css('text-align', 'center').css('padding', '15px').addClass('text-muted').html("<i class='fa fa-cog fa-spin'></i>&nbsp;&nbsp;Einen Moment bitte...");
+                var div = $('<div>').css('text-align', 'center').css('padding', '15px').addClass('text-muted').html("<i class='ti ti-settings ti-spin'></i>&nbsp;&nbsp;Einen Moment bitte...");
                 $('.api_messages').empty().show();
                 $('.api_messages').append(div);
             }, 500);
@@ -356,14 +356,14 @@ function create_audio_player(from, tag, duration) {
     let url = '/raw/uploads/audio_comment/' + tag.substr(0, 2) + '/' + tag.substr(2, tag.length - 2) + '.mp3';
     let player = $('<div>').addClass('audio-player');
     let top = $('<div>').addClass('player-top').appendTo(player);
-    let icon = $('<i>').addClass('fa').addClass('fa-play');
+    let icon = $('<i>').addClass('ti').addClass('ti-player-play');
     let play_button = $('<button>').addClass('player-button').addClass('btn').addClass('btn-primary').addClass('btn-sm').append(icon).append("&#8203;");
     top.append($('<span>').addClass('player-from').html(from));
     top.append(play_button);
     let seek = $('<div>').addClass('player-seek').appendTo(player);
     let progress = $('<div>').addClass('player-progress').appendTo(seek);
     top.append(' ');
-    top.append($('<a>').attr('href', url).attr('target', '_blank').addClass('btn btn-secondary btn-xs').html("<i class='fa fa-download'></i>&nbsp;&nbsp;mp3"));
+    top.append($('<a>').attr('href', url).attr('target', '_blank').addClass('btn btn-secondary btn-xs').html("<i class='ti ti-download'></i>&nbsp;&nbsp;mp3"));
     top.append(play_button);
     let indicator_container = $('<div>').addClass('player-indicator-container').appendTo(progress);
     let indicator = $('<div>').addClass('player-indicator').appendTo(indicator_container);
@@ -421,19 +421,19 @@ function create_audio_player(from, tag, duration) {
         pb_audio.loop = false;
         pb_audio.addEventListener('play', function (e) {
             pb_playing = true;
-            pb_widget.icon.removeClass('fa-play').addClass('fa-pause');
+            pb_widget.icon.removeClass('ti-player-play').addClass('ti-player-pause');
         });
         pb_audio.addEventListener('ended', function () {
             pb_audio.currentTime = 0;
             pb_widget.indicator.css('left', '0%');
-            pb_widget.button.find('.fa').removeClass('fa-pause').addClass('fa-play');
+            pb_widget.button.find('.ti').removeClass('ti-player-pause').addClass('ti-player-play');
             pb_widget.duration_div.html(duration_to_str(pb_duration));
             pb_playing = false;
             pb_want_to_play = false;
         });
         pb_audio.addEventListener('pause', function () {
             pb_playing = false;
-            pb_widget.button.find('.fa').removeClass('fa-pause').addClass('fa-play');
+            pb_widget.button.find('.ti').removeClass('ti-player-pause').addClass('ti-player-play');
         });
         pb_audio.addEventListener('timeupdate', function (e) {
             pb_widget.indicator.css('left', '' + (100.0 * pb_audio.currentTime / pb_duration) + '%');
@@ -568,7 +568,7 @@ function fix_bad_html(e) {
 }
 
 function email_field(email) {
-    return `<div class='input-group'><input type='text' class='form-control' readonly value='${email}' style='min-width: 100px;' /><div class='input-group-append'><button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' title='Eintrag in die Zwischenablage kopieren' data-clipboard-text='${email}'><i class='fa fa-clipboard'></i></button></div></div>`;
+    return `<div class='input-group'><input type='text' class='form-control' readonly value='${email}' style='min-width: 100px;' /><div class='input-group-append'><button class='btn btn-secondary btn-clipboard' data-clipboard-action='copy' title='Eintrag in die Zwischenablage kopieren' data-clipboard-text='${email}'><i class='ti ti-clipboard'></i></button></div></div>`;
 }
 
 // receives a string and returns a hash of stem, bnr and optional checksum if valid, null otherwise
@@ -598,7 +598,7 @@ function create_book_div(book, shelf, options = {}) {
         if (options.r && options.r.ts_summoned) {
             stem.html($(`<div class='bg-persimmon-500 text-white px-2'>`).text('Bitte bringe dieses Buch in die Bibliothek zurück.'));
         } else
-            stem.html(`<i class='fa fa-barcode'></i>&nbsp;&nbsp;${book.stem}-${options.exemplar.bnr}`);
+            stem.html(`<i class='ti ti-barcode'></i>&nbsp;&nbsp;${book.stem}-${options.exemplar.bnr}`);
     }
     let cover_path = `${BIB_HOST}/gen/covers/${book.stem}-400.jpg`;
     let hover_classes = '';
@@ -761,7 +761,7 @@ function padWithZeroes(num, length) {
 // choose, Enter opens, Escape closes.
 var quick_search = { items: null, loading: false, failed: false, results: [], active: 0 };
 var QUICK_SEARCH_KIND_ORDER = { klasse: 0, lehrer: 1, schueler: 2, kurs: 3, raum: 4, seite: 5 };
-var QUICK_SEARCH_ICONS = { klasse: 'fa-users', lehrer: 'fa-id-badge', schueler: 'fa-user', kurs: 'fa-book', raum: 'fa-map-marker', seite: 'fa-link' };
+var QUICK_SEARCH_ICONS = { klasse: 'ti-users', lehrer: 'ti-id-badge', schueler: 'ti-user', kurs: 'ti-book', raum: 'ti-map-pin', seite: 'ti-link' };
 
 function quick_search_normalize(s) {
     return (s || '').toString().toLowerCase().replace(/ß/g, 'ss')
@@ -898,7 +898,7 @@ function quick_search_update() {
         let row = $('<div class="quick-search-row">').toggleClass('active', index === 0);
         let main = $('<a class="quick-search-main">').attr('href', item.href);
         if (item.external) main.attr('target', '_blank').attr('rel', 'noopener');
-        main.append($('<i class="fa">').addClass(QUICK_SEARCH_ICONS[item.kind] || 'fa-link'));
+        main.append($('<i class="ti">').addClass(QUICK_SEARCH_ICONS[item.kind] || 'ti-link'));
         main.append($('<span class="quick-search-label">').text(item.label));
         if (item.sub) main.append($('<span class="quick-search-sub">').text(item.sub));
         row.append(main);

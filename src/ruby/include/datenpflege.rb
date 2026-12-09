@@ -589,7 +589,7 @@ class Main < Sinatra::Base
         io.puts "<summary>Spalten im Export: #{columns.size - missing.size} von #{columns.size}#{missing.empty? ? '' : ", es fehlen: #{dp_h(missing.map { |x| x[:label] }.join(', '))}"}</summary>"
         io.puts "<div class='dp-scroll'><table class='table table-sm dp-list dp-column-list'><thead><tr><th>Spalte</th><th>Im Export als</th><th>Wofür</th></tr></thead><tbody>"
         columns.each do |x|
-            state = x[:found] ? "<i class='fa fa-check text-success' aria-hidden='true'></i> #{dp_h(x[:found])}" :
+            state = x[:found] ? "<i class='ti ti-check text-success' aria-hidden='true'></i> #{dp_h(x[:found])}" :
                 (x[:required] ? "<span class='text-danger'>fehlt (nötig)</span>" : "<span class='text-muted'>fehlt</span>")
             io.puts "<tr class='#{x[:found] ? 'dp-col-found' : 'dp-col-missing'}' data-field='#{x[:field]}'><td>#{dp_h(x[:label])}</td><td>#{state}</td><td class='text-muted' style='white-space: normal;'>#{dp_h(x[:purpose])}</td></tr>"
         end

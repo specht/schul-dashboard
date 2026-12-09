@@ -49,13 +49,13 @@
                 <div class="input-group mb-3">
                     <input id='ti_add_sus' type='text' placeholder='Bitte gib einen Namen ein' class='form-control' list='li_sus_q1'>
                     <div class="input-group-append">
-                      <button class="btn btn-success" type="button" id="bu_send_sus_invitation" disabled><i class='fa fa-send'></i>&nbsp;&nbsp;Einladung senden</button>
+                      <button class="btn btn-success" type="button" id="bu_send_sus_invitation" disabled><i class='ti ti-send'></i>&nbsp;&nbsp;Einladung senden</button>
                     </div>
                 </div>
             </div>
         </div>
         <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
+            <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
 
         </div>
       </div>
@@ -111,7 +111,7 @@
                             <div class="input-group mb-3">
                                 <input type='text' value='#{CGI.escapeHTML(join_with_sep(get_my_projekttage(user_email)[:sus] || [], ', ', ' und '))}' class='form-control' readonly disabled>
                                 <div class="input-group-append" style="#{(user_with_role_logged_in?(:can_manage_projekttage) || (email_is_projekttage_organizer?(@@user_info, @session_user[:email]) && @session_user[:email] == user_email && !($projekttage.phases[$projekttage.get_current_phase][:flags].include?(:no_sus_edit)))) ? '' : 'display: none;'}">
-                                  <button class="btn btn-outline-secondary" type="button" id="bu_add_sus"><i class='fa fa-user-plus'></i></button>
+                                  <button class="btn btn-outline-secondary" type="button" id="bu_add_sus"><i class='ti ti-user-plus'></i></button>
                                 </div>
                             </div>
                         </div>
@@ -262,8 +262,8 @@
                             <label>Bild für den Projektkatalog</label>
                             <div id='photo' class='polaroid big'></div>
                             <div style="#{teacher_logged_in? ? 'display: none;' : ''}">
-                                <button id='bu_upload_photo' class='btn btn-sm btn-success mt-2'><i class='mr-2 fa fa-photo'></i>Foto hochladen</button>
-                                <button id='bu_delete_photo' class='btn btn-sm btn-danger mt-2'><i class='mr-2 fa fa-trash'></i>Löschen</button>
+                                <button id='bu_upload_photo' class='btn btn-sm btn-success mt-2'><i class='mr-2 ti ti-photo'></i>Foto hochladen</button>
+                                <button id='bu_delete_photo' class='btn btn-sm btn-danger mt-2'><i class='mr-2 ti ti-trash'></i>Löschen</button>
                             </div>
                         </div>
                     </div>
@@ -283,19 +283,19 @@
 
                     <div class='col-md-12' style="display: #{projekttage_phase() < 1 ? 'none' : ''};">
                         <div class="div-planung-pdf-available alert alert-white" style="#{get_my_projekttage(user_email)[:planung_pdf] ? '' : 'display: none;'}">
-                            <i class="fa fa-check text-success" style="margin-right: 0.5em; font-size: 1.2em; position: relative; top: 0.1em;"></i>
+                            <i class="ti ti-check text-success" style="margin-right: 0.5em; font-size: 1.2em; position: relative; top: 0.1em;"></i>
                             Du hast bereits eine Strukturplanung hochgeladen. Du kannst sie hier ansehen oder eine neue hochladen.
                         </div>
                         <div class="div-planung-pdf-missing alert alert-white" style="#{get_my_projekttage(user_email)[:planung_pdf] ? 'display: none;' : ''}">
-                            <i class="fa fa-clock-o" style="margin-right: 0.5em; font-size: 1.2em; position: relative; top: 0.1em;"></i>
+                            <i class="ti ti-clock" style="margin-right: 0.5em; font-size: 1.2em; position: relative; top: 0.1em;"></i>
                             Bitte lade eine Strukturplanung hoch.
                         </div>
                         <span style="#{teacher_logged_in? ? 'display: none;' : ''}">
-                            <button id='bu_upload_pdf' class='btn btn-sm btn-success mt-2'><i class='mr-2 fa fa-upload'></i>Strukturplanung hochladen</button>
+                            <button id='bu_upload_pdf' class='btn btn-sm btn-success mt-2'><i class='mr-2 ti ti-upload'></i>Strukturplanung hochladen</button>
                         </span>
-                        <a #{get_my_projekttage(user_email)[:planung_pdf] ? "href='/api/get_sus_pdf/#{get_my_projekttage(user_email)[:planung_pdf]}' target='_blank'" : ''} id='bu_download_pdf' class='#{get_my_projekttage(user_email)[:planung_pdf] ? '' : 'disabled'} btn btn-sm #{get_my_projekttage(user_email)[:planung_pdf] ? 'btn-warning' : 'btn-outline-secondary'} mt-2'><i class='mr-2 fa fa-file-pdf-o'></i>Strukturplanung ansehen</a>
+                        <a #{get_my_projekttage(user_email)[:planung_pdf] ? "href='/api/get_sus_pdf/#{get_my_projekttage(user_email)[:planung_pdf]}' target='_blank'" : ''} id='bu_download_pdf' class='#{get_my_projekttage(user_email)[:planung_pdf] ? '' : 'disabled'} btn btn-sm #{get_my_projekttage(user_email)[:planung_pdf] ? 'btn-warning' : 'btn-outline-secondary'} mt-2'><i class='mr-2 ti ti-file-type-pdf'></i>Strukturplanung ansehen</a>
                         <span style="#{teacher_logged_in? ? 'display: none;' : ''}">
-                            <button #{get_my_projekttage(user_email)[:planung_pdf] ? '' : 'disabled'} id='bu_delete_pdf' class='btn btn-sm #{get_my_projekttage(user_email)[:planung_pdf] ? 'btn-danger' : 'btn-outline-secondary'} mt-2'><i class='mr-2 fa fa-trash'></i>Strukturplanung löschen</button>
+                            <button #{get_my_projekttage(user_email)[:planung_pdf] ? '' : 'disabled'} id='bu_delete_pdf' class='btn btn-sm #{get_my_projekttage(user_email)[:planung_pdf] ? 'btn-danger' : 'btn-outline-secondary'} mt-2'><i class='mr-2 ti ti-trash'></i>Strukturplanung löschen</button>
                         </span>
                     </div>
 
@@ -304,17 +304,17 @@
                     </div>
 
                     <div class='col-md-12' style="text-align: right; #{(user_with_role_logged_in?(:can_manage_projekttage) || (email_is_projekttage_organizer?(@@user_info, @session_user[:email]) && @session_user[:email] == user_email && (!$projekttage.phases[$projekttage.get_current_phase][:flags].include?(:no_sus_edit)))) ? '' : 'display: none;'}">
-                        <button id='bu_edit' class='btn btn-success'><i class='fa fa-edit'></i>&nbsp;&nbsp;Bearbeiten</button>
-                        <button id='bu_discard_changes' style='display: none;' class='btn btn-outline-secondary'><i class='fa fa-times'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
-                        <button id='bu_save_changes' style='display: none;' class='btn btn-success'><i class='fa fa-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
+                        <button id='bu_edit' class='btn btn-success'><i class='ti ti-edit'></i>&nbsp;&nbsp;Bearbeiten</button>
+                        <button id='bu_discard_changes' style='display: none;' class='btn btn-outline-secondary'><i class='ti ti-x'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
+                        <button id='bu_save_changes' style='display: none;' class='btn btn-success'><i class='ti ti-check'></i>&nbsp;&nbsp;Änderungen speichern</button>
                     </div>
 
                     <div class='col-md-12' style="#{user_with_role_logged_in?(:can_manage_projekttage) ? '' : 'display: none;'}">
                         <hr>
                         <textarea id='ti_comment' class='form-control mb-2' style='height: 100px;' placeholder='Kommentar zum aktuellen Planungsstand'></textarea>
                         <div style="text-align: right;">
-                            <button id='bu_send_comment' class="btn btn-warning" disabled><i class='fa fa-send'></i>&nbsp;&nbsp;Kommentar an das Projektteam senden</button>
-                            <!-- <button id='bu_approve' class="btn btn-success" disabled><i class='fa fa-check'></i>&nbsp;&nbsp;Planung genehmigen</button> -->
+                            <button id='bu_send_comment' class="btn btn-warning" disabled><i class='ti ti-send'></i>&nbsp;&nbsp;Kommentar an das Projektteam senden</button>
+                            <!-- <button id='bu_approve' class="btn btn-success" disabled><i class='ti ti-check'></i>&nbsp;&nbsp;Planung genehmigen</button> -->
                         </div>
                     </div>
 

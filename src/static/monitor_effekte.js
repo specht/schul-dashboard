@@ -4171,7 +4171,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx; tr.fy = fy;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else if (tr.kphase !== 'abgeweht') {
@@ -4891,7 +4891,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx; tr.fy = fy;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -6965,7 +6965,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx; tr.rx = fx; tr.ry = fy; tr.spiegel = g.seite < 0;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -7685,7 +7685,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx; tr.X = fx; tr.Y = fy; tr.spiegel = g.seite < 0;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -8220,7 +8220,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -8369,7 +8369,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx;
                 e.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -15087,7 +15087,7 @@
                 const ziel = pose.hand || griffOrt(g, pose.hy);
                 if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                 else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0);
+                const [fx, fy] = kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0);
                 tr.kx = fx;
                 tr.kind.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
             } else {
@@ -16211,7 +16211,7 @@
                     const ziel = pose.hand || mit(() => griffOrt(g, pose.hy));
                     if (!tr.hand || pose.hand) tr.hand = ziel.slice();
                     else { const r = Math.min(1, dt * 22); tr.hand[0] += (ziel[0] - tr.hand[0]) * r; tr.hand[1] += (ziel[1] - tr.hand[1]) * r; }
-                    const [fx, fy] = mit(() => kindPose(tr, hx, pose.hy, pose.fa, pose.fb, tr.hand, g.seite < 0));
+                    const [fx, fy] = mit(() => kindPose(tr, hx, pose.hy, pose.ti, pose.fb, tr.hand, g.seite < 0));
                     tr.kx = fx;
                     e.style.transform = `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)${g.seite < 0 ? ' scale(-1, 1)' : ''}`;
                 } else {

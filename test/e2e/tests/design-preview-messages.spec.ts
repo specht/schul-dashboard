@@ -221,7 +221,7 @@ test('Neues Design: Posteingang als Liste, Nachricht öffnen und schließen', as
     await expect(player).toBeVisible();
     await expect(player.locator('a[href$=".mp3"]')).toBeVisible();
     await player.locator('.player-button').click();
-    await expect(player.locator('.player-button .fa')).toHaveClass(/fa-pause|fa-play/);
+    await expect(player.locator('.player-button .ti')).toHaveClass(/ti-player-pause|ti-player-play/);
     await expect.poll(() => page.evaluate(() => (window as any).pb_url as string | null)).toContain('/raw/uploads/audio_comment/pv/');
 
     if (phone) {

@@ -14,9 +14,9 @@
     <div id='book_table'></div>
     <div style='display: #{can_manage_bib_special_access_logged_in? ? ' block' : 'none' };'>
         <button id='bu_ignore_checksum' data-value="no" class="btn btn-outline-secondary"><i
-                class='fa fa-times'></i>&nbsp;&nbsp;Prüfsumme ignorieren</button>
+                class='ti ti-x'></i>&nbsp;&nbsp;Prüfsumme ignorieren</button>
         <button id='bu_open_div_discard_stem' class="btn btn-outline-secondary"><i
-                class='fa fa-trash'></i>&nbsp;&nbsp;Stammsignatur ausmustern</button>
+                class='ti ti-trash'></i>&nbsp;&nbsp;Stammsignatur ausmustern</button>
         <div id="div_discard_stem" style="display: none;">
             <h3>Stammsignatur ausmustern</h3>
             <div class="alert alert-danger">
@@ -46,9 +46,9 @@
                     <b>Titel:</b> <span id="ti_title"></span>
                 </div>
                 <button id='bu_discard_1' class="btn btn-danger"><i
-                        class='fa fa-trash'></i>&nbsp;&nbsp;Ausmustern</button>
+                        class='ti ti-trash'></i>&nbsp;&nbsp;Ausmustern</button>
                 <button id='bu_discard_2' style='display: none;' class="btn btn-danger"><i
-                        class='fa fa-trash'></i>&nbsp;&nbsp;Ja ich bin mir ganz sicher, weg damit!</button>
+                        class='ti ti-trash'></i>&nbsp;&nbsp;Ja ich bin mir ganz sicher, weg damit!</button>
             </div>
         </div>
     </div>
@@ -118,14 +118,14 @@
                 $('#bu_ignore_checksum').data('value', 'no');
                 $('#bu_ignore_checksum').removeClass('btn-success');
                 $('#bu_ignore_checksum').addClass('btn-outline-secondary');
-                $('#bu_ignore_checksum .fa').removeClass('fa-check');
-                $('#bu_ignore_checksum .fa').addClass('fa-times');
+                $('#bu_ignore_checksum .ti').removeClass('ti-check');
+                $('#bu_ignore_checksum .ti').addClass('ti-x');
             } else {
                 $('#bu_ignore_checksum').data('value', 'yes');
                 $('#bu_ignore_checksum').addClass('btn-success');
                 $('#bu_ignore_checksum').removeClass('btn-outline-secondary');
-                $('#bu_ignore_checksum .fa').addClass('fa-check');
-                $('#bu_ignore_checksum .fa').removeClass('fa-times');
+                $('#bu_ignore_checksum .ti').addClass('ti-check');
+                $('#bu_ignore_checksum .ti').removeClass('ti-x');
             }
         });
 

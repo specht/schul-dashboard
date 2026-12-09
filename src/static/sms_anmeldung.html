@@ -48,7 +48,7 @@
             let show = function () { dashboardAlert(addresses, 'Adressen ohne OTP'); };
             if (!(navigator.clipboard && navigator.clipboard.writeText)) return show();
             navigator.clipboard.writeText(addresses).then(function () {
-                button.innerHTML = "<i class='fa fa-check'></i>&nbsp;&nbsp;Kopiert";
+                button.innerHTML = "<i class='ti ti-check'></i>&nbsp;&nbsp;Kopiert";
             }, show);
         });
     });

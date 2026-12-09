@@ -60,7 +60,7 @@
     margin: 10px 0 6px;
 }
 
-.pv-messages-page .pv-mail-search > .fa,
+.pv-messages-page .pv-mail-search > .ti,
 .pv-messages-page .pv-mail-search > .ti {
     position: absolute;
     left: 12px;
@@ -326,7 +326,7 @@
     color: var(--pv-muted);
 }
 
-.pv-messages-page .pv-read-hint .fa {
+.pv-messages-page .pv-read-hint .ti {
     display: block;
     margin-bottom: 8px;
     font-size: 2rem;
@@ -355,7 +355,7 @@
     font-weight: 600;
 }
 
-.pv-messages-page .pv-read-back .fa {
+.pv-messages-page .pv-read-back .ti {
     font-size: 1.2rem;
 }
 

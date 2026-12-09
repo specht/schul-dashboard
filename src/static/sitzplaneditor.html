@@ -58,7 +58,7 @@
         In diesem Raum stehen Plätze auf halben Positionen. Der Editor kann sie nicht darstellen,
         deshalb lässt sich diese Bestuhlung hier nicht bearbeiten. Bitte wende dich an die Administration.
         Sitzplan und Shuffler funktionieren für diesen Raum wie gewohnt.
-        <div style="margin-top: 0.8em;"><a class="btn btn-outline-secondary" id="spe_half_back_link"><i class="fa fa-arrow-left"></i>&nbsp;&nbsp;Zurück zur Klasse</a></div>
+        <div style="margin-top: 0.8em;"><a class="btn btn-outline-secondary" id="spe_half_back_link"><i class="ti ti-arrow-left"></i>&nbsp;&nbsp;Zurück zur Klasse</a></div>
     </div>
 
     <div id="spe_main">
@@ -93,8 +93,8 @@
     </div>
 
     <div class="spe-actions">
-        <button class="btn btn-success" id="spe_save"><i class="fa fa-check"></i>&nbsp;&nbsp;Bestuhlung speichern</button>
-        <a class="btn btn-outline-secondary" id="spe_back_link"><i class="fa fa-arrow-left"></i>&nbsp;&nbsp;Zurück zum Sitzplan</a>
+        <button class="btn btn-success" id="spe_save"><i class="ti ti-check"></i>&nbsp;&nbsp;Bestuhlung speichern</button>
+        <a class="btn btn-outline-secondary" id="spe_back_link"><i class="ti ti-arrow-left"></i>&nbsp;&nbsp;Zurück zum Sitzplan</a>
         <span id="spe_status" class="text-muted"></span>
     </div>
 
@@ -295,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var text = $('<p>').text('Für Raum ' + raum + ' gibt es schon Sitzordnungen, die auf der bisherigen Bestuhlung beruhen. Wenn du Tische hinzufügst, entfernst oder verschiebst, werden die Plätze neu durchnummeriert. Diese Sitzordnungen passen dann nicht mehr: Schülerinnen und Schüler säßen auf anderen oder nicht mehr vorhandenen Plätzen.').prop('outerHTML') +
                 $('<p>').text('Erstell nach dem Speichern bitte einen neuen Sitzplan.').prop('outerHTML');
             showTemplateModal('Bestuhlung wirklich ändern?', text,
-                "<i class='fa fa-check'></i>&nbsp;&nbsp;Speichern", 'btn-success',
+                "<i class='ti ti-check'></i>&nbsp;&nbsp;Speichern", 'btn-success',
                 'Abbrechen', 'btn-secondary', do_save);
         } else {
             do_save();

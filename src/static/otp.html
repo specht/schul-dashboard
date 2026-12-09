@@ -119,7 +119,7 @@
             Statt auf eine SMS zu warten, kannst du dir deinen Anmeldecode von einer App auf deinem Handy anzeigen lassen.
             Der Code ist sofort da, funktioniert auch ohne Netz – und auch dann, wenn der SMS-Versand gerade ausfällt.
         </p>
-        #{(teacher_logged_in? && !otp_stats_sentence.empty?) ? "<div class='otp-stats'><i class='fa fa-users'></i>&nbsp;&nbsp;#{otp_stats_sentence}</div>" : ''}
+        #{(teacher_logged_in? && !otp_stats_sentence.empty?) ? "<div class='otp-stats'><i class='ti ti-users'></i>&nbsp;&nbsp;#{otp_stats_sentence}</div>" : ''}
 
         <h3>In drei Schritten eingerichtet</h3>
         <ol class='otp-steps'>
@@ -128,7 +128,7 @@
                 <strong>Im Dashboard verbinden.</strong> Öffne dein Profil, wähle unter »Anmeldung« den Knopf <em>OTP aktivieren</em>
                 und scanne den QR-Code mit der App. Den QR-Code siehst du nur einmal.
                 <div style='margin-top: 0.5em; #{user_logged_in? ? '' : 'display: none;'}'>
-                    <a href='/profil#anmeldung' class='btn btn-sm btn-success' id='bu_otp_setup'><i class='fa fa-qrcode'></i>&nbsp;&nbsp;Zur Einrichtung im Profil</a>
+                    <a href='/profil#anmeldung' class='btn btn-sm btn-success' id='bu_otp_setup'><i class='ti ti-qrcode'></i>&nbsp;&nbsp;Zur Einrichtung im Profil</a>
                 </div>
             </li>
             <li>

@@ -175,7 +175,7 @@ class NewsIncludesTest < Minitest::Test
 
     def test_file
         html = render('file{elternbrief.pdf}{Der Elternbrief}')
-        assert_includes html, "<i class='file-type fa fa-file-pdf-o'></i>"
+        assert_includes html, "<i class='file-type ti ti-file-type-pdf'></i>"
         assert_includes html, "<a href='https://#{WEBSITE_HOST}/f/elternbrief.pdf' target='_blank'>Der Elternbrief</a>"
     end
 end

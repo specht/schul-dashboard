@@ -270,9 +270,7 @@ class Main < Sinatra::Base
             # one stylesheet per area of the new design (messages, polls, login …)
             Dir[File.join('/static', 'preview', '*.css')].sort.map { |f| "<link href='#{preview_asset('/preview/' + File.basename(f))}' rel='stylesheet' />\n" }.join +
             "<script src='#{preview_asset('/preview.js')}'></script>\n" +
-            # Tabler icons instead of Fork Awesome (include/tabler/fa-to-tabler.js)
-            "<link href='#{preview_asset('/include/tabler/tabler-icons.css')}' rel='stylesheet' />\n" +
-            "<script src='#{preview_asset('/include/tabler/fa-to-tabler.js')}'></script>"
+            "<script src='#{preview_asset('/preview.js')}'></script>\n"
     end
 
     post '/api/set_ui_preview' do
@@ -381,7 +379,7 @@ class Main < Sinatra::Base
         contact = 'Du darfst mich dazu ansprechen.'
         thanks = 'Danke für deine Rückmeldung!'
         <<~END_OF_HTML
-            <button type="button" class="btn btn-sm btn-secondary design-feedback-button" id="bu_design_feedback"><i class="fa fa-comment-o"></i>&nbsp;&nbsp;Feedback zum neuen Design</button>
+            <button type="button" class="btn btn-sm btn-secondary design-feedback-button" id="bu_design_feedback"><i class="ti ti-message"></i>&nbsp;&nbsp;Feedback zum neuen Design</button>
             <div class="modal" id="designFeedbackModal" tabindex="-1" role="dialog" aria-labelledby="designFeedbackTitle">
                 <div class="modal-dialog" role="document">
                     <div class="modal-content">
@@ -503,24 +501,24 @@ class Main < Sinatra::Base
         tabs = []
         unless external_user_logged_in?
             # no count of what is open: »Zu erledigen« is on the page itself
-            tabs << ['/', 'Heute', 'fa-calendar', nil]
-            tabs << ['/#woche', 'Woche', 'fa-th', nil]
+            tabs << ['/', 'Heute', 'ti-calendar', nil]
+            tabs << ['/#woche', 'Woche', 'ti-layout-grid', nil]
         end
-        tabs << ['/#aufgaben', 'Aufgaben', 'fa-check-square-o', nil] if schueler_logged_in?
-        tabs << ['/messages', 'Nachrichten', 'fa-comment-o', new_messages_count] if user_with_role_logged_in?(:can_receive_messages)
-        tabs << ['#kurse', 'Unterricht', 'fa-book', nil] if teacher_logged_in?
-        tabs << ['/profil', 'Profil', 'fa-user-o', nil] unless teacher_logged_in? || schueler_logged_in?
+        tabs << ['/#aufgaben', 'Aufgaben', 'ti-square-check', nil] if schueler_logged_in?
+        tabs << ['/messages', 'Nachrichten', 'ti-message', new_messages_count] if user_with_role_logged_in?(:can_receive_messages)
+        tabs << ['#kurse', 'Unterricht', 'ti-book', nil] if teacher_logged_in?
+        tabs << ['/profil', 'Profil', 'ti-user', nil] unless teacher_logged_in? || schueler_logged_in?
         StringIO.open do |io|
             io.puts "<nav class='pv-tabbar' aria-label='Hauptbereiche'>"
             tabs.each do |href, label, icon, badge|
                 badge_html = (badge.to_i > 0) ? "<span class='pv-badge'>#{badge.to_i}</span>" : ''
                 if href == '#kurse'
-                    io.puts "<button type='button' class='pv-tab' id='bu_pv_courses'><i class='fa #{icon}'></i>#{label}</button>"
+                    io.puts "<button type='button' class='pv-tab' id='bu_pv_courses'><i class='ti #{icon}'></i>#{label}</button>"
                 else
-                    io.puts "<a class='pv-tab' href='#{href}'>#{badge_html}<i class='fa #{icon}'></i>#{label}</a>"
+                    io.puts "<a class='pv-tab' href='#{href}'>#{badge_html}<i class='ti #{icon}'></i>#{label}</a>"
                 end
             end
-            io.puts "<button type='button' class='pv-tab' id='bu_pv_more' aria-controls='navbarTogglerDemo02' aria-expanded='false'><i class='fa fa-bars'></i>Mehr</button>"
+            io.puts "<button type='button' class='pv-tab' id='bu_pv_more' aria-controls='navbarTogglerDemo02' aria-expanded='false'><i class='ti ti-menu-2'></i>Mehr</button>"
             io.puts "</nav>"
             io.puts <<~END_OF_HTML
                 <script>
@@ -788,7 +786,7 @@ class Main < Sinatra::Base
         on = ui_preview?
         label = on ? 'Zum bisherigen Design wechseln' : 'Zum neuen Design wechseln'
         <<~END_OF_HTML
-            <button type="button" class="design-quick-toggle#{on ? ' on' : ''}" id="bu_design_quick_toggle" title="#{label}" aria-label="#{label}"><i class="fa fa-exchange"></i></button>
+            <button type="button" class="design-quick-toggle#{on ? ' on' : ''}" id="bu_design_quick_toggle" title="#{label}" aria-label="#{label}"><i class="ti ti-arrows-exchange"></i></button>
             <style>
                 .design-quick-toggle {
                     position: fixed;
@@ -1032,7 +1030,7 @@ class Main < Sinatra::Base
                     <input type='text' id='ti_scheme_hex' class='form-control pv-hsl-hex' maxlength='7' spellcheck='false' autocomplete='off' inputmode='text'>
                 </div>
                 <div class='pv-scheme-actions'>
-                    <button type='button' class='btn btn-outline-secondary' id='bu_reverse_own_scheme'><i class='fa fa-retweet'></i>&nbsp;&nbsp;Umdrehen</button>
+                    <button type='button' class='btn btn-outline-secondary' id='bu_reverse_own_scheme'><i class='ti ti-repeat'></i>&nbsp;&nbsp;Umdrehen</button>
                     <button type='button' class='btn btn-primary' id='bu_apply_own_scheme'>Übernehmen</button>
                 </div>
             </div>

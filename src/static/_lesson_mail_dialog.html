@@ -142,7 +142,7 @@
                         #{lesson_mail_options_html}
                     </select>
                     <button type='button' id='bu_mail_reason' class='form-control mail-reason-toggle' data-toggle='dropdown' data-boundary='viewport' data-flip='false' aria-haspopup='listbox' aria-expanded='false' aria-label='Grund'>
-                        <span class='mail-reason-dot' aria-hidden='true'></span><span class='mail-reason-name'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'fa fa-caret-down'} mail-reason-caret' aria-hidden='true'></i>
+                        <span class='mail-reason-dot' aria-hidden='true'></span><span class='mail-reason-name'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'ti ti-caret-down'} mail-reason-caret' aria-hidden='true'></i>
                     </button>
                     <div class='dropdown-menu mail-reason-menu' role='listbox' aria-label='Grund'></div>
                 </div>
@@ -182,8 +182,8 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='fa fa-times'></i>&nbsp;&nbsp;Schließen</button>
-                <button type="button" class="btn btn-warning" id="bu_send_lesson_mails" disabled><i class='fa fa-send'></i>&nbsp;&nbsp;<span class='label'>E-Mail senden</span></button>
+                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class='ti ti-x'></i>&nbsp;&nbsp;Schließen</button>
+                <button type="button" class="btn btn-warning" id="bu_send_lesson_mails" disabled><i class='ti ti-send'></i>&nbsp;&nbsp;<span class='label'>E-Mail senden</span></button>
             </div>
         </div>
     </div>
@@ -307,7 +307,7 @@ function update_mail_comment_view(row) {
     row.toggle.toggle(active);
     row.toggle.attr('aria-expanded', row.open ? 'true' : 'false')
         .attr('title', row.open ? 'Kommentar einklappen' : 'Kommentar aufklappen')
-        .find('i').attr('class', row.open ? 'fa fa-chevron-up' : 'fa fa-chevron-down');
+        .find('i').attr('class', row.open ? 'ti ti-chevron-up' : 'ti ti-chevron-down');
     row.short.text(text).toggle(active && !row.open && text !== '');
 }
 
@@ -385,10 +385,10 @@ function generate_mail_pending_row(entry, sus_info) {
     let test = entry.test ? ` – Test, nur an ${$('<span>').text(MAIL_TEST_TO).html()}` : '';
     if (entry.comment) test += ` – ${$('<span>').text(entry.comment).html()}`;
     if (typeof(entry.ts_sent_h) !== 'undefined' && entry.ts_sent_h !== null) {
-        row.append($(`<td colspan='2'>`).html(`<i class='fa fa-check text-success'></i>&nbsp;&nbsp;<em>${dot} »${label}« (${sus_info.display_first_name}) wurde um ${entry.ts_sent_h} Uhr gesendet${test}</em>`).append(mail_view_details(entry)));
+        row.append($(`<td colspan='2'>`).html(`<i class='ti ti-check text-success'></i>&nbsp;&nbsp;<em>${dot} »${label}« (${sus_info.display_first_name}) wurde um ${entry.ts_sent_h} Uhr gesendet${test}</em>`).append(mail_view_details(entry)));
     } else {
-        row.append($(`<td>`).html(`<i class='fa fa-clock-o'></i>&nbsp;&nbsp;<em>${dot} »${label}« (${sus_info.display_first_name}) wird um ${entry.ts_h} Uhr gesendet${test}</em>`).append(mail_view_details(entry)));
-        let button = $(`<button class='btn btn-sm btn-secondary'>`).html(`<i class='fa fa-times'></i>&nbsp;&nbsp;Abbrechen`);
+        row.append($(`<td>`).html(`<i class='ti ti-clock'></i>&nbsp;&nbsp;<em>${dot} »${label}« (${sus_info.display_first_name}) wird um ${entry.ts_h} Uhr gesendet${test}</em>`).append(mail_view_details(entry)));
+        let button = $(`<button class='btn btn-sm btn-secondary'>`).html(`<i class='ti ti-x'></i>&nbsp;&nbsp;Abbrechen`);
         button.on('click', function(e) {
             api_call('/api/cancel_email', {tag: entry.tag}, function(data) {
                 if (data.success) {
@@ -450,7 +450,7 @@ function lesson_mail_open(event, students, done) {
             let head = $(`<div class='mail-sus-head'>`);
             head.append($(`<label class='mail-sus-pick'>`).append(pick).append($('<span>').text(`${sus_info.display_last_name}, ${sus_info.display_first_name}`)));
             let short = $(`<span class='mail-sus-comment-short'>`).hide();
-            let toggle = $(`<button type='button' class='btn btn-sm btn-outline-secondary bu-mail-comment-toggle'>`).append($(`<i class='fa fa-chevron-down'>`)).hide();
+            let toggle = $(`<button type='button' class='btn btn-sm btn-outline-secondary bu-mail-comment-toggle'>`).append($(`<i class='ti ti-chevron-down'>`)).hide();
             head.append(short).append(toggle);
             cell.append(head);
             let comment = $(`<textarea class='form-control form-control-sm ti-mail-comment' rows='2'>`).attr('placeholder', `Kommentar für ${sus_info.display_first_name}`);

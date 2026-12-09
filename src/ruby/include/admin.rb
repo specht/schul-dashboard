@@ -1,6 +1,6 @@
 class Main < Sinatra::Base
     # the admin page's own pages (also found by the search, quick_search.rb)
-    ADMIN_PAGE_LINKS = [['/dienste', 'Dienste', 'fa-heartbeat'], ['/sus_ohne_kurse', 'SuS ohne Kurse'], ['/sms_anmeldung', 'SMS-Anmeldung', 'fa-mobile'], ['/unterrichtsmails', 'Mails aus dem Unterricht', 'fa-envelope-o'], ['/design_feedback', 'Neues Design: Testpersonen und Feedback', 'fa-comment-o'], ['/design_palettes', 'Farbschemata neues Design', 'fa-paint-brush'], ['/datenpflege', 'Datenpflege Schüler:innen', 'fa-upload'], ['/datenpflege_stundenplan', 'Datenpflege Stundenplan', 'fa-calendar']]
+    ADMIN_PAGE_LINKS = [['/dienste', 'Dienste', 'ti-heartbeat'], ['/sus_ohne_kurse', 'SuS ohne Kurse'], ['/sms_anmeldung', 'SMS-Anmeldung', 'ti-device-mobile'], ['/unterrichtsmails', 'Mails aus dem Unterricht', 'ti-mail'], ['/design_feedback', 'Neues Design: Testpersonen und Feedback', 'ti-message'], ['/design_palettes', 'Farbschemata neues Design', 'ti-brush'], ['/datenpflege', 'Datenpflege Schüler:innen', 'ti-upload'], ['/datenpflege_stundenplan', 'Datenpflege Stundenplan', 'ti-calendar']]
 
     # Reloads the input data (/data) in every service, see data_version.rb.
     post '/api/reload_data' do
@@ -116,8 +116,8 @@ class Main < Sinatra::Base
         twofa_status = {}
         (users_with_telephone_number | users_with_otp).each do |email|
             methods = []
-            methods << "<i class='fa fa-mobile'></i>&nbsp;&nbsp;SMS" if users_with_telephone_number.include?(email)
-            methods << "<i class='fa fa-qrcode'></i>&nbsp;&nbsp;OTP" if users_with_otp.include?(email)
+            methods << "<i class='ti ti-device-mobile'></i>&nbsp;&nbsp;SMS" if users_with_telephone_number.include?(email)
+            methods << "<i class='ti ti-qrcode'></i>&nbsp;&nbsp;OTP" if users_with_otp.include?(email)
             twofa_status[email] = methods.join(' / ')
         end
         StringIO.open do |io|
@@ -130,9 +130,9 @@ class Main < Sinatra::Base
                     ['#website', 'Website'], ['#tablets', 'Tablets'], ['#monitor', 'Monitor'], ['#bibliothek', 'Bibliothek'],
                 ], nil],
                 ['Seiten', ADMIN_PAGE_LINKS, nil],
-                ['LogoDIDACT', [['/api/all_sus_logo_didact', 'Alle SuS'], ['/api/all_lul_logo_didact', 'Alle Lehrkräfte']], 'fa-download'],
-                ['Untis', [['/api/all_sus_untis', 'Alle SuS'], ['/api/all_kurse_untis', 'Alle Kurse']], 'fa-download'],
-                ['Informatik-Biber', [['/api/all_users_informatik_biber.xlsx', 'Anmeldungen (Excel)'], ['/api/all_users_informatik_biber', 'Zugangsdaten (Text)']], 'fa-download'],
+                ['LogoDIDACT', [['/api/all_sus_logo_didact', 'Alle SuS'], ['/api/all_lul_logo_didact', 'Alle Lehrkräfte']], 'ti-download'],
+                ['Untis', [['/api/all_sus_untis', 'Alle SuS'], ['/api/all_kurse_untis', 'Alle Kurse']], 'ti-download'],
+                ['Informatik-Biber', [['/api/all_users_informatik_biber.xlsx', 'Anmeldungen (Excel)'], ['/api/all_users_informatik_biber', 'Zugangsdaten (Text)']], 'ti-download'],
             ]
             io.puts "<style>"
             # below the floating status line, not squeezed next to it
@@ -146,13 +146,13 @@ class Main < Sinatra::Base
             link_rows.each do |label, links, icon|
                 io.puts "<div class='admin-link-row'><span class='admin-link-label'>#{label}</span>"
                 links.each do |href, text, link_icon|
-                    icon_html = (link_icon || icon) ? "<i class='fa #{link_icon || icon}'></i>&nbsp;&nbsp;" : ''
+                    icon_html = (link_icon || icon) ? "<i class='ti #{link_icon || icon}'></i>&nbsp;&nbsp;" : ''
                     io.puts "<a class='btn btn-sm btn-outline-secondary' href='#{href}'>#{icon_html}#{text}</a>"
                 end
                 io.puts "</div>"
             end
             io.puts "<div class='admin-link-row'><span class='admin-link-label'>Daten</span>"
-            io.puts "<button class='btn btn-sm btn-outline-secondary' id='bu_reload_data'><i class='fa fa-refresh'></i>&nbsp;&nbsp;Neu laden</button>"
+            io.puts "<button class='btn btn-sm btn-outline-secondary' id='bu_reload_data'><i class='ti ti-refresh'></i>&nbsp;&nbsp;Neu laden</button>"
             io.puts "<span class='text-muted' id='data_loaded_at'>Gelesen am #{@@data_loaded_at.strftime('%d.%m.%Y, %H:%M:%S')}</span>"
             io.puts "</div>"
             io.puts "</div>"
@@ -188,8 +188,8 @@ class Main < Sinatra::Base
                     print_email_field(io, user[:email])
                     io.puts "</td>"
                 end
-                io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
-                io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='fa fa-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
+                io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='ti ti-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
+                io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='ti ti-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                 # status and button on one line, the buttons aligned on the right
                 io.puts "<td class='teacher-2fa' style='white-space: nowrap;'><div class='d-flex align-items-center'>"
                 io.puts "<span class='teacher-2fa-status' style='margin-right: 1em;'>#{twofa_status[email] || 'Nicht eingerichtet'}</span>"
@@ -250,12 +250,12 @@ class Main < Sinatra::Base
                     io.print "<td>"
                     print_email_field(io, user[:email])
                     io.puts "</td>"
-                    io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='fa fa-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
-                    io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='fa fa-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
+                    io.puts "<td><a class='btn btn-xs btn-secondary' href='/timetable/#{user[:public_id]}'><i class='ti ti-calendar'></i>&nbsp;&nbsp;Stundenplan</a></td>"
+                    io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='ti ti-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                     # if all_homeschooling_users.include?(email)
-                    #     io.puts "<td><button class='btn btn-info btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='fa fa-home'></i>&nbsp;&nbsp;zu Hause</button></td>"
+                    #     io.puts "<td><button class='btn btn-info btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='ti ti-home'></i>&nbsp;&nbsp;zu Hause</button></td>"
                     # else
-                    #     io.puts "<td><button class='btn btn-secondary btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='fa fa-building'></i>&nbsp;&nbsp;Präsenz</button></td>"
+                    #     io.puts "<td><button class='btn btn-secondary btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='ti ti-building'></i>&nbsp;&nbsp;Präsenz</button></td>"
                     # end
                     io.puts "<td>#{twofa_status[email]}</td>"
                     if all_sessions.include?(email)
@@ -313,7 +313,7 @@ class Main < Sinatra::Base
                     io.puts "</td>"
                 end
                 io.puts "<td style='white-space: normal;'>#{user[:roles].to_a.sort.map { |x| AVAILABLE_ROLES[x] }.join(', ')}</td>"
-                io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='fa fa-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
+                io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='ti ti-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                 io.puts "<td>#{twofa_status[email]}</td>"
                 if all_sessions.include?(email)
                     io.puts "<td><button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button></td>"
@@ -339,20 +339,20 @@ class Main < Sinatra::Base
             io.puts "</div>"
             io.puts "<hr>"
             io.puts "<h3 id='website'>Website</h3>"
-            io.puts "<button class='btn btn-secondary bu-refresh-staging'><i id='refresh-icon-staging' class='fa fa-refresh'></i>&nbsp;&nbsp;Vorschau-Seite aktualisieren</button>"
-            io.puts "<button class='btn btn-success bu-refresh-live'><i id='refresh-icon-live' class='fa fa-refresh'></i>&nbsp;&nbsp;Live-Seite aktualisieren</button>"
+            io.puts "<button class='btn btn-secondary bu-refresh-staging'><i id='refresh-icon-staging' class='ti ti-refresh'></i>&nbsp;&nbsp;Vorschau-Seite aktualisieren</button>"
+            io.puts "<button class='btn btn-success bu-refresh-live'><i id='refresh-icon-live' class='ti ti-refresh'></i>&nbsp;&nbsp;Live-Seite aktualisieren</button>"
             io.puts "<hr />"
             io.puts "<h3 id='tablets'>Tablets</h3>"
             io.puts "<hr />"
             io.puts "<p>Mit einem Klick auf diesen Button kannst du dieses Gerät dauerhaft als Lehrer-Tablet anmelden.</p>"
-            io.puts "<button class='btn btn-success bu_login_teacher_tablet'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Lehrer-Tablet-Modus aktivieren</button>"
+            io.puts "<button class='btn btn-success bu_login_teacher_tablet'><i class='ti ti-login'></i>&nbsp;&nbsp;Lehrer-Tablet-Modus aktivieren</button>"
             io.puts "<hr />"
             io.puts "<p>Bitte wähle ein oder mehrere Kürzel, um dieses Gerät dauerhaft als Kurs-Tablet anzumelden.</p>"
             @@shorthands.keys.sort.each do |shorthand|
                 io.puts "<button class='btn-teacher-for-kurs-tablet-login btn btn-xs btn-outline-secondary' data-shorthand='#{shorthand}'>#{shorthand}</button>"
             end
             io.puts "<br /><br >"
-            io.puts "<button class='btn btn-success bu_login_kurs_tablet' disabled><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Kurs-Tablet-Modus aktivieren</button>"
+            io.puts "<button class='btn btn-success bu_login_kurs_tablet' disabled><i class='ti ti-login'></i>&nbsp;&nbsp;Kurs-Tablet-Modus aktivieren</button>"
             io.puts "<hr />"
             io.puts "<p>Bitte wähle ein Tablet, um dieses Gerät dauerhaft als dieses Tablet anzumelden.</p>"
             @@tablets.keys.each do |id|
@@ -388,15 +388,15 @@ class Main < Sinatra::Base
             io.puts "</table>"
             io.puts "</div>"
             io.puts "<h3 id='monitor'>Monitor</h3>"
-            io.puts "<button class='btn btn-success bu-login-as-monitor'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Flur-Monitor anmelden</button>"
-            io.puts "<button class='btn btn-success bu-login-as-monitor-sek'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Sek-Monitor anmelden</button>"
-            io.puts "<button class='btn btn-success bu-login-as-monitor-lz'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als LZ-Monitor anmelden</button>"
-            io.puts "<button class='btn btn-success bu-login-as-monitor-silentium'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Silentium-Monitor anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-monitor'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Flur-Monitor anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-monitor-sek'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Sek-Monitor anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-monitor-lz'><i class='ti ti-login'></i>&nbsp;&nbsp;Als LZ-Monitor anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-monitor-silentium'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Silentium-Monitor anmelden</button>"
             io.puts "<hr />"
             io.puts "<h3 id='bibliothek'>Bibliothek</h3>"
-            io.puts "<button class='btn btn-success bu-login-as-bib-mobile'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Bibliotheks-Handy anmelden</button>"
-            io.puts "<button class='btn btn-success bu-login-as-bib-station'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Bibliotheks-Station anmelden</button>"
-            io.puts "<button class='btn btn-success bu-login-as-bib-station-with-printer'><i class='fa fa-sign-in'></i>&nbsp;&nbsp;Als Bibliotheks-Station mit Labeldrucker anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-bib-mobile'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Bibliotheks-Handy anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-bib-station'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Bibliotheks-Station anmelden</button>"
+            io.puts "<button class='btn btn-success bu-login-as-bib-station-with-printer'><i class='ti ti-login'></i>&nbsp;&nbsp;Als Bibliotheks-Station mit Labeldrucker anmelden</button>"
             io.puts "<hr />"
             io.string
         end

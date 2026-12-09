@@ -65,11 +65,11 @@ class Main < Sinatra::Base
         }[kind]
         StringIO.open do |io|
             io.puts "<div class='otp-nudge' data-kind='#{kind}'>"
-            io.puts "<div class='otp-nudge-icon'><i class='fa fa-qrcode'></i></div>"
+            io.puts "<div class='otp-nudge-icon'><i class='ti ti-qrcode'></i></div>"
             io.puts "<div>"
             # no usage numbers here: the login page is shown before anyone is logged in
             io.puts "<p>#{why}</p>"
-            io.puts "<a href='/otp' target='_blank' class='btn btn-sm btn-outline-secondary'>So funktioniert die Authenticator-App&nbsp;<i class='fa fa-angle-double-right'></i></a>"
+            io.puts "<a href='/otp' target='_blank' class='btn btn-sm btn-outline-secondary'>So funktioniert die Authenticator-App&nbsp;<i class='ti ti-chevrons-right'></i></a>"
             io.puts "</div>"
             io.puts "</div>"
             io.string
@@ -112,11 +112,11 @@ class Main < Sinatra::Base
         if kind == 'switch'
             title = 'Deine Authenticator-App kann mehr'
             text = "Du hast schon eine Authenticator-App eingerichtet, bekommst deinen ersten Anmeldecode aber per SMS. Wenn du »Code per E-Mail« als Standard wählst, kommt der zweite Code aus deiner App – ganz ohne SMS."
-            buttons = "<button class='btn btn-sm btn-success bu-otp-nudge-switch'><i class='fa fa-check'></i>&nbsp;&nbsp;Umstellen</button>"
+            buttons = "<button class='btn btn-sm btn-success bu-otp-nudge-switch'><i class='ti ti-check'></i>&nbsp;&nbsp;Umstellen</button>"
         elsif kind == 'setup'
             title = 'Anmelden ohne SMS'
             text = "Mit einer Authenticator-App steht dein Anmeldecode sofort auf dem Handy – auch ohne Netz und wenn der SMS-Versand ausfällt. #{otp_stats_sentence}"
-            buttons = "<a href='/profil#anmeldung' class='btn btn-sm btn-success'><i class='fa fa-qrcode'></i>&nbsp;&nbsp;Einrichten</a>" +
+            buttons = "<a href='/profil#anmeldung' class='btn btn-sm btn-success'><i class='ti ti-qrcode'></i>&nbsp;&nbsp;Einrichten</a>" +
                       "<a href='/otp' class='btn btn-sm btn-outline-secondary'>So funktioniert's</a>"
         else
             return ''
@@ -124,7 +124,7 @@ class Main < Sinatra::Base
         StringIO.open do |io|
             io.puts "<div class='col-lg-12 col-md-4 col-sm-6'>"
             io.puts "<div class='hint otp-nudge-panel' data-kind='#{kind}'>"
-            io.puts "<div class='otp-nudge-panel-title'><i class='fa fa-qrcode'></i>&nbsp;&nbsp;#{title}</div>"
+            io.puts "<div class='otp-nudge-panel-title'><i class='ti ti-qrcode'></i>&nbsp;&nbsp;#{title}</div>"
             io.puts "<p>#{text}</p>"
             io.puts "<div class='otp-nudge-panel-buttons'>#{buttons}<button class='btn btn-sm btn-link bu-otp-nudge-snooze'>Später</button></div>"
             io.puts "</div>"
@@ -160,7 +160,7 @@ class Main < Sinatra::Base
                     next unless app[key]
                     io.puts "<a class='otp-app-store' href='#{CGI.escapeHTML(app[key])}' target='_blank' rel='noopener'>"
                     io.puts "<span class='otp-app-qr' aria-hidden='true'>#{qr.call(app[key])}</span>"
-                    io.puts "<span class='btn btn-sm btn-outline-secondary'><i class='fa fa-#{key == :android ? 'android' : 'apple'}'></i>&nbsp;&nbsp;#{label}</span>"
+                    io.puts "<span class='btn btn-sm btn-outline-secondary'><i class='ti ti-#{key == :android ? 'brand-android' : 'brand-apple'}'></i>&nbsp;&nbsp;#{label}</span>"
                     io.puts "</a>"
                 end
                 io.puts "</div>"

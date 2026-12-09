@@ -505,9 +505,11 @@ Seite ergänzt nur, was ihr Inhalt braucht.
 - **Profilbilder** sind immer Kreise (feste Größe, `aspect-ratio: 1`). Sie
   kommen aus der Nextcloud, die ohne eigenes Bild selbst ein Standardbild
   liefert. Keine erfundenen Bilder oder Initialen.
-- **Symbole:** Tabler Icons (selbst gehostet). Im neuen Design werden
-  Fork-Awesome-Symbole im Browser ersetzt; neue Stellen schreiben gleich
-  Tabler-Symbole. Ein Symbol neben Text ist leiser als der Text.
+- **Symbole:** Tabler Icons (selbst gehostet, `include/tabler`), die einzige
+  Symbolschrift: `<i class="ti ti-…">` steht direkt in der Seite. Die Schrift
+  enthält nur die verwendeten Symbole; ein neues Symbol kommt in die
+  Teilmenge (ein Unit-Test prüft, dass jedes `ti-…` darin ist). Ein Symbol
+  neben Text ist leiser als der Text.
 - **Nur Tabler, keine eigenen Zeichen:** Pfeile, Haken, Kreuze und Menüpunkte
   sind immer Tabler-Symbole (`ti-chevron-right`, `ti-chevron-down`,
   `ti-check`, `ti-x`, `ti-dots`). Nie mit CSS gezeichnet (gedrehte Rahmen,

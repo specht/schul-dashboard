@@ -298,11 +298,11 @@
                 <span class='lesson-mail-reason-select dropdown'>
                     <select id='ti_lesson_mail_reason' class='lesson-mail-reason-model' tabindex='-1' aria-hidden='true'></select>
                     <button type='button' id='bu_lesson_mail_reason' class='form-control lesson-mail-reason-toggle' data-toggle='dropdown' data-boundary='viewport' data-flip='false' aria-haspopup='listbox' aria-expanded='false'>
-                        <span class='lesson-mail-dot' aria-hidden='true'></span><span class='lesson-mail-reason-name'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'fa fa-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
+                        <span class='lesson-mail-dot' aria-hidden='true'></span><span class='lesson-mail-reason-name'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'ti ti-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
                     </button>
                     <div class='dropdown-menu lesson-mail-reason-menu' role='listbox' aria-labelledby='lesson_mail_reason_label'></div>
                 </span>
-                <button id='bu_new_lesson_mail' class='btn btn-outline-secondary'><i class='fa fa-plus'></i>&nbsp;&nbsp;Neue Vorlage</button>
+                <button id='bu_new_lesson_mail' class='btn btn-outline-secondary'><i class='ti ti-plus'></i>&nbsp;&nbsp;Neue Vorlage</button>
                 <span id='lesson_mail_status' class='text-muted'></span>
             </div>
         </div>
@@ -322,11 +322,11 @@
                             <input id='ti_lesson_mail_color' type='hidden'>
                             <div class='dropdown'>
                                 <button type='button' id='bu_lesson_mail_color' class='form-control lesson-mail-color-toggle' data-toggle='dropdown' data-boundary='viewport' aria-haspopup='true' aria-expanded='false' aria-labelledby='lesson_mail_color_label bu_lesson_mail_color'>
-                                    <span class='lesson-mail-color-chip lesson-mail-color-current' aria-hidden='true'></span><span class='lesson-mail-color-name sr-only'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'fa fa-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
+                                    <span class='lesson-mail-color-chip lesson-mail-color-current' aria-hidden='true'></span><span class='lesson-mail-color-name sr-only'></span><i class='#{ui_preview? ? 'ti ti-chevron-down' : 'ti ti-caret-down'} lesson-mail-color-caret' aria-hidden='true'></i>
                                 </button>
                                 <div class='dropdown-menu lesson-mail-color-menu' aria-labelledby='bu_lesson_mail_color'>
                                     <div class='lesson-mail-swatches' role='radiogroup' aria-labelledby='lesson_mail_color_label'>
-                                        #{Cling::COLOURS.map { |hex, name| "<button type='button' class='lesson-mail-swatch#{Cling.light?(hex) ? ' lesson-mail-swatch-light' : ''}' data-hex='#{hex}' style='--sw: #{hex}' title='#{name}' aria-label='#{name}' role='radio' aria-checked='false'><i class='#{ui_preview? ? 'ti ti-check' : 'fa fa-check'}' aria-hidden='true'></i></button>" }.join}
+                                        #{Cling::COLOURS.map { |hex, name| "<button type='button' class='lesson-mail-swatch#{Cling.light?(hex) ? ' lesson-mail-swatch-light' : ''}' data-hex='#{hex}' style='--sw: #{hex}' title='#{name}' aria-label='#{name}' role='radio' aria-checked='false'><i class='#{ui_preview? ? 'ti ti-check' : 'ti ti-check'}' aria-hidden='true'></i></button>" }.join}
                                     </div>
                                 </div>
                             </div>
@@ -377,9 +377,9 @@
                 </div>
                 <div id='lesson_mail_errors' class='alert alert-warning' style='display: none;'></div>
                 <div class='lesson-mail-buttons'>
-                    <button id='bu_save_lesson_mail' class='btn btn-success' disabled><i class='fa fa-check'></i>&nbsp;&nbsp;Speichern</button>
-                    <button id='bu_discard_lesson_mail' class='btn btn-outline-secondary' disabled><i class='fa fa-undo'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
-                    <button id='bu_reset_lesson_mail' class='btn btn-outline-secondary'><i class='fa fa-refresh'></i>&nbsp;&nbsp;Standardtext wiederherstellen</button>
+                    <button id='bu_save_lesson_mail' class='btn btn-success' disabled><i class='ti ti-check'></i>&nbsp;&nbsp;Speichern</button>
+                    <button id='bu_discard_lesson_mail' class='btn btn-outline-secondary' disabled><i class='ti ti-arrow-back-up'></i>&nbsp;&nbsp;Änderungen verwerfen</button>
+                    <button id='bu_reset_lesson_mail' class='btn btn-outline-secondary'><i class='ti ti-refresh'></i>&nbsp;&nbsp;Standardtext wiederherstellen</button>
                 </div>
             </div>
         </div>

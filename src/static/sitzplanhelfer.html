@@ -508,7 +508,7 @@ body.dark .sph-group {
 <div class="sph-container">
     <h1>Sitzplan <span id='sph_label'></span></h1>
     <div class='api_messages'></div>
-    <p><a class="btn btn-outline-secondary" id="sph_back_link" href="#"><i class="fa fa-arrow-left"></i>&nbsp;&nbsp;Zurück zur Klasse</a></p>
+    <p><a class="btn btn-outline-secondary" id="sph_back_link" href="#"><i class="ti ti-arrow-left"></i>&nbsp;&nbsp;Zurück zur Klasse</a></p>
     <p id="sph_fachraum_info" class="sph-legend" style="display: none;"></p>
     <p id="sph_klassenraum_info" class="sph-legend" style="display: none;"></p>
     <p id="sph_status" class="sph-status" role="status"></p>
@@ -516,13 +516,13 @@ body.dark .sph-group {
     <!-- Ganz oben, in jeder Ansicht: die Tische im Raum (der erste Schritt,
          auch wenn man ihn nicht jedes Mal braucht) und der Shuffler. -->
     <div id="sph_room_bar" class="sph-room-bar" style="display: none;">
-        <div class="sph-room-line"><i class="fa fa-th"></i>&nbsp;&nbsp;<span id="sph_room_info"></span></div>
+        <div class="sph-room-line"><i class="ti ti-layout-grid"></i>&nbsp;&nbsp;<span id="sph_room_info"></span></div>
         <div class="sph-tools">
-            <a class="btn btn-outline-primary" id="sph_link_editor" href="#"><i class="fa fa-th"></i>&nbsp;&nbsp;Tische im Raum</a>
-            <button class="btn btn-outline-primary" id="sph_link_shuffler" title="Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis kannst du danach als Plan übernehmen und von Hand anpassen. Vorher zeigt die Seite seine Regeln."><i class="fa fa-random"></i>&nbsp;&nbsp;Shuffler</button>
-            <button class="btn btn-outline-primary" id="sph_bu_start_manual" title="Ohne Wünsche und ohne Würfeln: Du setzt jede Person selbst auf ihren Platz."><i class="fa fa-hand-pointer-o"></i>&nbsp;&nbsp;Von Hand verteilen</button>
-            <button class="btn btn-outline-primary" id="sph_bu_start_spread" title="Ohne Umfrage und ohne Wünsche: Der Plan wird sofort nach deinen Vorgaben im Raum verteilt. Danach kannst du von Hand umsetzen."><i class="fa fa-th-large"></i>&nbsp;&nbsp;Im Raum verteilen</button>
-            <button class="btn btn-outline-primary" id="sph_bu_wishes" title="Umfrage an die Klasse: Die SuS geben bis zu drei Wunschpartner an, danach erzeugst du den Plan."><i class="fa fa-comments"></i>&nbsp;&nbsp;Wunschrunde</button>
+            <a class="btn btn-outline-primary" id="sph_link_editor" href="#"><i class="ti ti-layout-grid"></i>&nbsp;&nbsp;Tische im Raum</a>
+            <button class="btn btn-outline-primary" id="sph_link_shuffler" title="Zufällig vor der Klasse auslosen, mit Musik. Das Ergebnis kannst du danach als Plan übernehmen und von Hand anpassen. Vorher zeigt die Seite seine Regeln."><i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Shuffler</button>
+            <button class="btn btn-outline-primary" id="sph_bu_start_manual" title="Ohne Wünsche und ohne Würfeln: Du setzt jede Person selbst auf ihren Platz."><i class="ti ti-hand-finger"></i>&nbsp;&nbsp;Von Hand verteilen</button>
+            <button class="btn btn-outline-primary" id="sph_bu_start_spread" title="Ohne Umfrage und ohne Wünsche: Der Plan wird sofort nach deinen Vorgaben im Raum verteilt. Danach kannst du von Hand umsetzen."><i class="ti ti-layout-grid"></i>&nbsp;&nbsp;Im Raum verteilen</button>
+            <button class="btn btn-outline-primary" id="sph_bu_wishes" title="Umfrage an die Klasse: Die SuS geben bis zu drei Wunschpartner an, danach erzeugst du den Plan."><i class="ti ti-messages"></i>&nbsp;&nbsp;Wunschrunde</button>
         </div>
         <div id="sph_new_choice" class="sph-section" style="display: none;">
             <div class="sph-choice">
@@ -564,7 +564,7 @@ body.dark .sph-group {
                     <button class="btn btn-sm btn-outline-success sph-sh-edit" id="sph_sh_bu_add_pair" style="margin-left: 0.5em;">sitzen zusammen</button>
                 </div>
                 <div class="sph-pair-list" id="sph_sh_pairs_list"><span class="none-hint">keine</span></div>
-                <p style="margin-top: 1em; margin-bottom: 0;"><a class="btn btn-primary" id="sph_sh_start" href="#"><i class="fa fa-random"></i>&nbsp;&nbsp;Shuffler starten</a></p>
+                <p style="margin-top: 1em; margin-bottom: 0;"><a class="btn btn-primary" id="sph_sh_start" href="#"><i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Shuffler starten</a></p>
             </div>
         </div>
     </div>
@@ -574,8 +574,8 @@ body.dark .sph-group {
         <p id="sph_start_info" class="sph-legend"></p>
         <div class="sph-actions">
             <button class="btn btn-outline-primary" id="sph_bu_edit_saved">Plan ändern</button>
-            <a class="btn btn-outline-secondary" id="sph_link_show" href="#" target="_blank" title="Der Plan ohne Wünsche und Vorgaben, zum Zeigen vor der Klasse (z. B. am Beamer)."><i class="fa fa-desktop"></i>&nbsp;&nbsp;Für Schüler anzeigen</a>
-            <a class="btn btn-outline-secondary" id="sph_link_print" href="#" target="_blank"><i class="fa fa-print"></i>&nbsp;&nbsp;Drucken</a>
+            <a class="btn btn-outline-secondary" id="sph_link_show" href="#" target="_blank" title="Der Plan ohne Wünsche und Vorgaben, zum Zeigen vor der Klasse (z. B. am Beamer)."><i class="ti ti-device-desktop"></i>&nbsp;&nbsp;Für Schüler anzeigen</a>
+            <a class="btn btn-outline-secondary" id="sph_link_print" href="#" target="_blank"><i class="ti ti-printer"></i>&nbsp;&nbsp;Drucken</a>
         </div>
     </div>
 
@@ -618,7 +618,7 @@ body.dark .sph-group {
             <!-- Nur im eigenen Fachraum und nur für die Klassenleitung der Klasse:
                  die eigenen Vorgaben aus dem Klassenraum als Kopie übernehmen -->
             <p id="sph_copy_class_rules_row" style="display: none;">
-                <button class="btn btn-sm btn-outline-primary" id="sph_bu_copy_class_rules"><i class="fa fa-clone"></i>&nbsp;&nbsp;Meine Vorgaben aus dem Klassenraum übernehmen</button>
+                <button class="btn btn-sm btn-outline-primary" id="sph_bu_copy_class_rules"><i class="ti ti-copy"></i>&nbsp;&nbsp;Meine Vorgaben aus dem Klassenraum übernehmen</button>
             </p>
 
 
@@ -667,7 +667,7 @@ body.dark .sph-group {
             </h5>
             <p class="sph-legend">Wer auf derselben Liste steht, wird im Raum verteilt: nicht am selben Tisch, nicht direkt davor oder dahinter und nicht schräg daneben. Das wirkt auch ganz ohne Wünsche, mit „Im Raum verteilen“ oben. Gibt es Wünsche, zählen die innerhalb einer Liste nicht (🔒). „Muss zusammen“ geht vor. Die Listen siehst nur du.</p>
             <div id="sph_groups_list"></div>
-            <button class="btn btn-sm btn-outline-primary" id="sph_bu_add_group"><i class="fa fa-plus"></i>&nbsp;&nbsp;Neue Liste</button>
+            <button class="btn btn-sm btn-outline-primary" id="sph_bu_add_group"><i class="ti ti-plus"></i>&nbsp;&nbsp;Neue Liste</button>
             </div>
         </details>
 
@@ -676,7 +676,7 @@ body.dark .sph-group {
             <div id="sph_unplaced" class="sph-chips"></div>
         </div>
         <div class="sph-actions">
-            <button class="btn btn-outline-primary" id="sph_bu_generate"><i class="fa fa-random"></i>&nbsp;&nbsp;Plan würfeln</button>
+            <button class="btn btn-outline-primary" id="sph_bu_generate"><i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Plan würfeln</button>
         </div>
         <div id="sph_selection_bar" class="sph-selection" style="display: none;">
             <span id="sph_selection_text"></span>
@@ -698,8 +698,8 @@ body.dark .sph-group {
          offenen Plan weg und sagt das deshalb auch. -->
     <div class="sph-actions sph-save-row" id="sph_save_row" style="display: none;">
         <button class="btn btn-link sph-discard" id="sph_bu_discard_cycle">Neuen Plan verwerfen</button>
-        <button class="btn btn-outline-secondary" id="sph_bu_undo"><i class="fa fa-undo"></i>&nbsp;&nbsp;Rückgängig</button>
-        <button class="btn btn-success" id="sph_bu_save"><i class="fa fa-check"></i>&nbsp;&nbsp;Speichern</button>
+        <button class="btn btn-outline-secondary" id="sph_bu_undo"><i class="ti ti-arrow-back-up"></i>&nbsp;&nbsp;Rückgängig</button>
+        <button class="btn btn-success" id="sph_bu_save"><i class="ti ti-check"></i>&nbsp;&nbsp;Speichern</button>
     </div>
 
     <details class="sph-section sph-panel" id="sph_history_section">
@@ -1443,7 +1443,7 @@ function render_wishes_raw() {
             let title = inactive ? 'Wunsch ist deaktiviert und zählt nicht für die Planung - klicken zum Aktivieren'
                                  : 'Wunsch ist aktiv - klicken zum Deaktivieren';
             return `<td class="${inactive ? 'sph-wish-inactive' : ''}">${name}</td><td style="white-space: nowrap;">` +
-                `<i class="fa ${inactive ? 'fa-toggle-off off' : 'fa-toggle-on'} sph-wish-toggle" data-email="${esc(s.email)}" data-slot="${statusField}" title="${title}"></i>` +
+                `<i class="ti ${inactive ? 'ti-toggle-left off' : 'ti-toggle-right'} sph-wish-toggle" data-email="${esc(s.email)}" data-slot="${statusField}" title="${title}"></i>` +
                 `</td>`;
         }
         rows += `<tr><td>${esc(s.display_name)}${crown(s.email)}</td>${cell('want1', 'want1_status')}${cell('want2', 'want2_status')}${cell('want3', 'want3_status')}${cell('avoid1', 'avoid1_status')}</tr>`;
@@ -1848,7 +1848,7 @@ function clear_plan_view() {
     $('#sph_unresolved_summary, #sph_plan_info').empty();
     $('#sph_plan_area, #sph_unplaced_box, #sph_selection_bar').hide();
     $('#sph_bu_undo').prop('disabled', true);
-    $('#sph_bu_generate').html('<i class="fa fa-random"></i>&nbsp;&nbsp;Plan würfeln');
+    $('#sph_bu_generate').html('<i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Plan würfeln');
 }
 
 // Baut EINEN Sitzplan-Versuch auf (harte Vorgaben zuerst, dann Rest zufällig)
@@ -2303,8 +2303,8 @@ function render_placement_raw(editable, preview) {
     }
     $('#sph_bu_undo').prop('disabled', move_history.length === 0);
     $('#sph_bu_generate').html(Object.keys(current_placement).length > 0
-        ? '<i class="fa fa-random"></i>&nbsp;&nbsp;Neu würfeln'
-        : '<i class="fa fa-random"></i>&nbsp;&nbsp;Plan würfeln');
+        ? '<i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Neu würfeln'
+        : '<i class="ti ti-arrows-shuffle"></i>&nbsp;&nbsp;Plan würfeln');
 }
 
 function unplaced_emails() {

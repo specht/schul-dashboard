@@ -5,10 +5,9 @@
     // reloads once the web service answers with a new time
     function dp_wait_for_reload(before, reload_here) {
         $('body').addClass('dp-busy');
-        // Tabler in the new design, Fork Awesome in today's
         const preview = document.body.classList.contains('ui-preview');
         const bar = $("<div class='dp-reloading' role='status' aria-live='polite' data-testid='dp-reloading'><i aria-hidden='true'></i><span></span></div>");
-        bar.find('i').addClass(preview ? 'ti ti-loader-2 dp-spin' : 'fa fa-spinner fa-spin');
+        bar.find('i').addClass(preview ? 'ti ti-loader-2 dp-spin' : 'ti ti-loader-2 ti-spin');
         bar.find('span').text('Gespeichert. Die Daten werden neu geladen – das dauert etwa eine halbe Minute, dann erscheint die Seite neu.');
         $('body').append(bar);
         const started = Date.now();
@@ -21,7 +20,7 @@
                         reload_here();
                     } else if (Date.now() - started > 5 * 60 * 1000) {
                         $('body').removeClass('dp-busy');
-                        bar.find('i').attr('class', preview ? 'ti ti-alert-triangle' : 'fa fa-exclamation-triangle');
+                        bar.find('i').attr('class', preview ? 'ti ti-alert-triangle' : 'ti ti-alert-triangle');
                         bar.find('span').text('Neu laden dauert ungewöhnlich lange – bitte die Dienste prüfen.');
                     } else {
                         setTimeout(poll, 3000);

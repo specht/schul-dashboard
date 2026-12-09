@@ -253,7 +253,7 @@
                 b.appendChild(icon('help-circle'));
                 b.appendChild(document.createTextNode('Weiß ich nicht'));
                 b.classList.add('pv-km-aside');
-            } else if (b.querySelector('.fa-angle-double-right')) {
+            } else if (b.querySelector('.ti-chevrons-right')) {
                 b.textContent = '';
                 b.appendChild(document.createTextNode('Weiter'));
                 b.appendChild(icon('arrow-right'));

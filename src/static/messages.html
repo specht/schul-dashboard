@@ -23,10 +23,10 @@
             <h2 style='margin-bottom: 30px;'>Nachrichten</h2>
             <div style='display: #{user_with_role_logged_in?(:can_write_messages) ? 'block': 'none'}; position: relative;'>
                 <div class='btn-group'>
-                    <button id='bu-inbox' class='btn btn-primary'><i class='fa fa-inbox'></i>&nbsp;&nbsp;Posteingang</button>
-                    <button id='bu-outbox' class='btn btn-outline-secondary'><i class='fa fa-inbox'></i>&nbsp;&nbsp;Postausgang</button>
+                    <button id='bu-inbox' class='btn btn-primary'><i class='ti ti-inbox'></i>&nbsp;&nbsp;Posteingang</button>
+                    <button id='bu-outbox' class='btn btn-outline-secondary'><i class='ti ti-inbox'></i>&nbsp;&nbsp;Postausgang</button>
                 </div>
-                <button class='bu-compose btn btn-success bu-compose-message'><i class='fa fa-pencil'></i>&nbsp;&nbsp;Neue Nachricht</button>
+                <button class='bu-compose btn btn-success bu-compose-message'><i class='ti ti-pencil'></i>&nbsp;&nbsp;Neue Nachricht</button>
                 <hr />
             </div>
             <div class='messages-container-inbox'></div>
@@ -68,10 +68,10 @@
       </div>
       <div class="modal-footer">
         <div id='publish_message_btn_container'>
-            <button id='bu_discard_message' class='btn btn-outline-secondary' disabled><i class='fa fa-times'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
-            <button id='bu_send_message' class='btn btn-outline-secondary' disabled><i class='fa fa-send'></i>&nbsp;&nbsp;<span>Senden</span></button>
+            <button id='bu_discard_message' class='btn btn-outline-secondary' disabled><i class='ti ti-x'></i>&nbsp;&nbsp;<span>Verwerfen</span></button>
+            <button id='bu_send_message' class='btn btn-outline-secondary' disabled><i class='ti ti-send'></i>&nbsp;&nbsp;<span>Senden</span></button>
         </div>
-        <button id='bu_delete_message' type="button" class="btn btn-outline-secondary" disabled style='display: none;'><i class='fa fa-trash'></i>&nbsp;&nbsp;Nachricht löschen</button>
+        <button id='bu_delete_message' type="button" class="btn btn-outline-secondary" disabled style='display: none;'><i class='ti ti-trash'></i>&nbsp;&nbsp;Nachricht löschen</button>
         <button id='bu_close_message_modal' type="button" class="btn btn-secondary" data-dismiss="modal">Schließen</button>
       </div>
     </div>
@@ -123,7 +123,7 @@ if (PV_MESSAGES) {
     pane.className = 'pv-mail-list';
     let search = document.createElement('div');
     search.className = 'pv-mail-search';
-    search.innerHTML = "<i class='fa fa-search' aria-hidden='true'></i><input type='search' id='ti_pv_search' class='form-control' placeholder='Suchen' aria-label='Nachrichten durchsuchen' autocomplete='off'>";
+    search.innerHTML = "<i class='ti ti-search' aria-hidden='true'></i><input type='search' id='ti_pv_search' class='form-control' placeholder='Suchen' aria-label='Nachrichten durchsuchen' autocomplete='off'>";
     pane.append(switcher, search);
     for (let box of ['inbox', 'outbox']) {
         let container = document.querySelector('.messages-container-' + box);
@@ -517,7 +517,7 @@ function pv_switch(box) {
 
 function pv_hint() {
     $('.pv-mail-reader').empty().append($('<div>').addClass('pv-read-hint')
-        .append($('<i>').addClass('fa fa-envelope-open-o').attr('aria-hidden', 'true'))
+        .append($('<i>').addClass('ti ti-mail-opened').attr('aria-hidden', 'true'))
         .append($('<p>').text('Keine Nachricht ausgewählt')));
 }
 
@@ -534,7 +534,7 @@ function pv_render_reader(box, m) {
     let key = pv_key(box, m);
     let reader = $('.pv-mail-reader').empty();
     let back = $('<button>').attr({type: 'button', 'aria-label': 'Zurück zur Liste'}).addClass('pv-read-back')
-        .append($('<i>').addClass('fa fa-arrow-left').attr('aria-hidden', 'true'))
+        .append($('<i>').addClass('ti ti-arrow-left').attr('aria-hidden', 'true'))
         .append($('<span>').text(box === 'in' ? 'Eingang' : 'Gesendet'));
     back.on('click', function() { pv_close(); });
     reader.append($('<div>').addClass('pv-read-bar').append(back));
@@ -577,7 +577,7 @@ function pv_render_reader(box, m) {
         article.append(create_audio_player(m.from, m.audio_comment_tag, m.duration / 1000).addClass('pv-audio'));
     } else if (m.mid) {
         let body = $('<div>').addClass('message pv-read-loading')
-            .append($('<i>').addClass('fa fa-spinner fa-spin').attr('aria-hidden', 'true'))
+            .append($('<i>').addClass('ti ti-loader-2 ti-spin').attr('aria-hidden', 'true'))
             .append($('<span>').addClass('sr-only').text('Wird geladen'));
         article.append(body);
         pv_load_body(m.mid, function(html) {
@@ -592,14 +592,14 @@ function pv_render_reader(box, m) {
     let actions = $('<div>').addClass('pv-read-actions');
     if (box === 'in' && m.mid && PV_CAN_REPLY) {
         let reply = $('<button>').attr({type: 'button', id: 'bu_pv_reply'}).addClass('btn pv-read-reply')
-            .append($('<i>').addClass('fa fa-reply').attr('aria-hidden', 'true'))
+            .append($('<i>').addClass('ti ti-corner-up-left').attr('aria-hidden', 'true'))
             .append($('<span>').text('Antworten'));
         reply.on('click', function() { compose_message(m.from_email); });
         actions.append(reply);
     }
     if (box === 'out') {
         let del = $('<button>').attr({type: 'button', id: 'bu_pv_delete'}).addClass('btn pv-read-delete')
-            .append($('<i>').addClass('fa fa-trash').attr('aria-hidden', 'true'))
+            .append($('<i>').addClass('ti ti-trash').attr('aria-hidden', 'true'))
             .append($('<span>').text('Löschen'));
         del.on('click', function() {
             dashboardConfirm('Die Nachricht verschwindet auch bei allen Empfängern.', function() {
@@ -607,7 +607,7 @@ function pv_render_reader(box, m) {
             }, {title: 'Nachricht löschen?', confirm: 'Löschen', danger: true});
         });
         let edit = $('<button>').attr({type: 'button', id: 'bu_pv_edit'}).addClass('btn pv-read-edit')
-            .append($('<i>').addClass('fa fa-pencil').attr('aria-hidden', 'true'))
+            .append($('<i>').addClass('ti ti-pencil').attr('aria-hidden', 'true'))
             .append($('<span>').text('Bearbeiten'));
         edit.on('click', function() {
             pv_load_body(m.mid, function(html) {
@@ -1131,7 +1131,7 @@ function update_sent_messages() {
         for (email of recipients)
             cell.append(gen_recipient_span(email), false);
         row.append(cell);
-        let msg_div = $('<td>').html("<i class='fa fa-spinner fa-spin'></i>");
+        let msg_div = $('<td>').html("<i class='ti ti-loader-2 ti-spin'></i>");
         row.append(msg_div);
         if (message.mid in message_cache) {
             msg_div.html(message_cache[message.mid]);
@@ -1292,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $('#bu_delete_message').click(function(e) {
         showTemplateModal('Nachricht löschen',
             'Bist du sicher, dass du diese Nachricht löschen möchtest?',
-            "<i class='fa fa-trash'></i>&nbsp;&nbsp;Nachricht löschen", 'btn-danger',
+            "<i class='ti ti-trash'></i>&nbsp;&nbsp;Nachricht löschen", 'btn-danger',
             'Abbrechen', 'btn-secondary', function() {
                 delete_message();
             }
@@ -1475,8 +1475,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else if (message.mid) {
                         let msg_header = $('<div>').addClass('from');
                         let msg_buttons = $('<div>').addClass('buttons');
-                        let reply_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='fa fa-reply'></i>&nbsp;&nbsp;Antworten");
-                        let toggle_mark_read_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='fa fa-check'></i>&nbsp;&nbsp;Als gelesen markieren");
+                        let reply_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='ti ti-corner-up-left'></i>&nbsp;&nbsp;Antworten");
+                        let toggle_mark_read_button = $('<button>').addClass('btn').addClass('btn-sm').addClass('btn-outline-secondary').html("<i class='ti ti-check'></i>&nbsp;&nbsp;Als gelesen markieren");
                         (function(to) {
                             reply_button.click(function(e) {
                                 compose_message(to);
@@ -1488,7 +1488,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         msg_header.append(msg_buttons);
                         msg_header.append($('<span>').html(message.from));
-                        let msg_div = $('<div>').addClass('message').html("<i class='fa fa-spinner fa-spin'></i>");
+                        let msg_div = $('<div>').addClass('message').html("<i class='ti ti-loader-2 ti-spin'></i>");
                         div = $('<div>').addClass('text-comment').append(msg_header).append(msg_div);
                         div.data('mid', message.mid);
                         div.data('msg_div', msg_div[0]);

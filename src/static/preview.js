@@ -1119,11 +1119,9 @@
         e.preventDefault();
     });
 
-    // Light and dark in place (no reload): the mode's class and stylesheet,
-    // the colours from the server (they differ per mode), the menu entry
-    // turning into the other one (Hell / Dunkel). Pages that bake colours
-    // into what they draw listen to "pv-colours-changed" (the timetable).
-    // The old design keeps reloading (_template.html).
+    // Light and dark in place (no reload): the mode's class and the colours
+    // from the server (they differ per mode). Pages that bake colours into
+    // what they draw listen to "pv-colours-changed" (the timetable).
     function apply_dark(dark) {
         document.body.classList.toggle('dark', dark);
         var nav = document.querySelector('nav.navbar');
@@ -1131,23 +1129,7 @@
             nav.classList.toggle('navbar-dark', dark);
             nav.classList.toggle('navbar-light', !dark);
         }
-        var sheet = document.querySelector('link[href="/dark.css"]');
-        if (dark && !sheet) {
-            sheet = document.createElement('link');
-            sheet.rel = 'stylesheet';
-            sheet.href = '/dark.css';
-            document.head.appendChild(sheet);
-        }
-        if (!dark && sheet) sheet.remove();
-        document.querySelectorAll('.nav-dark, .nav-light').forEach(function(b) {
-            b.classList.toggle('nav-dark', !dark);
-            b.classList.toggle('nav-light', dark);
-            var i = b.querySelector('.icon i');
-            if (i) i.className = dark ? 'ti ti-sun' : 'ti ti-moon';
-            var label = b.querySelector('.label');
-            if (label) label.textContent = dark ? 'Hell' : 'Dunkel';
-        });
-        // pages with their own switch follow (the profile's »Dunkles Design«)
+        // pages that show the mode follow (the profile's tiles)
         document.dispatchEvent(new CustomEvent('pv-dark-changed', { detail: { dark: dark } }));
         if (!window.color_scheme) return;
         fetch('/api/design_tokens?scheme=' + encodeURIComponent(window.color_scheme), { credentials: 'same-origin' })
@@ -1221,18 +1203,6 @@
         });
         body.classList.add('pv-font-' + font);
     };
-    // the menu entry: before _template.html's handler, which reloads
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest) return;
-        var b = e.target.closest('.nav-dark, .nav-light');
-        if (!b || !window.api_call) return;
-        e.preventDefault();
-        e.stopPropagation();
-        var dark = b.classList.contains('nav-dark');
-        api_call('/api/set_dark_css', { mode: dark ? 'dark' : 'light' }, function(data) {
-            if (data.success) apply_dark(dark);
-        });
-    }, true);
     function back_closes_layers() {
         if (!window.jQuery) return;
         var $ = window.jQuery;

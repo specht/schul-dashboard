@@ -11,17 +11,6 @@ class Main < Sinatra::Base
         end
     end
     
-    post '/api/set_font' do
-        require_user!
-        data = parse_request_data(:required_keys => [:font])
-        assert(AVAILABLE_FONTS.include?(data[:font]))
-        results = neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :font => data[:font])
-            MATCH (u:User {email: $email})
-            SET u.font = $font;
-        END_OF_QUERY
-        respond(:ok => true, :css => css_for_font(data[:font]))
-    end
-    
     post '/api/set_color_scheme' do
         require_user!
         data = parse_request_data(:required_keys => [:scheme])

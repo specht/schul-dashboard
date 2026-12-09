@@ -83,61 +83,7 @@
     <link href="#{preview_asset('/include/tabler/tabler-icons.css')}" rel="stylesheet" />
 
     <style>
-        html {
-            -moz-filter: hue-rotate(#{(@session_user || {})[:hue] || 0
-        }
-
-        deg) saturate(#{(@session_user || {})[:saturation] || 1.0
-        }) brightness(#{(@session_user || {})[:brightness] || 1.0
-        }) contrast(#{(@session_user || {})[:contrast] || 1.0
-        }) sepia(#{(@session_user || {})[:sepia] || 0.0
-        });
-        -webkit-filter: hue-rotate(#{(@session_user || {})[:hue] || 0
-        }
-
-        deg) saturate(#{(@session_user || {})[:saturation] || 1.0
-        }) brightness(#{(@session_user || {})[:brightness] || 1.0
-        }) contrast(#{(@session_user || {})[:contrast] || 1.0
-        }) sepia(#{(@session_user || {})[:sepia] || 0.0
-        });
-        filter: hue-rotate(#{(@session_user || {})[:hue] || 0
-        }
-
-        deg) saturate(#{(@session_user || {})[:saturation] || 1.0
-        }) brightness(#{(@session_user || {})[:brightness] || 1.0
-        }) contrast(#{(@session_user || {})[:contrast] || 1.0
-        }) sepia(#{(@session_user || {})[:sepia] || 0.0
-        });
-        transition: filter 0.25s ease-out;
-        }
-
-        :root {
-            --analog-opacity: #{(@session_user || {})[:analog] || 0
-        }
-
-        ;
-        }
-
-        .navbar::after,
-        .foot::after,
-        #main_container::after,
-        .container::after,
-        .dropdown-menu::after,
-        .modal::after {
-            pointer-events: none;
-            opacity: var(--analog-opacity);
-            transition: opacity 0.25s ease-out;
-            content: "";
-            background-image: url("/grain/grain.jpg");
-            background-size: 2000px;
-            background-position: 50% 50%;
-            position: absolute;
-            left: 0;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            border-radius: inherit;
-        }
+        #{monitor_look_css(font_family, color_scheme)}
 
         .modal {
             z-index: 8000;
@@ -145,71 +91,6 @@
 
         .navbar {
             z-index: 8000;
-        }
-
-        body {
-            #{ path == '/static/h4ck.html' || path == '/static/cyph3r.html' ? '/*' : ''} background-image: url(#{File.exist?('/gen/bg/bg-' + color_scheme + '.jpg') ? "/gen/bg/bg-#{color_scheme}.jpg" : "/gen/bg/bg-#{color_scheme[0, color_scheme.size - 1]}0.svg"
-        });
-        background-color: #{color_scheme[0] == 'l' ? '#f8f8f8' : '#080808'};
-        #{ path == '/static/h4ck.html' || path == '/static/cyph3r.html' ? '*/ transition: none;' : ''} background-repeat: no-repeat;
-        background-size: max(100vw, 1920px);
-        background-position: 50% 0%;
-        #{css_for_font(font_family).map { |k, v| "#{k}: #{v};
-        "}.join(' ')}
-
-        }
-
-        .fc-view-harness,
-        table {
-            background-color: rgba(255, 255, 255, 0.3);
-        }
-
-        .navbar {
-            background-color: #e8e8e8;
-        }
-
-        .text-muted {
-            /*         color: unset!important; */
-            /*         opacity: 0.7; */
-            color: #666 !important;
-        }
-
-        .container {
-            border-bottom-left-radius: 16px;
-            border-bottom-right-radius: 16px;
-            padding-top: 30px;
-            background-color: rgba(255, 255, 255, 0.85);
-            padding-bottom: 30px;
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
-            /*         overflow-x: scroll; */
-        }
-
-        .container-fluid {
-            padding-top: 30px;
-            padding-bottom: 30px;
-        }
-
-        .container-fluid.solid {
-            background-color: rgba(255, 255, 255, 0.75);
-        }
-
-        .form-control:disabled {
-            opacity: 0.7;
-        }
-
-        .form-control[readonly] {
-            background-color: rgba(255, 255, 255, 0.5);
-        }
-
-        hr {
-            border-top: 1px solid rgba(0, 0, 0, 0.2);
-        }
-
-        @media (max-width: 575px) {
-            .container {
-                border-bottom-left-radius: 0;
-                border-bottom-right-radius: 0;
-            }
         }
 
         #advent_calendar {
@@ -324,12 +205,7 @@
             cursor: pointer;
         }
     </style>
-    #{ui_dark? ? '' : '<!--'}
-    <link href="/dark.css" rel="stylesheet" />
-    #{ui_dark? ? '' : '-->'}
-    #{(@session_user || {})[:new_design] ? '' : '<!--'}
-    <link href="/new_design.css" rel="stylesheet" />
-    #{(@session_user || {})[:new_design] ? '' : '-->'}
+    #{monitor_look_stylesheets}
     #{design_preview_head(color_scheme)}#{dark_mode_auto_head}
     <script defer src="/gen/js/compiled-#{compiled_js_sha1}.js"></script>
 
@@ -1063,22 +939,6 @@
         $('.klasse-click-row').click(function (e) {
             let row = $(e.target).closest('tbody');
             row.next().toggle();
-        });
-        $('.nav-dark').click(function (e) {
-            let mode = "dark"
-            api_call('/api/set_dark_css', { mode: mode }, function (data) {
-                if (data.success) {
-                    location.reload();
-                }
-            });
-        });
-        $('.nav-light').click(function (e) {
-            let mode = "light"
-            api_call('/api/set_dark_css', { mode: mode }, function (data) {
-                if (data.success) {
-                    location.reload();
-                }
-            });
         });
         render_timespans();
         setInterval(function () {

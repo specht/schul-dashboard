@@ -80,6 +80,7 @@ src/ruby/email-templates/*.out
 /docker/nginx/default.test.conf
 /test/e2e/node_modules/
 /test/e2e/test-results/
+/test/e2e/tour-out/
 /test/e2e/playwright-report/
 test/e2e/golden/
 

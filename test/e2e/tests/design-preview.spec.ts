@@ -4,30 +4,24 @@ import { test, expect, login, ACCOUNTS, displayedSchoolWeek } from './fixtures';
 // The new design (everyone's since 1 December 2026): the template loads the
 // colour tokens from the colour scheme and the new design's styles.
 
-// The colour sliders (Farbton, Sepia, Analog …) lay a filter over the whole
-// page. The new design computes readable colours per scheme; a filter would
-// undo that, so the preview shows the page without them.
+// The old colour sliders (Farbton, Sepia, Analog …) laid a filter over the
+// whole page. The new design computes readable colours per scheme; a filter
+// would undo that, so pages have none (only the monitors keep their look).
 test('Neues Design: ohne die Farbfilter aus den Farbeinstellungen', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
-  const reset = { hue: 0, saturation: 1.0, brightness: 1.0, contrast: 1.0, sepia: 0.0, analog: 0 };
-  const filtered = { hue: 40, saturation: 1.4, brightness: 1.0, contrast: 0.8, sepia: 0.3, analog: 0.5 };
-  expect((await page.request.post('/api/set_color_options', { data: filtered })).status()).toBe(200);
-  try {
-    const look = () => page.evaluate(() => ({
-      filter: getComputedStyle(document.documentElement).filter,
-      grain: getComputedStyle(document.documentElement).getPropertyValue('--analog-opacity').trim(),
-    }));
-    // no filter, no grain
-    await page.goto('/');
-    expect(await look()).toEqual({ filter: 'none', grain: '0' });
-    await page.goto('/profil');
-    // the sliders are left out entirely
-    await expect(page.locator('#ti_hue')).toBeHidden();
-    await expect(page.locator('h2', { hasText: 'Farbeinstellungen' })).toBeHidden();
-    expect(await look()).toEqual({ filter: 'none', grain: '0' });
-  } finally {
-    await page.request.post('/api/set_color_options', { data: reset });
-  }
+  const look = () => page.evaluate(() => ({
+    filter: getComputedStyle(document.documentElement).filter,
+    grain: getComputedStyle(document.documentElement).getPropertyValue('--analog-opacity').trim(),
+  }));
+  // no filter, no grain (the old settings only reach the monitors)
+  await page.goto('/');
+  expect(await look()).toEqual({ filter: 'none', grain: '' });
+  await page.goto('/profil');
+  // the sliders are gone, and so is their API
+  await expect(page.locator('#ti_hue')).toHaveCount(0);
+  await expect(page.locator('h2', { hasText: 'Farbeinstellungen' })).toHaveCount(0);
+  expect(await look()).toEqual({ filter: 'none', grain: '' });
+  expect((await page.request.post('/api/set_color_options', { data: { hue: 40 } })).status()).toBe(404);
 });
 
 // The new frame: the same navigation as a sidebar on larger screens, a tab
@@ -1206,7 +1200,8 @@ test('Neues Design: hell und dunkel aus dem Menü ohne Neuladen', async ({ page 
     await choice('dark').click();
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await expect.poll(tokens).not.toBe(before);
-    await expect(page.locator('link[href="/dark.css"]')).toHaveCount(1);
+    // dark mode is the class (the dark base in preview.css), not the monitors' dark.css
+    await expect(page.locator('link[href="/dark.css"]')).toHaveCount(0);
     await open();
     await expect(choice('dark')).toHaveAttribute('aria-pressed', 'true');
     await expect(choice('light')).toHaveAttribute('aria-pressed', 'false');

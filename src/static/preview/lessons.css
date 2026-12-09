@@ -36,11 +36,6 @@
 
 /* the admins' quick switch between the designs: above the pane's footer
    (Umplanen, Verwerfen, Speichern), which reaches the window's right edge */
-@media (min-width: 1024px) {
-    body.ui-preview:has(.pv-kb) .design-quick-toggle {
-        bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    }
-}
 
 .ui-preview .pv-kb .lc_table {
     position: static;
@@ -167,7 +162,7 @@
 
 /* no stripes per day: hairlines; another day begins with a slightly
    stronger one */
-/* (dark.css darkens every other day with !important) */
+/* (the base styles stripe every other day) */
 .ui-preview .pv-kb .lesson_table tr.lesson.odd {
     background-color: transparent !important;
 }

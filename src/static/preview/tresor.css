@@ -311,8 +311,7 @@
     background-color: var(--pv-surface);
 }
 
-/* tables: the surface, also behind sticky columns and headers (dark.css
-   paints table heads grey) */
+/* tables: the surface, also behind sticky columns and headers */
 .ui-preview.pv-tresor .pv-tresor-panel .table thead th {
     background-color: var(--pv-surface) !important;
 }

@@ -1,6 +1,404 @@
-/* Neues Design (Vorschau): loaded only for those who switched it on in their
-   profile (u.ui_preview). The colours come from the tokens computed from the
-   colour scheme (design_tokens.rb, <style id='design_tokens'>). */
+/* The design of every page except the monitors (design_preview_head). The
+   colours come from the tokens computed from the colour scheme
+   (design_tokens.rb, <style id='design_tokens'>). */
+
+/* ---------- Base ----------
+   What every page builds on (it came from the template before the old design
+   went; there it was a monitor's look too, now monitor_look_css). :where
+   keeps it as weak as it was there, so every rule of the design wins. */
+body:where(.ui-preview) {
+    background-repeat: no-repeat;
+    background-size: max(100vw, 1920px);
+    background-position: 50% 0%;
+}
+
+:where(.ui-preview) .container {
+    padding-top: 30px;
+    padding-bottom: 30px;
+}
+
+:where(.ui-preview) .container-fluid {
+    padding-top: 30px;
+    padding-bottom: 30px;
+}
+
+:where(.ui-preview) .fc-view-harness,
+:where(.ui-preview) table {
+    background-color: rgba(255, 255, 255, 0.3);
+}
+
+:where(.ui-preview.dark) .fc-view-harness,
+:where(.ui-preview.dark) table {
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+:where(.ui-preview) .form-control:disabled {
+    opacity: 0.7;
+}
+
+:where(.ui-preview) .form-control[readonly] {
+    background-color: rgba(255, 255, 255, 0.5);
+}
+
+:where(.ui-preview) hr {
+    border-top: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- Base in dark mode ----------
+   What the old dark.css set for every page, in the same place in the
+   cascade (after the base above, before the design's own rules) and as weak
+   as it was there (:where); the monitors keep dark.css itself. */
+body:where(.ui-preview.dark) {
+    color: #fff;
+}
+
+:where(.ui-preview.dark) .lesson_pane,
+:where(.ui-preview.dark) .lc_table {
+    background-color: #000;
+}
+
+:where(.ui-preview.dark) .alert {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .fc .fc-button-primary,
+:where(.ui-preview.dark) .fc .fc-button:disabled,
+:where(.ui-preview.dark) .fc .fc-button:not(:disabled):active {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .fc .fc-button-primary:hover {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+:where(.ui-preview.dark) .fc-theme-standard td,
+:where(.ui-preview.dark) .fc-theme-standard th {
+    border: 1px dotted rgba(255,255,255,0.1);
+}
+
+:where(.ui-preview.dark) .btn {
+    color: #fff;
+}
+
+:where(.ui-preview.dark) .white {
+    background-color: #000!important;
+}
+
+:where(.ui-preview.dark) .bg-white {
+    background-color: #000!important;
+}
+
+:where(.ui-preview.dark) .dropzone {
+    background-color: #222;
+}
+
+:where(.ui-preview.dark) .ttc {
+    color: #fff;
+}
+
+:where(.ui-preview.dark) .ttc:hover {
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .btn:hover {
+    color: unset;
+}
+
+:where(.ui-preview.dark) .ttc.active {
+    border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .fc-timegrid-col.fc-day-today,
+:where(.ui-preview.dark) .fc-daygrid-day.fc-day-today {
+    background-color: rgba(255, 255, 255, 0.1)!important;
+}
+
+:where(.ui-preview.dark) #lessonModal .vertretungs-text {
+    background-color: rgba(0, 0, 0, 0.5);
+    border-top: 1px solid rgba(0, 0, 0, 0.5);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .api_messages {
+    border-color: #333!important;
+    background-color: #222!important;
+}
+
+:where(.ui-preview.dark) .modal-footer {
+    border-top:1px solid rgba(0, 0, 0, 0.2)
+}
+
+:where(.ui-preview.dark) .modal-header {
+    border-bottom:1px solid rgba(0, 0, 0, 0.2)
+}
+
+:where(.ui-preview.dark) .form-control {
+    background-color: rgba(0, 0, 0, 0.5)!important;
+    color: rgba(255, 255, 255, 0.9)!important;
+    border-color: rgba(255, 255, 255, 0.2)!important;
+}
+
+:where(.ui-preview.dark) .active {
+    background-color: rgba(30, 30, 30, 0.8)!important;
+}
+
+:where(.ui-preview.dark) .btn {
+    /* background-color: rgba(0,0,0,0); */
+}
+
+:where(.ui-preview.dark) .card {
+    background-color: rgba(0, 0, 0, 0.5)!important;
+    backdrop-filter: blur(10px);
+}
+
+:where(.ui-preview.dark) .text-comment {
+    border-radius: 5px;
+    background-color: #222;
+    padding: 10px 15px;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+    margin-bottom: 15px;
+}
+
+:where(.ui-preview.dark) .text-comment .from {
+    border-bottom: 1px solid #222;
+    margin: -10px -15px 10px -15px;
+    padding: 10px 15px 8px 15px;
+    box-shadow: inset 0 -10px 10px -10px rgba(0, 0, 0, 0.2);
+    background-color: #0f0f0f;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    position: relative;
+}
+
+:where(.ui-preview.dark) .table {
+    color: rgba(255, 255, 255, 0.9);
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+:where(.ui-preview.dark) .table th {
+    color: rgba(255, 255, 255, 0.9);
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+:where(.ui-preview.dark) .table .th-marked {
+    background-color: rgba(254,244,165,0.2);
+}
+
+:where(.ui-preview.dark) .table .marked {
+    background-color: rgba(254,244,165,0.3);
+}
+
+:where(.ui-preview.dark) .timespan-booking {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .dropdown-item {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .dropdown-item:focus,
+:where(.ui-preview.dark) .dropdown-item:hover {
+    background-color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .nav-icon {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .nav-icon .icon {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .nav-link {
+    color: rgba(255, 255, 255, 0.9)!important;
+}
+
+:where(.ui-preview.dark) .nav-link:hover {
+    color: rgba(255, 255, 255, 0.9)!important;
+}
+
+:where(.ui-preview.dark) .nav-item {
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 767px) {
+    :where(.ui-preview.dark) .nav-item {
+        border-left: none;
+    }
+}
+
+:where(.ui-preview.dark) .dropdown-menu {
+    background-color: #111!important;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .brand-brand {
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .modal-content {
+    background-color: #222!important;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+:where(.ui-preview.dark) .foot {
+    background-color: #222;
+    color: #bbb!important;
+}
+
+:where(.ui-preview.dark) .foot a {
+    color: #bbb;
+}
+
+:where(.ui-preview.dark) .container {
+    background-color: rgba(0, 0, 0, 0.75);
+}
+
+:where(.ui-preview.dark) .fc-view-harness,
+:where(.ui-preview.dark) table {
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+:where(.ui-preview.dark) .ttc {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .ttc:hover {
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+:where(.ui-preview.dark) .navbar {
+    border: 1px solid rgba(255, 255, 255, 0.2)!important;
+    background-color: #111!important;
+}
+
+:where(.ui-preview.dark) .navbar .navbar-brand,
+:where(.ui-preview.dark) .navbar .navbar-nav .nav-link,
+:where(.ui-preview.dark) .navbar .navbar-nav .nav-link:focus,
+:where(.ui-preview.dark) .navbar .navbar-nav .nav-link:hover {
+    color: rgba(255,255,255,.9);
+}
+
+:where(.ui-preview.dark) .dropdown-divider {
+    border-top:1px solid rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .lesson_table tr td {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .lesson_table tr.sep td {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .lesson_table tr.odd {
+    background-color: rgba(0, 0, 0, 0.2)!important;
+}
+
+:where(.ui-preview.dark) .lesson_table tr.lesson:hover {
+    /*     box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.1); */
+    outline: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .lesson_table tr.selected {
+    background-color:  rgba(254,244,165,0.3)!important;
+}
+
+:where(.ui-preview.dark) .lesson_table tr.odd.selected {
+    background-color: rgba(254,244,165,0.3)!important;
+}
+
+:where(.ui-preview.dark) .lesson_table tr.current {
+    outline: 1px solid rgba(254,244,165,0.3)!important;
+}
+
+:where(.ui-preview.dark) .hint {
+    background-color: rgba(0, 0, 0, 0.75);
+}
+
+:where(.ui-preview.dark) .color-scheme-usage {
+    background-color: rgba(0, 0, 0, 0.75)!important;
+    color: #fff;
+}
+
+:where(.ui-preview.dark) .recipient {
+    color: #fff;
+    box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .recipient.teacher {
+    color: #000;
+    background-color: #fad31c;
+}
+
+:where(.ui-preview.dark) .recipient .rm:after {
+    content: '×';
+    margin-left: 10px;
+    font-size: 140%;
+    position: absolute;
+    right: 10px;
+    top: 0;
+    color: rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+}
+
+:where(.ui-preview.dark) .recipient .rm:hover:after {
+    color: #000;
+}
+
+:where(.ui-preview.dark) .recipient-input-dropdown {
+    padding: 10px;
+    position: absolute;
+    z-index: 1000;
+    background-color: #222;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+:where(.ui-preview.dark) .events-container tbody tr:hover {
+    background-color: rgba(254,244,165,0.3);
+}
+
+:where(.ui-preview.dark) .techproblems-container tbody tr:hover {
+    background-color: rgba(254,244,165,0.3);
+}
+
+:where(.ui-preview.dark) .messages-container-outbox tbody tr:hover {
+    background-color: rgba(254,244,165,0.3);
+}
+
+:where(.ui-preview.dark) .groups-container tbody tr:hover {
+    background-color: rgba(254,244,165,0.3);
+}
+
+:where(.ui-preview.dark) .fc-timegrid-event-harness-inset .fc-timegrid-event,
+:where(.ui-preview.dark) .fc-timegrid-event.fc-event-mirror {
+    box-shadow: none;
+}
+
+:where(.ui-preview.dark) .input-group-text {
+    background-color: rgba(0,0,0,0);
+    color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+:where(.ui-preview.dark) .fc .fc-timegrid-col.fc-day-today,
+:where(.ui-preview.dark) .fc .fc-daygrid-day.fc-day-today {
+    background-color: rgba(0, 0, 0, 0.3) !important;
+}
+
+:where(.ui-preview.dark) .name-list {
+    div {
+        background-color: rgba(0, 0, 0, 0.5);
+        box-shadow: none;
+        .info {
+            background-color: rgba(0,0,0,0.4);
+            color: #fff;
+        }
+    }
+}
+
 
 .ui-preview .btn-primary,
 .ui-preview .btn-primary:hover,
@@ -85,20 +483,6 @@
     background-color: var(--acc);
     border-color: var(--acc);
     color: var(--acc-ink);
-}
-
-/* The colour sliders in the profile (Farbton, Sättigung, Helligkeit, Kontrast,
-   Sepia, Analog) filter the whole page. The new design leaves them out: its
-   colours are computed per scheme to stay readable, a filter would undo that
-   (review/2026-11/redesign.md). */
-html {
-    -moz-filter: none !important;
-    -webkit-filter: none !important;
-    filter: none !important;
-}
-
-:root {
-    --analog-opacity: 0 !important;
 }
 
 /* Fonts of the new design (include/fonts-v2): very readable text, a font
@@ -1940,26 +2324,6 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     border-radius: 10px;
 }
 
-.ui-preview .messages-date {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    opacity: 1;
-    border: 0;
-    margin: 18px 0 10px;
-    color: var(--pv-muted);
-    font-size: 0.82em;
-    font-weight: 600;
-}
-
-.ui-preview .messages-date::before,
-.ui-preview .messages-date::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--pv-line);
-}
-
 .ui-preview .text-comment,
 .ui-preview .audio-player {
     background: var(--pv-surface);
@@ -1986,8 +2350,7 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     left: 4px;
 }
 
-.ui-preview .text-comment .from .buttons .btn,
-.ui-preview .outbox-messages-here .btn {
+.ui-preview .text-comment .from .buttons .btn {
     border-radius: 999px;
     background: var(--pv-hover);
     border: 1px solid var(--pv-line);
@@ -2323,13 +2686,7 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     margin-bottom: 12px;
 }
 
-/* ---------- Profile: no colour sliders, compact scheme and pattern tiles ---------- */
-.ui-preview h2:has(+ #color_options_preview_note),
-.ui-preview #color_options_preview_note,
-.ui-preview #color_options_preview_note + .col-md-12 {
-    display: none !important;
-}
-
+/* ---------- Profile: compact scheme and pattern tiles ---------- */
 .ui-preview .swatches,
 .ui-preview .style_swatches {
     display: grid;
@@ -2428,10 +2785,10 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     }
 }
 
-/* ---------- Dark mode: dark.css overrides with !important ----------
-   (.active dark grey, input fields half black, dotted grid lines); the new
-   design's tokens win here. FullCalendar's sticky header takes its colour
-   from --fc-page-bg-color (white by default). */
+/* ---------- Dark mode ----------
+   What Bootstrap and the base styles colour themselves (.active, input
+   fields, grid lines) takes the tokens. FullCalendar's sticky header takes
+   its colour from --fc-page-bg-color (white by default). */
 .ui-preview .fc {
     --fc-page-bg-color: var(--pv-surface);
     --fc-neutral-bg-color: var(--pv-hover);
@@ -2449,8 +2806,7 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     color: var(--acc-ink) !important;
 }
 
-/* the same for every other "current" or "chosen" element of the new design
-   (dark.css paints every .active grey with !important) */
+/* the same for every other "current" or "chosen" element */
 .ui-preview.dark .pv-plan-chip.active,
 .ui-preview.dark .pv-tests-menu-klasse.active {
     background-color: var(--acc) !important;
@@ -2841,7 +3197,6 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
     color: inherit;
 }
 
-
 /* error messages */
 .ui-preview .text-danger {
     color: #b42318 !important;
@@ -2867,13 +3222,9 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
 }
 
 /* colour scheme tiles: all three colours as a gradient, the name on a pill
-   (profil.html sets --g1..--g3; the circles of today's tiles are hidden) */
+   (profil.html sets --g1..--g3) */
 .ui-preview .swatches .swatch {
     background: linear-gradient(90deg, var(--g1), var(--g2), var(--g3)) !important;
-}
-
-.ui-preview .swatches .swatch > div:not(:has(> .label)) {
-    display: none;
 }
 
 .ui-preview .swatches .swatch > div:has(> .label) {
@@ -3045,8 +3396,6 @@ html:has(body.ui-preview #calendar) .modal-scrollbar-measure::-webkit-scrollbar 
         position: relative;
     }
 }
-
-
 
 /* dark mode: the backdrop fades into the dark ground further down (over the
    backdrop, under the content; scrolls with the page) */
@@ -3761,7 +4110,6 @@ body.ui-preview.dark::before {
    They are meant to be calm surfaces without the backdrop. */
 .ui-preview .container-fluid.solid,
 .ui-preview .container-fluid.solid.white {
-    /* dark.css forces #000 on .white */
     background: var(--pv-surface) !important;
     color: var(--pv-ink);
     min-height: 100vh;
@@ -3807,16 +4155,11 @@ body.ui-preview.dark::before {
     box-shadow: inset 3px 0 0 var(--pv-muted);
 }
 
-
 /* the plan sheet on phones above its veil; nothing floats over an open sheet */
 @media (max-width: 767px) {
     .pv-plan-veil {
         z-index: 8090;
     }
-}
-
-body.pv-sheet-open #bu_design_quick_toggle {
-    display: none;
 }
 
 /* solid pages (Kursbuch, class lists) are calm surfaces all the way down: the
@@ -4301,12 +4644,6 @@ body.ui-preview:has(.container-fluid.solid)::before {
     color: var(--pv-muted);
 }
 
-/* the poll editor's divider below the entries: a fine line, no shadow */
-.ui-preview hr.poll-entry-divider {
-    box-shadow: none !important;
-    border-top: 1px solid var(--pv-line);
-}
-
 /* ---------- "Mehr" on phones: every entry a full touch row (44 px) ---------- */
 @media (max-width: 767px) {
     .ui-preview .navbar .navbar-collapse .dropdown-menu {
@@ -4545,7 +4882,6 @@ body.ui-preview:has(.container-fluid.solid)::before {
     transition: transform 0.15s;
 }
 
-
 .ui-preview .pv-nav-sub {
     padding: 8px 10px 2px 42px;
     font-size: 0.74rem;
@@ -4597,11 +4933,7 @@ body.ui-preview:has(.container-fluid.solid)::before {
     overflow: hidden;
 }
 
-/* ---------- Profile, new design ---------- */
-.ui-preview .pv-old-only {
-    display: none !important;
-}
-
+/* ---------- Profile ---------- */
 /* schemes and patterns: wide tiles, the scheme as backdrop with one's pattern */
 .ui-preview .swatches,
 .ui-preview .style_swatches {
@@ -6295,11 +6627,6 @@ body.ui-preview:has(.container-fluid.solid)::before {
         order: 1;
     }
 
-    .ui-preview [aria-labelledby='navbarDropdownProfile'] > .nav-dark,
-    .ui-preview [aria-labelledby='navbarDropdownProfile'] > .nav-light {
-        order: 2;
-    }
-
     .ui-preview [aria-labelledby='navbarDropdownProfile'] > a[href='/login'] {
         order: 3;
     }
@@ -6396,11 +6723,6 @@ body.ui-preview:has(.container-fluid.solid)::before {
 
     .ui-preview .navbar .navbar-collapse [aria-labelledby='navbarDropdownProfile'] > a[href='/passwoerter'] {
         order: 4;
-    }
-
-    .ui-preview .navbar .navbar-collapse [aria-labelledby='navbarDropdownProfile'] > .nav-dark,
-    .ui-preview .navbar .navbar-collapse [aria-labelledby='navbarDropdownProfile'] > .nav-light {
-        order: 5;
     }
 
     .ui-preview .navbar .navbar-collapse > .navbar-nav > .pv-help-tile {
@@ -6686,7 +7008,7 @@ body.ui-preview:has(.container-fluid.solid)::before {
 /* the profile on tablets: the whole panel, not two thirds of it in the
    middle (profil.html: col-md-8 offset-md-2) */
 @media (min-width: 768px) and (max-width: 1199px) {
-    body.ui-preview:has(#dark_css_switch) #main_container .col-md-8.offset-md-2 {
+    body.ui-preview:has(.pv-mode-field) #main_container .col-md-8.offset-md-2 {
         flex: 0 0 100%;
         max-width: 100%;
         margin-left: 0;

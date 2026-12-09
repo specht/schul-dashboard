@@ -11,6 +11,105 @@ class Main < Sinatra::Base
         !((request.path rescue '') || '').start_with?('/monitor')
     end
 
+    # dark.css and new_design.css (an earlier »Design neu« of the account):
+    # the monitors only
+    def monitor_look_stylesheets
+        return '' if new_design_page?
+        links = []
+        links << "<link href=\"/dark.css\" rel=\"stylesheet\" />" if ui_dark?
+        links << "<link href=\"/new_design.css\" rel=\"stylesheet\" />" if (@session_user || {})[:new_design]
+        links.join("\n    ")
+    end
+
+    # The monitors' own look from before the new design (their layout is
+    # Jonas' area): the account's colour filters, the grain, the backdrop,
+    # the font and the base look of boxes and tables. Pages have their own
+    # (design tokens, preview.css).
+    def monitor_look_css(font_family, color_scheme)
+        return '' if new_design_page?
+        u = @session_user || {}
+        filter = "hue-rotate(#{u[:hue] || 0}deg) saturate(#{u[:saturation] || 1.0}) brightness(#{u[:brightness] || 1.0}) contrast(#{u[:contrast] || 1.0}) sepia(#{u[:sepia] || 0.0})"
+        <<~END_OF_CSS
+            html {
+                -moz-filter: #{filter};
+                -webkit-filter: #{filter};
+                filter: #{filter};
+                transition: filter 0.25s ease-out;
+            }
+            :root {
+                --analog-opacity: #{u[:analog] || 0};
+            }
+            .navbar::after,
+            .foot::after,
+            #main_container::after,
+            .container::after,
+            .dropdown-menu::after,
+            .modal::after {
+                pointer-events: none;
+                opacity: var(--analog-opacity);
+                transition: opacity 0.25s ease-out;
+                content: "";
+                background-image: url("/grain/grain.jpg");
+                background-size: 2000px;
+                background-position: 50% 50%;
+                position: absolute;
+                left: 0;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                border-radius: inherit;
+            }
+            body {
+                background-image: url(#{File.exist?('/gen/bg/bg-' + color_scheme + '.jpg') ? "/gen/bg/bg-#{color_scheme}.jpg" : "/gen/bg/bg-#{color_scheme[0, color_scheme.size - 1]}0.svg"});
+                background-color: #{color_scheme[0] == 'l' ? '#f8f8f8' : '#080808'};
+                background-repeat: no-repeat;
+                background-size: max(100vw, 1920px);
+                background-position: 50% 0%;
+                #{css_for_font(font_family).map { |k, v| "#{k}: #{v};" }.join(' ')}
+            }
+            .fc-view-harness,
+            table {
+                background-color: rgba(255, 255, 255, 0.3);
+            }
+            .navbar {
+                background-color: #e8e8e8;
+            }
+            .text-muted {
+                color: #666 !important;
+            }
+            .container {
+                border-bottom-left-radius: 16px;
+                border-bottom-right-radius: 16px;
+                padding-top: 30px;
+                background-color: rgba(255, 255, 255, 0.85);
+                padding-bottom: 30px;
+                box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+            }
+            .container-fluid {
+                padding-top: 30px;
+                padding-bottom: 30px;
+            }
+            .container-fluid.solid {
+                background-color: rgba(255, 255, 255, 0.75);
+            }
+            .form-control:disabled {
+                opacity: 0.7;
+            }
+            .form-control[readonly] {
+                background-color: rgba(255, 255, 255, 0.5);
+            }
+            hr {
+                border-top: 1px solid rgba(0, 0, 0, 0.2);
+            }
+            @media (max-width: 575px) {
+                .container {
+                    border-bottom-left-radius: 0;
+                    border-bottom-right-radius: 0;
+                }
+            }
+        END_OF_CSS
+    end
+
     # Logged out (the login and code pages) there is no account to ask, so
     # the browser remembers light or dark: a long-lived cookie with nothing in
     # it but "light" or "dark" – no session data, no name, never written into

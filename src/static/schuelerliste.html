@@ -77,25 +77,11 @@
         .sl-table td { display: inline-block; border: 0; padding: 0.15em 0.5em 0.15em 0; white-space: normal; }
         .sl-table tr.sl-note-row { border-top: 0; padding-top: 0; }
         .sl-table tr.sl-note-row > td { display: block; border-left: 0; }
-        /* old design: the corrected values with their labels, »Korrektur« first */
-        body:not(.ui-preview) .sl-table tr.sl-note-row { display: flex; flex-wrap: wrap; gap: 0 0.6em; }
-        body:not(.ui-preview) .sl-table tr.sl-note-row > td:empty { display: none; }
-        body:not(.ui-preview) .sl-table tr.sl-note-row > td.sl-fix-label { order: -1; flex: 1 0 100%; text-align: left; font-weight: 600; }
-        body:not(.ui-preview) .sl-table tr.sl-note-row > td.sl-head + td, body:not(.ui-preview) .sl-table tr.sl-note-row > td:first-child { border-left: 0; }
-        body:not(.ui-preview) .sl-fix-nachname::before { content: 'Nachname: '; }
-        body:not(.ui-preview) .sl-fix-rufname::before { content: 'Rufname: '; }
-        body:not(.ui-preview) .sl-fix-vornamen::before { content: 'Vornamen: '; }
-        body:not(.ui-preview) .sl-fix-geschlecht::before { content: 'Geschlecht: '; }
-        body:not(.ui-preview) .sl-fix-geburtstag::before { content: 'Geburtstag: '; }
-        body:not(.ui-preview) .sl-fix-bildungsgang::before { content: 'Bildungsgang: '; }
         .sl-table td:first-child { display: block; }
         .sl-table td.sl-nr, .sl-table th.sl-nr { display: none; }
         .sl-table tr.sl-row > td.sl-head + td { border-left: 0; }
         .sl-nachname .sl-badges { display: none; }
         .sl-tutor-phone { display: inline; }
-        body:not(.ui-preview) .sl-table .sl-nachname::before { content: 'Nachname: '; }
-        body:not(.ui-preview) .sl-table .sl-rufname::before { content: 'Rufname: '; }
-        body:not(.ui-preview) .sl-table .sl-vornamen::before { content: 'Vornamen: '; }
         .sl-actions { display: block !important; text-align: left; }
     }
     /* new design: the table becomes cards in its own container */

@@ -750,39 +750,6 @@ window.addEventListener('load', function () {
         
         let g = $('<div>');
         let g2 = $('<div>');
-        let l = (l_mode === 'l') ? 255 : 0;
-        g2.css('background-color', 'rgba(255, 255, 255, 0.5)');
-        g2.css('box-shadow', '0 0 10px rgba(0, 0, 0, 0.5)');
-        g2.css('border-radius', 1000);
-        g.css('position', 'absolute');
-        g.css('left', '50%');
-        g.css('top', '50%');
-        g2.css('width', '296px');
-        g2.css('height', '296px');
-        g2.css('position', 'relative');
-        g2.css('left', '-148px');
-        g2.css('top', '-148px');
-        swatch.append(g.append(g2));
-        
-        if (x[6] !== null)
-            swatch.append($('<div>').addClass('color-scheme-usage').css('background-color', 'rgba(255,255,255,0.7)').text('' + x[6]));
-            
-        g = $('<div>');
-        g2 = $('<div>');
-        g2.css('background-color', gradient[1]);
-        g2.css('border-radius', 1000);
-        g.css('position', 'absolute');
-        g.css('left', '50%');
-        g.css('top', '50%');
-        g2.css('width', '256px');
-        g2.css('height', '256px');
-        g2.css('position', 'relative');
-        g2.css('left', '-128px');
-        g2.css('top', '-128px');
-        swatch.append(g.append(g2));
-        
-        g = $('<div>');
-        g2 = $('<div>');
         g2.text(x[3]);
         if (x[5] !== null)
             g2.append($('<div>').css('font-size', '80%').css('margin-top', '-3px').text('(von ' + x[5] + ')'));

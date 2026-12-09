@@ -17,6 +17,9 @@
 #   E2E_BASE_URL, SMOKE_ACCOUNTS, LOGIN_CODE
 #                          exploratory page report against another instance,
 #                          see doc/Tests.md ("Erkundungslauf")
+#   TOUR_MODES=light,dark, TOUR_OUT=<name>
+#                          UI tour also in dark mode / into its own folder
+#                          (doc/Tests.md, "UI-Tour")
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -109,7 +112,7 @@ run_playwright() {
     docker run --rm --network host --ipc host \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/.npm \
         -e BASE_URL="${E2E_BASE_URL:-$BASE_URL}" -e MAILPIT_URL="$MAILPIT_URL" -e CI=1 -e TZ=Europe/Berlin \
-        -e SMOKE_ACCOUNTS -e LOGIN_CODE -e SAVE_PAGES_DIR \
+        -e SMOKE_ACCOUNTS -e LOGIN_CODE -e SAVE_PAGES_DIR -e TOUR_MODES -e TOUR_OUT \
         -e STATIC_DIR=/static -e UPDATE_KNOWN_PAGE_ERRORS="${UPDATE_KNOWN_PAGE_ERRORS:-0}" \
         -v "$PWD/test/e2e:/e2e" -v "$PWD/src/static:/static:ro" \
         -v "$PWD/src/mail-account-bot:/mail-account-bot:ro" -w /e2e \

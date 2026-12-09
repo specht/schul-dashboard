@@ -3449,19 +3449,6 @@ class Main < Sinatra::Base
         respond(:ok => true, :mode => mode, :dark => dark)
     end
 
-    post '/api/set_design_css' do
-        require_user!
-        data = parse_request_data(:required_keys => [:mode])
-        new_design = data[:mode] == "neu" ? true : false
-
-        results = neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :new_design => new_design)
-            MATCH (u:User {email: $email})
-            SET u.new_design = $new_design;
-        END_OF_QUERY
-
-        respond(:ok => true)
-    end
-
     def get_open_doors_for_user()
         require_user!
         doors = neo4j_query_expect_one(<<~END_OF_QUERY, :email => @session_user[:email])['doors']

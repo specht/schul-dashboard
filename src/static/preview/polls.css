@@ -644,32 +644,6 @@
     }
 }
 
-/* ---------- Taking part: the hint on the start page (poll.rb) ---------- */
-.ui-preview .hint_poll {
-    display: flow-root;
-}
-
-.ui-preview .hint_poll > hr {
-    display: none;
-}
-
-.ui-preview .hint_poll .bu-launch-poll {
-    float: none !important;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 10px 0 0 auto;
-    border-radius: 10px;
-}
-
-@media (max-width: 767px) {
-    .ui-preview .hint_poll .bu-launch-poll {
-        width: 100%;
-        justify-content: center;
-        padding: 10px 14px;
-    }
-}
-
 /* ---------- Results (_template.html, #pollRunResultsModal) ---------- */
 .ui-preview #pollRunResultsModal h3 {
     font-size: 1.3rem;
@@ -731,8 +705,8 @@
 
 /* ---------- Fixes found on the screenshots ---------- */
 
-/* dark mode: dark.css paints every dialog #222 with !important; the poll
-   dialogs take the design's surface, like their fields and cards */
+/* dark mode: the poll dialogs take the design's surface, like their fields
+   and cards */
 .ui-preview.dark .pv-poll-editor .modal-content,
 .ui-preview.dark .pv-poll-run .modal-content,
 .ui-preview.dark #pollResponseModal .modal-content,
@@ -839,35 +813,3 @@
     }
 }
 
-/* the start page's narrow side column (desktop): picture above the text,
-   the button the whole width */
-@media (min-width: 992px) {
-    .ui-preview .side-panel .hint_poll > div:first-child {
-        float: none !important;
-        width: 28px !important;
-        height: 28px !important;
-        margin: 0 0 8px !important;
-        top: 0 !important;
-        left: 0 !important;
-    }
-
-    .ui-preview .side-panel .hint_poll {
-        hyphens: auto;
-        overflow-wrap: anywhere;
-    }
-
-    .ui-preview .side-panel .hint_poll .bu-launch-poll {
-        width: 100%;
-        justify-content: center;
-        white-space: normal !important;
-        padding: 8px 10px;
-    }
-}
-
-@media (min-width: 992px) {
-    /* words stay whole on the button in the narrow column */
-    .ui-preview .side-panel .hint_poll .bu-launch-poll {
-        overflow-wrap: normal;
-        hyphens: none;
-    }
-}

@@ -9,9 +9,15 @@ import { ACCOUNTS, ROLE_ACCOUNTS, login, watchPage } from './fixtures';
 //
 //   ./test.sh up
 //   E2E_ARGS="--project=screens" ./test.sh e2e-run
-//   → test/e2e/test-results/ui-tour/<role>/<viewport>-<page>.png
+//   → test/e2e/tour-out/ui-tour/<role>/<viewport>-<page>.png
+//
+// TOUR_MODES=light,dark also takes every page in dark mode
+// (<viewport>-dark-<page>.png); TOUR_OUT=<name> writes to
+// tour-out/<name> instead (e.g. before and after a change, to compare).
 
-const OUT = path.join(__dirname, '..', 'test-results', 'ui-tour');
+// outside test-results: Playwright empties that folder at the start of every run
+const OUT = path.join(__dirname, '..', 'tour-out', process.env.TOUR_OUT || 'ui-tour');
+const MODES = (process.env.TOUR_MODES || 'light').split(',').filter((m) => m === 'light' || m === 'dark');
 
 const TOUR: Record<string, { email: string | null; pages: string[] }> = {
   anonym: { email: null, pages: ['/', '/hilfe', '/impressum'] },
@@ -40,7 +46,7 @@ const VIEWPORTS = {
 
 for (const [role, { email, pages }] of Object.entries(TOUR)) {
   for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-    test(`UI-Tour ${role} ${viewportName}`, async ({ browser }) => {
+    test(`UI-Tour ${role} ${viewportName}`, async ({ browser, baseURL }) => {
       test.setTimeout(5 * 60_000);
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
@@ -62,18 +68,25 @@ for (const [role, { email, pages }] of Object.entries(TOUR)) {
             .filter((h) => h !== '/' && !h.startsWith('/#') && !h.startsWith('/api/')))]);
         urls = ['/', ...links.slice(0, MAX_MENU_PAGES)];
       }
-      for (const url of urls) {
-        const response = await page.goto(url);
-        await page.waitForTimeout(1500);
-        const name = url === '/' ? 'start' : url.replace(/^\//, '').replace(/[^a-z0-9]+/gi, '_');
-        await page.screenshot({ path: path.join(dir, `${viewportName}-${name}.png`), fullPage: true });
-        notes.push(`${url}: HTTP ${response?.status()} → ${new URL(page.url()).pathname}`);
+      for (const mode of MODES) {
+        // light or dark: the account's setting (logged out: the look cookie)
+        if (email) await page.request.post('/api/set_dark_css', { data: { mode } });
+        else await context.addCookies([{ name: 'ui_preview', value: mode, url: baseURL! }]);
+        for (const url of urls) {
+          const response = await page.goto(url);
+          await page.waitForTimeout(1500);
+          const name = url === '/' ? 'start' : url.replace(/^\//, '').replace(/[^a-z0-9]+/gi, '_');
+          const prefix = mode === 'light' ? viewportName : `${viewportName}-dark`;
+          await page.screenshot({ path: path.join(dir, `${prefix}-${name}.png`), fullPage: true });
+          notes.push(`${mode} ${url}: HTTP ${response?.status()} → ${new URL(page.url()).pathname}`);
+        }
       }
+      if (email) await page.request.post('/api/set_dark_css', { data: { mode: 'light' } });
       fs.writeFileSync(path.join(dir, `${viewportName}-notes.txt`),
         [...notes, '', 'Serverfehler:', ...watched.serverErrors, '', 'JS-Fehler:', ...watched.pageErrors,
           '', 'Konsolenfehler:', ...watched.consoleErrors].join('\n'));
       await context.close();
-      expect(notes.length).toBe(urls.length);
+      expect(notes.length).toBe(urls.length * MODES.length);
     });
   }
 }

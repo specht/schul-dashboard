@@ -343,26 +343,6 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
         object-fit: cover;
     }
 
-    @media (max-width: 767px) {
-        body:not(.ui-preview) .news-post .image.image-float {
-            float: none !important;
-            width: 100%;
-            margin: 0 0 1rem;
-        }
-
-        body:not(.ui-preview) .news-post .gallery-items {
-            grid-template-columns: repeat(2, 1fr);
-        }
-
-        body:not(.ui-preview) .news-post .image-row {
-            grid-template-columns: minmax(0, 1fr);
-        }
-
-        body:not(.ui-preview) .news-post .gallery-3 .gallery-item:first-child {
-            grid-column: 1 / -1;
-        }
-    }
-
     #ta_preview {
         display: flow-root;
     }

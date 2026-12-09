@@ -90,8 +90,11 @@ Playwright-Berichte liegen nach einem Lauf unter
   (Prüfungen rund um Anmeldung und Uploads)
 - **UI-Tour** (`ui-tour.screens.ts`, Projekt `screens`, nur auf Anfrage):
   ganzseitige Screenshots der wichtigsten Seiten je Rolle für UI/UX-Reviews,
-  `E2E_ARGS="--project=screens" ./test.sh e2e-run`, Ergebnis unter
-  `test/e2e/test-results/ui-tour/`
+  `E2E_ARGS="--project=screens tests/ui-tour.screens.ts" ./test.sh e2e-run`,
+  Ergebnis unter `test/e2e/tour-out/ui-tour/`. `TOUR_MODES=light,dark`
+  nimmt jede Seite auch dunkel auf, `TOUR_OUT=<name>` schreibt nach
+  `tour-out/<name>/` – etwa vor und nach einer Änderung, um die Bilder zu
+  vergleichen.
 
 Jeder E2E-Test schlägt bei HTTP 5xx, nicht abgefangenen JavaScript-Fehlern
 und nativen Browser-Dialogen fehl. Offen ist alles Weitere aus

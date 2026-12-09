@@ -1,5 +1,7 @@
 require 'json'
 require 'fileutils'
+require 'net/http'
+require 'openssl'
 
 # Heartbeats of the dashboard's services (web service, timetable, bots, mail
 # forwarder) and their evaluation.
@@ -15,6 +17,44 @@ module ServiceStatus
     INTERVAL = 60
     # no heartbeat for this long: the service counts as down
     STALE_AFTER = 5 * 60
+    # an outside source (the Vertretungsplan on the school's web host) that
+    # cannot be reached for this long counts as a problem. The host drops
+    # connections now and then for a few minutes; that alone is no reason to
+    # write (it did, several times an hour).
+    SOURCE_STALE_AFTER = 30 * 60
+
+    # The outside source answered with something other than 200.
+    class SourceUnavailable < StandardError; end
+
+    # Errors of reaching an outside source: the service itself is fine and
+    # keeps running (and reporting). Anything else – e.g. a changed format –
+    # still ends the service and shows up as a missing heartbeat.
+    SOURCE_ERRORS = [
+        SourceUnavailable, Net::OpenTimeout, Net::ReadTimeout, SocketError,
+        EOFError, OpenSSL::SSL::SSLError, Errno::ECONNREFUSED,
+        Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ENETUNREACH,
+        Errno::ETIMEDOUT,
+    ].freeze
+
+    # Since when an outside source fails (nothing while it works); written
+    # with the heartbeat (write(…, extra: source.to_h)).
+    class Source
+        attr_reader :since, :error
+
+        def ok!
+            @since = nil
+            @error = nil
+        end
+
+        def failed!(e, now: Time.now)
+            @since ||= now.to_i
+            @error = e.class.name
+        end
+
+        def to_h
+            @since ? {'source_error_since' => @since, 'source_error' => @error} : {}
+        end
+    end
 
     @threads = {}
     @started = Time.now.to_i
@@ -40,11 +80,11 @@ module ServiceStatus
         }
     end
 
-    def self.write(service, dir: DIR, now: Time.now)
+    def self.write(service, dir: DIR, now: Time.now, extra: {})
         FileUtils.mkpath(dir)
         path = File.join(dir, "#{service}.json")
         tmp = "#{path}.tmp-#{Process.pid}"
-        File.write(tmp, snapshot(service, now: now).to_json)
+        File.write(tmp, snapshot(service, now: now).merge(extra).to_json)
         File.rename(tmp, path)
     end
 
@@ -84,6 +124,9 @@ module ServiceStatus
                 result[s['service']] = "keine Rückmeldung seit #{age / 60} Minuten"
             elsif !(s['dead_threads'] || []).empty?
                 result[s['service']] = "Arbeits-Thread beendet: #{s['dead_threads'].join(', ')}"
+            elsif s['source_error_since'] && now.to_i - s['source_error_since'].to_i > SOURCE_STALE_AFTER
+                minutes = (now.to_i - s['source_error_since'].to_i) / 60
+                result[s['service']] = "Quelle nicht erreichbar seit #{minutes} Minuten (#{s['source_error']})"
             end
         end
         result

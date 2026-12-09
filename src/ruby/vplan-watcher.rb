@@ -256,7 +256,7 @@ def get_file_from_url(url, &block)
         req.basic_auth UNTIS_VERTRETUNGSPLAN_USERNAME, UNTIS_VERTRETUNGSPLAN_PASSWORD
     end
 
-    res = Net::HTTP.start(uri.hostname, uri.port, :use_ssl => uri.scheme == 'https') do |http|
+    res = Net::HTTP.start(uri.hostname, uri.port, :use_ssl => uri.scheme == 'https', :open_timeout => 15, :read_timeout => 60) do |http|
         response = http.request(req)
         if response.code.to_i == 200
             body = response.body
@@ -277,12 +277,12 @@ def head_file_from_url(url, &block)
         req.basic_auth UNTIS_VERTRETUNGSPLAN_USERNAME, UNTIS_VERTRETUNGSPLAN_PASSWORD
     end
 
-    res = Net::HTTP.start(uri.hostname, uri.port, :use_ssl => uri.scheme == 'https') do |http|
+    res = Net::HTTP.start(uri.hostname, uri.port, :use_ssl => uri.scheme == 'https', :open_timeout => 15, :read_timeout => 60) do |http|
         response = http.request(req)
         if response.code.to_i == 200
             yield(response.header)
         else
-            raise "page not found: #{url}"
+            raise ServiceStatus::SourceUnavailable, "HTTP #{response.code}: #{url}"
         end
     end
 end
@@ -344,10 +344,20 @@ end
 
 require './service_status.rb'
 
+# The Vertretungsplan's host is not always reachable: such errors are kept
+# (since when, which) and reported with the heartbeat; the watchdog only
+# writes once the source has failed for a while (SOURCE_STALE_AFTER). Any
+# other error – a changed format – still ends the watcher and shows up as a
+# missing heartbeat (see service_status.rb).
+source = ServiceStatus::Source.new
 loop do
-    perform_refresh
-    # reports only after a successful check: a failing download or a changed
-    # format shows up as a missing heartbeat (see service_status.rb)
-    ServiceStatus.write(ENV['DASHBOARD_SERVICE'] || 'vplan_watcher')
+    begin
+        perform_refresh
+        source.ok!
+    rescue *ServiceStatus::SOURCE_ERRORS => e
+        source.failed!(e)
+        STDERR.puts "Vertretungsplan nicht erreichbar: #{e.class}: #{e.message}"
+    end
+    ServiceStatus.write(ENV['DASHBOARD_SERVICE'] || 'vplan_watcher', extra: source.to_h)
     sleep 60
 end

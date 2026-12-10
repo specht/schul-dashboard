@@ -118,3 +118,63 @@ test('Neues Design: Link eines veröffentlichten Beitrags kopieren und öffnen',
     await page.request.post('/api/delete_news_entry', { data: { timestamp: entry.timestamp } });
   }
 });
+
+// Besides pinning, entries move up or down: on the website (»Aktuelles« and
+// »Wichtige Meldungen« in the feed's order) and in this list, within a year;
+// the date and the address stay (website.rb, /api/move_news_entry).
+test('News: nach oben und unten verschieben, auch auf der Website', async ({ page, browser }, testInfo) => {
+  const stamp = `${testInfo.project.name} ${Date.now().toString(36)}`;
+  const titles = ['Erster', 'Zweiter', 'Dritter'].map((t) => `${t} Beitrag ${stamp}`);
+  await login(page, ACCOUNTS.admin);
+  const entries: any[] = [];
+  for (const title of titles) {
+    expect((await page.request.post('/api/store_news_entry', { data: { title, content: 'Text.' } })).status()).toBe(200);
+    const entry = await newsEntry(page, title);
+    entries.push(entry);
+    expect((await page.request.post('/api/set_news_published', { data: { timestamp: entry.timestamp, published: 'yes' } })).status()).toBe(200);
+    // a timestamp is an entry's key: one second apart
+    await page.waitForTimeout(1100);
+  }
+  const shown = async () => {
+    const all = await page.locator(`.pv-news-year[data-year="${new Date().getFullYear()}"] .pv-news-entry .pv-lrow-title`).allTextContents();
+    return all.map((t) => t.trim()).filter((t) => titles.includes(t));
+  };
+  const feed = async () => {
+    const all = (await (await page.request.get('/api/get_frontpage_news_entries/test-website-read-secret?limit=100')).json()).entries as any[];
+    return all.map((e) => e.title).filter((t: string) => titles.includes(t));
+  };
+  try {
+    await page.goto('/manage_news');
+    // newest first
+    await expect.poll(shown).toEqual([titles[2], titles[1], titles[0]]);
+    // the oldest of the three one place up: past the second
+    const row = (t: string) => page.locator('.pv-news-entry', { hasText: t });
+    await listAction(page, row(titles[0]), 'Nach oben');
+    await expect.poll(shown).toEqual([titles[2], titles[0], titles[1]]);
+    expect(await feed()).toEqual([titles[2], titles[0], titles[1]]);
+    // and kept: after a reload too; the date stays its own
+    await page.reload();
+    await expect.poll(shown).toEqual([titles[2], titles[0], titles[1]]);
+    const moved = await newsEntry(page, titles[0]);
+    expect(moved.date).toBe(entries[0].date);
+    expect(moved.timestamp).toBe(entries[0].timestamp);
+    // down again
+    await listAction(page, row(titles[0]), 'Nach unten');
+    await expect.poll(shown).toEqual([titles[2], titles[1], titles[0]]);
+    expect(await feed()).toEqual([titles[2], titles[1], titles[0]]);
+    // the year's first entry has no »Nach oben«
+    const first = page.locator(`.pv-news-year[data-year="${new Date().getFullYear()}"] .pv-news-entry`).first();
+    await first.locator(':scope > .pv-lrow-actions > .pv-lmore').click();
+    await expect(page.locator('.pv-amenu').getByRole('menuitem', { name: 'Nach unten', exact: true })).toBeVisible();
+    await expect(page.locator('.pv-amenu').getByRole('menuitem', { name: 'Nach oben', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // only for those who manage the news
+    const context = await browser.newContext();
+    const student = await context.newPage();
+    await login(student, ACCOUNTS.schueler);
+    expect((await student.request.post('/api/move_news_entry', { data: { timestamp: entries[0].timestamp, direction: 'up' } })).status()).not.toBe(200);
+    await context.close();
+  } finally {
+    for (const e of entries) await page.request.post('/api/delete_news_entry', { data: { timestamp: e.timestamp } });
+  }
+});

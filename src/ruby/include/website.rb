@@ -140,8 +140,9 @@ class Main < Sinatra::Base
             results = neo4j_query(<<~END_OF_QUERY, :from => Time.new(year, 1, 1).to_i, :to => Time.new(year + 1, 1, 1).to_i).map { |x| x }
                 MATCH (n:NewsEntry)
                 WHERE n.timestamp >= $from AND n.timestamp < $to
-                RETURN n.date AS date, n.timestamp AS timestamp, n.title AS title, n.sticky AS sticky, n.published AS published
-                ORDER BY n.timestamp DESC;
+                RETURN n.date AS date, n.timestamp AS timestamp, n.title AS title, n.sticky AS sticky, n.published AS published,
+                       COALESCE(n.position, n.timestamp) AS position
+                ORDER BY position DESC;
             END_OF_QUERY
             counts = Hash.new(0)
             neo4j_query(<<~END_OF_QUERY).each { |x| counts[Time.at(x['timestamp']).year] += 1 }
@@ -154,8 +155,9 @@ class Main < Sinatra::Base
         else
             results = neo4j_query(<<~END_OF_QUERY).map { |x| x }
                 MATCH (n:NewsEntry)
-                RETURN n.date AS date, n.timestamp AS timestamp, n.title AS title, n.sticky AS sticky, n.published AS published
-                ORDER BY n.timestamp DESC;
+                RETURN n.date AS date, n.timestamp AS timestamp, n.title AS title, n.sticky AS sticky, n.published AS published,
+                       COALESCE(n.position, n.timestamp) AS position
+                ORDER BY position DESC;
             END_OF_QUERY
             respond(:news => results)
         end
@@ -183,6 +185,34 @@ class Main < Sinatra::Base
             RETURN n.sticky AS sticky;
         END_OF_QUERY
         respond(:sticky => result['sticky'])
+    end
+
+    # The order of the news (the website's »Aktuelles« and its »Wichtige
+    # Meldungen«, the list here): newest first, unless someone moved an entry
+    # up or down – then it swaps its place (n.position, at first its timestamp)
+    # with its neighbour of the same year (the list here groups by year). The
+    # date and the address of an entry stay as they are.
+    post '/api/move_news_entry' do
+        require_user_who_can_manage_news!
+        data = parse_request_data(:required_keys => [:timestamp, :direction], :types => {:timestamp => Integer})
+        assert(%w(up down).include?(data[:direction]))
+        year = Time.at(data[:timestamp]).year
+        up = data[:direction] == 'up'
+        rows = neo4j_query(<<~END_OF_QUERY, {:timestamp => data[:timestamp], :from => Time.new(year, 1, 1).to_i, :to => Time.new(year + 1, 1, 1).to_i})
+            MATCH (n:NewsEntry {timestamp: $timestamp})
+            WITH n, COALESCE(n.position, n.timestamp) AS o
+            MATCH (m:NewsEntry)
+            WHERE m.timestamp >= $from AND m.timestamp < $to AND m.timestamp <> n.timestamp
+              AND COALESCE(m.position, m.timestamp) #{up ? '>' : '<'} o
+            WITH n, o, m, COALESCE(m.position, m.timestamp) AS mo
+            ORDER BY mo #{up ? 'ASC' : 'DESC'}
+            LIMIT 1
+            SET n.position = mo, m.position = o
+            RETURN n.timestamp AS a, mo AS a_position, m.timestamp AS b, o AS b_position;
+        END_OF_QUERY
+        # nothing to swap with: already at the top or the bottom of its year
+        moved = rows.map { |r| [{:timestamp => r['a'], :position => r['a_position']}, {:timestamp => r['b'], :position => r['b_position']}] }.flatten
+        respond(:moved => moved)
     end
 
     post '/api/delete_news_entry' do
@@ -498,7 +528,7 @@ class Main < Sinatra::Base
             MATCH (n:NewsEntry)
             WHERE n.published = true
             RETURN n
-            ORDER BY n.timestamp DESC
+            ORDER BY COALESCE(n.position, n.timestamp) DESC
             SKIP $offset
             LIMIT $limit;
         END_OF_QUERY
@@ -516,6 +546,7 @@ class Main < Sinatra::Base
                 :timestamp => entry[:timestamp],
                 :date => entry[:date],
                 :sticky => entry[:sticky],
+                :position => entry[:position] || entry[:timestamp],
                 :content_html => parse_markdown(content)
             }
         end
@@ -529,7 +560,7 @@ class Main < Sinatra::Base
             WHERE n.published = true AND
             (toLower(n.title) CONTAINS $keyword OR toLower(n.content) CONTAINS $keyword)
             RETURN n
-            ORDER BY n.timestamp DESC
+            ORDER BY COALESCE(n.position, n.timestamp) DESC
             LIMIT 20;
         END_OF_QUERY
         results = []
@@ -541,6 +572,7 @@ class Main < Sinatra::Base
                 :timestamp => entry[:timestamp],
                 :date => entry[:date],
                 :sticky => entry[:sticky],
+                :position => entry[:position] || entry[:timestamp],
                 :content_html => parse_markdown(content)
             }
         end

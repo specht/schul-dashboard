@@ -803,6 +803,8 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
                         });
                     }
                 },
+                // the order on the website: one place up or down (within the year)
+                ...pv_news_move_actions(entry, year),
                 // published: its address on the website (pv_news_public_url)
                 ...(entry.published && pv_news_public_url(entry.timestamp) ? [
                     { label: 'Link kopieren', cls: 'pv-bu-copy-news-link', run: function () { pv_news_copy_link(row, entry); } },
@@ -835,6 +837,28 @@ gallery{sportfest-1, sportfest-2, sportfest-3, "Fotos: Erika Beispiel"}</pre>
             more.appendChild(ok);
         }
         return row;
+    }
+
+    // »Nach oben« / »Nach unten«: swaps the entry's place with its neighbour
+    // (/api/move_news_entry); the list is in the order of the website
+    function pv_news_move_actions(entry, year) {
+        let list = pv_news[year] || [];
+        let i = list.indexOf(entry);
+        let move = function (direction) {
+            api_call('/api/move_news_entry', { timestamp: entry.timestamp, direction: direction }, function (data) {
+                if (!data.success) return;
+                for (let m of data.moved) {
+                    let e = list.find(function (x) { return x.timestamp === m.timestamp; });
+                    if (e) e.position = m.position;
+                }
+                list.sort(function (a, b) { return b.position - a.position; });
+                pv_news_render();
+            });
+        };
+        let actions = [];
+        if (i > 0) actions.push({ label: 'Nach oben', cls: 'pv-bu-news-up', run: function () { move('up'); } });
+        if (i >= 0 && i < list.length - 1) actions.push({ label: 'Nach unten', cls: 'pv-bu-news-down', run: function () { move('down'); } });
+        return actions;
     }
 
     // the article page on the website: beitrag-<timestamp in base 36>;

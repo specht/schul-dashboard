@@ -15,11 +15,13 @@ test('Website-News: in Seiten abrufbar, mit Gesamtzahl', async ({ request }, tes
   expect(all.total).toBeGreaterThanOrEqual(4);
   expect(all.entries.length).toBe(Math.min(20, all.total));
   for (const e of all.entries) {
-    expect(Object.keys(e).sort()).toEqual(['content_html', 'date', 'sticky', 'timestamp', 'title']);
+    expect(Object.keys(e).sort()).toEqual(['content_html', 'date', 'position', 'sticky', 'timestamp', 'title']);
   }
-  // newest first, pages in that order without gaps or repeats
+  // in the order of the list (newest first, unless moved: position), pages
+  // in that order without gaps or repeats
   const stamps = all.entries.map((e: { timestamp: number }) => e.timestamp);
-  expect([...stamps].sort((a, b) => b - a)).toEqual(stamps);
+  const positions = all.entries.map((e: { position: number }) => e.position);
+  expect([...positions].sort((a, b) => b - a)).toEqual(positions);
   const page1 = await (await request.get(`${FEED}?offset=0&limit=2`)).json();
   const page2 = await (await request.get(`${FEED}?offset=2&limit=2`)).json();
   expect(page1.total).toBe(all.total);

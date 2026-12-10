@@ -37,10 +37,12 @@ async function addComments(context: BrowserContext | Page, from: { from: string;
   await context.route('**/gen/w/*/messages.json.gz*', async (route) => {
     const response = await route.fetch();
     const list = JSON.parse(gunzipText(await response.body())) as any[];
-    // right after the newest messages, so that they are among the first rows
+    // right after the newest messages (the test's two), so that they are
+    // among the first rows – also when another test sent many messages a few
+    // seconds earlier (the 50 rows below); the sort keeps equal times in order
     const newest = Math.max(...list.map((m) => m.timestamp));
-    list.push({ text_comment: '<p>Sehr schöne Präsentation, weiter so!</p>', from: from.from, from_email: from.from_email, timestamp: newest - 10, id: 'pvtesttext1', lesson_key: 'Ma_5a' });
-    list.push({ audio_comment_tag: 'pvtestaudio12345', duration: 1000, from: from.from, from_email: from.from_email, timestamp: newest - 20, id: 'pvtestaudio1', lesson_key: 'Ma_5a' });
+    list.push({ text_comment: '<p>Sehr schöne Präsentation, weiter so!</p>', from: from.from, from_email: from.from_email, timestamp: newest - 2, id: 'pvtesttext1', lesson_key: 'Ma_5a' });
+    list.push({ audio_comment_tag: 'pvtestaudio12345', duration: 1000, from: from.from, from_email: from.from_email, timestamp: newest - 3, id: 'pvtestaudio1', lesson_key: 'Ma_5a' });
     list.sort((a, b) => b.timestamp - a.timestamp);
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/octet-stream' }, body: zlib.gzipSync(Buffer.from(JSON.stringify(list))) });
   });
@@ -454,4 +456,52 @@ test('Neues Design: Nachricht schreiben mit Empfänger-Chips, Gesendet, bearbeit
   if (phone) await expect(reader).toBeHidden();
   else await expect(reader.locator('.pv-read-hint')).toBeVisible();
   await expect(page).toHaveURL(/#gesendet$/);
+});
+
+// A poster as the whole message: »Senden« counted only text, and a pasted
+// picture was dropped. Pictures (pasted or dropped) go in scaled down (the
+// longest side 1600 px, JPEG): a message is at most 1 MB (include/message.rb).
+test('Nachricht nur mit einem Bild: eingefügt, verkleinert, gesendet', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/messages');
+  await page.locator('.pv-msg-top .bu-compose-message').click();
+  const modal = page.locator('#composeModal');
+  await expect(modal).toBeVisible();
+  const input = modal.locator('#ti_recipients');
+  await input.pressSequentially('Max Mustermann');
+  await input.press('Enter');
+  await expect(modal.locator('.pv-rcpt-field .recipient')).toHaveCount(1);
+  const send = page.locator('#bu_send_message');
+  await expect(send).toBeDisabled();
+  // a large picture from the clipboard (as a screenshot is pasted)
+  await modal.locator('.note-editable').click();
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3000;
+    canvas.height = 2000;
+    const ctx = canvas.getContext('2d')!;
+    for (let i = 0; i < 400; i++) {
+      ctx.fillStyle = `hsl(${(i * 37) % 360}, 70%, 50%)`;
+      ctx.fillRect((i * 97) % 3000, (i * 53) % 2000, 300, 200);
+    }
+    const blob: Blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'plakat.png', { type: 'image/png' }));
+    document.querySelector('#composeModal .note-editable')!.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  const img = modal.locator('.note-editable img');
+  await expect(img).toHaveCount(1);
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1600);
+  expect(await img.getAttribute('src')).toMatch(/^data:image\/jpeg;base64,/);
+  // no text, only the picture: it can be sent
+  await expect(send).toBeEnabled();
+  const request = page.waitForRequest('**/api/send_message');
+  const response = page.waitForResponse('**/api/send_message');
+  await send.click();
+  const sent = JSON.parse((await request).postData()!);
+  expect(sent.message).toMatch(/<img[^>]+src="data:image\/jpeg;base64,/);
+  expect(sent.message.length).toBeLessThan(1000 * 1000);
+  expect((await response).status()).toBe(200);
+  await expect(modal).toBeHidden();
 });

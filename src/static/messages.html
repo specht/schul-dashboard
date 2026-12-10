@@ -869,8 +869,50 @@ function pv_setup() {
     });
 }
 
+// something to send: text or a picture (a poster alone is a message too)
+function message_has_content() {
+    let body = $('<div>').html($('#summernote').summernote('code'));
+    return body.text().trim().length > 0 || body.find('img').length > 0;
+}
+
 function can_send() {
-    return (net_recipients_list.length > 0) && $($('#summernote').summernote('code')).text().trim().length > 0;
+    return (net_recipients_list.length > 0) && message_has_content();
+}
+
+// a message goes to the server as one request of at most 1 MB
+// (include/message.rb); pictures in it are data URLs
+const MESSAGE_MAX_LENGTH = 1000 * 1000;
+
+// pictures (dropped or pasted) go into the message scaled down: the longest
+// side 1600 px, as JPEG – a photo from a phone has several MB
+function insert_message_picture(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    let reader = new FileReader();
+    reader.onload = function() {
+        let img = new Image();
+        img.onload = function() {
+            let scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+            let canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            let ctx = canvas.getContext('2d');
+            // transparent parts (PNG) on white, JPEG has none
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let url = canvas.toDataURL('image/jpeg', 0.85);
+            if ($('#summernote').summernote('code').length + url.length > MESSAGE_MAX_LENGTH) {
+                dashboardAlert('Das Bild passt nicht mehr in die Nachricht: Eine Nachricht darf höchstens 1 MB groß sein.', 'Bild zu groß');
+                return;
+            }
+            $('#summernote').summernote('insertImage', url, function(el) { el.css('max-width', '100%'); el.attr('alt', ''); });
+        };
+        img.onerror = function() {
+            dashboardAlert('Dieses Bild lässt sich nicht einfügen. Bitte als JPEG oder PNG versuchen.', 'Bild');
+        };
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
 }
 
 function pending_changes() {
@@ -909,6 +951,10 @@ function discard_message() {
 
 function send_message() {
     let message = $('#summernote').summernote('code');
+    if (message.length > MESSAGE_MAX_LENGTH) {
+        dashboardAlert('Die Nachricht ist zu groß: höchstens 1 MB, Bilder eingeschlossen. Bitte ein Bild herausnehmen.', 'Nachricht zu groß');
+        return;
+    }
     if (old_mid === null) {
         api_call('/api/send_message', {recipients: net_recipients_list, message: message}, function(data) {
             if (data.success) {
@@ -1128,6 +1174,11 @@ document.addEventListener('DOMContentLoaded', function() {
             onChange: function() {
                 update_buttons();
             },
+            // pictures, dropped or pasted: scaled down (summernote would
+            // insert them as they are)
+            onImageUpload: function(files) {
+                Array.from(files || []).forEach(insert_message_picture);
+            },
             // pasted text keeps its structure (paragraphs, bold, italics,
             // links, lists), not its fonts, sizes and colours
             onPaste: function(e) {
@@ -1136,6 +1187,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 let html = data.getData('text/html');
                 let text = data.getData('text/plain');
                 e.preventDefault();
+                // a picture (a screenshot, an image file): summernote hands it
+                // to onImageUpload, which scales it down into the message
+                let pictures = Array.from(data.files || []).filter(function(f) { return /^image\//.test(f.type); });
+                if (pictures.length > 0 && !text) return;
                 $('#summernote').summernote('pasteHTML', html ? clean_pasted_html(html) : $('<div>').text(text).html().replace(/\n/g, '<br>'));
             }
         },

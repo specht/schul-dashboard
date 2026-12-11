@@ -2752,8 +2752,10 @@ class Main
         data = {}
         ts0 = nil
         ts1 = nil
+        school_days = []
         iterate_school_days do |ds, dow|
             next if [5, 6].include?(dow)
+            school_days << Date.parse(ds)
             ts0 ||= Time.parse(ds).to_i
             ts1 = Time.parse(ds).to_i
             ym = ds[0, 7]
@@ -2765,6 +2767,8 @@ class Main
         end
         emails = @@schueler_for_klasse[klasse]
         data[:total] ||= {}
+        weeks = LessonMailTemplates.overview_weeks(school_days, Date.today)
+        weeks.each { |monday| data["w#{monday}"] = {:sus => {}} }
         # new since this teacher last looked at this class's overview
         me = (@session_user || {})[:email]
         stored = neo4j_query(<<~END_OF_QUERY, {:email => me, :klasse => klasse}).first
@@ -2803,6 +2807,9 @@ class Main
             ts_sent = row['m'][:ts_sent] || ts
             ym = Time.at(ts).strftime('%Y-%m')
             next unless data[ym]
+            # the last weeks in columns of their own
+            week = LessonMailTemplates.overview_week_for(Time.at(ts_sent.to_i).to_date, weeks)
+            ym = "w#{week}" if week
             data[ym][:sus][sus_email] ||= []
             # one's own mails are known already
             is_new = !first_visit && teacher_email != me && ts_sent.to_i > visit[:baseline]
@@ -2813,11 +2820,13 @@ class Main
             data[:total][sus_email] ||= 0
             data[:total][sus_email] += 1
         end
+        # the months before the week columns, then the weeks
         cols = data.keys.reject do |ym|
-            ym == :total
+            ym == :total || ym.start_with?('w')
         end.select do |ym|
-            Time.now.to_i >= Date.parse(ym + '-01').to_time.to_i
-        end
+            Time.now.to_i >= Date.parse(ym + '-01').to_time.to_i &&
+                (weeks.empty? || Date.parse(ym + '-01') < weeks.first)
+        end + weeks.map { |monday| "w#{monday}" }
         StringIO.open do |io|
             if new_count > 0
                 since = Time.at(visit[:baseline]).strftime('%d.%m. um %H:%M Uhr')
@@ -2834,7 +2843,11 @@ class Main
             io.puts "<tr>"
             io.puts "<th>Name</th>"
             cols.each do |ym|
-                io.puts "<th>#{Date.parse(ym + '-01').strftime('%m')}</th>"
+                if ym.start_with?('w')
+                    io.puts "<th class='mail-overview-week'>#{LessonMailTemplates.overview_week_label(Date.parse(ym[1..]))}</th>"
+                else
+                    io.puts "<th>#{Date.parse(ym + '-01').strftime('%m')}</th>"
+                end
             end
             io.puts "</tr>"
             io.puts "</thead>"

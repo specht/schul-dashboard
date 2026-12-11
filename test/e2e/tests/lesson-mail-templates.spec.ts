@@ -638,6 +638,12 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
     // what the teacher wrote, in the same hint
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet\nEigener Text: Liebe Eltern, der Vortrag war klasse\./);
+    // the last weeks in columns of their own, the newest on the right: a
+    // mail of today is in the last one
+    const weekHeads = page.locator('.mail-overview-table th.mail-overview-week');
+    expect(await weekHeads.count()).toBeGreaterThan(0);
+    await expect(weekHeads.last()).toHaveText(/^\d\d\.(\d\d\.)?–\d\d\.\d\d\.$/);
+    await expect(row.locator('td').last().locator('.badge[data-new="1"]')).toHaveCount(1);
     // all mails in sight: the badges wrap in their month, nothing to scroll
     // sideways or cut off
     const table = page.locator('.mail-overview-table');

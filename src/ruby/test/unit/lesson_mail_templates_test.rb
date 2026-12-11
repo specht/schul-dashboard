@@ -393,6 +393,26 @@ class LessonMailTemplatesTest < Minitest::Test
         assert long.size < 470
     end
 
+    # the overview: the last weeks with school days in columns of their own
+    def test_overview_weeks
+        d = ->(x) { Date.parse(x) }
+        # school days of four weeks, a week of holidays (21.–25.12.) between
+        days = (d['2026-11-30']..d['2027-01-08']).reject { |x| x.saturday? || x.sunday? || (d['2026-12-21']..d['2027-01-01']).cover?(x) }
+        assert_equal [d['2026-11-30'], d['2026-12-07'], d['2026-12-14'], d['2027-01-04']],
+                     LessonMailTemplates.overview_weeks(days, d['2027-01-06'])
+        # only what has begun; on a Saturday its week is still there
+        assert_equal [d['2026-11-30'], d['2026-12-07']], LessonMailTemplates.overview_weeks(days, d['2026-12-12'])
+        assert_equal [d['2026-12-07']], LessonMailTemplates.overview_weeks(days, d['2026-12-12'], 1)
+        assert_equal [], LessonMailTemplates.overview_weeks(days, d['2026-11-01'])
+        assert_equal '30.11.–04.12.', LessonMailTemplates.overview_week_label(d['2026-11-30'])
+        assert_equal '07.–11.12.', LessonMailTemplates.overview_week_label(d['2026-12-07'])
+        weeks = [d['2026-12-07'], d['2026-12-14'], d['2027-01-04']]
+        assert_nil LessonMailTemplates.overview_week_for(d['2026-12-04'], weeks)
+        assert_equal d['2026-12-07'], LessonMailTemplates.overview_week_for(d['2026-12-13'], weeks)
+        # in the holidays: the week before
+        assert_equal d['2026-12-14'], LessonMailTemplates.overview_week_for(d['2026-12-23'], weeks)
+    end
+
     # »Kopie an mich«: each class teacher's own choice; never the sender
     def test_class_copies
         prefs = {

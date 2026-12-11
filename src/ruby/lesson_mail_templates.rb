@@ -496,6 +496,28 @@ module LessonMailTemplates
     # (shortened, the hint is no place for a whole letter)
     OVERVIEW_TEXT_LENGTH = 400
 
+    # The overview of a class's mails: the last weeks with school days each
+    # get a column of their own (older to the left, the same week below each
+    # other for every student), everything before stays in its month.
+    OVERVIEW_WEEKS = 4
+
+    # the Mondays of the last weeks with school days up to today
+    def self.overview_weeks(school_days, today, count = OVERVIEW_WEEKS)
+        school_days.map { |d| d - ((d.wday + 6) % 7) }.uniq.sort.select { |m| m <= today }.last(count)
+    end
+
+    # »30.11.–04.12.«, »07.–11.12.«
+    def self.overview_week_label(monday)
+        friday = monday + 4
+        "#{monday.strftime(monday.month == friday.month ? '%d.' : '%d.%m.')}–#{friday.strftime('%d.%m.')}"
+    end
+
+    # the week column a day belongs to, nil before the first one (a day in
+    # holidays between two of them goes to the week before)
+    def self.overview_week_for(day, weeks)
+        weeks.select { |m| m <= day }.last
+    end
+
     def self.overview_title(label, day, is_new, note, comment, text = nil)
         lines = ["#{label}, gesendet am #{day}#{is_new ? ' (neu)' : ''}"]
         note = note.to_s.gsub(/\s+/, ' ').strip

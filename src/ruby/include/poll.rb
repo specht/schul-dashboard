@@ -170,9 +170,22 @@ class Main < Sinatra::Base
         if poll_run[:limited_places]
             places = poll_run_places_info(poll_run, poll_responder_node_id(prid, external_code))
         end
+        # Fragen mit 'hide_self' (Sitzplan-Wunschrunde): Der eigene Name steht
+        # nicht zur Wahl. Nur ausgeblendet, damit die Nummern der Antworten
+        # für alle gleich bleiben.
+        hide_answers = {}
+        if @session_user && !(external_code && !external_code.strip.empty?)
+            own_name = @session_user[:display_name_official]
+            (poll_run[:items] || []).each_with_index do |item, i|
+                next unless item.is_a?(Hash) && item['hide_self']
+                index = (item['answers'] || []).index(own_name)
+                hide_answers[i] = [index] if index
+            end
+        end
         respond(:poll => poll, :poll_run => poll_run, :stored_response => stored_response,
                 :organizer => (@@user_info[organizer_email] || {})[:display_name_official],
-                :total_participants => total_participants, :places => places)
+                :total_participants => total_participants, :places => places,
+                :hide_answers => hide_answers)
     end
     
     post '/api/stop_poll_run' do
@@ -218,9 +231,15 @@ class Main < Sinatra::Base
         # questions that must be answered (e.g. the boy and girl wish of a
         # seating plan poll, sitzplanhelfer.rb)
         if good
+            # Steht für jemanden niemand zur Wahl (nur der eigene Name, der
+            # ausgeblendet ist), ist die Frage für ihn nicht Pflicht.
+            own_name = (external_code && !external_code.strip.empty?) ? nil : (@session_user || {})[:display_name_official]
+            nothing_to_choose = lambda do |item|
+                item['hide_self'] && own_name && ((item['answers'] || []) - [own_name]).empty?
+            end
             missing = poll_run[:items].each_with_index.select do |item, item_index|
                 answer = response[item_index.to_s]
-                item['required'] && (answer.nil? || (answer.is_a?(Array) && answer.empty?) || (answer.is_a?(String) && answer.strip.empty?))
+                item['required'] && !nothing_to_choose.call(item) && (answer.nil? || (answer.is_a?(Array) && answer.empty?) || (answer.is_a?(String) && answer.strip.empty?))
             end
             unless missing.empty?
                 good = false

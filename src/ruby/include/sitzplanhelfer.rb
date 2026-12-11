@@ -203,8 +203,8 @@ class Main < Sinatra::Base
         else
             answers = sus_emails.map { |e| @@user_info[e][:display_name_official] }.sort
             items = [
-                {'type' => 'checkbox', 'title' => 'Neben wem würdest du gerne sitzen? (bis zu 3 Personen, alle gleich wichtig)', 'answers' => answers, 'max_checks' => 3},
-                {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers},
+                {'type' => 'checkbox', 'title' => 'Neben wem würdest du gerne sitzen? (bis zu 3 Personen, alle gleich wichtig)', 'answers' => answers, 'max_checks' => 3, 'hide_self' => true},
+                {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers, 'hide_self' => true},
             ]
             if mode == 'wishes' && wish_form == 'gender'
                 # In beiden Listen steht, wen die Lehrkraft angehakt hat (ohne
@@ -221,9 +221,9 @@ class Main < Sinatra::Base
                 sph_fail!('In dieser Klasse ist kein Junge eingetragen – dann geht diese Form der Umfrage nicht.') if boys.empty?
                 sph_fail!('In dieser Klasse ist kein Mädchen eingetragen – dann geht diese Form der Umfrage nicht.') if girls.empty?
                 items = [
-                    {'type' => 'radio', 'title' => 'Neben welchem Jungen würdest du gerne sitzen?', 'answers' => boys, 'required' => true, 'sph_role' => 'want'},
-                    {'type' => 'radio', 'title' => 'Neben welchem Mädchen würdest du gerne sitzen?', 'answers' => girls, 'required' => true, 'sph_role' => 'want'},
-                    {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers, 'sph_role' => 'avoid'},
+                    {'type' => 'radio', 'title' => 'Neben welchem Jungen würdest du gerne sitzen?', 'answers' => boys, 'required' => true, 'sph_role' => 'want', 'hide_self' => true},
+                    {'type' => 'radio', 'title' => 'Neben welchem Mädchen würdest du gerne sitzen?', 'answers' => girls, 'required' => true, 'sph_role' => 'want', 'hide_self' => true},
+                    {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers, 'sph_role' => 'avoid', 'hide_self' => true},
                 ]
             end
             poll_id = RandomTag.generate(12)

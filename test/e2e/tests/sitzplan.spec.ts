@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, login, ACCOUNTS, dashboardDialog } from './fixtures';
+import { test, expect, login, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog } from './fixtures';
 import { openVorgaben } from './sitzplan-helpers';
 
 // Example data: Clarke is class teacher of 5a (Max, Elli, Mallory).
@@ -181,7 +181,9 @@ test('Sitzplan: Wunschrunde mit je einem Jungen und einem Mädchen (Pflicht)', a
   // chosen in the box of the wish round, for this round only
   await page.locator('#sph_room_bar #sph_bu_wishes').click();
   await expect(page.locator('#sph_wish_form_gender')).not.toBeChecked();
+  await expect(page.locator('#sph_wish_intro')).toContainText('bis zu drei Wunschpartner');
   await page.locator('label[for="sph_wish_form_gender"]').click();
+  await expect(page.locator('#sph_wish_intro')).toContainText('je einen Jungen und ein Mädchen');
   // the teacher picks who appears in both lists (children who feel they
   // belong to neither); preticked is whoever has neither m nor w in the data
   const both = page.locator('#sph_both_lists');
@@ -209,12 +211,13 @@ test('Sitzplan: Wunschrunde mit je einem Jungen und einem Mädchen (Pflicht)', a
   await expect(pollModal.locator('.poll-item-required')).toHaveCount(2);
   // the boys' list has no girl, the girls' list no boy – except Mallory,
   // whom the teacher put into both
-  await expect(questions.nth(0)).toContainText('Max');
   await expect(questions.nth(0)).toContainText('Mallory');
   await expect(questions.nth(0)).not.toContainText('Elli');
   await expect(questions.nth(1)).toContainText('Elli');
   await expect(questions.nth(1)).toContainText('Mallory');
-  await expect(questions.nth(1)).not.toContainText('Max');
+  // nobody is offered themselves (Max is answering)
+  await expect(questions.nth(0)).not.toContainText('Max');
+  await expect(questions.nth(2)).not.toContainText('Max');
 
   // not sent while a required answer is missing
   await questions.nth(0).getByText(/Mallory/).click();
@@ -240,6 +243,40 @@ test('Sitzplan: Wunschrunde mit je einem Jungen und einem Mädchen (Pflicht)', a
   const row = page.locator('#sph_wishes_body tr', { hasText: 'Max' });
   await expect(row).toContainText('Mallory');
   await expect(row).toContainText('Elli');
+  await discardOpenPlan(page);
+});
+
+test('Sitzplan: Junge+Mädchen-Wunschrunde, wenn nur der eigene Name zur Wahl stünde', async ({ page, newUserPage }) => {
+  await login(page, ACCOUNTS.admin);
+  const RAUM = await setUpRoom(page);
+  await openSeatingPlan(page, RAUM);
+  await page.locator('#sph_room_bar #sph_bu_wishes').click();
+  await page.locator('label[for="sph_wish_form_gender"]').click();
+  const started = page.waitForResponse('**/api/sph_start_cycle');
+  await page.locator('#sph_bu_start_cycle').click();
+  expect((await started).status()).toBe(200);
+
+  // Elli is the only girl: her own name is hidden, so the girls' question
+  // offers nobody and is not required for her
+  const student = await newUserPage();
+  await login(student, ROLE_ACCOUNTS.sv);
+  const fold = student.locator('#pv_todo .pv-todo-fold');
+  await expect(student.locator('#pv_todo')).toBeVisible();
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await student.locator('#pv_todo .pv-todo-row', { hasText: /Sitz/ }).getByRole('button', { name: 'Teilnehmen' }).click();
+  const pollModal = student.locator('#pollResponseModal');
+  await expect(pollModal).toBeVisible();
+  const questions = pollModal.locator('.poll-items .poll_radio_buttons');
+  await expect(questions.nth(1).locator('p')).toHaveCount(0);
+  await expect(pollModal.locator('.poll-items')).toContainText('Hier steht für dich niemand zur Auswahl.');
+  await expect(pollModal.locator('.poll-item-required')).toHaveCount(1);
+  await expect(pollModal.locator('.poll-items')).not.toContainText('Elli');
+  await questions.nth(0).getByText(/Max/).click();
+  const submitted = student.waitForResponse('**/api/submit_poll_run');
+  await student.locator('#bu_submit_poll_results').click();
+  const answer = await submitted;
+  expect(answer.status()).toBe(200);
+  expect((await answer.json()).error).toBeUndefined();
   await discardOpenPlan(page);
 });
 

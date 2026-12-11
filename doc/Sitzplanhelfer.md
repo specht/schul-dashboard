@@ -125,7 +125,11 @@ Die Seite spricht die Lehrkraft mit „Sie“ an.
      abschicken, wenn sie beantwortet sind (`_template.html`), und auch
      `/api/submit_poll_run` nimmt sie sonst nicht an. Das gilt für jede
      Umfrage mit solchen Fragen; im Umfrage-Editor lässt es sich (noch)
-     nicht einstellen.
+     nicht einstellen. Die Fragen der Wunschrunde tragen außerdem
+     `hide_self`: Der eigene Name steht nicht zur Wahl (`/api/get_poll_run`
+     liefert dazu `hide_answers`, die Nummern der Antworten bleiben für alle
+     gleich). Bleibt dadurch niemand zur Wahl (etwa der einzige Junge der
+     Klasse), ist die Frage für dieses Kind keine Pflicht.
 
    Noch offene Pläne aus der früheren Auswahl „Zufällig würfeln“
    (`mode` `random`) funktionieren weiter, es gibt dafür nur keinen

@@ -539,7 +539,7 @@ body.dark .sph-group {
         <div id="sph_new_choice" class="sph-section" style="display: none;">
             <div class="sph-choice">
                 <h5>Wunschrunde: Umfrage an die Klasse</h5>
-                <p class="sph-legend">Die SuS geben im Dashboard bis zu drei Wunschpartner an. Danach erzeugst du den Plan; deine Vorgaben (unten) gelten dabei weiter.</p>
+                <p class="sph-legend"><span id="sph_wish_intro">Die SuS geben im Dashboard bis zu drei Wunschpartner an.</span> Danach erzeugst du den Plan; deine Vorgaben (unten) gelten dabei weiter.</p>
                 <p><label for="sph_duration_days">Dauer der Umfrage:</label>
                     <input type="number" id="sph_duration_days" class="form-control sph-days" min="1" max="60" value="4"> Tage</p>
                 <div class="custom-control custom-checkbox sph-wish-form">
@@ -2843,6 +2843,9 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
         $('#sph_both_lists_box').toggle(on);
+        $('#sph_wish_intro').text(on
+            ? 'Die SuS nennen im Dashboard je einen Jungen und ein Mädchen, neben denen sie gerne sitzen würden, und freiwillig, neben wem sie auf keinen Fall sitzen möchten.'
+            : 'Die SuS geben im Dashboard bis zu drei Wunschpartner an.');
     });
     $('#sph_bu_start_manual').click(function () {
         if (!open_cycle_id) {

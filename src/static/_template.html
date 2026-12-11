@@ -317,6 +317,13 @@
             }
         }
 
+        // Alle Antworten ausgeblendet (nur der eigene Name stand zur Wahl):
+        // Dann ist eine Pflichtfrage nicht zu beantworten und zählt nicht.
+        function poll_item_nothing_to_choose(item, item_index) {
+            let hidden = (poll_run_data.hide_answers || {})[String(item_index)] || [];
+            return (item.type === 'radio' || item.type === 'checkbox') && hidden.length > 0 && hidden.length >= (item.answers || []).length;
+        }
+
         function launch_poll(prid, external_code) {
             if (typeof (external_code) === 'undefined')
                 external_code = null;
@@ -334,6 +341,7 @@
                         poll_run_data.organizer = data.organizer;
                         poll_run_data.total_participants = data.total_participants;
                         poll_run_data.stored_response = data.stored_response;
+                        poll_run_data.hide_answers = data.hide_answers || {};
                         poll_run_data.places = data.places || null;
                         if (poll_run_data.places)
                             $('#pollResponseModal .poll-run-limited-places').show();
@@ -367,14 +375,20 @@
                                     item_title.append(' ').append($('<em>').text('(Mehrfachnennungen möglich)'));
                                 }
                             }
-                            if (item.required)
+                            if (item.required && !poll_item_nothing_to_choose(item, item_index))
                                 item_title.append(' ').append($('<em>').addClass('poll-item-required').text('(Pflicht)'));
                             div.append(item_title);
                             if (item.type === 'radio' || item.type === 'checkbox') {
                                 let bc = $('<div>').addClass('poll_radio_buttons').data('item-index', item_index);
                                 poll_run_data.widgets[item_index] = bc;
                                 bc.data('poll_item_type', item.type);
+                                let hidden_answers = poll_run_data.hide_answers[String(item_index)] || [];
+                                if (poll_item_nothing_to_choose(item, item_index))
+                                    div.append($('<p>').addClass('text-muted').text('Hier steht für dich niemand zur Auswahl.'));
                                 for (let answer_index in item.answers) {
+                                    // der eigene Name in Sitzplan-Wunschrunden
+                                    if (hidden_answers.indexOf(parseInt(answer_index)) >= 0)
+                                        continue;
                                     let answer = item.answers[answer_index];
                                     let p = $('<p>').text(answer).data('answer-index', answer_index);
                                     if (item.type === 'radio')
@@ -870,7 +884,7 @@
                 $('#pollResponseModal .poll_submit_error').hide();
                 // questions marked as required must be answered first (the
                 // server checks this as well)
-                let missing = (poll_run_data.poll_run.items || []).filter((item, i) => item.required && (poll_run_data.response || {})[i] === undefined);
+                let missing = (poll_run_data.poll_run.items || []).filter((item, i) => item.required && !poll_item_nothing_to_choose(item, i) && (poll_run_data.response || {})[i] === undefined);
                 if (missing.length > 0) {
                     $('#pollResponseModal .poll_submit_error_message').text(': Bitte beantworte noch: ' + missing.map(item => item.title).join(' / '));
                     $('#pollResponseModal .poll_submit_error').fadeIn();

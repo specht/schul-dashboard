@@ -195,19 +195,6 @@ class LessonMailTemplatesTest < Minitest::Test
         assert_match(/schickt/, LessonMailTemplates.rule_errors(good.merge(:sender => 'alle'), {}, nil, true).first)
         assert_match(/Klassenleitung/, LessonMailTemplates.rule_errors(good.merge(:cc_klassenleitung => 'ja'), {}, nil, true).first)
         assert_match(/zu lang/, LessonMailTemplates.rule_errors(good.merge(:note_hint => 'x' * 61), {}, nil, true).first)
-        assert_empty LessonMailTemplates.rule_errors(good.merge(:note_mode => 'individual'), {}, nil, true)
-        assert_match(/Kommentar/, LessonMailTemplates.rule_errors(good.merge(:note_mode => 'alle'), {}, nil, true).first)
-    end
-
-    # »Nur Kommentar je Kind«: stored per template, the teacher's choice otherwise
-    def test_note_mode
-        assert LessonMailTemplates.catalog({}).all? { |x| x[:note_mode] == 'choice' }
-        assert_equal 'individual', LessonMailTemplates.find({'late' => {:note_mode => 'individual'}}, 'late')[:note_mode]
-        assert_equal 'choice', LessonMailTemplates.find({'late' => {:note_mode => 'quatsch'}}, 'late')[:note_mode]
-        own = {'eigen_a1b2c3d4' => {:custom => true, :label => 'X'}}
-        assert_equal 'choice', LessonMailTemplates.find(own, 'eigen_a1b2c3d4')[:note_mode]
-        own['eigen_a1b2c3d4'][:note_mode] = 'individual'
-        assert_equal 'individual', LessonMailTemplates.find(own, 'eigen_a1b2c3d4')[:note_mode]
     end
 
     # colours from the Cling palette: the built-in ones from before as chosen,

@@ -107,7 +107,7 @@
         flex: 2 1 16em;
     }
 
-    #ti_lesson_mail_status, #ti_lesson_mail_sender, #ti_lesson_mail_note_mode {
+    #ti_lesson_mail_status, #ti_lesson_mail_sender {
         width: 100%;
     }
 
@@ -352,13 +352,6 @@
                                 <option value='otium'>Die Otium-Aufsicht</option>
                             </select>
                         </div>
-                        <div class='lesson-mail-field lesson-mail-choice'>
-                            <label for='ti_lesson_mail_note_mode'>Notiz oder Kommentar?</label>
-                            <select id='ti_lesson_mail_note_mode' class='form-control'>
-                                <option value='choice'>Die Lehrkraft wählt</option>
-                                <option value='individual'>Nur Kommentar je Kind</option>
-                            </select>
-                        </div>
                     </div>
                     <div class='lesson-mail-field form-check'>
                         <input id='ti_lesson_mail_cc_klassenleitung' class='form-check-input' type='checkbox'>
@@ -426,7 +419,6 @@
         let color = el('ti_lesson_mail_color');
         let state = el('ti_lesson_mail_status');
         let sender = el('ti_lesson_mail_sender');
-        let note_mode = el('ti_lesson_mail_note_mode');
         let cc = el('ti_lesson_mail_cc_klassenleitung');
         let note_hint = el('ti_lesson_mail_note_hint');
         let note = el('ti_lesson_mail_preview_note');
@@ -528,8 +520,7 @@
             if (current.reason === '') return true;
             if (subject.value !== current.subject || body.value !== current.body) return true;
             return label.value !== current.label || color.value !== current.color || state.value !== current.status ||
-                sender.value !== current.sender || cc.checked !== current.cc_klassenleitung || note_hint.value !== current.note_hint ||
-                note_mode.value !== (current.note_mode || 'choice');
+                sender.value !== current.sender || cc.checked !== current.cc_klassenleitung || note_hint.value !== current.note_hint;
         }
 
         function update_status() {
@@ -599,7 +590,6 @@
             paint_color();
             state.value = t.status;
             sender.value = t.sender;
-            note_mode.value = t.note_mode || 'choice';
             cc.checked = t.cc_klassenleitung;
             note_hint.value = t.note_hint;
             // a new template always starts as a test, a built-in one never is
@@ -616,7 +606,7 @@
         function show_new() {
             show_template({
                 reason: '', custom: true, label: '', color: DEFAULT_COLOR, status: 'test',
-                sender: 'teachers', cc_klassenleitung: false, note_hint: '', note_mode: 'choice',
+                sender: 'teachers', cc_klassenleitung: false, note_hint: '',
                 subject: '', body: NEW_BODY, example_note: '', customized: false,
             });
             label.focus();
@@ -669,7 +659,7 @@
             });
         });
         note_hint.addEventListener('input', update_status);
-        for (let field of [state, sender, cc, note_mode]) field.addEventListener('change', update_status);
+        for (let field of [state, sender, cc]) field.addEventListener('change', update_status);
         note.addEventListener('input', changed);
         student.addEventListener('change', changed);
 
@@ -678,7 +668,6 @@
                 reason: current.reason, subject: subject.value, body: body.value,
                 label: label.value, color: color.value, status: state.value,
                 sender: sender.value, cc_klassenleitung: cc.checked, note_hint: note_hint.value,
-                note_mode: note_mode.value,
             };
             let url = current.reason === '' ? '/api/create_lesson_mail_template' : '/api/save_lesson_mail_template';
             if (current.reason === '') {

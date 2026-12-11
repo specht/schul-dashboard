@@ -37,11 +37,6 @@ class Main < Sinatra::Base
         reason_info = LessonMailTemplates.find(stored_lesson_mail_templates, data[:reason])
         assert(LessonMailTemplates.sendable?(reason_info, admin_logged_in?, user_with_role_logged_in?(:otium)), 'unknown reason')
         test = reason_info[:status] == 'test'
-        # »Nur Kommentar je Kind«: no note for all, a comment for every student
-        if reason_info[:note_mode] == 'individual'
-            assert(data[:details].to_s.strip.empty?, 'no note for all with this reason')
-            assert(!comment.empty? || !text.empty?, 'a comment is needed')
-        end
         # class teachers who asked for a copy (»Kopie an mich«), unless the
         # sender said »Diesmal nicht«; a test mail goes to the sender alone
         class_copies = (test || data[:no_class_copy] == true) ? [] : class_mail_copies(data[:email], data[:reason], @session_user[:email])

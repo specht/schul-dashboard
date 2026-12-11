@@ -25,6 +25,8 @@ async function setUpRoom(page: Page) {
       const reset = await page.request.post('/api/sph_set_rule_area', { data: { klasse: KLASSE, raum, mode, area, active: 'yes' } });
       expect(reset.status()).toBe(200);
     }
+  const rotate = await page.request.post('/api/sph_set_rotate', { data: { klasse: KLASSE, raum, active: 'no' } });
+  expect(rotate.status()).toBe(200);
   return raum;
 }
 
@@ -169,6 +171,130 @@ test('Sitzplan: Wunschrunde, Wunsch von SuS, Plan erzeugen und speichern', async
   await expect(page.locator('.spa-container button')).toHaveCount(4);
   await expect(page.locator('#spa_name_choice button')).toHaveCount(2);
   await expect(page.locator('#spa_turn_choice button')).toHaveCount(2);
+});
+
+test('Sitzplan: Wunschrunde mit je einem Jungen und einem Mädchen (Pflicht)', async ({ page, newUserPage }) => {
+  await login(page, ACCOUNTS.admin);
+  const RAUM = await setUpRoom(page);
+  await openSeatingPlan(page, RAUM);
+
+  // chosen in the box of the wish round, for this round only
+  await page.locator('#sph_room_bar #sph_bu_wishes').click();
+  await expect(page.locator('#sph_wish_form_gender')).not.toBeChecked();
+  await page.locator('label[for="sph_wish_form_gender"]').click();
+  // the teacher picks who appears in both lists (children who feel they
+  // belong to neither); preticked is whoever has neither m nor w in the data
+  const both = page.locator('#sph_both_lists');
+  await expect(both).toBeVisible();
+  await expect(both.locator('input')).toHaveCount(3);
+  await expect(both.locator('input:checked')).toHaveCount(0);
+  await both.getByText('Mallory Mustermann').click();
+  const started = page.waitForResponse('**/api/sph_start_cycle');
+  await page.locator('#sph_bu_start_cycle').click();
+  expect((await started).status()).toBe(200);
+  await expect(page.locator('#sph_bu_discard_cycle')).toHaveText('Wunschrunde verwerfen');
+
+  // Max (m) answers: three questions, a boy, a girl, and »nicht neben«
+  const student = await newUserPage();
+  await login(student, ACCOUNTS.schueler);
+  const fold = student.locator('#pv_todo .pv-todo-fold');
+  await expect(student.locator('#pv_todo')).toBeVisible();
+  if (await fold.count() > 0 && (await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await student.locator('#pv_todo .pv-todo-row', { hasText: /Sitz/ }).getByRole('button', { name: 'Teilnehmen' }).click();
+  const pollModal = student.locator('#pollResponseModal');
+  await expect(pollModal).toBeVisible();
+  const questions = pollModal.locator('.poll-items .poll_radio_buttons');
+  await expect(questions).toHaveCount(3);
+  await expect(pollModal.locator('.poll-items')).toContainText('Neben welchem Jungen');
+  await expect(pollModal.locator('.poll-item-required')).toHaveCount(2);
+  // the boys' list has no girl, the girls' list no boy – except Mallory,
+  // whom the teacher put into both
+  await expect(questions.nth(0)).toContainText('Max');
+  await expect(questions.nth(0)).toContainText('Mallory');
+  await expect(questions.nth(0)).not.toContainText('Elli');
+  await expect(questions.nth(1)).toContainText('Elli');
+  await expect(questions.nth(1)).toContainText('Mallory');
+  await expect(questions.nth(1)).not.toContainText('Max');
+
+  // not sent while a required answer is missing
+  await questions.nth(0).getByText(/Mallory/).click();
+  await student.locator('#bu_submit_poll_results').click();
+  await expect(pollModal.locator('.poll_submit_error')).toContainText('Bitte beantworte noch');
+  await expect(pollModal.locator('.poll_submit_error')).toContainText('Neben welchem Mädchen');
+
+  // the server checks it too
+  const prid = await student.evaluate(() => (window as any).poll_run_data.prid);
+  const direct = await student.request.post('/api/submit_poll_run', { data: { prid, response: JSON.stringify({ 0: 0 }) } });
+  expect(direct.status()).toBe(200);
+  expect((await direct.json()).error).toContain('Bitte beantworte noch');
+
+  await questions.nth(1).getByText(/Elli/).click();
+  const submitted = student.waitForResponse('**/api/submit_poll_run');
+  await student.locator('#bu_submit_poll_results').click();
+  const answer = await submitted;
+  expect(answer.status()).toBe(200);
+  expect((await answer.json()).error).toBeUndefined();
+
+  // both count as wishes for the plan
+  await page.reload();
+  const row = page.locator('#sph_wishes_body tr', { hasText: 'Max' });
+  await expect(row).toContainText('Mallory');
+  await expect(row).toContainText('Elli');
+  await discardOpenPlan(page);
+});
+
+test('Sitzplan: vorne und hinten tauschen beim Verteilen', async ({ page }) => {
+  await login(page, ACCOUNTS.admin);
+  const RAUM = await setUpRoom(page);
+  await openSeatingPlan(page, RAUM);
+
+  // a saved plan with all three in the back row, Max next to Elli
+  await startNewPlan(page, 'spread');
+  await page.evaluate(() => {
+    const w = window as any;
+    const email = (name: string) => w.sus.find((s: any) => s.display_name === name).email;
+    const seat = (x: number, y: number) => w.seats.findIndex((s: number[]) => s[0] === x && s[1] === y);
+    w.current_placement = { [email('Max Mustermann')]: seat(0, 2), [email('Elli Mustermann')]: seat(1, 2), [email('Mallory Mustermann')]: seat(3, 2) };
+    w.evaluate_placement();
+    w.render_placement(true);
+  });
+  await savePlan(page);
+
+  // off by default; switched on, the next distribution brings them to the front
+  await openVorgaben(page);
+  await expect(page.locator('#sph_rotate')).not.toBeChecked();
+  const switched = page.waitForResponse('**/api/sph_set_rotate');
+  await page.locator('label[for="sph_rotate"]').click();
+  expect((await switched).status()).toBe(200);
+  await expect(page.locator('label[for="sph_rotate"]')).toHaveText('tauschen');
+
+  await startNewPlan(page, 'spread');
+  await expect(page.locator('#sph_rotate_summary')).toContainText('3 von 3, die zuletzt hinten saßen, sitzen jetzt vorne');
+  for (let i = 0; i < 5; i++) {
+    const result = await page.evaluate(() => {
+      const w = window as any;
+      const email = (name: string) => w.sus.find((s: any) => s.display_name === name).email;
+      w.compute_plan(w.sus.map((s: any) => s.email));
+      const at = (name: string) => w.seats[w.current_placement[email(name)]];
+      const [max, elli] = [at('Max Mustermann'), at('Elli Mustermann')];
+      return {
+        front: ['Max Mustermann', 'Elli Mustermann', 'Mallory Mustermann'].every((n) => at(n)[1] === 0),
+        same_pair: max[1] === elli[1] && Math.abs(max[0] - elli[0]) === 1,
+      };
+    });
+    expect(result).toEqual({ front: true, same_pair: false });
+  }
+  await expect(page.locator('#sph_rotate_summary')).toContainText('0 Paare sitzen wieder nebeneinander');
+
+  // kept after a reload; switched off again for the other tests
+  await discardOpenPlan(page);
+  await page.reload();
+  await openVorgaben(page);
+  await expect(page.locator('#sph_rotate')).toBeChecked();
+  const off = page.waitForResponse('**/api/sph_set_rotate');
+  await page.locator('label[for="sph_rotate"]').click();
+  expect((await off).status()).toBe(200);
+  await expect(page.locator('#sph_rotate')).not.toBeChecked();
 });
 
 test('Sitzplan: Plätze mit Foto und vollem Namen, Ziehen, feste Plätze, Verteilung im Raum', async ({ page }) => {

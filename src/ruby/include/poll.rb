@@ -208,11 +208,23 @@ class Main < Sinatra::Base
             good = false
             respond(:error => 'Diese Umfrage ist nicht mehr geöffnet.')
         end
-        # validate max_checks items in response 
+        # validate max_checks items in response
         response = JSON.parse(data[:response])
         poll_run[:items].each.with_index do |item, item_index|
             if item['type'] == 'checkbox' && item['max_checks']
                 assert((response[item_index.to_s] || []).size <= item['max_checks'])
+            end
+        end
+        # questions that must be answered (e.g. the boy and girl wish of a
+        # seating plan poll, sitzplanhelfer.rb)
+        if good
+            missing = poll_run[:items].each_with_index.select do |item, item_index|
+                answer = response[item_index.to_s]
+                item['required'] && (answer.nil? || (answer.is_a?(Array) && answer.empty?) || (answer.is_a?(String) && answer.strip.empty?))
+            end
+            unless missing.empty?
+                good = false
+                respond(:error => "Bitte beantworte noch: #{missing.map { |item, _| item['title'] }.join(' / ')}")
             end
         end
         if good && poll_run[:limited_places]

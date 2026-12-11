@@ -85,8 +85,16 @@ class Main < Sinatra::Base
         sus_emails = @@schueler_for_klasse[klasse] || []
         name_to_email = {}
         sus_emails.each { |e| name_to_email[@@user_info[e][:display_name_official]] = e }
-        want_answers = (poll_run_items[0] || {})['answers'] || []
-        avoid_answers = (poll_run_items[1] || {})['answers'] || []
+        # Welche Frage ist was? Die Form „Junge, Mädchen, nicht neben“
+        # (sph_start_cycle, wish_form 'gender') trägt das in sph_role; ältere
+        # und normale Runden: erst die Wünsche (Mehrfachauswahl), dann „nicht neben“.
+        roles = poll_run_items.each_with_index.map do |item, i|
+            (item || {})['sph_role'] || {0 => 'want', 1 => 'avoid'}[i]
+        end
+        answers_of = lambda do |item_index, value|
+            answers = (poll_run_items[item_index] || {})['answers'] || []
+            [value].flatten.compact.map { |i| name_to_email[answers[i]] }.compact
+        end
 
         status_by_email = {}
         neo4j_query(<<~END_OF_QUERY, :cycle_id => cycle[:id]).each do |row|
@@ -105,13 +113,17 @@ class Main < Sinatra::Base
             email = row['email']
             next unless sus_emails.include?(email)
             response = JSON.parse(row['response'] || '{}')
-            want_indices = response['0'] || []
-            avoid_index = response['1']
             # Alle genannten Wunschpartner sind gleichberechtigt (kein 1./2./3.
             # Wunsch) - da an einem Tisch ohnehin nur 1 Nachbar möglich ist,
             # zählt ohnehin immer nur "trifft mindestens einer".
-            wants = want_indices.map { |i| name_to_email[want_answers[i]] }.compact.reject { |e| e == email }
-            avoids = avoid_index.nil? ? [] : [name_to_email[avoid_answers[avoid_index]]].compact.reject { |e| e == email }
+            wants = []
+            avoids = []
+            roles.each_with_index do |role, i|
+                wants += answers_of.call(i, response[i.to_s]) if role == 'want'
+                avoids += answers_of.call(i, response[i.to_s]) if role == 'avoid'
+            end
+            wants = wants.uniq.reject { |e| e == email }
+            avoids = avoids.uniq.reject { |e| e == email }
             status = status_by_email[email] || {}
             wishes[email] = {
                 :want1 => wants[0], :want1_status => status[:want1_status] || 'pending',
@@ -137,12 +149,24 @@ class Main < Sinatra::Base
 
     post '/api/sph_start_cycle' do
         require_teacher!
-        data = parse_request_data(:required_keys => [:klasse, :raum], :optional_keys => [:duration_days, :mode],
-                                  :types => {:duration_days => Integer})
+        data = parse_request_data(:required_keys => [:klasse, :raum], :optional_keys => [:duration_days, :mode, :wish_form, :both_lists],
+                                  :types => {:duration_days => Integer},
+                                  :max_body_length => 64 * 1024, :max_string_length => 32 * 1024)
         klasse = data[:klasse]
         raum = data[:raum]
         mode = data[:mode] || 'wishes'
         assert(SPH_MODES.include?(mode), 'Unbekannter Weg.')
+        # 'gender': statt bis zu drei beliebigen Wunschpartnern je einen Jungen
+        # und ein Mädchen (Pflicht) und „nicht neben“ – nur für diese Runde.
+        wish_form = data[:wish_form] || 'standard'
+        assert(%w(standard gender).include?(wish_form), 'Unbekannte Form der Umfrage.')
+        # Wen die Lehrkraft in beiden Listen zeigen will (Kinder, die sich
+        # keinem Geschlecht zugehörig fühlen); fehlt die Angabe, alle ohne m/w.
+        both_lists = nil
+        if data[:both_lists]
+            both_lists = (JSON.parse(data[:both_lists]) rescue nil)
+            assert(both_lists.is_a?(Array) && both_lists.all? { |e| e.is_a?(String) }, 'Ungültige Auswahl.')
+        end
         duration_days = data[:duration_days] || 4
         sph_fail!('Die Umfragedauer muss zwischen 1 und 60 Tagen liegen.') unless (1..60).include?(duration_days)
         lehrer = sitzplan_owner(klasse, raum) || ''
@@ -182,6 +206,26 @@ class Main < Sinatra::Base
                 {'type' => 'checkbox', 'title' => 'Neben wem würdest du gerne sitzen? (bis zu 3 Personen, alle gleich wichtig)', 'answers' => answers, 'max_checks' => 3},
                 {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers},
             ]
+            if mode == 'wishes' && wish_form == 'gender'
+                # In beiden Listen steht, wen die Lehrkraft angehakt hat (ohne
+                # Angabe: wer weder als m noch als w eingetragen ist).
+                in_both = lambda do |e|
+                    both_lists ? both_lists.include?(e) : !%w(m w).include?(@@user_info[e][:geschlecht])
+                end
+                names_for = lambda do |g|
+                    other = (%w(m w) - [g]).first
+                    sus_emails.reject { |e| !in_both.call(e) && @@user_info[e][:geschlecht] == other }.map { |e| @@user_info[e][:display_name_official] }.sort
+                end
+                boys = names_for.call('m')
+                girls = names_for.call('w')
+                sph_fail!('In dieser Klasse ist kein Junge eingetragen – dann geht diese Form der Umfrage nicht.') if boys.empty?
+                sph_fail!('In dieser Klasse ist kein Mädchen eingetragen – dann geht diese Form der Umfrage nicht.') if girls.empty?
+                items = [
+                    {'type' => 'radio', 'title' => 'Neben welchem Jungen würdest du gerne sitzen?', 'answers' => boys, 'required' => true, 'sph_role' => 'want'},
+                    {'type' => 'radio', 'title' => 'Neben welchem Mädchen würdest du gerne sitzen?', 'answers' => girls, 'required' => true, 'sph_role' => 'want'},
+                    {'type' => 'radio', 'title' => 'Neben wem möchtest du auf keinen Fall sitzen? (optional)', 'answers' => answers, 'sph_role' => 'avoid'},
+                ]
+            end
             poll_id = RandomTag.generate(12)
             cycle_id = RandomTag.generate(12)
             poll_run_id = RandomTag.generate(12)
@@ -297,7 +341,7 @@ class Main < Sinatra::Base
             {:email => e, :display_name => info[:display_name_official],
              :first_name => info[:display_first_name] || info[:first_name],
              :last_name => info[:display_last_name] || info[:last_name],
-             :nc_login => info[:nc_login]}
+             :nc_login => info[:nc_login], :geschlecht => info[:geschlecht]}
         end
 
         can_start_cycle = fachraum || klassenleiter_for_klasse_or_admin_logged_in?(klasse)
@@ -385,6 +429,7 @@ class Main < Sinatra::Base
                 :previous_cycle => previous_cycle, :priority_cycle => priority_cycle,
                 :current_rules => sph_current_rules(klasse, raum, lehrer).transform_values { |v| JSON.parse(v) rescue [] },
                 :rule_areas => sph_rule_areas(klasse, raum, lehrer),
+                :rotate => sph_rotate?(klasse, raum, lehrer),
                 :seating_groups => fachraum ? [] : sph_load_seating_groups(klasse))
     end
 
@@ -822,6 +867,31 @@ class Main < Sinatra::Base
             SET r.areas = $areas;
         END_OF_QUERY
         respond(:ok => true, :areas => areas)
+    end
+
+    # „Vorne und hinten tauschen“ bei „Im Raum verteilen“: ein Schalter je
+    # Klasse+Raum (im Fachraum je Lehrkraft). Fehlt er, ist er aus – bei
+    # niemandem ändert sich etwas, bis er bewusst eingeschaltet wird.
+    def sph_rotate?(klasse, raum, lehrer)
+        rows = neo4j_query(<<~END_OF_QUERY, :key => sph_rules_key(klasse, raum, lehrer))
+            MATCH (r:SeatingRules {key: $key})
+            RETURN r.rotate AS rotate;
+        END_OF_QUERY
+        !rows.empty? && rows.first['rotate'] == true
+    end
+
+    post '/api/sph_set_rotate' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:klasse, :raum, :active])
+        klasse = data[:klasse]
+        raum = data[:raum]
+        lehrer = sph_scope!(klasse, raum)
+        assert(%w(yes no).include?(data[:active]), 'Ungültige Einstellung.')
+        neo4j_query(<<~END_OF_QUERY, :key => sph_rules_key(klasse, raum, lehrer), :rotate => data[:active] == 'yes')
+            MERGE (r:SeatingRules {key: $key})
+            SET r.rotate = $rotate;
+        END_OF_QUERY
+        respond(:ok => true, :rotate => data[:active] == 'yes')
     end
 
     post '/api/sph_set_pair' do

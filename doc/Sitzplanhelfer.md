@@ -112,6 +112,21 @@ Die Seite spricht die Lehrkraft mit „Sie“ an.
      Umfrage vorzeitig (nach Rückfrage); die bis dahin abgegebenen Wünsche
      bleiben erhalten.
 
+     Mit dem Haken „Je einen Jungen und ein Mädchen abfragen“ (nur für
+     diese Runde) fragt die Umfrage stattdessen: einen Jungen, neben dem man
+     sitzen möchte, ein Mädchen, neben dem man sitzen möchte (beides
+     Pflicht), und freiwillig eine Person, neben der man nicht sitzen
+     möchte. Unter dem Haken legt die Lehrkraft fest, wer in beiden
+     Listen steht (für Kinder, die sich keinem Geschlecht zugehörig
+     fühlen); vorab angehakt ist, wer weder als m noch als w eingetragen
+     ist. Die Kinder sehen davon nichts. Beide Wünsche zählen wie gewohnt gleichberechtigt. Welche
+     Frage was ist, steht in den Fragen selbst (`sph_role`: `want`/`avoid`),
+     Pflichtfragen tragen `required`: Die Umfrage lässt sich erst
+     abschicken, wenn sie beantwortet sind (`_template.html`), und auch
+     `/api/submit_poll_run` nimmt sie sonst nicht an. Das gilt für jede
+     Umfrage mit solchen Fragen; im Umfrage-Editor lässt es sich (noch)
+     nicht einstellen.
+
    Noch offene Pläne aus der früheren Auswahl „Zufällig würfeln“
    (`mode` `random`) funktionieren weiter, es gibt dafür nur keinen
    eigenen Startknopf mehr.
@@ -150,6 +165,16 @@ Die Seite spricht die Lehrkraft mit „Sie“ an.
      zählen die innerhalb einer Liste nicht (🔒). „Muss zusammen“ geht
      vor. Die Listen gehören zur Klasse und sind nur für die
      Klassenleitung sichtbar.
+   - **Vorne und hinten**: ein Schalter „tauschen / nicht tauschen“,
+     ausgeschaltet, bis man ihn bewusst einschaltet. Eingeschaltet wirkt er
+     beim Verteilen und Würfeln ohne Wunschrunde: Wer im letzten
+     gespeicherten Plan hinten saß, kommt schwerpunktmäßig nach vorne und
+     umgekehrt (je weiter hinten, desto stärker; wer in der Mitte saß, ist
+     frei), und wo es geht, gibt es neue Tischnachbarn. Paare, feste Plätze
+     und die Verteilung im Raum gehen vor; in der Wunschrunde gehen die
+     Wünsche vor. Unter dem Plan steht, wie viele von hinten jetzt vorne
+     sitzen und wie viele Paare wieder nebeneinander. Gilt je Klasse+Raum,
+     im Fachraum je Lehrkraft.
 
    Die Eingaben gelten für alle Werkzeuge. Ob ein Bereich berücksichtigt
    wird, stellt man direkt am Bereich ein, mit einem Schalter für das
@@ -246,7 +271,8 @@ unvollständige letzte Zeile mittig), Namen untereinander.
   `<klasse>/<raum>/<E-Mail>`): die geltenden
   Vorgaben, nach jeder Änderung aus dem offenen Zyklus übernommen. Neue
   Pläne starten von hier (fehlt der Knoten, vom zuletzt gespeicherten
-  Plan).
+  Plan). Dazu die Schalter je Werkzeug (`areas`) und `rotate` (vorne und
+  hinten tauschen, fehlt = aus).
 - **`SeatingGroups`** (`klasse`): die Listen für die Verteilung im Raum.
 - **`RandomGroups`** (`key` = `<E-Mail>/<klasse>`): die zuletzt
   gemischten Zufallsgruppen einer Lehrkraft.

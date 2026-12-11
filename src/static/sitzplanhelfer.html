@@ -119,12 +119,24 @@ table.sph-wishes td, table.sph-wishes th {
     align-items: center;
     gap: 0.4em 1.2em;
 }
-.sph-area-switch {
+.sph-wish-form {
+    margin-bottom: 0.3em;
+}
+.sph-both-head {
+    margin: 0.6em 0 0.2em 0;
+}
+.sph-both-lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
+    gap: 0.1em 1em;
+    margin-bottom: 0.8em;
+}
+.sph-area-switch, .sph-rotate-switch {
     font-size: 0.75em;
     font-weight: normal;
 }
 
-.sph-area-switch .custom-control-label {
+.sph-area-switch .custom-control-label, .sph-rotate-switch .custom-control-label {
     cursor: pointer;
 }
 h5.sph-area-off {
@@ -530,6 +542,16 @@ body.dark .sph-group {
                 <p class="sph-legend">Die SuS geben im Dashboard bis zu drei Wunschpartner an. Danach erzeugst du den Plan; deine Vorgaben (unten) gelten dabei weiter.</p>
                 <p><label for="sph_duration_days">Dauer der Umfrage:</label>
                     <input type="number" id="sph_duration_days" class="form-control sph-days" min="1" max="60" value="4"> Tage</p>
+                <div class="custom-control custom-checkbox sph-wish-form">
+                    <input type="checkbox" class="custom-control-input" id="sph_wish_form_gender">
+                    <label class="custom-control-label" for="sph_wish_form_gender">Je einen Jungen und ein Mädchen abfragen</label>
+                </div>
+                <p class="sph-legend">Dann nennt jedes Kind statt bis zu drei Wunschpartnern genau einen Jungen und ein Mädchen (beides Pflicht), dazu freiwillig, neben wem es auf keinen Fall sitzen möchte. Gilt nur für diese Runde.</p>
+                <div id="sph_both_lists_box" style="display: none;">
+                    <p class="sph-both-head"><strong>In beiden Listen zeigen</strong></p>
+                    <p class="sph-legend">Für Kinder, die sich keinem Geschlecht zugehörig fühlen: Wer hier angehakt ist, steht in der Jungen- und in der Mädchen-Liste. Die Kinder sehen davon nichts. Vorab angehakt ist, wer in den Schuldaten weder als Junge noch als Mädchen eingetragen ist.</p>
+                    <div id="sph_both_lists" class="sph-both-lists"></div>
+                </div>
                 <button class="btn btn-primary" id="sph_bu_start_cycle">Wunschrunde starten</button>
             </div>
         </div>
@@ -669,6 +691,14 @@ body.dark .sph-group {
             <div id="sph_groups_list"></div>
             <button class="btn btn-sm btn-outline-primary" id="sph_bu_add_group"><i class="ti ti-plus"></i>&nbsp;&nbsp;Neue Liste</button>
             </div>
+
+            <h5 class="sph-area-head">Vorne und hinten
+                <span class="sph-rotate-switch custom-control custom-switch">
+                    <input type="checkbox" class="custom-control-input" id="sph_rotate">
+                    <label class="custom-control-label" for="sph_rotate">nicht tauschen</label>
+                </span>
+            </h5>
+            <p class="sph-legend">Eingeschaltet kommt beim Verteilen und Würfeln ohne Wunschrunde nach vorne, wer im letzten gespeicherten Plan hinten saß, und umgekehrt: je weiter hinten jemand saß, desto eher jetzt vorne. Wo es geht, gibt es neue Tischnachbarn. Deine Paare, festen Plätze und die Verteilung im Raum gehen vor; in der Wunschrunde gehen die Wünsche vor.</p>
         </details>
 
         <div id="sph_unplaced_box" style="display: none;">
@@ -1055,6 +1085,48 @@ function render_areas() {
     }
 }
 
+function render_rotate() {
+    $('#sph_rotate').prop('checked', rotate_rows);
+    $('label[for="sph_rotate"]').text(rotate_rows ? 'tauschen' : 'nicht tauschen');
+    $('#sph_rotate').closest('h5').toggleClass('sph-area-off', !rotate_rows);
+    update_vorgaben_count();
+}
+
+// Vorne/hinten tauschen gilt beim Verteilen und Würfeln ohne Wunschrunde;
+// in der Wunschrunde gehen die Wünsche vor.
+function rotation_active() {
+    let mode = current_area_mode();
+    return rotate_rows && !!mode && mode !== 'wishes';
+}
+
+// Lage einer Reihe von vorne (0) bis hinten (1); null bei nur einer Reihe
+// oder einem Platz, den es im Raum nicht (mehr) gibt.
+function row_position(seat_index, rank) {
+    let seat = seats[seat_index];
+    let n = Object.keys(rank).length;
+    if (!seat || n < 2 || rank[seat[1]] === undefined) return null;
+    return rank[seat[1]] / (n - 1);
+}
+
+// Für die Anzeige unter dem Plan: Wer saß im letzten gespeicherten Plan in der
+// hinteren (vorderen) Hälfte und sitzt jetzt vorne (hinten)? Wie viele Paare
+// sitzen wieder nebeneinander?
+function rotation_stats(placement) {
+    let rank = row_ranks();
+    let s = {back: 0, back_now_front: 0, front: 0, front_now_back: 0, same_pairs: 0};
+    let emails = Object.keys(placement).filter(e => last_seats[e] !== undefined && seats[last_seats[e]]);
+    for (let email of emails) {
+        let before = row_position(last_seats[email], rank), now = row_position(placement[email], rank);
+        if (before === null || now === null) continue;
+        if (before > 0.5) { s.back++; if (now < 0.5) s.back_now_front++; }
+        if (before < 0.5) { s.front++; if (now > 0.5) s.front_now_back++; }
+    }
+    for (let i = 0; i < emails.length; i++)
+        for (let j = i + 1; j < emails.length; j++)
+            if (neighbors(last_seats[emails[i]], last_seats[emails[j]]) && neighbors(placement[emails[i]], placement[emails[j]])) s.same_pairs++;
+    return s;
+}
+
 // Regeln des Shufflers (siehe sitzplan_shuffler_rules in sitzplaneditor.rb):
 // {rules: [{email, x: [min, max], y: [min, max]}], bff: [{a, b, freq}]}.
 var shuffler_rules = {rules: [], bff: []};
@@ -1125,7 +1197,7 @@ function rules_target() {
 }
 
 function update_vorgaben_count() {
-    let n = forced_pairs.length + forbidden_pairs.length + fixed_rules.length + seating_groups.filter(g => g.length >= 2).length;
+    let n = forced_pairs.length + forbidden_pairs.length + fixed_rules.length + seating_groups.filter(g => g.length >= 2).length + (rotate_rows ? 1 : 0);
     $('#sph_vorgaben_count').text(n > 0 ? `(${n})` : '(keine)');
 }
 
@@ -1564,6 +1636,9 @@ var can_start_cycle = false;
 // Welche Bereiche der Vorgaben nutzt welches Werkzeug? {mode: {pairs, fixed,
 // spread}}, fehlende Einträge sind eingeschaltet (siehe sph_rule_areas).
 var rule_areas = {};
+// „Vorne und hinten tauschen“ (siehe sph_rotate?): beim Verteilen und
+// Würfeln ohne Wunschrunde.
+var rotate_rows = false;
 // Werkzeug des offenen Plans, auch wenn er per „Plan ändern“ geöffnet wurde.
 var base_mode = null;
 var open_cycle_data = null;
@@ -1598,6 +1673,8 @@ function load_state(after) {
         fixed_rules = rules.fixed_rules || [];
         can_start_cycle = !!data.can_start_cycle;
         rule_areas = data.rule_areas || {};
+        rotate_rows = !!data.rotate;
+        render_rotate();
         $('#sph_copy_class_rules_row').toggle(!!data.can_copy_class_rules);
         base_mode = oc ? (oc.base_mode || null) : null;
         open_cycle_data = oc || null;
@@ -1972,8 +2049,37 @@ function build_and_optimize_once(emails) {
         (g_mates[b] = g_mates[b] || []).push(a);
     }
 
+    // Vorne und hinten tauschen (nur eingeschaltet, nicht in der Wunschrunde):
+    // Wer im letzten Plan an Stelle p0 saß (0 vorne, 1 hinten), bekommt an
+    // Stelle p ROTATE_WEIGHT × (2 × p0 − 1) × (1 − 2 × p): ganz hinten gesessen
+    // heißt jetzt ganz vorne +60, wieder ganz hinten −60; wer in der Mitte saß,
+    // ist frei. Wieder dieselben Tischnachbarn kosten je Paar 20. Beides liegt
+    // weit unter den Vorgaben (1000) und – bis auf große Räume – über dem
+    // Abstand innerhalb der Verteilungslisten (4 je Platz).
+    const ROTATE_WEIGHT = 60;
+    const REPEAT_NEIGHBORS = 20;
+    let rotate_prev = {};
+    let repeat_pairs = [];
+    if (rotation_active()) {
+        let movable = emails.filter(e => !locked.has(e) && last_seats[e] !== undefined && seats[last_seats[e]]);
+        for (let email of movable) {
+            let p0 = row_position(last_seats[email], rank);
+            if (p0 !== null) rotate_prev[email] = p0;
+        }
+        for (let i = 0; i < movable.length; i++)
+            for (let j = i + 1; j < movable.length; j++)
+                if (neighbors(last_seats[movable[i]], last_seats[movable[j]])) repeat_pairs.push([movable[i], movable[j]]);
+    }
+
     function score(placement) {
         let total = 0;
+        for (let email in rotate_prev) {
+            let p = row_position(placement[email], rank);
+            if (p !== null) total += ROTATE_WEIGHT * (2 * rotate_prev[email] - 1) * (1 - 2 * p);
+        }
+        for (let [a, b] of repeat_pairs) {
+            if (neighbors(placement[a], placement[b])) total -= REPEAT_NEIGHBORS;
+        }
         for (let [a, b] of g_pairs) {
             if (seats_close(placement[a], placement[b], rank)) total -= 1000;
         }
@@ -2049,10 +2155,28 @@ function build_and_optimize_once(emails) {
     }
 
     let current_score = score(placement);
+    // Freie Plätze: Gibt es mehr Plätze als SuS, darf eine Person auch auf
+    // einen freien Platz wechseln – sonst bliebe hängen, wer zufällig hinten
+    // oder neben der falschen Person angefangen hat.
+    let free = available.slice();
     for (let iter = 0; iter < 4000; iter++) {
-        if (swappable.length < 2) break;
+        if (swappable.length < 1 || (swappable.length < 2 && free.length === 0)) break;
         let i = swappable[Math.floor(Math.random() * swappable.length)];
-        let j = swappable[Math.floor(Math.random() * swappable.length)];
+        let pick = Math.floor(Math.random() * (swappable.length + free.length));
+        if (pick >= swappable.length) {
+            let k = pick - swappable.length;
+            let old = placement[i];
+            placement[i] = free[k];
+            let new_score = score(placement);
+            if (new_score >= current_score) {
+                current_score = new_score;
+                free[k] = old;
+            } else {
+                placement[i] = old;
+            }
+            continue;
+        }
+        let j = swappable[pick];
         if (i === j) continue;
         let tmp = placement[i]; placement[i] = placement[j]; placement[j] = tmp;
         let new_score = score(placement);
@@ -2271,6 +2395,16 @@ function render_placement_raw(editable, preview) {
         rate_html += group_issues.length > 0
             ? `<p class="sph-unresolved-list"><strong>Verteilung im Raum:</strong> ${group_issues.length / 2} Paar(e) sitzen direkt beieinander (siehe unten).</p>`
             : '<p><strong>Verteilung im Raum:</strong> erfüllt.</p>';
+    }
+    if (editable && rotation_active() && Object.keys(current_placement).length > 0) {
+        let r = rotation_stats(current_placement);
+        let parts = [];
+        if (r.back > 0) parts.push(`${r.back_now_front} von ${r.back}, die zuletzt hinten saßen, sitzen jetzt vorne`);
+        if (r.front > 0) parts.push(`${r.front_now_back} von ${r.front} von vorne jetzt hinten`);
+        if (parts.length > 0) {
+            parts.push(r.same_pairs === 1 ? '1 Paar sitzt wieder nebeneinander' : `${r.same_pairs} Paare sitzen wieder nebeneinander`);
+            rate_html += `<p id="sph_rotate_summary"><strong>Vorne und hinten:</strong> ${parts.join('; ')}.</p>`;
+        }
     }
     if (conflicts.length > 0) {
         let lines = conflicts.filter(f => f.summary).map(f => esc(f.summary));
@@ -2687,7 +2821,28 @@ document.addEventListener('DOMContentLoaded', function () {
             dashboardAlert('Die Umfragedauer muss zwischen 1 und 60 Tagen liegen.');
             return;
         }
-        start_new_plan('wishes', {duration_days: duration_days});
+        let options = {duration_days: duration_days};
+        if ($('#sph_wish_form_gender').is(':checked')) {
+            options.wish_form = 'gender';
+            options.both_lists = JSON.stringify($('#sph_both_lists input:checked').map((_, el) => $(el).data('email')).get());
+        }
+        start_new_plan('wishes', options);
+    });
+    // Liste „In beiden Listen zeigen“: beim Einschalten der Form frisch aus
+    // der Klasse, vorab angehakt ist, wer weder m noch w eingetragen hat.
+    $('#sph_wish_form_gender').on('change', function (e) {
+        let on = $(e.currentTarget).is(':checked');
+        let box = $('#sph_both_lists').empty();
+        if (on) {
+            sus.forEach((s, i) => {
+                let id = `sph_both_${i}`;
+                box.append($('<div>').addClass('custom-control custom-checkbox')
+                    .append($('<input>').attr({type: 'checkbox', id: id}).addClass('custom-control-input')
+                        .data('email', s.email).prop('checked', s.geschlecht !== 'm' && s.geschlecht !== 'w'))
+                    .append($('<label>').addClass('custom-control-label').attr('for', id).text(s.display_name)));
+            });
+        }
+        $('#sph_both_lists_box').toggle(on);
     });
     $('#sph_bu_start_manual').click(function () {
         if (!open_cycle_id) {
@@ -2853,6 +3008,20 @@ document.addEventListener('DOMContentLoaded', function () {
             render_groups();
             render_wishes();
             if (open_mode === 'spread' && open_cycle_data) render_work_header(open_cycle_data);
+            rerender_open_plan();
+        });
+    });
+    // Ein schon gewürfelter Plan wird nur neu bewertet; „Neu würfeln“ tauscht.
+    $('#sph_rotate').on('change', function (e) {
+        let active = $(e.currentTarget).is(':checked');
+        api_call('/api/sph_set_rotate', {klasse: klasse, raum: raum, active: active ? 'yes' : 'no'}, function (data) {
+            if (data.success === false) {
+                render_rotate();
+                dashboardAlert(data.error || 'Konnte nicht gespeichert werden.');
+                return;
+            }
+            rotate_rows = !!data.rotate;
+            render_rotate();
             rerender_open_plan();
         });
     });

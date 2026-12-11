@@ -367,6 +367,8 @@
                                     item_title.append(' ').append($('<em>').text('(Mehrfachnennungen möglich)'));
                                 }
                             }
+                            if (item.required)
+                                item_title.append(' ').append($('<em>').addClass('poll-item-required').text('(Pflicht)'));
                             div.append(item_title);
                             if (item.type === 'radio' || item.type === 'checkbox') {
                                 let bc = $('<div>').addClass('poll_radio_buttons').data('item-index', item_index);
@@ -866,6 +868,14 @@
                 $('#pollResponseModal .poll_submit_success').hide();
                 $('#pollResponseModal .poll_submit_update_message').hide();
                 $('#pollResponseModal .poll_submit_error').hide();
+                // questions marked as required must be answered first (the
+                // server checks this as well)
+                let missing = (poll_run_data.poll_run.items || []).filter((item, i) => item.required && (poll_run_data.response || {})[i] === undefined);
+                if (missing.length > 0) {
+                    $('#pollResponseModal .poll_submit_error_message').text(': Bitte beantworte noch: ' + missing.map(item => item.title).join(' / '));
+                    $('#pollResponseModal .poll_submit_error').fadeIn();
+                    return;
+                }
                 let store_response = JSON.stringify(poll_run_data.response || {});
                 api_call('/api/submit_poll_run', { prid: poll_run_data.prid, external_code: poll_run_data.external_code, response: store_response }, function (data) {
                     if (data.success) {

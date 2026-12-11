@@ -492,12 +492,19 @@ module LessonMailTemplates
     # The hint when hovering a mail in that overview: reason and day, then
     # what the teacher wrote – the note for all and the comment for this
     # student – each on a line of its own (plain text, escaped by the caller).
-    def self.overview_title(label, day, is_new, note, comment)
+    # text: the mail's own text when the teacher changed it for this student
+    # (shortened, the hint is no place for a whole letter)
+    OVERVIEW_TEXT_LENGTH = 400
+
+    def self.overview_title(label, day, is_new, note, comment, text = nil)
         lines = ["#{label}, gesendet am #{day}#{is_new ? ' (neu)' : ''}"]
         note = note.to_s.gsub(/\s+/, ' ').strip
         comment = comment.to_s.gsub(/\s+/, ' ').strip
+        text = text.to_s.gsub(/\s+/, ' ').strip
+        text = text[0, OVERVIEW_TEXT_LENGTH].sub(/\s+\S*\z/, '') + ' …' if text.size > OVERVIEW_TEXT_LENGTH
         lines << "Notiz: #{note}" unless note.empty?
         lines << "Kommentar: #{comment}" unless comment.empty?
+        lines << "Eigener Text: #{text}" unless text.empty?
         lines.join("\n")
     end
 

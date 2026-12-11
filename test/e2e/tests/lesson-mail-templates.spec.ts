@@ -626,7 +626,7 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
   const colleague = await newUserPage();
   await login(colleague, ACCOUNTS.teacher);
   const sent = await colleague.request.post('/api/send_email', {
-    data: { email: ACCOUNTS.schueler, reason: 'praise', details: 'Vortrag', comment: 'sehr gut vorbereitet', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
+    data: { email: ACCOUNTS.schueler, reason: 'praise', details: 'Vortrag', comment: 'sehr gut vorbereitet', text: 'Liebe Eltern,\n\nder Vortrag war klasse.', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
   });
   expect(sent.status()).toBe(200);
   const tag = (await sent.json()).entry.tag;
@@ -637,7 +637,7 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
     await expect(row.locator('.badge[data-new="1"]').first()).toBeVisible();
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
     // what the teacher wrote, in the same hint
-    await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet/);
+    await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet\nEigener Text: Liebe Eltern, der Vortrag war klasse\./);
     // all mails in sight: the badges wrap in their month, nothing to scroll
     // sideways or cut off
     const table = page.locator('.mail-overview-table');

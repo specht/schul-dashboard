@@ -385,6 +385,12 @@ class LessonMailTemplatesTest < Minitest::Test
         assert_equal "Störverhalten, gesendet am 04.12. (neu)\nNotiz: Sitzplan\nKommentar: ruft laut rein",
                      LessonMailTemplates.overview_title('Störverhalten', '04.12.', true, " Sitzplan\n", 'ruft  laut rein')
         assert_equal "Lob, gesendet am 04.12.\nKommentar: toll", LessonMailTemplates.overview_title('Lob', '04.12.', false, '', 'toll')
+        # the mail's own text, when changed for this student; long ones shortened
+        assert_equal "Lob, gesendet am 04.12.\nEigener Text: Liebe Eltern, gut gemacht.",
+                     LessonMailTemplates.overview_title('Lob', '04.12.', false, '', '', "Liebe Eltern,\n\ngut gemacht.")
+        long = LessonMailTemplates.overview_title('Lob', '04.12.', false, '', '', 'Wort ' * 200)
+        assert long.end_with?(' …')
+        assert long.size < 470
     end
 
     # »Kopie an mich«: each class teacher's own choice; never the sender

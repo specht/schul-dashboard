@@ -4,7 +4,6 @@
         background-color: #{(@session_user || {})[:dark] ? '#000' : '#fff'};
     }
 </style>
-#{File.read('/static/_class_copy_widget.html')}
 <div class='container-fluid solid white'>
     <div>
         #{ui_preview? ? directory_preview_html(klasse) : mail_addresses_table(klasse)}

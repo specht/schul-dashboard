@@ -454,9 +454,6 @@ class Main < Sinatra::Base
                     io.puts "<a class='btn btn-warning' href='/klassenmail/#{klasse}'><i class='fa fa-send'></i>&nbsp;&nbsp;Mail an Eltern schicken</a>" if klassenleitung_of?(klasse)
                     io.puts "<a class='btn btn-warning' href='/email_overview/#{klasse}'><i class='fa fa-envelope-o'></i>&nbsp;&nbsp;Bisherige E-Mails aus dem Unterricht</a>"
                     io.puts "<button class='btn btn-primary bu-email-letters'>Alle E-Mail-Briefe (Zugangsdaten)</button>"
-                    # »Kopie an mich« (_class_copy_widget.html)
-                    copy = class_copy_config(klasse)
-                    io.puts "<div class='class-copy' data-testid='class-copy' data-class-copy='#{CGI.escapeHTML(copy.to_json)}'></div>" if copy
                 end
             end
             # if teacher_logged_in?
@@ -699,8 +696,6 @@ class Main < Sinatra::Base
             :ft_names => show_ft ? directory_group_names(GROUP_FT_ICONS, DIRECTORY_GROUP_FT_NAMES) : nil,
             :lists => lists,
             :tools => tools,
-            # »Kopie an mich« below the tools (_class_copy_widget.html)
-            :class_copy => (teacher && is_klasse) ? class_copy_config(klasse) : nil,
             :downloads => downloads,
             :timetable => timetable,
             :teachers => teachers,

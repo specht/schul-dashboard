@@ -2767,10 +2767,16 @@ class Main
         end
         emails = @@schueler_for_klasse[klasse]
         data[:total] ||= {}
-        weeks = LessonMailTemplates.overview_weeks(school_days, Date.today)
-        weeks.each { |monday| data["w#{monday}"] = {:sus => {}} }
         # new since this teacher last looked at this class's overview
         me = (@session_user || {})[:email]
+        # each teacher chooses: the last weeks in columns of their own
+        # (default) or months only, as before (/api/set_mail_overview_view)
+        months_only = me && neo4j_query(<<~END_OF_QUERY, {:email => me}).first&.dig('months') == true
+            MATCH (u:User {email: $email})
+            RETURN u.mail_overview_months AS months;
+        END_OF_QUERY
+        weeks = months_only ? [] : LessonMailTemplates.overview_weeks(school_days, Date.today)
+        weeks.each { |monday| data["w#{monday}"] = {:sus => {}} }
         stored = neo4j_query(<<~END_OF_QUERY, {:email => me, :klasse => klasse}).first
             MATCH (v:MailOverviewVisit {email: $email, klasse: $klasse})
             RETURN v.baseline AS baseline, v.last AS last;
@@ -2807,72 +2813,93 @@ class Main
             ts_sent = row['m'][:ts_sent] || ts
             ym = Time.at(ts).strftime('%Y-%m')
             next unless data[ym]
-            # the last weeks in columns of their own
-            week = LessonMailTemplates.overview_week_for(Time.at(ts_sent.to_i).to_date, weeks)
-            ym = "w#{week}" if week
-            data[ym][:sus][sus_email] ||= []
             # one's own mails are known already
             is_new = !first_visit && teacher_email != me && ts_sent.to_i > visit[:baseline]
             new_count += 1 if is_new
-            data[ym][:sus][sus_email] << {:reason => reason, :fach => fach, :ts => ts_sent, :new => is_new,
-                                          :note => row['m'][:details], :comment => row['m'][:comment], :text => row['m'][:text]}
+            mail = {:reason => reason, :fach => fach, :ts => ts_sent, :new => is_new,
+                    :note => row['m'][:details], :comment => row['m'][:comment], :text => row['m'][:text]}
+            # in its month (phones, »nur Monate«) and, among the last weeks,
+            # in its week as well
+            buckets = [ym]
+            week = LessonMailTemplates.overview_week_for(Time.at(ts_sent.to_i).to_date, weeks)
+            buckets << "w#{week}" if week
+            buckets.each do |key|
+                data[key][:sus][sus_email] ||= []
+                data[key][:sus][sus_email] << mail
+            end
             data[:total] ||= {}
             data[:total][sus_email] ||= 0
             data[:total][sus_email] += 1
         end
-        # the months before the week columns, then the weeks
-        cols = data.keys.reject do |ym|
+        months = data.keys.reject do |ym|
             ym == :total || ym.start_with?('w')
         end.select do |ym|
-            Time.now.to_i >= Date.parse(ym + '-01').to_time.to_i &&
-                (weeks.empty? || Date.parse(ym + '-01') < weeks.first)
-        end + weeks.map { |monday| "w#{monday}" }
+            Time.now.to_i >= Date.parse(ym + '-01').to_time.to_i
+        end
+        # the months before the week columns, then the weeks; phones always
+        # get the months (five columns and the names don't fit side by side)
+        tables = if weeks.empty?
+            [[months, 'mail-overview-months']]
+        else
+            [[months.select { |ym| Date.parse(ym + '-01') < weeks.first } + weeks.map { |monday| "w#{monday}" }, 'mail-overview-weeks'],
+             [months, 'mail-overview-months mail-overview-phone']]
+        end
         StringIO.open do |io|
             if new_count > 0
                 since = Time.at(visit[:baseline]).strftime('%d.%m. um %H:%M Uhr')
                 io.puts "<p class='mail-overview-new' data-testid='mail-overview-new'><span class='mail-overview-new-mark'></span> #{new_count == 1 ? '1 neue Mail' : "#{new_count} neue Mails"} seit deinem letzten Besuch am #{since} – rot umrandet.</p>"
             end
+            if me
+                io.puts "<div class='mail-overview-view' data-testid='mail-overview-view'>Spalten: "
+                [['weeks', 'letzte 4 Wochen einzeln'], ['months', 'nur Monate']].each do |view, label|
+                    active = (view == 'months') == months_only
+                    io.puts "<button type='button' class='btn btn-sm #{active ? 'btn-secondary' : 'btn-outline-secondary'} bu-mail-overview-view' data-view='#{view}' aria-pressed='#{active}'>#{label}</button>"
+                end
+                io.puts "</div>"
+            end
             reason_order.each do |reason|
                 io.puts "<span class='badge' style='background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(reason_label[reason].to_s)}</span>"
             end
-            io.puts "<div style='max-width: 100%; overflow-x: auto;'>"
-            # the mails wrap within their month: all of them in sight (was one
-            # line per cell, cut off)
-            io.puts "<table class='table table-condensed table-striped narrow wrapit mail-overview-table' style='width: 100%;'>"
-            io.puts "<thead>"
-            io.puts "<tr>"
-            io.puts "<th>Name</th>"
-            cols.each do |ym|
-                if ym.start_with?('w')
-                    io.puts "<th class='mail-overview-week'>#{LessonMailTemplates.overview_week_label(Date.parse(ym[1..]))}</th>"
-                else
-                    io.puts "<th>#{Date.parse(ym + '-01').strftime('%m')}</th>"
-                end
-            end
-            io.puts "</tr>"
-            io.puts "</thead>"
-            io.puts "<tbody>"
-            emails.sort do |a, b|
-                (data[:total][b] || 0) <=> (data[:total][a] || 0)
-            end.each do |email|
+            tables.each do |cols, table_class|
+                io.puts "<div class='#{table_class}' style='max-width: 100%; overflow-x: auto;'>"
+                # the mails wrap within their month: all of them in sight (was one
+                # line per cell, cut off)
+                io.puts "<table class='table table-condensed table-striped narrow wrapit mail-overview-table' style='width: 100%;'>"
+                io.puts "<thead>"
                 io.puts "<tr>"
-                io.puts "<td class='nowrap'>#{@@user_info[email][:display_name]}</td>"
+                io.puts "<th>Name</th>"
                 cols.each do |ym|
-                    io.puts "<td>"
-                    # one badge per mail: subject and the day it was sent
-                    (data[ym][:sus][email] || []).sort_by { |x| x[:ts].to_i }.each do |mail|
-                        reason = mail[:reason]
-                        day = Time.at(mail[:ts].to_i).strftime('%d.%m.')
-                        new_mark = mail[:new] ? " mail-overview-is-new' data-new='1" : ''
-                        io.puts "<span class='badge#{new_mark}' title='#{CGI.escapeHTML(LessonMailTemplates.overview_title(reason_label[reason], day, mail[:new], mail[:note], mail[:comment], mail[:text]))}' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(mail[:fach].to_s)} #{day}</span>"
+                    if ym.start_with?('w')
+                        io.puts "<th class='mail-overview-week'>#{LessonMailTemplates.overview_week_label(Date.parse(ym[1..]))}</th>"
+                    else
+                        io.puts "<th>#{MONTHS[Date.parse(ym + '-01').month - 1]}</th>"
                     end
-                    io.puts "</td>"
                 end
                 io.puts "</tr>"
+                io.puts "</thead>"
+                io.puts "<tbody>"
+                emails.sort do |a, b|
+                    (data[:total][b] || 0) <=> (data[:total][a] || 0)
+                end.each do |email|
+                    io.puts "<tr>"
+                    io.puts "<td class='nowrap'>#{@@user_info[email][:display_name]}</td>"
+                    cols.each do |ym|
+                        io.puts "<td>"
+                        # one badge per mail: subject and the day it was sent
+                        (data[ym][:sus][email] || []).sort_by { |x| x[:ts].to_i }.each do |mail|
+                            reason = mail[:reason]
+                            day = Time.at(mail[:ts].to_i).strftime('%d.%m.')
+                            new_mark = mail[:new] ? " mail-overview-is-new' data-new='1" : ''
+                            io.puts "<span class='badge#{new_mark}' title='#{CGI.escapeHTML(LessonMailTemplates.overview_title(reason_label[reason], day, mail[:new], mail[:note], mail[:comment], mail[:text]))}' style='font-weight: normal; background-color: #{reason_color[reason]}; color: #{reason_text_color[reason]};'>#{CGI.escapeHTML(mail[:fach].to_s)} #{day}</span>"
+                        end
+                        io.puts "</td>"
+                    end
+                    io.puts "</tr>"
+                end
+                io.puts "</tbody>"
+                io.puts "</table>"
+                io.puts "</div>"
             end
-            io.puts "</tbody>"
-            io.puts "</table>"
-            io.puts "</div>"
             io.string
         end
     end

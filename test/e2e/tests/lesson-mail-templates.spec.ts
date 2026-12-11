@@ -532,7 +532,7 @@ test('Mails aus dem Unterricht: Klassenleitung schreibt ohne Stunde', async ({ p
   };
   const overview = await page.context().newPage();
   await overview.goto('/email_overview/5a');
-  const row = overview.locator('tr', { hasText: name });
+  const row = overview.locator('.mail-overview-table:visible tr', { hasText: name });
   await expect(row.locator('.badge', { hasText: /^KL \d\d\.\d\d\.$/ }).first()).toBeVisible();
   expect([day(0), day(24 * 3600 * 1000)]).toContain((await row.locator('.badge', { hasText: /^KL / }).last().textContent())!.trim());
   await overview.close();
@@ -621,6 +621,8 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
 // are not new to oneself.
 test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Besuch', async ({ page, newUserPage }) => {
   await login(page, ACCOUNTS.admin);
+  // the default view: the last weeks in columns of their own
+  expect((await page.request.post('/api/set_mail_overview_view', { data: { view: 'weeks' } })).status()).toBe(200);
   await page.goto('/email_overview/5a');
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const colleague = await newUserPage();
@@ -633,22 +635,43 @@ test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Bes
   try {
     await page.reload();
     await expect(page.getByTestId('mail-overview-new')).toContainText('seit deinem letzten Besuch');
-    const row = page.locator('tr', { hasText: 'Max Mustermann' });
+    const row = page.locator('.mail-overview-table:visible tr', { hasText: 'Max Mustermann' });
     await expect(row.locator('.badge[data-new="1"]').first()).toBeVisible();
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
     // what the teacher wrote, in the same hint
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet\nEigener Text: Liebe Eltern, der Vortrag war klasse\./);
-    // the last weeks in columns of their own, the newest on the right: a
-    // mail of today is in the last one
-    const weekHeads = page.locator('.mail-overview-table th.mail-overview-week');
-    expect(await weekHeads.count()).toBeGreaterThan(0);
-    await expect(weekHeads.last()).toHaveText(/^\d\d\.(\d\d\.)?–\d\d\.\d\d\.$/);
+    const phone = test.info().project.name === 'mobile';
+    const weekHeads = page.locator('.mail-overview-table:visible th.mail-overview-week');
+    const view = page.getByTestId('mail-overview-view');
+    if (phone) {
+      // phones: the months only, no switch (five columns don't fit)
+      await expect(weekHeads).toHaveCount(0);
+      await expect(view).toBeHidden();
+    } else {
+      // the last weeks in columns of their own, the newest on the right
+      expect(await weekHeads.count()).toBeGreaterThan(0);
+      await expect(weekHeads.last()).toHaveText(/^\d\d\.(\d\d\.)?–\d\d\.\d\d\.$/);
+    }
+    // a mail of today is in the last column
     await expect(row.locator('td').last().locator('.badge[data-new="1"]')).toHaveCount(1);
     // all mails in sight: the badges wrap in their month, nothing to scroll
     // sideways or cut off
-    const table = page.locator('.mail-overview-table');
+    const table = page.locator('.mail-overview-table:visible');
     expect(await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
     expect(await row.locator('td').nth(1).evaluate((td) => getComputedStyle(td).whiteSpace)).not.toBe('nowrap');
+    // each teacher chooses for themself: months only, as before – and back
+    // (phones always show the months, so the mobile run is not affected)
+    if (!phone) {
+      await expect(view.getByRole('button', { name: 'letzte 4 Wochen einzeln' })).toHaveAttribute('aria-pressed', 'true');
+      await view.getByRole('button', { name: 'nur Monate' }).click();
+      await expect(view.getByRole('button', { name: 'nur Monate' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.mail-overview-table th.mail-overview-week')).toHaveCount(0);
+      await expect(row.locator('td').last()).toContainText(/\d\d\.\d\d\./);
+      expect((await page.request.post('/api/set_mail_overview_view', { data: { view: 'days' } })).status()).not.toBe(200);
+      await view.getByRole('button', { name: 'letzte 4 Wochen einzeln' }).click();
+      await expect(view.getByRole('button', { name: 'letzte 4 Wochen einzeln' })).toHaveAttribute('aria-pressed', 'true');
+      expect(await weekHeads.count()).toBeGreaterThan(0);
+    }
   } finally {
     expect((await colleague.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
   }
@@ -701,8 +724,8 @@ test.describe('Kopie an mich', () => {
     await login(page, ACCOUNTS.admin);
     // a clean start, also after an earlier run on the same stack
     expect((await page.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'none', reasons: [] } })).status()).toBe(200);
-    await page.goto('/directory/5a');
-    // one quiet line on the class page, the boxes only after »ändern«
+    await page.goto('/email_overview/5a');
+    // one quiet line above the overview of the class's mails, the boxes only after »ändern«
     const copy = page.getByTestId('class-copy');
     await expect(copy).toContainText('Kopie an mich: keine');
     await expect(copy.locator('.class-copy-picks')).toBeHidden();
@@ -741,7 +764,7 @@ test.describe('Kopie an mich', () => {
     expect((await (await page.request.post('/api/lesson_mail_copies', { data: { emails: [ACCOUNTS.schueler], reason: 'homework' } })).json()).copies).toEqual([]);
     // only the class teacher sets it
     expect((await teacher.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'all', reasons: [] } })).status()).not.toBe(200);
-    await teacher.goto('/directory/5a');
+    await teacher.goto('/email_overview/5a');
     await expect(teacher.getByTestId('class-copy')).toHaveCount(0);
 
     // back to none

@@ -550,14 +550,6 @@
     if (teacher && data.is_klasse) {
         tools_sec = section('Unterricht', 'pv-dir-tools-sec');
         tools_box = links(tools_sec, data.tools || []);
-        // »Kopie an mich« for the class teacher: one quiet line below the
-        // mail links (_class_copy_widget.html)
-        if (data.class_copy && window.class_copy_widget) {
-            var copy = el('div', 'class-copy');
-            copy.setAttribute('data-testid', 'class-copy');
-            tools_sec.appendChild(copy);
-            window.class_copy_widget(copy, data.class_copy);
-        }
     }
 
     if (data.downloads && data.downloads.length) {

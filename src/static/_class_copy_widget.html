@@ -1,20 +1,35 @@
 <style>
-    /* »Kopie an mich« on the class page: one quiet line, the boxes only when
-       asked for (both designs; --pv-muted is the new design's) */
+    /* »Kopie an mich« above the overview of the class's mails: a box of
+       its own, the boxes only when asked for (both designs; --pv-* are the
+       new design's) */
     .class-copy {
-        margin: 0.4em 0 0;
-        font-size: 0.86rem;
-        color: var(--pv-muted, #6c757d);
+        display: inline-block;
+        max-width: 100%;
+        margin: 0.5em 0 0.6em;
+        padding: 0.55em 0.9em;
+        border: 1px solid var(--pv-line, rgba(128, 128, 128, 0.35));
+        border-left: 4px solid var(--pv-accent, #f0ad4e);
+        border-radius: 0.4em;
+        background: rgba(128, 128, 128, 0.07);
+    }
+    .class-copy-caption {
+        font-weight: bold;
     }
     .class-copy .bu-class-copy-toggle {
-        padding: 0 0.2em;
-        font-size: inherit;
+        margin-left: 0.5em;
+        padding: 0.1em 0.6em;
+        font-size: 0.9em;
         vertical-align: baseline;
-        border: none;
+        border: 1px solid rgba(128, 128, 128, 0.5);
+        border-radius: 0.3em;
         background: none;
         color: inherit;
-        text-decoration: underline;
         cursor: pointer;
+    }
+    .class-copy-hint {
+        display: block;
+        font-size: 0.86em;
+        opacity: 0.75;
     }
     .class-copy-picks {
         display: flex;
@@ -61,6 +76,10 @@ function class_copy_widget(container, cfg) {
     container.textContent = '';
     let line = document.createElement('div');
     let caption = document.createElement('span');
+    caption.className = 'class-copy-caption';
+    let hint = document.createElement('span');
+    hint.className = 'class-copy-hint';
+    hint.textContent = 'Schreiben andere Lehrkräfte den Eltern deiner Klasse, bekommst du bei diesen Anlässen eine Kopie.';
     let summary = document.createElement('span');
     summary.className = 'class-copy-summary';
     let toggle = document.createElement('button');
@@ -69,7 +88,7 @@ function class_copy_widget(container, cfg) {
     let saved = document.createElement('span');
     saved.className = 'class-copy-saved';
     saved.setAttribute('aria-live', 'polite');
-    line.append(caption, summary, ' ', toggle, saved);
+    line.append(caption, summary, ' ', toggle, saved, hint);
     let picks = document.createElement('div');
     picks.className = 'class-copy-picks';
     picks.id = 'class_copy_picks_' + cfg.klasse;
@@ -96,7 +115,7 @@ function class_copy_widget(container, cfg) {
 
     function render() {
         let names = cfg.reasons.filter((r) => !r.always && selected.has(r.reason)).map((r) => r.label);
-        caption.textContent = open ? 'Kopie an mich, wenn andere schreiben:' : 'Kopie an mich: ';
+        caption.textContent = 'Kopie an mich: ';
         summary.textContent = open ? '' : (names.length === 0 ? 'keine' : names.join(', '));
         toggle.textContent = open ? 'fertig' : 'ändern';
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');

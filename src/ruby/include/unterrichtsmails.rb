@@ -180,7 +180,8 @@ class Main < Sinatra::Base
         respond(:copies => result.values)
     end
 
-    # the line »Kopie an mich« on the class page (_class_copy_widget.html):
+    # the line »Kopie an mich« above the overview of the class's mails
+    # (email_overview.html, _class_copy_widget.html):
     # the reasons teachers can pick now and what the session user chose for
     # this class; nil when they don't lead it
     def class_copy_config(klasse)
@@ -193,6 +194,27 @@ class Main < Sinatra::Base
             :reasons => catalog.map { |x| {:reason => x[:reason], :label => x[:label], :always => x[:cc_klassenleitung] == true} },
             :selected => selected,
         }
+    end
+
+    # the overview of a class's mails: the last weeks in columns of their own
+    # (weeks, the default) or months only, as before – each teacher for
+    # themself (print_email_overview)
+    post '/api/set_mail_overview_view' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:view], :max_body_length => 256)
+        assert(%w(weeks months).include?(data[:view]), 'bad view')
+        neo4j_query(<<~END_OF_QUERY, {:email => @session_user[:email], :months => data[:view] == 'months'})
+            MATCH (u:User {email: $email})
+            SET u.mail_overview_months = $months;
+        END_OF_QUERY
+        respond(:ok => true)
+    end
+
+    # the box for that line, empty for teachers who don't lead the class
+    def class_copy_box(klasse)
+        copy = class_copy_config(klasse)
+        return '' unless copy
+        "<div class='class-copy' data-testid='class-copy' data-class-copy='#{CGI.escapeHTML(copy.to_json)}'></div>"
     end
 
     # the setting, for one's own class

@@ -365,4 +365,55 @@ class LessonMailTemplatesTest < Minitest::Test
     def test_new_template_body_is_valid
         assert_empty LessonMailTemplates.template_errors('Betreff', LessonMailTemplates::NEW_TEMPLATE_BODY)
     end
+
+    # the hint on a mail in the class's overview: what the teacher wrote too
+    def test_overview_title
+        assert_equal 'Lob, gesendet am 04.12.', LessonMailTemplates.overview_title('Lob', '04.12.', false, nil, '')
+        assert_equal "Störverhalten, gesendet am 04.12. (neu)\nNotiz: Sitzplan\nKommentar: ruft laut rein",
+                     LessonMailTemplates.overview_title('Störverhalten', '04.12.', true, " Sitzplan\n", 'ruft  laut rein')
+        assert_equal "Lob, gesendet am 04.12.\nKommentar: toll", LessonMailTemplates.overview_title('Lob', '04.12.', false, '', 'toll')
+        # the mail's own text, when changed for this student; long ones shortened
+        assert_equal "Lob, gesendet am 04.12.\nEigener Text: Liebe Eltern, gut gemacht.",
+                     LessonMailTemplates.overview_title('Lob', '04.12.', false, '', '', "Liebe Eltern,\n\ngut gemacht.")
+        long = LessonMailTemplates.overview_title('Lob', '04.12.', false, '', '', 'Wort ' * 200)
+        assert long.end_with?(' …')
+        assert long.size < 470
+    end
+
+    # the overview: the last weeks with school days in columns of their own
+    def test_overview_weeks
+        d = ->(x) { Date.parse(x) }
+        # school days of four weeks, a week of holidays (21.–25.12.) between
+        days = (d['2026-11-30']..d['2027-01-08']).reject { |x| x.saturday? || x.sunday? || (d['2026-12-21']..d['2027-01-01']).cover?(x) }
+        assert_equal [d['2026-11-30'], d['2026-12-07'], d['2026-12-14'], d['2027-01-04']],
+                     LessonMailTemplates.overview_weeks(days, d['2027-01-06'])
+        # only what has begun; on a Saturday its week is still there
+        assert_equal [d['2026-11-30'], d['2026-12-07']], LessonMailTemplates.overview_weeks(days, d['2026-12-12'])
+        assert_equal [d['2026-12-07']], LessonMailTemplates.overview_weeks(days, d['2026-12-12'], 1)
+        assert_equal [], LessonMailTemplates.overview_weeks(days, d['2026-11-01'])
+        assert_equal '30.11.–04.12.', LessonMailTemplates.overview_week_label(d['2026-11-30'])
+        assert_equal '07.–11.12.', LessonMailTemplates.overview_week_label(d['2026-12-07'])
+        weeks = [d['2026-12-07'], d['2026-12-14'], d['2027-01-04']]
+        assert_nil LessonMailTemplates.overview_week_for(d['2026-12-04'], weeks)
+        assert_equal d['2026-12-07'], LessonMailTemplates.overview_week_for(d['2026-12-13'], weeks)
+        # in the holidays: the week before
+        assert_equal d['2026-12-14'], LessonMailTemplates.overview_week_for(d['2026-12-23'], weeks)
+    end
+
+    # »Kopie an mich«: each class teacher's own choice; never the sender
+    def test_class_copies
+        prefs = {
+            'kl@s.de' => {:mode => 'some', :reasons => ['homework']},
+            'stv@s.de' => {:mode => 'all', :reasons => []},
+            'aus@s.de' => {:mode => 'none', :reasons => ['homework']},
+        }
+        teachers = ['kl@s.de', 'stv@s.de', 'aus@s.de', 'ohne@s.de']
+        assert_equal ['kl@s.de', 'stv@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'homework', 'fach@s.de')
+        assert_equal ['stv@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'praise', 'fach@s.de')
+        # the other class teacher writes: the one who wants it, not the sender
+        assert_equal ['kl@s.de'], LessonMailTemplates.copy_recipients(prefs, teachers, 'homework', 'stv@s.de')
+        assert_empty LessonMailTemplates.copy_recipients({}, teachers, 'homework', 'fach@s.de')
+        refute LessonMailTemplates.copy_wanted?(nil, 'homework')
+        refute LessonMailTemplates.copy_wanted?({:mode => 'kaputt'}, 'homework')
+    end
 end

@@ -481,6 +481,71 @@ module LessonMailTemplates
         end
     end
 
+    # The hint when hovering a mail in that overview: reason and day, then
+    # what the teacher wrote – the note for all and the comment for this
+    # student – each on a line of its own (plain text, escaped by the caller).
+    # text: the mail's own text when the teacher changed it for this student
+    # (shortened, the hint is no place for a whole letter)
+    OVERVIEW_TEXT_LENGTH = 400
+
+    # The overview of a class's mails: the last weeks with school days each
+    # get a column of their own (older to the left, the same week below each
+    # other for every student), everything before stays in its month.
+    OVERVIEW_WEEKS = 4
+
+    # the Mondays of the last weeks with school days up to today
+    def self.overview_weeks(school_days, today, count = OVERVIEW_WEEKS)
+        school_days.map { |d| d - ((d.wday + 6) % 7) }.uniq.sort.select { |m| m <= today }.last(count)
+    end
+
+    # »30.11.–04.12.«, »07.–11.12.«
+    def self.overview_week_label(monday)
+        friday = monday + 4
+        "#{monday.strftime(monday.month == friday.month ? '%d.' : '%d.%m.')}–#{friday.strftime('%d.%m.')}"
+    end
+
+    # the week column a day belongs to, nil before the first one (a day in
+    # holidays between two of them goes to the week before)
+    def self.overview_week_for(day, weeks)
+        weeks.select { |m| m <= day }.last
+    end
+
+    def self.overview_title(label, day, is_new, note, comment, text = nil)
+        lines = ["#{label}, gesendet am #{day}#{is_new ? ' (neu)' : ''}"]
+        note = note.to_s.gsub(/\s+/, ' ').strip
+        comment = comment.to_s.gsub(/\s+/, ' ').strip
+        text = text.to_s.gsub(/\s+/, ' ').strip
+        text = text[0, OVERVIEW_TEXT_LENGTH].sub(/\s+\S*\z/, '') + ' …' if text.size > OVERVIEW_TEXT_LENGTH
+        lines << "Notiz: #{note}" unless note.empty?
+        lines << "Kommentar: #{comment}" unless comment.empty?
+        lines << "Eigener Text: #{text}" unless text.empty?
+        lines.join("\n")
+    end
+
+    # »Kopie an mich«: each class teacher decides for themselves and each of
+    # their classes whether they get a copy when someone else writes to the
+    # parents of a student of that class – lesson mails, the Otium's and the
+    # other class teacher's. pref: {:mode => 'none' | 'all' | 'some',
+    # :reasons => [...]} as stored, nil = 'none'.
+    COPY_MODES = %w(none all some).freeze
+
+    def self.copy_wanted?(pref, reason)
+        return false if pref.nil?
+        case pref[:mode]
+        when 'all' then true
+        when 'some' then (pref[:reasons] || []).include?(reason)
+        else false
+        end
+    end
+
+    # the class teachers (e-mails) who want a copy of this mail; never the
+    # sender (who gets one anyway)
+    def self.copy_recipients(prefs, class_teachers, reason, sender)
+        (class_teachers || []).compact.uniq.select do |email|
+            email != sender && copy_wanted?((prefs || {})[email], reason)
+        end
+    end
+
     # Who gets a mail. Normal: the parents, copies to the student, the sender,
     # the lesson's teacher (if someone else sent it) and, where wanted, the
     # class teachers; a copy to the school's own address for the archive.

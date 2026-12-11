@@ -533,7 +533,7 @@ test('Mails aus dem Unterricht: Klassenleitung schreibt ohne Stunde', async ({ p
   };
   const overview = await page.context().newPage();
   await overview.goto('/email_overview/5a');
-  const row = overview.locator('tr', { hasText: name });
+  const row = overview.locator('.mail-overview-table:visible tr', { hasText: name });
   await expect(row.locator('.badge', { hasText: /^KL \d\d\.\d\d\.$/ }).first()).toBeVisible();
   expect([day(0), day(24 * 3600 * 1000)]).toContain((await row.locator('.badge', { hasText: /^KL / }).last().textContent())!.trim());
   await overview.close();
@@ -623,26 +623,57 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
 // are not new to oneself.
 test('Mails aus dem Unterricht: Übersicht zeigt neue Mails seit dem letzten Besuch', async ({ page, newUserPage }) => {
   await login(page, ACCOUNTS.admin);
+  // the default view: the last weeks in columns of their own
+  expect((await page.request.post('/api/set_mail_overview_view', { data: { view: 'weeks' } })).status()).toBe(200);
   await page.goto('/email_overview/5a');
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const colleague = await newUserPage();
   await login(colleague, ACCOUNTS.teacher);
   const sent = await colleague.request.post('/api/send_email', {
-    data: { email: ACCOUNTS.schueler, reason: 'praise', details: '', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
+    data: { email: ACCOUNTS.schueler, reason: 'praise', details: 'Vortrag', comment: 'sehr gut vorbereitet', text: 'Liebe Eltern,\n\nder Vortrag war klasse.', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today },
   });
   expect(sent.status()).toBe(200);
   const tag = (await sent.json()).entry.tag;
   try {
     await page.reload();
     await expect(page.getByTestId('mail-overview-new')).toContainText('seit deinem letzten Besuch');
-    const row = page.locator('tr', { hasText: 'Max Mustermann' });
+    const row = page.locator('.mail-overview-table:visible tr', { hasText: 'Max Mustermann' });
     await expect(row.locator('.badge[data-new="1"]').first()).toBeVisible();
     await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Besonderes Lob.*\(neu\)/);
+    // what the teacher wrote, in the same hint
+    await expect(row.locator('.badge[data-new="1"]').first()).toHaveAttribute('title', /Notiz: Vortrag\nKommentar: sehr gut vorbereitet\nEigener Text: Liebe Eltern, der Vortrag war klasse\./);
+    const phone = test.info().project.name === 'mobile';
+    const weekHeads = page.locator('.mail-overview-table:visible th.mail-overview-week');
+    const view = page.getByTestId('mail-overview-view');
+    if (phone) {
+      // phones: the months only, no switch (five columns don't fit)
+      await expect(weekHeads).toHaveCount(0);
+      await expect(view).toBeHidden();
+    } else {
+      // the last weeks in columns of their own, the newest on the right
+      expect(await weekHeads.count()).toBeGreaterThan(0);
+      await expect(weekHeads.last()).toHaveText(/^\d\d\.(\d\d\.)?–\d\d\.\d\d\.$/);
+    }
+    // a mail of today is in the last column
+    await expect(row.locator('td').last().locator('.badge[data-new="1"]')).toHaveCount(1);
     // all mails in sight: the badges wrap in their month, nothing to scroll
     // sideways or cut off
-    const table = page.locator('.mail-overview-table');
+    const table = page.locator('.mail-overview-table:visible');
     expect(await table.evaluate((t) => t.parentElement!.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
     expect(await row.locator('td').nth(1).evaluate((td) => getComputedStyle(td).whiteSpace)).not.toBe('nowrap');
+    // each teacher chooses for themself: months only, as before – and back
+    // (phones always show the months, so the mobile run is not affected)
+    if (!phone) {
+      await expect(view.getByRole('button', { name: 'letzte 4 Wochen einzeln' })).toHaveAttribute('aria-pressed', 'true');
+      await view.getByRole('button', { name: 'nur Monate' }).click();
+      await expect(view.getByRole('button', { name: 'nur Monate' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('.mail-overview-table th.mail-overview-week')).toHaveCount(0);
+      await expect(row.locator('td').last()).toContainText(/\d\d\.\d\d\./);
+      expect((await page.request.post('/api/set_mail_overview_view', { data: { view: 'days' } })).status()).not.toBe(200);
+      await view.getByRole('button', { name: 'letzte 4 Wochen einzeln' }).click();
+      await expect(view.getByRole('button', { name: 'letzte 4 Wochen einzeln' })).toHaveAttribute('aria-pressed', 'true');
+      expect(await weekHeads.count()).toBeGreaterThan(0);
+    }
   } finally {
     expect((await colleague.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
   }
@@ -682,4 +713,68 @@ test('Mails aus dem Unterricht: Otium schickt auch bei Vertretungsstunden', asyn
   const regular = await page.request.post('/api/send_email', { data: { ...mail, lesson_key: 'Ma_5a', lesson_offset: 0 } });
   expect(regular.status()).toBe(200);
   expect((await page.request.post('/api/cancel_email', { data: { tag: (await regular.json()).entry.tag } })).status()).toBe(200);
+});
+
+// »Kopie an mich«: a class teacher decides for their own class whether they
+// get a copy when others write to the parents (all reasons or some). The
+// sender is told who gets one and can say »Diesmal nicht«. Clarke leads 5a,
+// Torstenson does not. desktop and mobile share the setting: serial.
+test.describe('Kopie an mich', () => {
+  test.describe.configure({ mode: 'serial' });
+  test('Mails aus dem Unterricht: Klassenleitung wählt Kopien, die Lehrkraft sieht es', async ({ page, newUserPage }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'one setting for both projects');
+    await login(page, ACCOUNTS.admin);
+    // a clean start, also after an earlier run on the same stack
+    expect((await page.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'none', reasons: [] } })).status()).toBe(200);
+    await page.goto('/email_overview/5a');
+    // one quiet line above the overview of the class's mails, the boxes only after »ändern«
+    const copy = page.getByTestId('class-copy');
+    await expect(copy).toContainText('Kopie an mich: keine');
+    await expect(copy.locator('.class-copy-picks')).toBeHidden();
+    await copy.getByRole('button', { name: 'ändern' }).click();
+    await expect(copy.getByRole('button', { name: 'fertig' })).toHaveAttribute('aria-expanded', 'true');
+    // a reason every class teacher gets anyway: ticked, not to change
+    await expect(copy.locator(".ti_class_copy_reason[value='disturbance_otium']")).toBeChecked();
+    await expect(copy.locator(".ti_class_copy_reason[value='disturbance_otium']")).toBeDisabled();
+    await copy.locator(".ti_class_copy_reason[value='homework']").check();
+    await expect(copy.locator('.class-copy-saved')).toHaveText('gespeichert');
+    await copy.getByRole('button', { name: 'fertig' }).click();
+    await expect(copy).toContainText('Kopie an mich: Hausaufgaben fehlen');
+    await expect(copy.locator('.class-copy-picks')).toBeHidden();
+    await page.reload();
+    await expect(copy).toContainText('Kopie an mich: Hausaufgaben fehlen');
+
+    const teacher = await newUserPage();
+    await login(teacher, ACCOUNTS.teacher);
+    // the hint in the dialog: who gets a copy for which reason
+    const copies = async (reason: string) => (await (await teacher.request.post('/api/lesson_mail_copies', {
+      data: { emails: [ACCOUNTS.schueler], reason },
+    })).json()).copies;
+    expect((await copies('homework')).map((x: any) => x.name).join()).toContain('Clarke');
+    expect(await copies('praise')).toEqual([]);
+    // sent: Clarke in copy – unless »Diesmal nicht«
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const mail = { email: ACCOUNTS.schueler, reason: 'homework', details: '', lesson_key: 'Ma_5a', lesson_offset: 0, datum: today };
+    const sent = await (await teacher.request.post('/api/send_email', { data: mail })).json();
+    expect(sent.entry.class_copies.join()).toContain('Clarke');
+    const not = await (await teacher.request.post('/api/send_email', { data: { ...mail, no_class_copy: true } })).json();
+    expect(not.entry.class_copies).toEqual([]);
+    for (const tag of [sent.entry.tag, not.entry.tag]) {
+      expect((await teacher.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
+    }
+    // the sender is not sent a copy of their own: Clarke writes himself
+    expect((await (await page.request.post('/api/lesson_mail_copies', { data: { emails: [ACCOUNTS.schueler], reason: 'homework' } })).json()).copies).toEqual([]);
+    // only the class teacher sets it
+    expect((await teacher.request.post('/api/save_class_mail_copy', { data: { klasse: '5a', mode: 'all', reasons: [] } })).status()).not.toBe(200);
+    await teacher.goto('/email_overview/5a');
+    await expect(teacher.getByTestId('class-copy')).toHaveCount(0);
+
+    // back to none
+    await copy.getByRole('button', { name: 'ändern' }).click();
+    await copy.locator(".ti_class_copy_reason[value='homework']").uncheck();
+    await expect(copy.locator('.class-copy-saved')).toHaveText('gespeichert');
+    await copy.getByRole('button', { name: 'fertig' }).click();
+    await expect(copy).toContainText('Kopie an mich: keine');
+    expect(await copies('homework')).toEqual([]);
+  });
 });

@@ -45,3 +45,47 @@ test('Sheet am Handy: mit Tastatur bleibt das Eingabefeld sichtbar', async ({ pa
   expect(back.top).toBe('');
   expect(back.height).toBe('');
 });
+
+// Reported from an iPhone after the fix above: the sheet was fitted before
+// the phone had moved the page for the keyboard and stayed where it was (its
+// lower half at the top of the screen, the text field out of sight). The
+// sheet follows a later move (a page scroll, or just time passing), and a
+// sheet taller than the visible part scrolls inside so the field is in view.
+test('Sheet am Handy: folgt der Tastatur auch, wenn das iPhone die Seite später verschiebt', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'nur am Handy');
+  await login(page, ACCOUNTS.admin);
+  await page.goto('/');
+  await page.locator('#bu_pv_more').click();
+  await page.locator('.pv-more-report').click();
+  const modal = page.locator('#problemReportModal');
+  await expect(modal).toBeVisible({ timeout: 20_000 });
+  // keyboard up, the page not moved yet: fitted at the top
+  await page.evaluate(() => {
+    const fake = { height: 300, offsetTop: 0, width: window.innerWidth, addEventListener() {} };
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
+  });
+  await page.locator('#ti_problem_text').focus();
+  await expect.poll(() => page.evaluate(() => document.getElementById('problemReportModal')!.style.top)).toBe('0px');
+  // then the phone moves the page (no visualViewport event comes through)
+  await page.evaluate(() => {
+    (window.visualViewport as any).offsetTop = 250;
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await expect.poll(() => page.evaluate(() => document.getElementById('problemReportModal')!.style.top)).toBe('250px');
+  // the visible part is 300 px high: the field and »Senden« both in it
+  const seen = await page.evaluate(() => {
+    const r = (id: string) => document.getElementById(id)!.getBoundingClientRect();
+    return { field: r('ti_problem_text'), send: r('bu_send_problem'), modal: r('problemReportModal') };
+  });
+  expect(seen.modal.top).toBe(250);
+  expect(seen.modal.height).toBe(300);
+  expect(seen.field.top).toBeGreaterThanOrEqual(250);
+  expect(seen.field.bottom).toBeLessThanOrEqual(550);
+  expect(seen.send.bottom).toBeLessThanOrEqual(550);
+  // the inside scrolls: what is below the field can still be reached
+  const body = await page.evaluate(() => {
+    const b = document.querySelector('#problemReportModal .modal-body') as HTMLElement;
+    return { scrollable: b.scrollHeight > b.clientHeight, overflow: getComputedStyle(b).overflowY };
+  });
+  expect(body.overflow).toBe('auto');
+});

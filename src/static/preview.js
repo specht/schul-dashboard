@@ -249,7 +249,14 @@
         window.visualViewport.addEventListener('resize', window.pv_fit_sheet_to_keyboard);
         window.visualViewport.addEventListener('scroll', window.pv_fit_sheet_to_keyboard);
     }
-    document.addEventListener('focusin', function() { setTimeout(window.pv_fit_sheet_to_keyboard, 300); });
+    // iPhones may move the page for the keyboard only after the events above
+    // (reported: the sheet fitted too early, its lower half at the top of the
+    // screen): again on every page scroll and a few times while the keyboard
+    // settles
+    window.addEventListener('scroll', window.pv_fit_sheet_to_keyboard, { passive: true });
+    document.addEventListener('focusin', function() {
+        [100, 300, 600, 1000].forEach(function(ms) { setTimeout(window.pv_fit_sheet_to_keyboard, ms); });
+    });
 
     // ---------- A sheet of links (phones), e.g. "Unterricht" in the tab bar ----------
     // groups: [[title, [[label, href], …]], …]; closes like every sheet

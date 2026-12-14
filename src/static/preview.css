@@ -1950,9 +1950,15 @@ body.ui-preview #table_here tbody tr:hover > td {
         padding-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    /* the keyboard up (iPhones, preview.js): the sheet fits the visible part */
+    /* the keyboard up (iPhones, preview.js): the sheet fits the visible part,
+       its inside scrolls (the field one types in is scrolled into view) */
     .ui-preview .pv-sheet.pv-keyboard .modal-content {
         max-height: 100%;
+    }
+
+    .ui-preview .pv-sheet.pv-keyboard .modal-body {
+        overflow-y: auto;
+        min-height: 0;
     }
 
     /* slides up from the bottom edge (these dialogs have no Bootstrap fade) */

@@ -60,6 +60,11 @@
     }
 
     var PARSE = { time: parse_time, date: parse_date };
+    // typed far enough to be meant: hours and minutes, a date with its year
+    var COMPLETE = {
+        time: /^(\d{1,2}\s*[:.h ]\s*\d{2}|\d{4})(\s*([ap]\.?m\.?|uhr))?$/i,
+        date: /^(\d{1,2}\.\s*\d{1,2}\.\s*\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{8})$/,
+    };
     var HINT = { time: 'Bitte als Uhrzeit eingeben, z. B. 20:00', date: 'Bitte als Datum eingeben, z. B. 17.12.2026' };
 
     // the browser's calendar for a date field: a hidden native field over it
@@ -112,16 +117,35 @@
         if (!input.placeholder) input.placeholder = kind === 'time' ? 'hh:mm' : 'tt.mm.jjjj';
         input.classList.add('pv-datum', 'pv-datum-' + kind);
         if (kind === 'time') input.setAttribute('inputmode', 'numeric');
+        // the value the page last heard of through »change«
+        var told = null;
         Object.defineProperty(input, 'value', {
             configurable: true,
             get: function () { return PARSE[kind](NATIVE.get.call(this)) || ''; },
             set: function (v) {
                 var iso = PARSE[kind](v);
                 NATIVE.set.call(this, iso === null ? String(v == null ? '' : v) : shown(kind, iso));
+                told = iso;
                 check(this);
             },
         });
         input.value = initial;
+        // like the browser's own fields: »change« as soon as a complete time
+        // or date is typed (»17:00«, »0800«, »17.12.2026«), not only when one
+        // leaves the field – and not twice for the same value
+        input.addEventListener('input', function () {
+            var text = NATIVE.get.call(input).trim();
+            var iso = PARSE[kind](text);
+            if (!iso || iso === told || !COMPLETE[kind].test(text)) return;
+            told = iso;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        input.addEventListener('change', function (e) {
+            if (!e.isTrusted) return;
+            var iso = PARSE[kind](NATIVE.get.call(input));
+            if (iso === told) { e.stopImmediatePropagation(); return; }
+            told = iso;
+        }, true);
         // written out in full once one leaves the field (»0800« → »08:00«)
         input.addEventListener('blur', function () {
             var iso = PARSE[kind](NATIVE.get.call(input));

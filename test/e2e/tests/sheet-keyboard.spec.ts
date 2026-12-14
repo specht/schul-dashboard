@@ -73,6 +73,8 @@ test('Sheet am Handy: folgt der Tastatur auch, wenn das iPhone die Seite später
   });
   await expect.poll(() => page.evaluate(() => document.getElementById('problemReportModal')!.style.top)).toBe('250px');
   // the visible part is 300 px high: the field and »Senden« both in it
+  // (measured once the sheet has slid in: a running animation shifts it)
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
   const seen = await page.evaluate(() => {
     const r = (id: string) => document.getElementById(id)!.getBoundingClientRect();
     return { field: r('ti_problem_text'), send: r('bu_send_problem'), modal: r('problemReportModal') };

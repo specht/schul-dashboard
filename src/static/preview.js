@@ -850,21 +850,55 @@
         collapse.querySelectorAll('.pv-nav-entry[href]').forEach(function(a) {
             if ((a.getAttribute('href') || '').replace(/\/$/, '') === here) a.classList.add('pv-active');
         });
-        // desktop: search and oneself in a footer, only the list scrolls
-        if (SIDEBAR.matches) {
-            var foot = document.createElement('ul');
-            foot.className = 'navbar-nav pv-nav-foot';
-            var search_item = main_nav.querySelector('.nav-quick-search-item');
-            var report_item = main_nav.querySelector('.nav-report-item');
-            var profile_toggle = document.getElementById('navbarDropdownProfile');
-            if (report_item) foot.appendChild(report_item);
-            if (search_item) foot.appendChild(search_item);
-            if (profile_toggle) foot.appendChild(profile_toggle.closest('.nav-item'));
-            if (foot.children.length) collapse.appendChild(foot);
-        }
+        place_nav_foot();
         if (typeof place_open_menus === 'function') place_open_menus();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', regroup_navigation); else regroup_navigation();
+
+    // desktop: problem report, search, oneself and the footer line in a
+    // footer, only the list scrolls; phones: all of it back in its place in
+    // the list ("Mehr"). Also when the width crosses the line after loading
+    // (a phone turned, a window made narrow – reported: the footer line in a
+    // narrow tile, "Mehr" in the sidebar's order).
+    var nav_foot_places = [];
+    function place_nav_foot() {
+        var collapse = document.querySelector('.ui-preview #navbarTogglerDemo02');
+        if (!collapse) return;
+        var main_nav = collapse.querySelector('.navbar-nav:not(.pv-nav-foot)');
+        var foot = collapse.querySelector('.pv-nav-foot');
+        if (!main_nav) return;
+        if (SIDEBAR.matches) {
+            if (foot) return;
+            foot = document.createElement('ul');
+            foot.className = 'navbar-nav pv-nav-foot';
+            var profile_toggle = document.getElementById('navbarDropdownProfile');
+            [main_nav.querySelector('.nav-report-item'), main_nav.querySelector('.nav-quick-search-item'),
+             profile_toggle && profile_toggle.closest('.nav-item')].forEach(function(item) {
+                if (!item) return;
+                // its place in the list, for the way back
+                var mark = document.createComment('pv-nav-foot');
+                item.parentNode.insertBefore(mark, item);
+                nav_foot_places.push([mark, item]);
+                foot.appendChild(item);
+            });
+            var legal = main_nav.querySelector(':scope > .pv-legal');
+            if (legal) {
+                var li = document.createElement('li');
+                li.className = 'pv-legal-item';
+                li.appendChild(legal);
+                foot.appendChild(li);
+            }
+            if (foot.children.length) collapse.appendChild(foot);
+        } else if (foot) {
+            nav_foot_places.forEach(function(p) { if (p[0].parentNode) p[0].parentNode.replaceChild(p[1], p[0]); });
+            nav_foot_places = [];
+            var line = foot.querySelector('.pv-legal');
+            if (line) main_nav.appendChild(line);
+            foot.remove();
+            if (typeof balance_tiles === 'function') balance_tiles();
+        }
+    }
+    SIDEBAR.addEventListener('change', place_nav_foot);
 
     // The sidebar keeps its place across page loads (it is longer than the
     // window for many): its scroll position per tab, and the current entry

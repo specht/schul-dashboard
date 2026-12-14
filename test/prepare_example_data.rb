@@ -346,3 +346,9 @@ File.write(File.join(target, 'kurswahl', 'wahlpflicht.yaml'), {
     'WF Frz_9a~9b~9c' => ['anna.wahlfach@mail.beispielschule.de', 'Cem Wahlfach'],
     'WF La' => ['Ben Wahlfach'],
 }.to_yaml)
+
+# Changing a student's group as the manager, in every phase
+# (student-groups-manage.spec.ts): class 11 organizes Projekttage
+append_lines(File.join(target, 'schueler', 'ASCII.TXT'), [
+    "Umzugtest\tLea\t11\tw\t01.05.2010", "Umzugtest\tMax\t11\tm\t02.05.2010", "Umzugtest\tOle\t11\tm\t03.05.2010",
+])

@@ -203,6 +203,111 @@ class Main < Sinatra::Base
         end
     end
 
+    # A manager moves a student, in every phase (students themselves only
+    # while it is open): out of their group into a group of their own
+    # (target_email nil), or into the group of target_email (made if that
+    # student has none). Both groups' history says so.
+    def move_student_group_member!(group, sus_email, target_email)
+        label = group[:label]
+        assert(sus_email != target_email)
+        transaction do
+            lock_student_for_group_change!(sus_email)
+            lock_student_for_group_change!(target_email) if target_email
+            if student_has_group?(group_key_of(group), sus_email)
+                add_student_group_change!(group, sus_email, {:type => 'moved_out', :email => sus_email})
+            end
+            neo4j_query(<<~END_OF_QUERY, {:email => sus_email})
+                MATCH (:#{label})-[r:BELONGS_TO]->(:User {email: $email})
+                DELETE r;
+            END_OF_QUERY
+            if target_email
+                neo4j_query_expect_one(<<~END_OF_QUERY, {:target => target_email})
+                    MATCH (t:User {email: $target})
+                    MERGE (p:#{label})-[:BELONGS_TO]->(t)
+                    RETURN p;
+                END_OF_QUERY
+                neo4j_query_expect_one(<<~END_OF_QUERY, {:target => target_email, :email => sus_email})
+                    MATCH (p:#{label})-[:BELONGS_TO]->(:User {email: $target})
+                    MATCH (u:User {email: $email})
+                    MERGE (p)-[:BELONGS_TO]->(u)
+                    RETURN p;
+                END_OF_QUERY
+            else
+                neo4j_query_expect_one(<<~END_OF_QUERY, {:email => sus_email})
+                    MATCH (u:User {email: $email})
+                    CREATE (p:#{label})-[:BELONGS_TO]->(u)
+                    RETURN p;
+                END_OF_QUERY
+            end
+            add_student_group_change!(group, sus_email, {:type => 'moved_in', :email => sus_email})
+        end
+    end
+
+    def group_key_of(group)
+        STUDENT_GROUPS.key(group)
+    end
+
+    # the others in sus_email's group
+    def student_group_mates(group, sus_email)
+        neo4j_query(<<~END_OF_QUERY, {:email => sus_email}).map { |x| x['email'] }.select { |e| @@user_info.include?(e) }
+            MATCH (:User {email: $email})<-[:BELONGS_TO]-(p:#{group[:label]})-[:BELONGS_TO]->(o:User)
+            WHERE o.email <> $email
+            RETURN DISTINCT o.email AS email;
+        END_OF_QUERY
+    end
+
+    # For the module's managers on a student's page, in every phase:
+    # who is in the student's group, take them out, or move them into
+    # someone else's group (reported: a student was to leave a project and
+    # form a group with another one after the phase had closed).
+    def print_student_group_manager_tools(key, sus_email)
+        group = student_group(key)
+        return '' unless user_with_role_logged_in?(group[:manager_role])
+        return '' unless @@user_info.include?(sus_email) && user_has_role(sus_email, :schueler)
+        mates = student_group_mates(group, sus_email).map { |e| @@user_info[e][:display_name] }.sort
+        others = @@user_info.keys.select do |email|
+            email != sus_email && user_has_role(email, :schueler) && group[:eligible].call(@@user_info, email)
+        end.sort_by { |e| @@user_info[e][:display_name].to_s }
+        name = @@user_info[sus_email][:display_name]
+        StringIO.open do |io|
+            io.puts "<div class='alert alert-white pv-group-manage' data-testid='group_manage'>"
+            io.puts "<p><strong>Gruppe ändern</strong> (für Verantwortliche, in jeder Phase)<br />"
+            io.puts mates.empty? ? "#{CGI.escapeHTML(name)} ist zurzeit allein." : "#{CGI.escapeHTML(name)} ist zurzeit in einer Gruppe mit #{CGI.escapeHTML(join_with_sep(mates, ', ', ' und '))}."
+            io.puts "</p>"
+            io.puts "<datalist id='li_group_move_#{key}'>"
+            others.each { |e| io.puts "<option value='#{CGI.escapeHTML(@@user_info[e][:display_name].to_s)}'></option>" }
+            io.puts "</datalist>"
+            io.puts "<div class='d-flex flex-wrap' style='gap: 0.5em;'>"
+            io.puts "<input class='form-control' style='max-width: 20em;' id='ti_group_move_target' list='li_group_move_#{key}' placeholder='Name einer Schülerin oder eines Schülers' />"
+            io.puts "<button type='button' class='btn btn-secondary' id='bu_group_move'>In deren Gruppe verschieben</button>"
+            io.puts "<button type='button' class='btn btn-secondary' id='bu_group_leave'#{mates.empty? ? ' disabled' : ''}>Aus der Gruppe nehmen</button>"
+            io.puts "</div>"
+            io.puts "</div>"
+            io.puts <<~END_OF_SCRIPT
+                <script>
+                window.addEventListener('load', function () {
+                    var move = function (target, text) {
+                        dashboardConfirm(text, function () {
+                            api_call('/api/move_#{key}_member', { sus_email: #{sus_email.to_json}, target_name: target }, function (d) {
+                                if (d.success) location.reload();
+                            });
+                        }, { title: 'Gruppe ändern?', confirm: 'Ändern' });
+                    };
+                    document.getElementById('bu_group_move').addEventListener('click', function () {
+                        var target = document.getElementById('ti_group_move_target').value.trim();
+                        if (!target) { dashboardAlert('Bitte wähle aus, in wessen Gruppe ' + #{name.to_json} + ' soll.', 'Gruppe ändern'); return; }
+                        move(target, #{name.to_json} + ' kommt in die Gruppe von ' + target + ' und verlässt die bisherige.');
+                    });
+                    document.getElementById('bu_group_leave').addEventListener('click', function () {
+                        move('', #{name.to_json} + ' verlässt die Gruppe und bekommt eine eigene.');
+                    });
+                });
+                </script>
+            END_OF_SCRIPT
+            io.string
+        end
+    end
+
     # invitations to user_email, with buttons to accept or reject them
     def print_pending_student_group_invitations_incoming(key, user_email)
         group = student_group(key)
@@ -364,6 +469,20 @@ class Main < Sinatra::Base
             assert(@@user_info.include?(data[:other_email]))
             accept_student_group_invitation!(group, sus_email, data[:other_email])
             respond(:yay => 'sure')
+        end
+
+        post "/api/move_#{key}_member" do
+            assert(user_with_role_logged_in?(group[:manager_role]))
+            data = parse_request_data(:required_keys => [:sus_email, :target_name])
+            sus_email = data[:sus_email]
+            assert(@@user_info.include?(sus_email) && user_has_role(sus_email, :schueler))
+            target_email = nil
+            unless data[:target_name].strip.empty?
+                target_email = @@user_info.keys.find { |email| user_has_role(email, :schueler) && @@user_info[email][:display_name] == data[:target_name].strip }
+                assert(target_email && group[:eligible].call(@@user_info, target_email), 'unknown student')
+            end
+            move_student_group_member!(group, sus_email, target_email)
+            respond(:ok => true)
         end
 
         post "/api/reject_#{key}_invitation" do

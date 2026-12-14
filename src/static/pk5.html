@@ -164,6 +164,7 @@
             <div style="#{user_email == @session_user[:email] ? '' : 'display: none;'}">
                 #{print_pending_student_group_invitations_incoming('pk5', user_email)}
             </div>
+            #{print_student_group_manager_tools('pk5', user_email)}
             <div class='karteikarte'>
                 <div class='row'>
                     <datalist id='li_sus_q2'>

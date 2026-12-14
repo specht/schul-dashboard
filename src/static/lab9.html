@@ -68,6 +68,7 @@
             <div style="#{user_email == @session_user[:email] ? '' : 'display: none;'}">
                 #{user_email == @session_user[:email] ? print_pending_student_group_invitations_incoming('lab9_projekt', user_email) : ''}
             </div>
+            #{print_student_group_manager_tools('lab9_projekt', user_email)}
             <div class='karteikarte'>
                 <div class='row'>
                     <datalist id='li_sus_q1'>

@@ -121,6 +121,10 @@ class Main < Sinatra::Base
                         io.puts "<div class='history_entry'><strong>#{@@user_info[pc[:other_email]][:display_name]}</strong> vom Projekt ausgeladen durch #{@@user_info[entry['eu.email']][:display_name_official_dativ]}</div>"
                     elsif pc[:type] == 'accept_invitation'
                         io.puts "<div class='history_entry'><strong>#{@@user_info[pc[:email]][:display_name]}</strong> hat die Einladung zum Projekt angenommen</div>"
+                    elsif pc[:type] == 'moved_in'
+                        io.puts "<div class='history_entry'><strong>#{(@@user_info[pc[:email]] || {})[:display_name]}</strong> in die Gruppe genommen durch #{@@user_info[entry['eu.email']][:display_name_official_dativ]}</div>"
+                    elsif pc[:type] == 'moved_out'
+                        io.puts "<div class='history_entry'><strong>#{(@@user_info[pc[:email]] || {})[:display_name]}</strong> aus der Gruppe genommen durch #{@@user_info[entry['eu.email']][:display_name_official_dativ]}</div>"
                     elsif pc[:type] == 'reject_invitation'
                         io.puts "<div class='history_entry'><strong>#{@@user_info[pc[:email]][:display_name]}</strong> hat die Einladung zum Projekt abgelehnt</div>"
                     else

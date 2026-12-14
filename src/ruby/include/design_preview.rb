@@ -287,7 +287,9 @@ class Main < Sinatra::Base
             "<link href='#{preview_asset('/preview.css')}' rel='stylesheet' />\n" +
             # one stylesheet per area of the new design (messages, polls, login …)
             Dir[File.join('/static', 'preview', '*.css')].sort.map { |f| "<link href='#{preview_asset('/preview/' + File.basename(f))}' rel='stylesheet' />\n" }.join +
-            "<script src='#{preview_asset('/preview.js')}'></script>\n"
+            "<script src='#{preview_asset('/preview.js')}'></script>\n" +
+            # date and time fields in German writing, whatever the browser's language
+            "<script src='#{preview_asset('/preview/datum-zeit.js')}'></script>\n"
     end
 
 end

@@ -7758,3 +7758,34 @@ body.ui-preview:has(.container-fluid.solid)::before {
 .ui-preview.dark .pv-school-error {
     color: #ff8f8f;
 }
+
+/* ---------- Date and time fields in German writing (preview/datum-zeit.js) ----------
+   Text fields instead of the browser's own (which follow its language:
+   AM/PM in an English Firefox). Dates: the calendar (Tabler »calendar«) at
+   the end opens the browser's picker; the picker itself is an invisible
+   native field laid over the text field for that moment. */
+.ui-preview input.pv-datum-date {
+    padding-right: 2.2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z'/%3E%3Cpath d='M16 3v4'/%3E%3Cpath d='M8 3v4'/%3E%3Cpath d='M4 11h16'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1.1rem;
+}
+
+.ui-preview input.pv-datum-time:not(.form-control) {
+    width: 6.5em;
+}
+
+.ui-preview input.pv-datum-date:not(.form-control) {
+    width: 10em;
+}
+
+.pv-date-picker {
+    position: fixed;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+

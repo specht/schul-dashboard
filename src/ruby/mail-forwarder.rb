@@ -222,6 +222,14 @@ class Script
                                     end
                                 end
                                 imap.copy(mid, 'Bounced')
+                            elsif MailForwarding.too_large?(body)
+                                # a link instead of a large attachment (MailForwarding::MAX_MAIL_BYTES)
+                                STDERR.puts "[#{Time.now.strftime('%Y-%m-%d %H:%M')}] Too large (#{(body.bytesize / 1_048_576.0).round} MB), not forwarded, answering sender #{from_address}: #{mail.subject}"
+                                MailForwarding.deliver_bounce(log: bounce_log) do
+                                    deliver_with_development_guard!(MailForwarding.too_large_reply(mail, size: body.bytesize, lists: addressed,
+                                        from: SMTP_FROM, reply_to: "#{MAIL_SUPPORT_NAME} <#{MAIL_SUPPORT_EMAIL}>"))
+                                end
+                                imap.copy(mid, 'Bounced')
                             else
                                 all_recipients = Set.new
                                 recipients = ((mail.to || []) + (mail.cc || []) + (mail.bcc || []))

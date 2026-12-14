@@ -214,6 +214,37 @@ class MailForwardingTest < Minitest::Test
         refute_includes MailForwarding.failure_notice(original, state, list_domain: D, size: 200_000)[1], 'MB'
     end
 
+    # very large mails are not forwarded: a link to the file is better for
+    # everyone (and a 35 MB mail once failed for most of a list)
+    def test_too_large_mails_are_answered_not_forwarded
+        limit = MailForwarding::MAX_MAIL_BYTES
+        assert_equal 20 * 1024 * 1024, limit
+        refute MailForwarding.too_large?('x' * limit)
+        assert MailForwarding.too_large?('x' * (limit + 1))
+
+        original = Mail.new do
+            from 'Lehrer Lempel <lempel@example.com>'
+            to "kurs.ph1@#{D}"
+            subject 'Material Theorie'
+            body 'x'
+        end
+        reply = MailForwarding.too_large_reply(original, size: 35_921_059, lists: ["kurs.ph1@#{D}"],
+                                               from: 'Dashboard <verteiler@example.com>', reply_to: 'Support <support@example.com>')
+        assert_equal ['lempel@example.com'], reply.to
+        assert_equal ['verteiler@example.com'], reply.from
+        assert_equal 'verteiler@example.com', reply.smtp_envelope_from
+        assert_equal '[Nicht zustellbar: E-Mail zu groß] Material Theorie', reply.subject
+        text = reply.body.decoded
+        assert_includes text, "kurs.ph1@#{D}"
+        assert_includes text, '34 MB'
+        assert_includes text, '20 MB'
+        assert_includes text, 'Nextcloud'
+        assert_includes text, 'an niemanden verschickt'
+        # the reply does not carry the large original back
+        assert_empty reply.attachments
+        assert_operator reply.to_s.bytesize, :<, 10_000
+    end
+
     # ---- looking up what happened to list mails (mail-forward-report.rb) ----
 
     def stored_mail(base, subject:, date:, to_list:, state:)

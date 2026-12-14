@@ -179,6 +179,37 @@ module MailForwarding
         ["E-Mail-Weiterleitung fehlgeschlagen: #{original.subject}", body]
     end
 
+    # Mails above this size (as received, attachments included) are not
+    # forwarded; the sender is asked to send a link instead (too_large_reply).
+    MAX_MAIL_BYTES = 20 * 1024 * 1024
+
+    def self.too_large?(raw)
+        raw.to_s.bytesize > MAX_MAIL_BYTES
+    end
+
+    # The answer to a mail that is too large: sent by us, to the sender,
+    # without the original (it would carry the large attachment back).
+    def self.too_large_reply(original, size:, lists:, from:, reply_to:)
+        mb = (size / 1_048_576.0).round
+        max_mb = MAX_MAIL_BYTES / 1_048_576
+        text = "Hallo!\r\n\r\n" \
+               "Ihre E-Mail an #{lists.empty? ? 'den Verteiler' : lists.join(', ')} ist mit #{mb} MB zu groß für den Verteiler " \
+               "(höchstens #{max_mb} MB). Die E-Mail wurde an niemanden verschickt.\r\n\r\n" \
+               "Bitte legen Sie die Dateien in die Nextcloud (oder einen anderen Cloud-Speicher), teilen Sie sie dort als Link " \
+               "und schicken Sie nur den Link an den Verteiler. So kommt die E-Mail sicher bei allen an, und niemandes Postfach läuft voll.\r\n\r\n" \
+               "Vielen Dank!\r\n"
+        mail = Mail.new
+        mail.charset = 'UTF-8'
+        mail.to = [original.from.first]
+        mail.from = [from]
+        mail.reply_to = reply_to
+        mail.subject = "[Nicht zustellbar: E-Mail zu groß] #{original.subject}"
+        mail.body = text
+        # only the address: the sender may come with a display name
+        mail.smtp_envelope_from = Mail::Address.new(from).address
+        mail
+    end
+
     def self.one_line(text)
         text.to_s.strip.gsub(/\s*\n\s*/, ' ')[0, 300]
     end

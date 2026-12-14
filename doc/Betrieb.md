@@ -195,9 +195,11 @@ Verteiler, Zahl der Empfänger) und eine nach dem Versand.
 Klappt der Versand an manche Adressen auch nach mehreren Versuchen (über
 einige Stunden) nicht, bekommt der Absender eine Mail mit diesen Adressen
 (Kopie an `WEBSITE_MAINTAINER_EMAIL`), damit er sie direkt anschreiben kann.
-Sehr große Mails brauchen beim Mailserver länger; der Verteiler wartet daher
-bis zu drei Minuten auf dessen Antwort (`read_timeout`, in
-`MAILING_LIST_FORWARDER_ACCOUNTS` einstellbar).
+Mails über 20 MB (`MailForwarding::MAX_MAIL_BYTES`) leitet der Verteiler
+nicht weiter; der Absender bekommt eine Antwort mit der Bitte, die Dateien
+in die Nextcloud zu legen und nur den Link zu schicken. Große Mails brauchen
+beim Mailserver länger; der Verteiler wartet bis zu drei Minuten auf dessen
+Antwort (`read_timeout`, in `MAILING_LIST_FORWARDER_ACCOUNTS` einstellbar).
 
 ## Logs
 

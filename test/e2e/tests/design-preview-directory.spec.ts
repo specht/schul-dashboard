@@ -141,6 +141,8 @@ test('Neues Design: Klassenliste der eigenen Klasse', async ({ page }, testInfo)
   await expect(tools.locator('.pv-dir-link', { hasText: 'Gruppen bilden' })).toHaveAttribute('href', '/zufallsgruppen/5a');
   await expect(tools.locator('.pv-dir-link', { hasText: 'Live-Anmeldungen der Klasse' })).toHaveAttribute('href', '/show_login_codes/5a');
   await expect(tools.locator('.pv-dir-link', { hasText: 'Bisherige E-Mails aus dem Unterricht' })).toHaveAttribute('href', '/email_overview/5a');
+  // »Kopie an mich« is set on the overview of the mails, not here
+  await expect(page.getByTestId('class-copy')).toHaveCount(0);
   // the Sitzplan from today's page script, as a link here
   await expect(tools.locator('.pv-dir-link', { hasText: /^Sitzplan Raum / })).not.toHaveCount(0);
   await expect(page.locator('#additional_teacher_content')).toBeHidden();

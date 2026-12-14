@@ -11,8 +11,8 @@ class Main < Sinatra::Base
         # that is the same for all students the teacher picked; text: the
         # whole text of the mail, changed by the teacher for this student
         data = parse_request_data(:required_keys => [:email, :reason, :details, :lesson_key, :lesson_offset, :datum],
-                                  :optional_keys => [:comment, :text, :stunde],
-                                  :types => {:lesson_offset => Integer, :stunde => Object},
+                                  :optional_keys => [:comment, :text, :stunde, :no_class_copy],
+                                  :types => {:lesson_offset => Integer, :stunde => Object, :no_class_copy => Object},
                                   :max_value_lengths => {:details => 2048, :comment => 2048, :text => LessonMailTemplates::MAX_BODY_LENGTH},
                                   :max_body_length => 16 * 1024)
         comment = data[:comment].to_s.strip
@@ -37,6 +37,9 @@ class Main < Sinatra::Base
         reason_info = LessonMailTemplates.find(stored_lesson_mail_templates, data[:reason])
         assert(LessonMailTemplates.sendable?(reason_info, admin_logged_in?, user_with_role_logged_in?(:otium)), 'unknown reason')
         test = reason_info[:status] == 'test'
+        # class teachers who asked for a copy (»Kopie an mich«), unless the
+        # sender said »Diesmal nicht«; a test mail goes to the sender alone
+        class_copies = (test || data[:no_class_copy] == true) ? [] : class_mail_copies(data[:email], data[:reason], @session_user[:email])
         # no student address, reason or details in the log
         debug "Mail about a lesson: #{data[:lesson_key]}/#{data[:lesson_offset]}#{test ? ' (test)' : ''}"
         t = DateTime.parse(DateTime.now.strftime("%Y-%m-%dT%H:%M:00%z")).to_time
@@ -54,19 +57,22 @@ class Main < Sinatra::Base
         ts_i = Time.now.to_i - 1 if test
         tag = RandomTag.generate(24)
         datum = Date.today.strftime('%Y-%m-%d')
-        neo4j_query_expect_one(<<~END_OF_QUERY, {:tag => tag, :teacher_email => @session_user[:email], :sus_email => data[:email], :reason => data[:reason], :details => data[:details], :lesson_key => data[:lesson_key], :lesson_offset => data[:lesson_offset], :datum => data[:datum], :ts => ts_i, :test => test, :comment => comment.empty? ? nil : comment, :text => text.empty? ? nil : text, :stunde => stunde, :ctx_fach => context[:fach], :ctx_teacher => context[:lesson_teacher]})
+        neo4j_query_expect_one(<<~END_OF_QUERY, {:tag => tag, :teacher_email => @session_user[:email], :sus_email => data[:email], :reason => data[:reason], :details => data[:details], :lesson_key => data[:lesson_key], :lesson_offset => data[:lesson_offset], :datum => data[:datum], :ts => ts_i, :test => test, :comment => comment.empty? ? nil : comment, :text => text.empty? ? nil : text, :stunde => stunde, :ctx_fach => context[:fach], :ctx_teacher => context[:lesson_teacher], :class_copies => class_copies})
             MATCH (ut:User {email: $teacher_email})
             MATCH (us:User {email: $sus_email})
             MERGE (l:Lesson {key: $lesson_key})
             MERGE (i:LessonInfo {offset: $lesson_offset})-[:BELONGS_TO]->(l)
             CREATE (us)<-[:SENT_TO]-(m:Mail {tag: $tag, reason: $reason, details: $details, ts: $ts})-[:SENT_BY]->(ut)
             SET m.test = CASE WHEN $test THEN true ELSE null END, m.comment = $comment, m.text = $text, m.datum = $datum,
-                m.stunde = $stunde, m.fach = $ctx_fach, m.lesson_teacher = $ctx_teacher
+                m.stunde = $stunde, m.fach = $ctx_fach, m.lesson_teacher = $ctx_teacher,
+                m.class_copies = CASE WHEN size($class_copies) > 0 THEN $class_copies ELSE null END
             CREATE (m)-[:REGARDING]->(i)
             RETURN m;
         END_OF_QUERY
 
         entry = {
+            # who gets a copy on their own request (»Kopie an mich«)
+            :class_copies => class_copies.map { |x| (@@user_info[x] || {})[:display_name] || x },
             :lesson_offset => data[:lesson_offset],
             :tag => tag,
             :reason => data[:reason],

@@ -1,4 +1,5 @@
 #{this_is_a_page_for_logged_in_teachers}
+#{File.read('/static/_class_copy_widget.html')}
 <style>
     /* mails since one's last visit (print_email_overview) */
     .mail-overview-is-new {
@@ -14,6 +15,25 @@
         display: inline-block;
         margin: 0 3px 3px 0;
     }
+    .mail-overview-view {
+        margin: 0.3em 0 0.6em 0;
+        font-size: 90%;
+    }
+    .mail-overview-view .btn {
+        margin-left: 0.3em;
+    }
+    /* phones: the months only – five columns and the names don't fit */
+    .mail-overview-phone {
+        display: none;
+    }
+    @media (max-width: 767px) {
+        .mail-overview-weeks, .mail-overview-view {
+            display: none;
+        }
+        .mail-overview-phone {
+            display: block;
+        }
+    }
     .mail-overview-new-mark {
         display: inline-block;
         width: 1.1em;
@@ -25,5 +45,19 @@
     }
 </style>
 <div class='container-fluid white'>
+    #{class_copy_box(klasse)}
     #{print_email_overview(klasse)}
+    <div class='api_messages' style='display: none;'></div>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    for (let button of document.querySelectorAll('.bu-mail-overview-view')) {
+        button.addEventListener('click', function(e) {
+            let view = e.currentTarget.dataset.view;
+            api_call('/api/set_mail_overview_view', {view: view}, function(data) {
+                if (data.success) window.location.reload();
+            });
+        });
+    }
+});
+</script>

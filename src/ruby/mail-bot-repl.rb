@@ -66,7 +66,8 @@ class MailBotRepl < Sinatra::Base
                 # it was sent) goes to the sender alone
                 test = mail[:test] == true
                 info = LessonMailTemplates.find(templates, reason) || {}
-                klassenleitung = []
+                # class teachers who asked for a copy, as decided when it was sent
+                klassenleitung = (mail[:class_copies] || []).to_a
                 # the class teachers get a copy where the reason says so
                 # (/unterrichtsmails) or for the classes set in credentials.rb
                 if EMAILS_AUS_DEM_UNTERRICHT_KLASSENLEITUNG_CC.include?(kl_cc_key) || info[:cc_klassenleitung]

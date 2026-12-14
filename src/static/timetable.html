@@ -983,6 +983,24 @@ function preview_week_head_wanted() {
         window.calendar && !tablet_logged_in;
 }
 
+// Tag or Woche on larger screens: the day shown is today if it is in the
+// week on screen, else the week's first day; remembered in this browser
+function preview_switch_view(want, remember) {
+    let view = window.calendar.view;
+    if (remember) {
+        try { localStorage.setItem('pv_timetable_view', want); } catch (e) {}
+    }
+    if (view.type === want) return;
+    let date = window.calendar.getDate();
+    if (want === 'timeGridDay') {
+        let now = new Date();
+        date = (now >= view.currentStart && now < view.currentEnd) ? now : view.currentStart;
+    }
+    window.calendar.changeView(want, date);
+    render_preview_agenda();
+    render_preview_week_head();
+}
+
 function preview_plan_items() {
     let items = [], seen = {};
     $('.timetable_chooser .ttc[data-id]').each(function(_, el) {
@@ -1464,8 +1482,17 @@ function render_preview_week_head() {
     let sub = 'Kalenderwoche ' + moment(start).isoWeek() + (active ? ', Plan ' + active : '');
     head.empty().removeAttr('hidden');
     head.append($('<div class="pv-wh-title">').append($('<h2>').text(title), $('<div class="pv-wh-sub">').text(sub)));
-    // the week only: a single day is the phone's agenda
     let tools = $('<div class="pv-wh-tools">');
+    // Tag / Woche: the day as the agenda, at a readable width (reported: the
+    // phone's »Heute« was missed in a narrow window on a computer); the
+    // phone has its own tabs
+    let views = $('<div class="pv-wh-seg pv-wh-views" role="group" aria-label="Ansicht">');
+    [['timeGridDay', 'Tag'], ['timeGridWeek', 'Woche']].forEach(function(v) {
+        let b = $('<button type="button">').text(v[1]).attr('data-view', v[0]).attr('aria-pressed', view.type === v[0] ? 'true' : 'false');
+        b.on('click', function() { preview_switch_view(v[0], true); });
+        views.append(b);
+    });
+    tools.append(views);
     if (preview_plan_items().length > 1) {
         let plan = $('<button type="button" class="pv-wh-btn pv-plan-button" aria-haspopup="dialog">').append($('<span>').text('Plan ' + (active || 'wählen')), $('<i class="ti ti-caret-down">'));
         plan.on('click', function(e) {
@@ -3380,6 +3407,12 @@ document.addEventListener('DOMContentLoaded', function() {
     window.timetable_options = options;
     window.calendar = new FullCalendar.Calendar(document.getElementById('calendar'), options);
     window.calendar.render();
+    // the day, if chosen last time (larger screens; phones show the day anyway)
+    if (!tablet_logged_in && !praktikum_logged_in && !narrow_query.matches) {
+        let stored = null;
+        try { stored = localStorage.getItem('pv_timetable_view'); } catch (e) {}
+        if (stored === 'timeGridDay') preview_switch_view('timeGridDay', false);
+    }
     // phones (day view): swipe left/right for the next/previous day, the day
     // follows the finger; not on classroom tablets, which stay on today
     if (!tablet_logged_in) install_calendar_day_swipe(window.calendar, document.getElementById('calendar'), options);

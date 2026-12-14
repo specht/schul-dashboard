@@ -720,9 +720,14 @@ function render_preview_agenda() {
 function render_preview_agenda_inner() {
     let box = $('#pv_agenda');
     if (!preview_agenda_wanted()) {
+        let was_on = document.body.classList.contains('pv-agenda-on');
         document.body.classList.remove('pv-agenda-on');
         box.attr('hidden', true);
         $('#pv_day_band, #pv_day_strip').attr('hidden', true);
+        // the grid visible again: laid out anew – it was drawn while hidden
+        // behind the agenda (reported after »Tag« then »Woche«: one
+        // squeezed column, no lessons)
+        if (was_on && window.calendar) window.calendar.updateSize();
         return;
     }
     document.body.classList.add('pv-agenda-on');

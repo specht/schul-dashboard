@@ -20,6 +20,7 @@ require './fach_code.rb'
 require './vertretung_lesson_key.rb'
 require './student_lessons.rb'
 require './mail_guard.rb'
+require './course_groups.rb'
 require './login_log.rb'
 require './mail_text.rb'
 require './ical_import.rb'
@@ -124,6 +125,7 @@ require './data_version.rb'
 require './include/admin.rb'
 require './include/angebote.rb'
 require './include/at.rb'
+require './include/course_groups.rb'
 require './include/aula.rb'
 require './include/bib_login.rb'
 require './include/bib_preview.rb'
@@ -401,6 +403,8 @@ class SetupDatabase
         'TestEvent/key',
         'TextComment/key',
         'Unterstufenparty/id',
+        'CourseGroup/key',
+        'CourseGroupImport/source',
         'User/email',
         'WebsiteEvent/key',
         'ZeugnisDelegate/path'
@@ -512,6 +516,9 @@ class SetupDatabase
                         END_OF_QUERY
                     end
                 end
+                # group courses from kurswahl/wahlpflicht.yaml into the
+                # database, once (include/course_groups.rb)
+                main.import_course_groups
                 transaction do
                     main.class_variable_get(:@@tablets).keys.each do |id|
                         neo4j_query(<<~END_OF_QUERY, :id => id)
@@ -1353,7 +1360,9 @@ class Main < Sinatra::Base
             @@user_info[sus][:tutor] = tutor
         end
         @@kurse_for_schueler = kurse_for_schueler
-        wahlpflicht_sus_for_lesson_key = parser.parse_wahlpflichtkurswahl(@@user_info.reject { |x, y| y[:teacher] }, @@lessons, lesson_key_tr, @@schueler_for_klasse)
+        # group courses: from the database (include/course_groups.rb; before
+        # its import from kurswahl/wahlpflicht.yaml, from the file)
+        wahlpflicht_sus_for_lesson_key = course_group_members(parser, lesson_key_tr, @@user_info.reject { |x, y| y[:teacher] }, @@schueler_for_klasse)
         @@wahlpflicht_lesson_ids = wahlpflicht_sus_for_lesson_key.keys
 
         @@kurse_for_lehrer = {}

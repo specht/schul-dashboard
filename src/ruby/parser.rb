@@ -1839,7 +1839,10 @@ class Parser
         return kurse_for_schueler, schueler_for_kurs, tutor_for_schueler
     end
 
-    def parse_wahlpflichtkurswahl(user_info, lessons, lesson_key_tr, schueler_for_klasse)
+    # keep_unknown: also the lists of courses the timetable doesn't know
+    # (any more) – for the import into the database, which finds the course
+    # that follows them (include/course_groups.rb)
+    def parse_wahlpflichtkurswahl(user_info, lessons, lesson_key_tr, schueler_for_klasse, keep_unknown: false)
         debug "Parsing wahlpflichtkurswahl..."
         # STDERR.puts "ATTENTION: parse_wahlpflichtkurswahl is currently doing nothing!"
         schueler_for_lesson_key = {}
@@ -1849,7 +1852,7 @@ class Parser
                 wahlpflicht = YAML.load(File.read('/data/kurswahl/wahlpflicht.yaml'))
                 wahlpflicht.each_pair do |lesson_key, sus|
                     lesson_key = lesson_key_tr[lesson_key] || lesson_key
-                    unless lessons[:lesson_keys].include?(lesson_key)
+                    unless keep_unknown || lessons[:lesson_keys].include?(lesson_key)
                         debug "NOTICE -- Wahlpflicht: Skipping #{lesson_key} because it's unknown."
                         next
                     end

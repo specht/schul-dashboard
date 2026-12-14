@@ -87,9 +87,32 @@ module DesignTokens
         CURATED[i]
     end
 
-    # 'EN' (LK), 'en' (GK), 'Nawi', 'La LK' → the key in SUBJECT_SPOTS (nil if unknown)
+    # codes of courses and variants that belong to a subject's colour: the
+    # upper school's (bi, pol), courses taught in Greek (…ngr), sport and
+    # music courses, extra lessons (reported: Bio and Politics missing in
+    # the profile's subject colours)
+    SUBJECT_ALIASES = {
+        'bi' => 'bio', 'biongr' => 'bio', 'gb' => 'bio',
+        'pol' => 'pw', 'pwngr' => 'pw', 'gp' => 'pw', 'polngr' => 'pb', 'pbngr' => 'pb',
+        'ku1' => 'ku', 'ku2' => 'ku', 'phil' => 'pl', 'pl1' => 'pl', 'pl2' => 'pl', 'lat' => 'la',
+        'gengr' => 'ge', 'gg' => 'ge', 'ekngr' => 'ek', 'geongr' => 'geo', 'ethngr' => 'eth',
+        'dep' => 'de', 'ngrp' => 'ngr', 'cc' => 'en', 'deb' => 'en', 'dc' => 'en',
+        'maz' => 'ma', 'föma' => 'ma', 'lc' => 'ch', 'lch' => 'ch', 'dw' => 'in', 'zdw' => 'in',
+        'bd' => 'sp', 'bm' => 'sp', 'ba' => 'sp', 'bb' => 'sp', 'fi' => 'sp', 'fussb' => 'sp', 'gy' => 'sp',
+        'ru' => 'sp', 'sw' => 'sp', 'ta' => 'sp', 'ts' => 'sp', 'vb' => 'sp', 'vo' => 'sp',
+        'spoj' => 'sp', 'spom' => 'sp', 'spt' => 'sp', 'ij' => 'sp', 'spngr' => 'sp',
+        'bl' => 'mu', 'mb' => 'mu', 'mo' => 'mu', 'orch' => 'mu', 'uchor' => 'mu', 'uorch' => 'mu', 'stra' => 'mu',
+        # Zusatzkurs Chor / Orchester (not »ch«, chemistry)
+        'zk' => 'mu',
+    }.freeze
+
+    # 'EN' (LK), 'en' (GK), 'Nawi', 'La LK', 'bi', 'Ge/Pol' → the key in
+    # SUBJECT_SPOTS (nil if unknown); »WF Frz« (Wahlfach) by its subject
     def self.subject_key(code)
-        key = code.to_s.strip.split(/[\s_-]/).first.to_s.downcase
+        words = code.to_s.strip.split(/[\s_\/-]/).reject(&:empty?)
+        words.shift if words.size > 1 && words.first.downcase == 'wf'
+        key = words.first.to_s.downcase
+        key = SUBJECT_ALIASES[key] || key
         SUBJECT_SPOTS.include?(key) ? key : nil
     end
 
@@ -172,9 +195,12 @@ module DesignTokens
         ":root { " + colours.map { |key, hex| colour, ink = subject_display(hex); "--subj-#{key}: #{colour}; --subj-#{key}-ink: #{ink};" }.join(' ') + " }"
     end
 
-    # CSS for a <style> element: the tokens on :root
+    # CSS for a <style> element: the tokens on :root; the aliases' colours are
+    # their subject's (the timetable looks up --subj-<code> by the lesson's
+    # code, e.g. »bi«), one's own subject colours included
     def self.css(color_scheme, dark, backdrop = nil, vivid = 1.0)
-        ":root { " + tokens(color_scheme, dark, backdrop, vivid).map { |k, v| "#{k}: #{v};" }.join(' ') + " }"
+        aliases = SUBJECT_ALIASES.map { |a, key| "--subj-#{a}: var(--subj-#{key}); --subj-#{a}-ink: var(--subj-#{key}-ink);" }
+        ":root { " + (tokens(color_scheme, dark, backdrop, vivid).map { |k, v| "#{k}: #{v};" } + aliases).join(' ') + " }"
     end
 
     # Neighbouring subjects must be told apart, also in schemes with nearly

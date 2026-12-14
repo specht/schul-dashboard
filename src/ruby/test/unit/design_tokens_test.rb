@@ -205,6 +205,31 @@ class DesignTokensTest < Minitest::Test
         assert_nil T.subject_key('Verteidigung gegen die dunklen Künste')
     end
 
+    # reported: »Bio und Politics werden nicht als Option angezeigt« – the
+    # upper school's codes (and courses taught in Greek, sport and music
+    # courses) belong to a subject's colour too
+    def test_subject_codes_of_courses_and_variants
+        {
+            'BI' => 'bio', 'bi' => 'bio', 'BioNgr' => 'bio', 'biongr' => 'bio', 'gb' => 'bio',
+            'Pol' => 'pw', 'pol' => 'pw', 'pwngr' => 'pw', 'gp' => 'pw', 'PolNgr' => 'pb', 'PBNgr' => 'pb',
+            'ku1' => 'ku', 'ku2' => 'ku', 'phil' => 'pl', 'pl1' => 'pl', 'pl2' => 'pl', 'Lat' => 'la',
+            'GeNgr' => 'ge', 'gengr' => 'ge', 'gg' => 'ge', 'Ge/Pol' => 'ge', 'EkNgr' => 'ek', 'GeoNgr' => 'geo', 'EthNgr' => 'eth',
+            'DeP' => 'de', 'NgrP' => 'ngr', 'WF Frz' => 'frz', 'cc' => 'en', 'deb' => 'en', 'dc' => 'en',
+            'MaZ' => 'ma', 'FöMa' => 'ma', 'lc' => 'ch', 'lch' => 'ch', 'dw' => 'in', 'zdw' => 'in',
+            'BD' => 'sp', 'bm' => 'sp', 'Ba' => 'sp', 'bb' => 'sp', 'fi' => 'sp', 'Fussb' => 'sp', 'GY' => 'sp', 'gy' => 'sp',
+            'RU' => 'sp', 'SW' => 'sp', 'sw' => 'sp', 'TA' => 'sp', 'ts' => 'sp', 'vb' => 'sp', 'VO' => 'sp',
+            'SpoJ' => 'sp', 'SpoM' => 'sp', 'spT' => 'sp', 'ij' => 'sp', 'SpNgr' => 'sp',
+            'bl' => 'mu', 'mb' => 'mu', 'mo' => 'mu', 'orch' => 'mu', 'UChor' => 'mu', 'UOrch' => 'mu', 'Uorch' => 'mu',
+            'StrA' => 'mu', 'ZK ch' => 'mu', 'ZK orch' => 'mu',
+        }.each { |code, key| assert_equal key, T.subject_key(code), code }
+        # the timetable finds the colour by the lesson's code
+        css = T.css('la2c6e80d60aea2c6e80', false)
+        assert_includes css, '--subj-bi: var(--subj-bio); --subj-bi-ink: var(--subj-bio-ink);'
+        assert_includes css, '--subj-pol: var(--subj-pw);'
+        # no subjects: no colour of their own
+        %w(Ber ESL FSL SL Vert Ref1 Testung Test-Mo Team5 GO Med SchulZ StrAnf).each { |code| assert_nil T.subject_key(code), code }
+    end
+
     def test_css_is_one_rule_on_root
         css = T.css('la2c6e80d60aea2c6e80', true)
         assert css.start_with?(':root {')

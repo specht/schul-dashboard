@@ -1,5 +1,5 @@
 import { chromium, type Page } from '@playwright/test';
-import { test, expect, login, ACCOUNTS, displayedSchoolWeek } from './fixtures';
+import { test, expect, login, ACCOUNTS, displayedSchoolWeek, deDate } from './fixtures';
 
 // The new design (everyone's since 1 December 2026): the template loads the
 // colour tokens from the colour scheme and the new design's styles.
@@ -1078,8 +1078,8 @@ test('Neues Design: Kopf über dem Stundenplan am Desktop', async ({ page }, tes
   await expect(head).toContainText('Kalenderwoche');
   await expect(page.locator('.fc-header-toolbar')).toBeHidden();
   await expect(page.locator('.timetable_chooser .ttc').first()).toBeHidden();
-  // the week only (a single day is the phone's agenda)
-  await expect(head.getByRole('button', { name: 'Tag', exact: true })).toHaveCount(0);
+  // Tag / Woche (back since 2026-12-14: the day as the agenda, timetable-day-view.spec.ts)
+  await expect(head.getByRole('button', { name: 'Tag', exact: true })).toHaveCount(1);
   // the plan menu: search and pick a class
   await page.locator('.pv-plan-button').click();
   await page.locator('.pv-plan-menu input').fill('5a');
@@ -2051,7 +2051,7 @@ test('Neues Design: Termin aus dem Stundenplan anlegen (Klick, Ziehen, Rechtskli
   await expect(page).toHaveURL(/\/events$/);
   const modal = page.locator('#composeModal');
   await expect(modal).toBeVisible();
-  await expect(page.locator('#ti_date')).toHaveValue(drag.date);
+  await expect(page.locator('#ti_date')).toHaveValue(deDate(drag.date));
   await expect(page.locator('#ti_start_time')).toHaveValue(drag.time);
   await expect(page.locator('#ti_end_time')).toHaveValue(plusMinutes(drag.time, 90));
 
@@ -2090,8 +2090,8 @@ test('Neues Design: Termine der Schule im Stundenplan anlegen, ändern, löschen
     const pop = page.locator('.pv-school-pop');
     await expect(pop).toBeVisible();
     await expect(pop.locator('.pv-create-title')).toHaveText('Neuer Termin der Schule');
-    await expect(page.locator('#ti_school_date_from')).toHaveValue(date);
-    await expect(page.locator('#ti_school_date_to')).toHaveValue(date);
+    await expect(page.locator('#ti_school_date_from')).toHaveValue(deDate(date));
+    await expect(page.locator('#ti_school_date_to')).toHaveValue(deDate(date));
     await expect(page.locator('#ti_school_date_title')).toBeFocused();
     await expect(pop.getByRole('button', { name: 'Eintragen' })).toBeDisabled();
     // the date fields inside the popover

@@ -304,6 +304,12 @@ function mailQuery(email: string) {
   return encodeURIComponent(`to:"${email}" subject:"Anmeldecode"`);
 }
 
+// »2026-12-17« as date fields show it (German writing, preview/datum-zeit.js)
+export function deDate(iso: string) {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 export async function clearLoginMails(email: string) {
   if (process.env.LOGIN_CODE) return; // fixed code, no test mailbox involved
   await fetch(`${MAILPIT_URL}/api/v1/search?query=${mailQuery(email)}`, { method: 'DELETE' });

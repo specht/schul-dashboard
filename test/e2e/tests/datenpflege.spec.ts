@@ -1,4 +1,4 @@
-import { test, expect, login, apiLogin, ACCOUNTS } from './fixtures';
+import { test, expect, login, apiLogin, ACCOUNTS, deDate } from './fixtures';
 import { request as playwrightRequest, Page, Locator } from '@playwright/test';
 
 // Uploading a student list from LUSD on /datenpflege (include/datenpflege.rb):
@@ -399,7 +399,7 @@ test('Datenpflege: Entwurf behalten, neuen Export damit vergleichen, ersetzen, v
     await page.goto('/datenpflege');
     await expect(page.locator('.dp-draft')).toContainText('lusd.csv');
     await expect(page.locator('#dp_is_draft')).toBeVisible();
-    await expect(page.locator('#ti_date')).toHaveValue('2000-01-01');
+    await expect(page.locator('#ti_date')).toHaveValue(deDate('2000-01-01'));
     await expect(preview.locator('.dp-added tr', { hasText: 'Erik Entwurf' }).locator('.ti_email')).toHaveValue('erik.e');
 
     // a new export: compared with the draft, its choices taken over

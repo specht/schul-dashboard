@@ -1,4 +1,4 @@
-import { test, expect, login, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS, deDate } from './fixtures';
 
 // Wetter- und Festeffekte auf den Monitoren (src/static/monitor_effekte.js).
 // The test stack never asks the Deutscher Wetterdienst (MONITOR_DWD_WARNCELL
@@ -164,7 +164,7 @@ test('Monitor-Effekte: Schultermin eintragen, Forschertag mit drei Tagen, wieder
   await form.locator('.ti_fx_termin_motiv').selectOption('forschertag');
   await form.locator('.ti_fx_termin_datum').fill('2099-06-15');
   // a research day lasts three days: the end date is filled in
-  await expect(form.locator('.ti_fx_termin_bis')).toHaveValue('2099-06-17');
+  await expect(form.locator('.ti_fx_termin_bis')).toHaveValue(deDate('2099-06-17'));
   await form.locator('.ti_fx_termin_titel').fill('E2E-Forschertage');
   await form.locator('.bu_fx_termin_eintragen').click();
   const liste = page.getByTestId('monitor-schultermine');

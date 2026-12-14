@@ -1,4 +1,4 @@
-import { test, expect, login, ACCOUNTS, displayedSchoolWeek, isoDate } from './fixtures';
+import { test, expect, login, ACCOUNTS, displayedSchoolWeek, isoDate, deDate } from './fixtures';
 import type { CDPSession, Page } from '@playwright/test';
 
 // Neues Design: Terminfinder (/terminfinder, include/terminfinder.rb,
@@ -120,7 +120,7 @@ test('Neues Design: Terminfinder findet gemeinsame freie Zeiten', async ({ page 
   await page.locator('#bu_tf_create_event').click();
   await expect(page).toHaveURL(/\/events$/);
   await expect(page.locator('#composeModal')).toBeVisible();
-  await expect(page.locator('#ti_date')).toHaveValue(date);
+  await expect(page.locator('#ti_date')).toHaveValue(deDate(date));
   await expect(page.locator('#ti_start_time')).toHaveValue(from.padStart(5, '0'));
   await expect(page.locator('#ti_end_time')).toHaveValue(`${String(Math.floor(minutes(from) / 60) + 1).padStart(2, '0')}:${from.split(':')[1]}`);
   await expect(page.locator('#composeModal .recipients_list .recipient')).toHaveText([/^Klasse 5a/]);

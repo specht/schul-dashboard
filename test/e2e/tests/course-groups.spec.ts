@@ -6,7 +6,7 @@ import { test, expect, login, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 // silently and the course had everyone in its classes (reported: »WF Frz
 // 9a/9b«, Pol, WF Biol, WF La). Test data: test/prepare_example_data.rb.
 
-// teaches the WF courses of 9a/9b (test/prepare_example_data.rb)
+// teaches the WF courses of 5b/5c (test/prepare_example_data.rb)
 const TEACHER = 'wahlfach@beispielschule.de';
 
 async function names(page: import('@playwright/test').Page, lesson: string) {
@@ -17,14 +17,14 @@ async function names(page: import('@playwright/test').Page, lesson: string) {
 test('Gruppenkurse: Listen aus der Datei, auch für umbenannte Kurse', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Daten, einmal reicht');
   await login(page, ACCOUNTS.admin);
-  // »WF Frz_9a~9b~9c« in the file, »WF Frz_9a~9b« in the timetable
-  const frz = await names(page, 'WF Frz_9a~9b');
+  // »WF Frz_5b~5c~5d« in the file, »WF Frz_5b~5c« in the timetable
+  const frz = await names(page, 'WF Frz_5b~5c');
   expect(frz).toContain('Anna');
   expect(frz).toContain('Cem');
   expect(frz).not.toContain('Ben Wahlfach');
   expect(frz).not.toContain('Dana');
   // »WF La« without classes in the file
-  const la = await names(page, 'WF La_9a');
+  const la = await names(page, 'WF La_5b');
   expect(la).toContain('Ben');
   expect(la).not.toContain('Anna');
 });
@@ -35,7 +35,7 @@ test('Gruppenkurse: Listen aus der Datei, auch für umbenannte Kurse', async ({ 
 test('Gruppenkurse: die Lehrkraft legt die Kursliste fest', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Daten, einmal reicht');
   await login(page, TEACHER);
-  const key = 'WF Frz_9a~9b';
+  const key = 'WF Frz_5b~5c';
   // a known state to start from (the test may run again)
   const setTo = async (names: string[]) => {
     const r = await page.request.post('/api/course_group', { data: { lesson_key: key } });
@@ -76,7 +76,7 @@ test('Gruppenkurse: die Lehrkraft legt die Kursliste fest', async ({ page }, tes
 test('Gruppenkurse: andere Lehrkräfte können die Liste nicht ändern', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Rechte, einmal reicht');
   await login(page, ROLE_ACCOUNTS.technikteam);
-  const r = await page.request.post('/api/save_course_group', { data: { lesson_key: 'WF Frz_9a~9b', emails: [] } });
+  const r = await page.request.post('/api/save_course_group', { data: { lesson_key: 'WF Frz_5b~5c', emails: [] } });
   expect(r.status()).not.toBe(200);
   await page.context().clearCookies();
   await login(page, ACCOUNTS.admin);

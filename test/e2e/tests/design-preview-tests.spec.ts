@@ -147,7 +147,7 @@ test('Neues Design: Klassenarbeiten als ruhiger Monat, am Handy als Agenda', asy
     await page.locator('#bu_pv_tests_add').click();
     await expect(form).toBeVisible();
     await expect(form.locator('.modal-title')).toHaveText('Eintrag hinzufügen');
-    await expect(page.locator('#ti_datum')).toHaveValue(/^\d{4}-\d\d-\d\d$/);
+    await expect(page.locator('#ti_datum')).toHaveValue(/^\d\d\.\d\d\.\d{4}$/);
     await page.locator('#bu_discard_test').evaluate((b: HTMLElement) => b.click());
     await expect(form).toBeHidden();
 

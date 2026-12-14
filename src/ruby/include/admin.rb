@@ -431,6 +431,8 @@ class Main < Sinatra::Base
             end
             KLASSEN_ORDER.each do |klasse|
                 next if klasse.to_i > 10
+                # a class without lessons (yet): an empty table, not an error
+                data[klasse] ||= {}
                 io.puts "<h3>Klasse #{tr_klasse(klasse)}</h3>"
                 io.puts "<table class='table table-condensed table-striped table-sm'>"
                 io.puts "<thead>"

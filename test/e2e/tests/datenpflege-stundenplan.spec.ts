@@ -18,7 +18,7 @@ const EXAMPLE: Lesson[] = [
   ...[[1, 2], [1, 3], [3, 2], [3, 3], [5, 8]].flatMap(([d, s]) => [L('11', 'Cl', 'LA-L108', '129', d, s), L('12', 'Cl', 'LA-L108', '129', d, s)]),
   L('5a', 'Fr', 'Nawi', '317', 1, 3),
   // group courses (course-groups.spec.ts)
-  L('5b', 'Wf', 'WF Frz', '210', 2, 7), L('5c', 'Wf', 'WF Frz', '210', 2, 7), L('5b', 'Wf', 'WF La', '211', 3, 7),
+  L('5b', 'Wf', 'WF Frz', '210', 2, 7), L('5c', 'Wf', 'WF Frz', '210', 2, 7), L('5c', 'Wf', 'WF La', '211', 3, 7),
 ];
 
 // a far day: nothing else in the test stack sees the plan before it goes again

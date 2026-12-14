@@ -323,20 +323,22 @@ File.write(File.join(target, 'kurswahl', 'untis', 'kurswahl.TXT'), [
 puts "Example data for the test stack: school year #{first_school_day} – #{last_day}, with extra role accounts"
 
 # Group courses (include/course_groups.rb, course-groups.spec.ts): a WF across
-# 5b and 5c and a WF of 5b alone, with the hand-kept list of an older
+# 5b and 5c and a WF of 5c alone, with the hand-kept list of an older
 # timetable (the course with other classes, a name without classes) – read
-# into the database at the first start. In the classes the example data
-# names but leaves empty: other tests rely on the size of 5a and on the list
-# of classes (monitor-neu.spec.ts).
+# into the database at the first start. The students in 5c, a class the
+# example data names but leaves empty: other tests rely on the size of 5a,
+# on 5b staying empty (design-preview-directory.spec.ts,
+# design-preview-mailing-lists.spec.ts) and on the list of classes
+# (monitor-neu.spec.ts).
 append_lines(File.join(target, 'lehrer', 'lehrer.csv'), ['wahlfach@beispielschule.de,Wf,w,Wahl,Wiebke,,'])
 append_lines(File.join(target, 'schueler', 'ASCII.TXT'), [
-    "Wahlfach\tAnna\t5b\tw\t01.01.2015", "Wahlfach\tBen\t5b\tm\t02.01.2015",
+    "Wahlfach\tAnna\t5c\tw\t01.01.2015", "Wahlfach\tBen\t5c\tm\t02.01.2015",
     "Wahlfach\tCem\t5c\tm\t03.01.2015", "Wahlfach\tDana\t5c\tw\t04.01.2015",
 ])
 File.open(File.join(target, 'stundenplan', "#{first_school_day}.TXT"), 'a') do |f|
     f.puts '81,"5b","Wf","WF Frz","210",2,7,,'
     f.puts '81,"5c","Wf","WF Frz","210",2,7,,'
-    f.puts '82,"5b","Wf","WF La","211",3,7,,'
+    f.puts '82,"5c","Wf","WF La","211",3,7,,'
 end
 FileUtils.mkpath(File.join(target, 'kurswahl'))
 File.write(File.join(target, 'kurswahl', 'wahlpflicht.yaml'), {

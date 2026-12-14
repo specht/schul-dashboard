@@ -218,7 +218,6 @@
     "email_overview": "fehlender URL-Parameter (no implicit conversion of nil into String)",
     "ext_event": "NoMethodError: undefined method '[]' for nil",
     "kurslisten": "Zugangsprüfung per assert: HTTP 500 statt Umleitung/Hinweis",
-    "lesson_keys_history": "NoMethodError: undefined method 'keys' for nil",
     "mittagessen": "NoMethodError: undefined method '<=' for nil",
     "mittagessen_overview": "Zugangsprüfung per assert: HTTP 500 statt Umleitung/Hinweis",
     "pk5": "NoMethodError: undefined method 'get_current_phase' for nil",

@@ -24,7 +24,7 @@ test('Gruppenkurse: Listen aus der Datei, auch für umbenannte Kurse', async ({ 
   expect(frz).not.toContain('Ben Wahlfach');
   expect(frz).not.toContain('Dana');
   // »WF La« without classes in the file
-  const la = await names(page, 'WF La_5b');
+  const la = await names(page, 'WF La_5c');
   expect(la).toContain('Ben');
   expect(la).not.toContain('Anna');
 });

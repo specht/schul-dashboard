@@ -109,19 +109,23 @@ class Script
             File.rename(tmp, path)
         end
         log = lambda { |message| STDERR.puts "[#{Time.now.strftime('%Y-%m-%d %H:%M')}] #{message}" }
+        # the block's result is the mail server's reply, kept per recipient
+        # in recipients.yaml (see mail-forward-report.rb)
         result = MailForwarding.deliver_pending(state, on_progress: save, log: log) do |recipient|
             if DEVELOPMENT && !(VERTEILER_DEVELOPMENT_EMAILS.include?(recipient))
                 STDERR.puts "(skipping mail forwarding because we're in development mode)"
+                nil
             else
                 copy = MailForwarding.copy_for(raw, recipient, own_domain: own_domain, sender_for_foreign: SMTP_USER)
-                copy.delivery_method :smtp, smtp_settings
-                deliver_with_development_guard!(copy)
+                copy.delivery_method :smtp, smtp_settings.merge(:return_response => true)
+                reply = deliver_with_development_guard!(copy)
                 sleep 0.1
+                reply
             end
         end
         case result
         when :done
-            log.call("Forwarded \"#{original.subject}\": #{state[:sent].size} sent, #{state[:failed].size} refused")
+            log.call("Forwarded #{File.basename(dir)} \"#{original.subject}\": #{state[:sent].size} sent, #{state[:failed].size} refused")
             FileUtils::mv(path, path + '.archived')
         when :retry_later
             log.call("Forwarding \"#{original.subject}\" paused, #{state[:pending].size} recipients left, next try at #{Time.at(state[:retry_at]).strftime('%H:%M')}")
@@ -253,7 +257,7 @@ class Script
                                 unless all_recipients.empty?
                                     data = {:pending => all_recipients.to_a.sort, :sent => []}
                                     MailForwarding.write_atomically(recipients_path, data.to_yaml)
-                                    STDERR.puts "Received new mail: #{mail_subject} (#{mail.message_id}) for #{all_recipients.size} recipients..."
+                                    STDERR.puts "[#{Time.now.strftime('%Y-%m-%d %H:%M')}] Received #{File.basename(storage_path)} from #{from_address} to #{existing_mailing_list_addresses.to_a.sort.join(', ')}: \"#{mail_subject}\" for #{all_recipients.size} recipients"
                                     imap.copy(mid, 'Forwarded')
                                 end
                                 if all_recipients.empty? || (!non_existing_mailing_list_addresses.empty?) || (!relocated_mailing_list_addresses.empty?)

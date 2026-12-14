@@ -4,6 +4,8 @@ require 'socket'
 require 'timeout'
 require 'openssl'
 require 'digest'
+require 'yaml'
+require 'date'
 
 # Sending part of the mail forwarder (mail-forwarder.rb): a mail to a mailing
 # list address is stored once and then sent to every member separately.
@@ -16,6 +18,10 @@ require 'digest'
 #   member's address that is refused permanently is skipped; temporary errors
 #   (provider busy or limiting, timeouts, lost connections) stop this pass and
 #   the rest is retried later, with growing pauses, until MAX_ATTEMPTS.
+#   Every address gets an entry in the state's :log – when, and the mail
+#   server's reply (with the ID its support can trace) or the error.
+# - report: what happened to the list mails, for questions like »family X
+#   did not get the mail from Sunday« (mail-forward-report.rb).
 module MailForwarding
     MAX_ATTEMPTS = 8
     # pause after the n-th failed attempt: 2, 4, 8 … minutes, at most 60
@@ -135,28 +141,43 @@ module MailForwarding
         false
     end
 
+    def self.one_line(text)
+        text.to_s.strip.gsub(/\s*\n\s*/, ' ')[0, 300]
+    end
+
     # state: {:pending => [...], :sent => [...], :failed => [...], :attempts => n,
-    #         :retry_at => unix time} (recipients.yaml). Yields each pending
-    # recipient to the block, which sends the mail; after every recipient the
-    # block given as on_progress may write the state to disk.
+    #         :retry_at => unix time, :log => [{:ts, :to, :result, :reply}]}
+    # (recipients.yaml). Yields each pending recipient to the block, which
+    # sends the mail and returns the server's reply (a String or something
+    # with #string, e.g. Net::SMTP::Response) if it has one; after every
+    # recipient the block given as on_progress may write the state to disk.
     # Returns :done, :retry_later, :gave_up or :not_yet (pause still running).
     def self.deliver_pending(state, now: Time.now.to_i, on_progress: nil, log: nil)
         state[:sent] ||= []
         state[:failed] ||= []
         state[:attempts] ||= 0
+        state[:log] ||= []
         return :not_yet if state[:retry_at] && now < state[:retry_at]
+        note = lambda do |recipient, result, reply|
+            reply = reply.string if reply.respond_to?(:string)
+            reply = nil unless reply.is_a?(String) && !reply.strip.empty?
+            state[:log] << {:ts => Time.now.to_i, :to => recipient, :result => result, :reply => reply && one_line(reply)}
+        end
         until state[:pending].empty?
             recipient = state[:pending].first
             begin
-                yield recipient
+                reply = yield recipient
                 state[:pending].shift
                 state[:sent] << recipient
+                note.call(recipient, 'sent', reply)
             rescue *RECIPIENT_ERRORS => e
                 log&.call("Refused for #{recipient}: #{e.class}: #{e.message.to_s.strip}")
                 state[:pending].shift
                 state[:failed] << recipient
+                note.call(recipient, 'refused', "#{e.class}: #{e.message}")
             rescue *TEMPORARY_ERRORS => e
                 state[:attempts] += 1
+                note.call(recipient, 'retry', "#{e.class}: #{e.message}")
                 log&.call("Temporary error (attempt #{state[:attempts]}): #{e.class}: #{e.message.to_s.strip}")
                 return :gave_up if state[:attempts] >= MAX_ATTEMPTS
                 state[:retry_at] = now + retry_pause(state[:attempts])
@@ -167,5 +188,48 @@ module MailForwarding
         end
         state.delete(:retry_at)
         :done
+    end
+
+    # The stored list mails (base: /mails), oldest first, each with sender,
+    # lists, subject, counts and state; with to: (part of an address) only the
+    # mails to a matching address, with what happened to it (:matches); with
+    # list: only the mails to a matching list. Lists: the addresses in To and
+    # Cc on list_domain (all of them without it).
+    def self.report(base = '/mails', since: nil, to: nil, list: nil, list_domain: nil)
+        to = to.to_s.downcase
+        list = list.to_s.downcase
+        rows = []
+        Dir[File.join(base, '*', 'mail')].each do |path|
+            dir = File.dirname(path)
+            state_path = Dir[File.join(dir, 'recipients.yaml*')].reject { |x| x.end_with?('.tmp') }.first
+            next unless state_path
+            state = YAML.safe_load(File.read(state_path), permitted_classes: [Symbol]) || {}
+            mail = Mail.read_from_string(File.read(path))
+            date = (mail.date.to_time rescue File.mtime(path))
+            next if since && date < since.to_time
+            lists = ((mail.to || []) + (mail.cc || [])).map(&:downcase)
+            lists = lists.select { |a| a.end_with?("@#{list_domain.downcase}") } if list_domain
+            next if !list.empty? && lists.none? { |a| a.include?(list) }
+            row = {
+                :dir => File.basename(dir), :date => date, :from => (Mail::Address.new(mail.from.first).address rescue nil),
+                :lists => lists, :subject => mail.subject.to_s,
+                :sent => (state[:sent] || []).size, :failed => (state[:failed] || []).size, :pending => (state[:pending] || []).size,
+                :state => File.basename(state_path).sub('recipients.yaml', '').sub('.', '').then { |x| x.empty? ? 'pending' : x },
+            }
+            unless to.empty?
+                found = {}
+                [[:sent, 'sent'], [:failed, 'refused'], [:pending, 'pending']].each do |key, result|
+                    (state[key] || []).each { |a| found[a] = {:to => a, :result => result, :reply => nil, :ts => nil} if a.downcase.include?(to) }
+                end
+                (state[:log] || []).each do |entry|
+                    next unless found[entry[:to]]
+                    found[entry[:to]] = found[entry[:to]].merge(:reply => entry[:reply], :ts => entry[:ts])
+                end
+                next if found.empty?
+                row[:matches] = found.values
+            end
+            rows << row
+        end
+        rows.sort_by { |r| r[:date] }
     end
 end

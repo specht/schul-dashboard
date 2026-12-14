@@ -171,6 +171,27 @@ cd src/scripts && ./update-timetables.rb
 - Ist der Code verschickt, aber nie eingegeben worden, liegt es meist am
   Postfach der Person (Passwort vergessen, Spam-Ordner).
 
+## Wenn eine Mail an einen Verteiler nicht ankam
+
+Der Verteiler (`mail_forwarder`) legt jede Mail in `MAIL_FORWARDER_PATH`
+ab (ein Ordner pro Mail) und schickt sie an jede Adresse einzeln. Für jede
+Adresse steht dort, ob sie verschickt wurde, mit Zeitpunkt und der Antwort
+des Mailservers (mit dessen Kennung, z. B. `queued as …`), oder warum nicht.
+Nachsehen:
+
+```
+./config.rb exec mail_forwarder ruby mail-forward-report.rb --since 2026-11-15 --to nachname
+./config.rb exec mail_forwarder ruby mail-forward-report.rb --list eltern.5b
+```
+
+„sent“ heißt: Der Mailserver hat die Mail für diese Adresse angenommen. Was
+danach passiert (Spam-Filter, volles Postfach, Weiterleitung des Postfachs an
+eine private Adresse), liegt beim Anbieter – mit der Kennung aus der Antwort
+kann dessen Support nachforschen. Antworten des Servers gibt es für Mails seit
+Mitte Dezember 2026; ältere kennen nur „verschickt“ oder „abgelehnt“. Im Log des
+`mail_forwarder` steht pro Mail eine Zeile beim Eingang (Absender,
+Verteiler, Zahl der Empfänger) und eine nach dem Versand.
+
 ## Logs
 
 | Was | Wo |

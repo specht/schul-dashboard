@@ -324,7 +324,8 @@ end
 # Every mail is sent through here. In development, recipients that are not on
 # DEVELOPMENT_MAIL_DELIVERY_POSITIVE_LIST are removed (to, cc and bcc); if
 # nobody is left, the mail is only printed to the log. Returns whether the
-# mail was sent.
+# mail was sent – with :return_response in the SMTP settings the server's
+# reply instead (the mail forwarder keeps it per recipient).
 def deliver_with_development_guard!(mail)
     if DEVELOPMENT
         original = mail.to_s
@@ -337,8 +338,8 @@ def deliver_with_development_guard!(mail)
         debug "Development: sending mail to #{MailGuard.recipients(mail).join(' / ')}" +
               (removed.empty? ? '' : " (#{removed.size} other recipient(s) removed)")
     end
-    mail.deliver!
-    true
+    result = mail.deliver!
+    mail.delivery_method.settings[:return_response] ? result : true
 end
 
 def parse_markdown(s)

@@ -153,6 +153,81 @@ class MailForwardingTest < Minitest::Test
         assert_equal [%w(a), %w(a b)], saved
     end
 
+    # every address gets a line: when, and what the mail server said (its
+    # reply carries an ID the provider can trace) or why it failed
+    def test_delivery_log_per_recipient
+        s = state('a', 'kaputt', 'c')
+        replies = {'a' => "250 Requested mail action okay, completed: id=1Abc-2Def\n", 'c' => true}
+        MailForwarding.deliver_pending(s, now: 1000) do |r|
+            raise Net::SMTPFatalError, "550 no such user\n" if r == 'kaputt'
+            replies[r]
+        end
+        log = s[:log]
+        assert_equal %w(a kaputt c), log.map { |x| x[:to] }
+        assert_equal %w(sent refused sent), log.map { |x| x[:result] }
+        assert_equal '250 Requested mail action okay, completed: id=1Abc-2Def', log[0][:reply]
+        assert_equal 'Net::SMTPFatalError: 550 no such user', log[1][:reply]
+        assert_nil log[2][:reply]
+        log.each { |x| assert_kind_of Integer, x[:ts] }
+    end
+
+    def test_delivery_log_notes_temporary_errors
+        s = state('a', 'b')
+        MailForwarding.deliver_pending(s, now: 1000) { |r| raise Net::SMTPServerBusy, '451 rate limit' if r == 'b' }
+        assert_equal %w(sent retry), s[:log].map { |x| x[:result] }
+        assert_equal 'Net::SMTPServerBusy: 451 rate limit', s[:log][1][:reply]
+    end
+
+    # ---- looking up what happened to list mails (mail-forward-report.rb) ----
+
+    def stored_mail(base, subject:, date:, to_list:, state:)
+        raw = Mail.new do
+            from 'Erika Vertreterin <ev.5b@mail.example.com>'
+            to to_list
+            subject subject
+            date date
+            body 'Hallo'
+        end.to_s
+        dir = MailForwarding.storage_dir("<#{subject}@example.com>", raw, base)
+        FileUtils.mkpath(dir)
+        File.write(File.join(dir, 'mail'), raw)
+        File.write(File.join(dir, 'recipients.yaml.archived'), state.to_yaml)
+        MailForwarding.mark_handled(dir)
+    end
+
+    def test_report_finds_mails_and_what_happened_to_an_address
+        Dir.mktmpdir do |base|
+            ts = Time.new(2026, 11, 15, 23, 9).to_i
+            stored_mail(base, subject: 'Studientag: kein Otium', date: Time.new(2026, 11, 15, 23, 8), to_list: "eltern.5b@#{D}",
+                        state: {:pending => [], :sent => ['eltern.kim.beispiel@mail.example.com', 'eltern.max@mail.example.com'], :failed => [],
+                                :log => [{:ts => ts, :to => 'eltern.kim.beispiel@mail.example.com', :result => 'sent', :reply => '250 ok id=XY'}]})
+            stored_mail(base, subject: 'Älteres', date: Time.new(2026, 10, 1, 8, 0), to_list: "eltern.5b@#{D}",
+                        state: {:pending => [], :sent => ['eltern.kim.beispiel@mail.example.com'], :failed => []})
+            stored_mail(base, subject: 'Andere Klasse', date: Time.new(2026, 11, 20, 8, 0), to_list: "eltern.6a@#{D}",
+                        state: {:pending => [], :sent => ['eltern.max@mail.example.com'], :failed => ['eltern.kaputt@mail.example.com']})
+
+            all = MailForwarding.report(base, since: Date.new(2026, 11, 1), list_domain: D)
+            assert_equal ['Studientag: kein Otium', 'Andere Klasse'], all.map { |m| m[:subject] }
+            first = all.first
+            assert_equal ["eltern.5b@#{D}"], first[:lists]
+            assert_equal 'ev.5b@mail.example.com', first[:from]
+            assert_equal [2, 0, 0], [first[:sent], first[:failed], first[:pending]]
+            assert_equal 'archived', first[:state]
+            assert_equal 1, all.last[:failed]
+
+            kim = MailForwarding.report(base, since: Date.new(2026, 9, 1), to: 'kim.beispiel')
+            assert_equal ['Älteres', 'Studientag: kein Otium'], kim.map { |m| m[:subject] }
+            assert_equal [['eltern.kim.beispiel@mail.example.com', 'sent', nil, nil]],
+                kim.first[:matches].map { |x| [x[:to], x[:result], x[:reply], x[:ts]] }
+            assert_equal [['eltern.kim.beispiel@mail.example.com', 'sent', '250 ok id=XY', ts]],
+                kim.last[:matches].map { |x| [x[:to], x[:result], x[:reply], x[:ts]] }
+
+            assert_equal ['eltern.kaputt@mail.example.com', 'refused'],
+                MailForwarding.report(base, to: 'kaputt').first[:matches].first.values_at(:to, :result)
+            assert_equal ['Andere Klasse'], MailForwarding.report(base, list: 'eltern.6a').map { |m| m[:subject] }
+        end
+    end
+
     # ---- who may send to which list (check_sender) ----
 
     D = 'verteiler.example.com'

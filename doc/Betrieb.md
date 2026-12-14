@@ -192,6 +192,13 @@ Mitte Dezember 2026; ältere kennen nur „verschickt“ oder „abgelehnt“. I
 `mail_forwarder` steht pro Mail eine Zeile beim Eingang (Absender,
 Verteiler, Zahl der Empfänger) und eine nach dem Versand.
 
+Klappt der Versand an manche Adressen auch nach mehreren Versuchen (über
+einige Stunden) nicht, bekommt der Absender eine Mail mit diesen Adressen
+(Kopie an `WEBSITE_MAINTAINER_EMAIL`), damit er sie direkt anschreiben kann.
+Sehr große Mails brauchen beim Mailserver länger; der Verteiler wartet daher
+bis zu drei Minuten auf dessen Antwort (`read_timeout`, in
+`MAILING_LIST_FORWARDER_ACCOUNTS` einstellbar).
+
 ## Logs
 
 | Was | Wo |

@@ -178,6 +178,42 @@ class MailForwardingTest < Minitest::Test
         assert_equal 'Net::SMTPServerBusy: 451 rate limit', s[:log][1][:reply]
     end
 
+    # large mails: the server checks a mail before it confirms it – the mail
+    # gem's 5 seconds were too short for 35 MB, every try timed out
+    def test_smtp_settings_wait_long_enough_for_large_mails
+        base = {:address => 'smtp.example.com', :port => 587, :user_name => 'u'}
+        s = MailForwarding.smtp_settings(base)
+        assert_operator s[:read_timeout], :>=, 120
+        assert_operator s[:open_timeout], :>=, 15
+        assert_equal true, s[:return_response]
+        assert_equal 'smtp.example.com', s[:address]
+        assert_equal 7, MailForwarding.smtp_settings(base.merge(:read_timeout => 7))[:read_timeout]
+        assert_nil base[:read_timeout]
+    end
+
+    # the sender learns which list, how many got it, and who did not – so the
+    # mail can go to them directly
+    def test_failure_notice_names_list_and_missing_addresses
+        original = Mail.new do
+            from 'Lehrer Lempel <lempel@example.com>'
+            to "kurs.ph1@#{D}"
+            subject 'Material Theorie'
+            date Time.new(2026, 11, 30, 15, 24)
+            body 'x'
+        end
+        state = {:pending => ['b@mail.example.com', 'c@mail.example.com'], :sent => ['a@mail.example.com'], :failed => ['kaputt@mail.example.com']}
+        subject, body = MailForwarding.failure_notice(original, state, list_domain: D, size: 35_921_059)
+        assert_equal 'E-Mail-Weiterleitung fehlgeschlagen: Material Theorie', subject
+        assert_includes body, "»Material Theorie« vom 30.11.2026, 15:24 Uhr an kurs.ph1@#{D}"
+        assert_includes body, '1 von 4 haben sie erhalten, diese 3 nicht:'
+        %w(b@mail.example.com c@mail.example.com kaputt@mail.example.com).each { |a| assert_includes body, a }
+        refute_includes body, 'a@mail.example.com'
+        assert_includes body, '34 MB'
+        refute_includes body, '·'
+        # small mails: no hint about the size
+        refute_includes MailForwarding.failure_notice(original, state, list_domain: D, size: 200_000)[1], 'MB'
+    end
+
     # ---- looking up what happened to list mails (mail-forward-report.rb) ----
 
     def stored_mail(base, subject:, date:, to_list:, state:)

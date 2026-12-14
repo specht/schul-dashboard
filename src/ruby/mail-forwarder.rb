@@ -117,7 +117,7 @@ class Script
                 nil
             else
                 copy = MailForwarding.copy_for(raw, recipient, own_domain: own_domain, sender_for_foreign: SMTP_USER)
-                copy.delivery_method :smtp, smtp_settings.merge(:return_response => true)
+                copy.delivery_method :smtp, MailForwarding.smtp_settings(smtp_settings)
                 reply = deliver_with_development_guard!(copy)
                 sleep 0.1
                 reply
@@ -131,30 +131,22 @@ class Script
             log.call("Forwarding \"#{original.subject}\" paused, #{state[:pending].size} recipients left, next try at #{Time.at(state[:retry_at]).strftime('%H:%M')}")
         when :gave_up
             log.call("Giving up on \"#{original.subject}\": #{state[:pending].size} recipients left")
-            notify_forwarding_failed(original, original_sender, state)
+            notify_forwarding_failed(original, original_sender, state, raw.bytesize)
             FileUtils::mv(path, path + '.failed')
         end
     end
 
-    # The sender learns that not everyone got the mail – without the list of
-    # addresses (they belong to the mailing list, not to the sender).
-    def notify_forwarding_failed(original, original_sender, state)
-        missing = state[:pending].size
-        total = missing + state[:sent].size + state[:failed].size
-        body = StringIO.open do |io|
-            io.puts "Hallo!\r\n\r\n"
-            io.puts "Die folgende E-Mail an einen Verteiler konnte leider nicht an alle Empfänger:innen weitergeleitet werden (#{missing} von #{total} haben sie nicht erhalten):\r\n\r\n"
-            io.puts "Betreff: #{original.subject}\r\n\r\n"
-            io.puts "Wir haben es mehrfach versucht. Bitte senden Sie die E-Mail später noch einmal an den Verteiler. Bei Fragen schreiben Sie bitte an #{WEBSITE_MAINTAINER_EMAIL}.\r\n\r\n"
-            io.puts "Vielen Dank für Ihr Verständnis!\r\n"
-            io.string
-        end
+    # The sender learns that not everyone got the mail, and who did not
+    # (MailForwarding.failure_notice) – to send it to them directly.
+    def notify_forwarding_failed(original, original_sender, state, size)
+        notice_subject, body = MailForwarding.failure_notice(original, state, list_domain: MAILING_LIST_EMAIL.split('@').last,
+                                                             size: size, contact: WEBSITE_MAINTAINER_EMAIL)
         deliver_mail(body) do
             to original_sender
             cc WEBSITE_MAINTAINER_EMAIL
             bcc SMTP_FROM
             from SMTP_FROM
-            subject "E-Mail-Weiterleitung fehlgeschlagen: #{original.subject}"
+            subject notice_subject
         end
     end
 

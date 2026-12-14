@@ -5,6 +5,7 @@ require 'timeout'
 require 'openssl'
 require 'digest'
 require 'yaml'
+require 'stringio'
 require 'date'
 
 # Sending part of the mail forwarder (mail-forwarder.rb): a mail to a mailing
@@ -139,6 +140,43 @@ module MailForwarding
     rescue *RECIPIENT_ERRORS => e
         log&.call("Bounce refused: #{e.class}: #{e.message.to_s.lines.first.to_s.strip}")
         false
+    end
+
+    # SMTP settings for sending the copies: the server checks a mail before it
+    # confirms it, which takes long for large attachments – the mail gem's
+    # default of 5 seconds made a 35 MB mail time out at every try. Timeouts
+    # given in the settings (credentials.rb) win; the server's reply is
+    # returned (kept per recipient).
+    def self.smtp_settings(base)
+        {:open_timeout => 30, :read_timeout => 180}.merge(base).merge(:return_response => true)
+    end
+
+    # The mail to the sender when not everyone got a list mail (after
+    # MAX_ATTEMPTS): which list, how many got it, and the addresses that did
+    # not, so the mail can go to them directly. Returns [subject, body].
+    def self.failure_notice(original, state, list_domain:, size: nil, contact: nil)
+        missing = (state[:pending] || []) + (state[:failed] || [])
+        total = missing.size + (state[:sent] || []).size
+        lists = ((original.to || []) + (original.cc || [])).map(&:downcase).select { |a| a.end_with?("@#{list_domain.downcase}") }
+        date = (original.date.to_time rescue nil)
+        what = "»#{original.subject}«"
+        what += " vom #{date.strftime('%d.%m.%Y, %H:%M')} Uhr" if date
+        what += " an #{lists.join(', ')}" unless lists.empty?
+        body = StringIO.open do |io|
+            io.puts "Hallo!\r\n\r\n"
+            io.puts "Die E-Mail #{what} konnte nicht an alle weitergeleitet werden: #{(state[:sent] || []).size} von #{total} haben sie erhalten, diese #{missing.size} nicht:\r\n\r\n"
+            missing.each { |address| io.puts "#{address}\r\n" }
+            io.puts "\r\n"
+            if size && size > 10_000_000
+                io.puts "Die E-Mail ist mit #{(size / 1_048_576.0).round} MB sehr groß, das kann der Grund sein. Große Dateien kommen als Link (z. B. aus der Nextcloud) sicherer an.\r\n\r\n"
+            end
+            advice = 'Wir haben es mehrfach versucht. Bitte schicken Sie die E-Mail direkt an die Adressen oben (nicht noch einmal an den Verteiler, sonst bekommen sie die anderen doppelt).'
+            advice += " Bei Fragen schreiben Sie bitte an #{contact}." if contact
+            io.puts "#{advice}\r\n\r\n"
+            io.puts "Vielen Dank für Ihr Verständnis!\r\n"
+            io.string
+        end
+        ["E-Mail-Weiterleitung fehlgeschlagen: #{original.subject}", body]
     end
 
     def self.one_line(text)

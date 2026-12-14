@@ -233,15 +233,21 @@ class Main < Sinatra::Base
     # In the new design the backdrop follows light / dark mode (one switch
     # instead of "Hintergrund" and "Helligkeit"): the light or dark variant
     # of the scheme's backdrop, the ground below it to match.
+    # A scheme chosen a moment ago has its SVGs at once, the JPG comes a
+    # little later from the image bot: until then the SVG of the chosen
+    # pattern (or the first pattern's). Returns [code, css, url, final] –
+    # final: the JPG, nothing better will come (preview.js asks again until).
     def design_preview_backdrop_css(color_scheme, dark)
         code = (dark ? 'd' : 'l') + color_scheme.to_s[1..].to_s
         jpg = "/gen/bg/bg-#{code}.jpg"
-        url = File.exist?(jpg) ? jpg : "/gen/bg/bg-#{code[0, code.size - 1]}0.svg"
-        [code, "body.ui-preview { background-image: url(#{url}); background-color: #{dark ? '#0e131a' : '#f3f5f8'}; }"]
+        svg = "/gen/bg/bg-#{code}.svg"
+        final = File.exist?(jpg)
+        url = final ? jpg : (File.exist?(svg) ? svg : "/gen/bg/bg-#{code[0, code.size - 1]}0.svg")
+        [code, "body.ui-preview { background-image: url(#{url}); background-color: #{dark ? '#0e131a' : '#f3f5f8'}; }", url, final]
     end
 
     def design_preview_backdrop(color_scheme, dark)
-        code, css = design_preview_backdrop_css(color_scheme, dark)
+        code, css, _url, _final = design_preview_backdrop_css(color_scheme, dark)
         [code, "<style id='design_backdrop'>#{css}</style>\n"]
     end
 
@@ -253,9 +259,10 @@ class Main < Sinatra::Base
         assert(scheme =~ /\A[ld][0-9a-f]{18}[0-9]?\z/)
         vivid = params['vivid'].nil? ? ui_vividness : (params['vivid'].to_i.clamp(0, 100) / 100.0)
         dark = !!(@session_user || {})[:dark]
-        backdrop, backdrop_css = design_preview_backdrop_css(scheme, dark)
+        backdrop, backdrop_css, backdrop_url, backdrop_final = design_preview_backdrop_css(scheme, dark)
         respond(:tokens => DesignTokens.css(DesignTokens.effective_scheme(scheme), dark, backdrop, vivid),
-                :backdrop => backdrop_css, :theme_color => '#' + backdrop[1, 6])
+                :backdrop => backdrop_css, :backdrop_url => backdrop_url, :backdrop_final => backdrop_final,
+                :theme_color => '#' + backdrop[1, 6])
     end
 
     def design_preview_head(color_scheme)

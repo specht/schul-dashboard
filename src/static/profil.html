@@ -692,9 +692,8 @@ window.addEventListener('load', function () {
         let q = 'scheme=' + encodeURIComponent(scheme) + (vivid === undefined ? '' : '&vivid=' + vivid);
         fetch('/api/design_tokens?' + q, { credentials: 'same-origin' }).then(function(r) { return r.json(); }).then(function(data) {
             if (!data.tokens) return;
-            $('#design_tokens').text(data.tokens);
-            $('#design_backdrop').text(data.backdrop);
-            $('meta[name=theme-color]').attr('content', data.theme_color);
+            // the backdrop once loaded, the JPG after the SVG (preview.js)
+            window.pv_apply_design(data, q);
         });
         return true;
     };

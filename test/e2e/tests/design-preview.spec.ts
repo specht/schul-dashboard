@@ -2331,3 +2331,57 @@ test('Neues Design, Woche: kein dunkler Rahmen um geklickte Knöpfe', async ({ p
   if (tastatur.label === 'Weiter') expect(tastatur.outline).toBe('solid');
 });
 
+
+// A new colour scheme in dark mode: the backdrop changes only once its
+// picture is loaded – before, the old one went at once and the page flashed
+// (reported: »Flash Bang!!!«). A scheme chosen a moment ago comes as SVG; the
+// JPG follows from the image bot and is swapped in when it is there.
+test('Neues Design: neues Farbschema ohne Aufblitzen, das JPG folgt dem SVG', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'Desktop reicht');
+  await login(page, ACCOUNTS.admin);
+  await page.request.post('/api/set_dark_css', { data: { mode: 'dark' } });
+  try {
+    await page.goto('/profil');
+    await page.waitForLoadState('load');
+    const backdrop = () => page.locator('#design_backdrop').evaluate((el) => el.textContent || '');
+    const before = await backdrop();
+    // the new picture takes its time
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/gen/bg/*.svg', async (route) => { await held; await route.continue(); });
+    // and the JPG is made a moment later (faked: no image bot in the test stack)
+    let calls = 0;
+    let jpg_ready = false;
+    await page.route('**/api/design_tokens*', async (route) => {
+      calls++;
+      const response = await route.fetch();
+      const data = await response.json();
+      if (jpg_ready) {
+        data.backdrop_final = true;
+        data.backdrop_url = '/gen/bg/fertig-test.jpg';
+        data.backdrop = data.backdrop.replace(/url\([^)]*\)/, 'url(/gen/bg/fertig-test.jpg)');
+      }
+      await route.fulfill({ response, json: data });
+    });
+    await page.route('**/gen/bg/fertig-test.jpg', (route) => route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+    }));
+    await page.evaluate(() => { (window as any).pv_backdrop_follow_ms = 300; });
+    await page.locator('.swatches .swatch', { hasText: 'Gryffindor' }).click();
+    await expect.poll(() => calls).toBeGreaterThan(0);
+    // the tokens are new, the old backdrop is still there
+    await page.waitForTimeout(800);
+    expect(await backdrop()).toBe(before);
+    release();
+    // now the SVG (of the new scheme), then the JPG once it is made
+    await expect.poll(backdrop).toContain('.svg');
+    expect(await backdrop()).not.toBe(before);
+    jpg_ready = true;
+    await expect.poll(backdrop, { timeout: 10_000 }).toContain('fertig-test.jpg');
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.request.post('/api/set_dark_css', { data: { mode: 'light' } });
+    await page.request.post('/api/set_color_scheme', { data: { scheme: 'la2c6e80d60aea2c6e80' } });
+  }
+});

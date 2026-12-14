@@ -1160,6 +1160,55 @@
         e.preventDefault();
     });
 
+    // New colours from /api/design_tokens: tokens and browser bar at once,
+    // the backdrop only once its picture is loaded – the old one stays until
+    // then (reported: a bright flash in dark mode while the new picture was
+    // still on its way). A scheme chosen a moment ago comes as SVG first; the
+    // JPG follows from the image bot, so ask again a few times and swap it in
+    // (also loaded first). query: the request's parameters (scheme, vivid).
+    var backdrop_turn = 0;
+    function apply_design(data, query) {
+        if (!data || !data.tokens) return;
+        var tokens = document.getElementById('design_tokens');
+        if (tokens) tokens.textContent = data.tokens;
+        var meta = document.querySelector('meta[name=theme-color]');
+        if (meta) meta.setAttribute('content', data.theme_color);
+        var turn = ++backdrop_turn;
+        swap_backdrop(data, turn);
+        if (!data.backdrop_final && query) follow_backdrop(query, turn, 0);
+    }
+    function swap_backdrop(data, turn) {
+        var backdrop = document.getElementById('design_backdrop');
+        if (!backdrop || !data.backdrop) return;
+        var done = false;
+        var swap = function() {
+            if (done || turn !== backdrop_turn) return;
+            done = true;
+            backdrop.textContent = data.backdrop;
+        };
+        if (!data.backdrop_url) { swap(); return; }
+        var img = new Image();
+        img.onload = function() { if (img.decode) img.decode().then(swap, swap); else swap(); };
+        img.onerror = swap;
+        // a slow line: not forever
+        setTimeout(swap, 5000);
+        img.src = data.backdrop_url;
+    }
+    function follow_backdrop(query, turn, tries) {
+        if (tries >= 12) return;
+        setTimeout(function() {
+            if (turn !== backdrop_turn) return;
+            fetch('/api/design_tokens?' + query, { credentials: 'same-origin' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (turn !== backdrop_turn || !data || !data.backdrop) return;
+                    if (data.backdrop_final) swap_backdrop(data, turn); else follow_backdrop(query, turn, tries + 1);
+                })
+                .catch(function() {});
+        }, window.pv_backdrop_follow_ms || 5000);
+    }
+    window.pv_apply_design = apply_design;
+
     // Light and dark in place (no reload): the mode's class and the colours
     // from the server (they differ per mode). Pages that bake colours into
     // what they draw listen to "pv-colours-changed" (the timetable).
@@ -1173,16 +1222,12 @@
         // pages that show the mode follow (the profile's tiles)
         document.dispatchEvent(new CustomEvent('pv-dark-changed', { detail: { dark: dark } }));
         if (!window.color_scheme) return;
-        fetch('/api/design_tokens?scheme=' + encodeURIComponent(window.color_scheme), { credentials: 'same-origin' })
+        var query = 'scheme=' + encodeURIComponent(window.color_scheme);
+        fetch('/api/design_tokens?' + query, { credentials: 'same-origin' })
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (!data.tokens) return;
-                var tokens = document.getElementById('design_tokens');
-                var backdrop = document.getElementById('design_backdrop');
-                if (tokens) tokens.textContent = data.tokens;
-                if (backdrop) backdrop.textContent = data.backdrop;
-                var meta = document.querySelector('meta[name=theme-color]');
-                if (meta) meta.setAttribute('content', data.theme_color);
+                apply_design(data, query);
                 document.dispatchEvent(new CustomEvent('pv-colours-changed', { detail: { dark: dark } }));
             });
     }

@@ -49,4 +49,51 @@ module CourseGroups
         end
         result
     end
+
+    # The lessons taught now or later: those of the current timetable and of
+    # the ones after it (timetables: {start date => {lesson key => …}}). A
+    # lesson only in an earlier timetable of the year is no longer taught –
+    # a list made for it goes to the lessons that follow it (reported: the
+    # list of »WF Frz 9a/9b/9c/9l« stayed on it after the course was split).
+    def self.live_lesson_keys(timetables, today)
+        starts = timetables.keys.sort
+        current = starts.select { |d| d <= today }.last || starts.first
+        keys = Set.new
+        starts.each { |d| keys.merge(timetables[d].keys) if current.nil? || d >= current }
+        keys
+    end
+
+    def self.list_prefix(key)
+        'kurs-' + key.to_s.downcase.split('_').first.to_s.gsub('~', '-').gsub('_', '-').gsub(' ', '-')
+    end
+
+    # The courses' mailing list names (without the domain): the courses of
+    # 11/12 numbered per subject in their order, as always; a group course
+    # keeps the name stored with it (stored: {key => name}, also of groups
+    # no longer taught – their names are never given to another course);
+    # one without gets the next number nobody has (in key order, so every
+    # service gives the same). Returns {key => name}.
+    def self.list_names(kurse, groups, stored)
+        names = {}
+        used = Set.new(stored.values)
+        count = Hash.new(0)
+        kurse.each do |key|
+            prefix = list_prefix(key)
+            count[prefix] += 1
+            names[key] = "#{prefix}-#{count[prefix]}"
+            used << names[key]
+        end
+        groups.each do |key|
+            next unless stored[key] && !names.values.include?(stored[key])
+            names[key] = stored[key]
+        end
+        groups.reject { |key| names.include?(key) }.sort.each do |key|
+            prefix = list_prefix(key)
+            n = 1
+            n += 1 while used.include?("#{prefix}-#{n}")
+            names[key] = "#{prefix}-#{n}"
+            used << names[key]
+        end
+        names
+    end
 end

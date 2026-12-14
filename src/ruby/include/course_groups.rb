@@ -21,8 +21,11 @@ class Main < Sinatra::Base
     WAHLPFLICHT_YAML = '/data/kurswahl/wahlpflicht.yaml'
     COURSE_GROUP_IMPORT = 'wahlpflicht.yaml'
 
+    # the lessons taught now or later (CourseGroups.live_lesson_keys): a list
+    # made for one only in an earlier timetable goes to the ones after it
     def self.course_group_lessons(lessons)
-        lessons[:lesson_keys].to_h { |key, info| [key, {:fach => info[:fach].to_s, :klassen => info[:klassen] || []}] }
+        live = CourseGroups.live_lesson_keys(lessons[:timetables] || {}, Date.today.to_s)
+        lessons[:lesson_keys].select { |key, _| live.include?(key) }.to_h { |key, info| [key, {:fach => info[:fach].to_s, :klassen => info[:klassen] || []}] }
     end
 
     # the students of the group courses: {lesson key => Set of emails}.
@@ -34,6 +37,7 @@ class Main < Sinatra::Base
         klasse_of = user_info.to_h { |email, info| [email, info[:klasse]] }
         @@course_groups_from_file = nil
         @@course_groups_moved = {}
+        @@course_group_list_names = {}
         imported = !$neo4j.neo4j_query("MATCH (i:CourseGroupImport {source: $s}) RETURN i.at AS at;", :s => COURSE_GROUP_IMPORT).empty?
         # at runtime (rebuild_group_memberships) the import is long done
         raise 'course groups: not imported yet' if !imported && parser.nil?
@@ -54,11 +58,14 @@ class Main < Sinatra::Base
             @@course_groups_from_file = from_file
             return from_file.transform_values { |g| g[:members] }
         end
-        groups = $neo4j.neo4j_query(<<~END_OF_QUERY).to_h { |row| [row['key'], row['emails']] }
+        rows = $neo4j.neo4j_query(<<~END_OF_QUERY).to_a
             MATCH (g:CourseGroup)
             OPTIONAL MATCH (u:User)-[:IN_GROUP]->(g)
-            RETURN g.key AS key, collect(u.email) AS emails;
+            RETURN g.key AS key, g.list_email AS list_email, collect(u.email) AS emails;
         END_OF_QUERY
+        groups = rows.to_h { |row| [row['key'], row['emails']] }
+        # the mailing list names stored with the groups (CourseGroups.list_names)
+        @@course_group_list_names = rows.select { |row| row['list_email'] }.to_h { |row| [row['key'], row['list_email']] }
         members = {}
         groups.each_pair do |key, emails|
             emails = emails.select { |email| user_info.include?(email) }
@@ -84,6 +91,21 @@ class Main < Sinatra::Base
     def self.rebuild_group_memberships
         members = course_group_members(nil, nil, @@user_info.reject { |_, info| info[:teacher] }, @@schueler_for_klasse)
         apply_group_memberships(members)
+    end
+
+    # The mailing list names of the group courses stored with them once, so
+    # they never change (CourseGroups.list_names): in the web service after
+    # every data load and after a teacher saved a list.
+    def self.store_course_group_list_names
+        names = @@wahlpflicht_lesson_ids.to_h { |key| [key, (@@lessons[:lesson_keys][key] || {})[:list_email]] }.compact
+        return if names.empty?
+        $neo4j.neo4j_query(<<~END_OF_QUERY, :names => names.map { |k, v| {'key' => k, 'name' => v} })
+            UNWIND $names AS n
+            MATCH (g:CourseGroup {key: n.key})
+            WHERE g.list_email IS NULL
+            SET g.list_email = n.name;
+        END_OF_QUERY
+        @@course_group_list_names = (@@course_group_list_names || {}).merge(names) { |_, old, _| old }
     end
 
     # Once, in the web service after the users exist: the lists read from
@@ -188,6 +210,7 @@ class Main < Sinatra::Base
             END_OF_QUERY
         end
         Main.rebuild_group_memberships
+        Main.store_course_group_list_names
         Main.update_mailing_lists
         trigger_course_groups_reload
         respond(:ok => true, :count => emails.size)

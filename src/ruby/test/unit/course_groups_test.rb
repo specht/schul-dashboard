@@ -60,4 +60,42 @@ class CourseGroupsTest < Minitest::Test
         assert_equal %w(9a 9b), CourseGroups.klassen_of('WF Frz_9a~9b')
         assert_equal [], CourseGroups.klassen_of('Pol')
     end
+
+    # ---- which lessons are taught now ----
+
+    def test_only_lessons_of_the_current_and_later_timetables_are_live
+        timetables = {
+            '2026-08-10' => {'WF Frz_9a~9b~9c~9l' => {}, 'Ma_9a' => {}},
+            '2026-11-16' => {'WF Frz_9a~9b' => {}, 'WF Frz_9c~9l' => {}, 'Ma_9a' => {}},
+            '2027-02-01' => {'WF Frz_9a~9b' => {}, 'Neu_9a' => {}},
+        }
+        live = CourseGroups.live_lesson_keys(timetables, '2026-12-14')
+        assert_equal Set.new(['WF Frz_9a~9b', 'WF Frz_9c~9l', 'Ma_9a', 'Neu_9a']), live
+        refute live.include?('WF Frz_9a~9b~9c~9l')
+        # before the first timetable: from the first one on
+        assert_includes CourseGroups.live_lesson_keys(timetables, '2026-08-01'), 'WF Frz_9a~9b~9c~9l'
+    end
+
+    # ---- mailing list names ----
+
+    def test_list_names_of_upper_school_courses_as_always
+        names = CourseGroups.list_names(['in_11~12', 'IN_11~12', 'pol_11~12'], [], {})
+        assert_equal 'kurs-in-1', names['in_11~12']
+        assert_equal 'kurs-in-2', names['IN_11~12']
+        assert_equal 'kurs-pol-1', names['pol_11~12']
+    end
+
+    def test_group_courses_keep_their_names
+        stored = {'Pol_10a' => 'kurs-pol-2', 'WF Frz_9a~9b~9c~9l' => 'kurs-wf-frz-1', 'WF Frz_10a' => 'kurs-wf-frz-2'}
+        # the old 9th grade course is no longer taught: its name stays reserved
+        names = CourseGroups.list_names(['pol_11~12'], ['WF Frz_10a', 'Pol_10a', 'WF Frz_9a~9b', 'WF Frz_9c~9l'], stored)
+        assert_equal 'kurs-pol-1', names['pol_11~12']
+        assert_equal 'kurs-pol-2', names['Pol_10a']
+        assert_equal 'kurs-wf-frz-2', names['WF Frz_10a']
+        assert_equal 'kurs-wf-frz-3', names['WF Frz_9a~9b']
+        assert_equal 'kurs-wf-frz-4', names['WF Frz_9c~9l']
+        refute_includes names.values, 'kurs-wf-frz-1'
+        # the same whatever order the database gives
+        assert_equal names, CourseGroups.list_names(['pol_11~12'], ['WF Frz_9c~9l', 'WF Frz_9a~9b', 'Pol_10a', 'WF Frz_10a'], stored)
+    end
 end

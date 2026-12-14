@@ -519,6 +519,7 @@ class SetupDatabase
                 # group courses from kurswahl/wahlpflicht.yaml into the
                 # database, once (include/course_groups.rb)
                 main.import_course_groups
+                main.store_course_group_list_names
                 transaction do
                     main.class_variable_get(:@@tablets).keys.each do |id|
                         neo4j_query(<<~END_OF_QUERY, :id => id)
@@ -886,17 +887,14 @@ class Main < Sinatra::Base
             end
         end
 
-        kurs_list_prefix_count = {}
-        list = []
+        # mailing list names: the courses of 11/12 numbered per subject, group
+        # courses keep the name stored with them (CourseGroups.list_names)
+        kurse = []
         Main.iterate_kurse do |lesson_key|
-            list << lesson_key
+            kurse << lesson_key
         end
-        list += wahlpflicht_lesson_ids
-        list.each do |lesson_key|
-            list_email = 'kurs-' + lesson_key.downcase.split('_').first.gsub('~', '-').gsub('_', '-').gsub(' ', '-')
-            kurs_list_prefix_count[list_email] ||= 0
-            kurs_list_prefix_count[list_email] += 1
-            list_email += "-#{kurs_list_prefix_count[list_email]}"
+        stored = (defined?(@@course_group_list_names) && @@course_group_list_names) || {}
+        CourseGroups.list_names(kurse, wahlpflicht_lesson_ids, stored).each_pair do |lesson_key, list_email|
             @@lessons[:lesson_keys][lesson_key][:list_email] = list_email
         end
 

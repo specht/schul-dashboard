@@ -253,6 +253,11 @@
             var more = node('button', 'pv-todo-show-hidden', hidden.length === 1 ? '1 ausgeblendete Umfrage anzeigen' : hidden.length + ' ausgeblendete Umfragen anzeigen');
             more.type = 'button';
             list.appendChild(more);
+        } else if (hidden.length > 0) {
+            // shown: and away again (reported: once shown, they stayed)
+            var less = node('button', 'pv-todo-hide-hidden', 'Ausgeblendete wieder verbergen');
+            less.type = 'button';
+            list.appendChild(less);
         }
         el.appendChild(list);
         last_expired = expired_count();
@@ -327,10 +332,15 @@
             api_call('/api/hide_poll_run', { prid: prid }, function (d) {
                 if (!d.success) { t.disabled = false; return; }
                 (data.items || []).forEach(function (item) { if (item.kind === 'poll' && item.prid === prid) item.hidden = true; });
+                // gone at once, also while the hidden ones were shown
+                show_hidden = false;
                 render();
             });
         } else if (t.classList.contains('pv-todo-show-hidden')) {
             show_hidden = true;
+            render();
+        } else if (t.classList.contains('pv-todo-hide-hidden')) {
+            show_hidden = false;
             render();
         } else if (t.classList.contains('pv-todo-otp-switch')) {
             t.disabled = true;

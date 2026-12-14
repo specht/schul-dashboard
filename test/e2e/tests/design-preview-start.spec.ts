@@ -124,6 +124,25 @@ test('Neues Design: »Zu erledigen« zeigt Umfragen am richtigen Ort, »Teilnehm
     await expect(open).toContainText('ausgeblendet');
     await expect(open.getByRole('button', { name: 'Umfrage ausblenden' })).toHaveCount(0);
     await expect(open.getByRole('button', { name: 'Teilnehmen' })).toBeVisible();
+    // reported: once shown, the hidden ones could not be hidden again
+    await todo.getByRole('button', { name: 'Ausgeblendete wieder verbergen' }).click();
+    await unfold(page);
+    await expect(answered).toHaveCount(0);
+    await expect(open).toHaveCount(0);
+    // shown again, then another poll hidden: it goes, and so do the others
+    const third = `Noch eins ${testInfo.project.name} ${Date.now().toString(36)}`;
+    pids.push((await pollFor(page.request, third, 3 * 24 * 60)).pid);
+    await page.reload();
+    await unfold(page);
+    await todo.locator('.pv-todo-show-hidden').click();
+    await unfold(page);
+    await expect(open).toBeVisible();
+    const next = todo.locator('.pv-todo-row', { hasText: third });
+    await next.getByRole('button', { name: 'Umfrage ausblenden' }).click();
+    await unfold(page);
+    await expect(next).toHaveCount(0);
+    await expect(open).toHaveCount(0);
+    await expect(todo.locator('.pv-todo-show-hidden')).toBeVisible();
   } finally {
     for (const pid of pids) await page.request.post('/api/delete_poll', { data: { pid } });
   }

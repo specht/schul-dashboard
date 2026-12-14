@@ -186,8 +186,10 @@
     cursor: default;
 }
 
-/* hidden polls: a quiet line, like folded runs (pv_list.fold) */
-.ui-preview .pv-todo-show-hidden {
+/* hidden polls: a quiet line, like folded runs (pv_list.fold); the same to
+   hide them again */
+.ui-preview .pv-todo-show-hidden,
+.ui-preview .pv-todo-hide-hidden {
     align-self: flex-start;
     margin: 2px 0 0 48px;
     padding: 3px 6px;
@@ -200,7 +202,8 @@
     cursor: pointer;
 }
 
-.ui-preview .pv-todo-show-hidden:hover {
+.ui-preview .pv-todo-show-hidden:hover,
+.ui-preview .pv-todo-hide-hidden:hover {
     color: var(--pv-ink);
     text-decoration: underline;
 }
@@ -278,6 +281,7 @@
 .ui-preview .pv-todo-btn:focus-visible,
 .ui-preview .pv-todo-fold:focus-visible,
 .ui-preview .pv-todo-show-hidden:focus-visible,
+.ui-preview .pv-todo-hide-hidden:focus-visible,
 .ui-preview .pv-hotline-btn:focus-visible {
     outline: 2px solid var(--acc-text);
     outline-offset: 2px;

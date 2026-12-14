@@ -1475,7 +1475,7 @@ function render_preview_week_head() {
     }
     if ($('.fc-print-button').length && $('.fc-print-button').css('display') !== 'none') {
         let print = $('<button type="button" class="pv-wh-btn" aria-label="Drucken" title="Drucken">').append($('<i class="ti ti-printer">'));
-        print.on('click', function() { $('.fc-print-button').trigger('click'); });
+        print.on('click', open_timetable_pdf);
         tools.append(print);
     }
     let now = moment(preview_today_date()).toDate();
@@ -2226,6 +2226,14 @@ function install_physics_handler(e) {
 }
 
 var current_room_id = null;
+
+// the timetable as a PDF in a new tab – in this tab if none may open (pop-ups
+// blocked: reported from Safari, the button seemed to do nothing)
+function open_timetable_pdf() {
+    let url = current_room_id ? `/api/get_room_timetable_pdf/${current_room_id}` : '/api/get_single_timetable_pdf';
+    let tab = window.open(url, '_blank');
+    if (!tab) window.location.href = url;
+}
 
 function reload_print_button(room_id) {
     if (typeof(room_id) === 'undefined') room_id = null;
@@ -3632,12 +3640,8 @@ document.addEventListener('DOMContentLoaded', function() {
         $('#lessonModal').modal('hide');
     });
 
-    $('.fc-print-button').click(function(e) {
-        if (current_room_id)
-            window.open(`/api/get_room_timetable_pdf/${current_room_id}`, '_blank');
-        else
-            window.open('/api/get_single_timetable_pdf', '_blank');
-    });
+    // delegated: FullCalendar may draw its toolbar anew
+    $(document).on('click', '.fc-print-button', open_timetable_pdf);
 
     let temp = '#{Digest::SHA1.hexdigest(@session_user[:email] + 'hey')}';
     if (temp === '1df442d73157838343b7f13f5111772228a7adb3')

@@ -1171,6 +1171,18 @@ class Main
         return sanitize_pdf_with_ghostscript(doc.render)
     end
 
+    # The background picture of a colour scheme for the timetable PDFs: its
+    # JPG (made from the SVG by the image bot), else the one of the scheme's
+    # first style (old codes without a style digit), else none – a scheme
+    # picked a moment ago may have no JPG yet, the PDF must not fail for that.
+    def timetable_pdf_background(color_scheme)
+        code = color_scheme.to_s
+        candidates = ["/gen/bg/bg-#{code}.jpg"]
+        candidates << "/gen/bg/bg-#{code}0.jpg" if code.size == 19
+        candidates << "/gen/bg/bg-#{code[0, 19]}0.jpg" if code.size == 20
+        candidates.find { |path| File.exist?(path) }
+    end
+
     def get_single_timetable_pdf(email, color_scheme, use_png_addition)
         today = Time.now.strftime('%Y-%m-%d')
         if today < @@config[:first_school_day]
@@ -1225,12 +1237,11 @@ class Main
             dx = 0.mm
             dy = 0.3.mm
             bs = 1.3
-            scale -1, :origin => [297.mm / 2, 210.mm / 2] do
-                jpg_path = "/gen/bg/bg-#{color_scheme}.jpg"
-                unless File.exist?(jpg_path)
-                    jpg_path = "/gen/bg/bg-#{color_scheme}0.jpg"
+            jpg_path = _self.timetable_pdf_background(color_scheme)
+            if jpg_path
+                scale -1, :origin => [297.mm / 2, 210.mm / 2] do
+                    image(jpg_path, :at => [-297.mm * (bs - 1.0) * 0.5, 210.mm], :width => 297.mm * bs, :height => 210.mm * bs)
                 end
-                image(jpg_path, :at => [-297.mm * (bs - 1.0) * 0.5, 210.mm], :width => 297.mm * bs, :height => 210.mm * bs)
             end
             image("/app/images/timetable-back-light.png", :at => [0, 210.mm], :width => 297.mm, :height => 210.mm)
 
@@ -1445,8 +1456,11 @@ class Main
             bs = 1.3
             colors.each.with_index do |color_scheme, index|
                 start_new_page if index > 0
-                scale -1, :origin => [297.mm / 2, 210.mm / 2] do
-                    image("/gen/bg/bg-#{color_scheme}.jpg", :at => [-297.mm * (bs - 1.0) * 0.5, 210.mm], :width => 297.mm * bs, :height => 210.mm * bs)
+                jpg_path = _self.timetable_pdf_background(color_scheme)
+                if jpg_path
+                    scale -1, :origin => [297.mm / 2, 210.mm / 2] do
+                        image(jpg_path, :at => [-297.mm * (bs - 1.0) * 0.5, 210.mm], :width => 297.mm * bs, :height => 210.mm * bs)
+                    end
                 end
                 image("/app/images/timetable-back-light.png", :at => [0, 210.mm], :width => 297.mm, :height => 210.mm)
 

@@ -1281,3 +1281,31 @@ body:not(.pv-kb-none) .pv-kb-hint {
         margin-bottom: 2px;
     }
 }
+
+/* who is in the course (preview/lessons.js, open_course_group): per class a
+   heading with »Alle« / »Keine«, the names in columns where there is room */
+.ui-preview #courseGroupModal .pv-kb-group-state,
+.ui-preview #courseGroupModal .pv-kb-group-count {
+    color: var(--pv-muted);
+}
+
+.ui-preview #courseGroupModal .pv-kb-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 6px;
+}
+
+.ui-preview #courseGroupModal .pv-kb-group-head b {
+    margin-right: auto;
+}
+
+.ui-preview #courseGroupModal .pv-kb-group-list {
+    columns: 2 14rem;
+    column-gap: 24px;
+}
+
+.ui-preview #courseGroupModal .pv-kb-group-list .form-check {
+    break-inside: avoid;
+    padding-block: 3px;
+}

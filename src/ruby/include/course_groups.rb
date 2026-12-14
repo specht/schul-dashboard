@@ -35,6 +35,8 @@ class Main < Sinatra::Base
         @@course_groups_from_file = nil
         @@course_groups_moved = {}
         imported = !$neo4j.neo4j_query("MATCH (i:CourseGroupImport {source: $s}) RETURN i.at AS at;", :s => COURSE_GROUP_IMPORT).empty?
+        # at runtime (rebuild_group_memberships) the import is long done
+        raise 'course groups: not imported yet' if !imported && parser.nil?
         unless imported
             from_file = {}
             if File.exist?(WAHLPFLICHT_YAML)
@@ -75,6 +77,15 @@ class Main < Sinatra::Base
         members
     end
 
+    # After a group changed: the groups from the database, the memberships
+    # anew (apply_group_memberships, main.rb). The web service then writes
+    # the mailing lists and asks the timetable bot to do the same and write
+    # the students' timetables again (trigger_course_groups_reload).
+    def self.rebuild_group_memberships
+        members = course_group_members(nil, nil, @@user_info.reject { |_, info| info[:teacher] }, @@schueler_for_klasse)
+        apply_group_memberships(members)
+    end
+
     # Once, in the web service after the users exist: the lists read from
     # the file go into the database; from then on the file is not read.
     # MERGE only: another service doing the same at the same time is fine.
@@ -96,5 +107,89 @@ class Main < Sinatra::Base
         $neo4j.neo4j_query("MERGE (i:CourseGroupImport {source: $s}) ON CREATE SET i.at = $ts;", :s => COURSE_GROUP_IMPORT, :ts => Time.now.to_i)
         debug "Course groups: #{from_file.size} groups read from #{COURSE_GROUP_IMPORT} into the database"
         @@course_groups_from_file = nil
+    end
+
+    # Religion and Ethik: the students choose, the class has them in parallel
+    COURSE_GROUP_SUBJECTS = %w(evr katr eth)
+
+    # May the person logged in set this course's students? Its teachers and
+    # admins, for courses outside 11/12 (Kurswahl) that are group courses
+    # already, span several classes, or are Religion or Ethik.
+    def course_group_editable?(lesson_key)
+        info = @@lessons[:lesson_keys][lesson_key]
+        return false unless info && teacher_logged_in?
+        klassen = info[:klassen] || []
+        return false if klassen.empty? || !(klassen & CourseGroups::UPPER_SCHOOL).empty?
+        return false unless admin_logged_in? || (info[:lehrer] || []).include?(@session_user[:shorthand])
+        (@@wahlpflicht_lesson_ids || []).include?(lesson_key) || klassen.size > 1 ||
+            COURSE_GROUP_SUBJECTS.include?(DesignTokens.subject_key(info[:fach]))
+    end
+
+    def course_group_candidates(lesson_key)
+        klassen = @@lessons[:lesson_keys][lesson_key][:klassen] || []
+        klassen.flat_map { |k| (@@schueler_for_klasse[k] || []).map { |email| [email, k] } }
+    end
+
+    # the timetable bot: the memberships anew, then every timetable
+    def trigger_course_groups_reload
+        Thread.new do
+            begin
+                Net::HTTP.new('timetable', 8080).request(Net::HTTP::Get.new('/api/reload_course_groups'))
+            rescue StandardError => e
+                debug "Course groups: timetable bot not reached (#{e.class})"
+            end
+        end
+    end
+
+    # the course's students as the dialog on the lesson page shows them
+    post '/api/course_group' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:lesson_key], :max_body_length => 1024)
+        key = data[:lesson_key]
+        assert(course_group_editable?(key))
+        group = neo4j_query("MATCH (g:CourseGroup {key: $key}) RETURN g;", :key => key).map { |x| x['g'] }.first
+        members = Set.new(@@schueler_for_lesson[key] || [])
+        students = course_group_candidates(key).map do |email, klasse|
+            {:email => email, :name => (@@user_info[email] || {})[:display_name], :klasse => tr_klasse(klasse), :member => members.include?(email)}
+        end
+        by = group && group[:updated_by] ? (@@user_info[group[:updated_by]] || {})[:display_name] : nil
+        respond(:defined => !group.nil?, :klassen => (@@lessons[:lesson_keys][key][:klassen] || []).map { |k| tr_klasse(k) },
+                :students => students, :updated_by => by,
+                :updated_at => group && group[:updated_at] ? Time.at(group[:updated_at]).strftime('%d.%m.%Y') : nil)
+    end
+
+    # the course's students as set by its teacher (or an admin): stored, in
+    # effect at once here, then in the mailing lists and the timetables
+    post '/api/save_course_group' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:lesson_key, :emails], :types => {:emails => Array}, :max_body_length => 64 * 1024)
+        key = data[:lesson_key]
+        assert(course_group_editable?(key))
+        allowed = Set.new(course_group_candidates(key).map(&:first))
+        emails = data[:emails].map(&:to_s).uniq
+        assert(emails.all? { |email| allowed.include?(email) })
+        info = @@lessons[:lesson_keys][key]
+        transaction do
+            neo4j_query(<<~END_OF_QUERY, :key => key, :fach => info[:fach].to_s, :klassen => info[:klassen] || [], :ts => Time.now.to_i, :by => @session_user[:email])
+                MERGE (g:CourseGroup {key: $key})
+                ON CREATE SET g.fach = $fach, g.klassen = $klassen, g.source = 'dashboard', g.created_at = $ts
+                SET g.updated_at = $ts, g.updated_by = $by;
+            END_OF_QUERY
+            neo4j_query(<<~END_OF_QUERY, :key => key, :emails => emails)
+                MATCH (u:User)-[r:IN_GROUP]->(:CourseGroup {key: $key})
+                WHERE NOT u.email IN $emails
+                DELETE r;
+            END_OF_QUERY
+            neo4j_query(<<~END_OF_QUERY, :key => key, :emails => emails)
+                MATCH (g:CourseGroup {key: $key})
+                UNWIND $emails AS email
+                MATCH (u:User {email: email})
+                MERGE (u)-[:IN_GROUP]->(g);
+            END_OF_QUERY
+        end
+        Main.rebuild_group_memberships
+        Main.update_mailing_lists
+        trigger_course_groups_reload
+        respond(:ok => true, :count => emails.size)
     end
 end

@@ -790,6 +790,126 @@ class Main < Sinatra::Base
         Main.tr_bildungsgang(x)
     end
 
+    # Who is in which lesson, from the classes, the Kurswahl (11/12) and the
+    # group courses ({lesson key => Set of emails}, include/course_groups.rb):
+    # students per lesson and lessons per student, the teachers' students and
+    # courses (»Lerngruppen«), the courses' mailing list addresses. At every
+    # data load, and again when a group changes (rebuild_group_memberships).
+    def self.apply_group_memberships(wahlpflicht_sus_for_lesson_key)
+        wahlpflicht_lesson_ids = wahlpflicht_sus_for_lesson_key.keys
+
+        kurse_for_lehrer = {}
+        @@lessons[:lesson_keys].keys.each do |lesson_key|
+            info = @@lessons[:lesson_keys][lesson_key]
+            next unless info[:klassen].include?('11') || info[:klassen].include?('12') || wahlpflicht_sus_for_lesson_key.include?(lesson_key)
+            info[:lehrer].each do |shorthand|
+                kurse_for_lehrer[@@shorthands[shorthand]] ||= []
+                kurse_for_lehrer[@@shorthands[shorthand]] << lesson_key
+            end
+        end
+
+        materialamt_for_lesson = {}
+        $neo4j.neo4j_query(<<~END_OF_QUERY).each do |row|
+            MATCH (u:User {has_dashboard_amt: TRUE}) RETURN u.email;
+        END_OF_QUERY
+            email = row['u.email']
+            if @@user_info[email]
+                (@@lessons_for_klasse[@@user_info[email][:klasse]] || []).each do |lesson_key|
+                    materialamt_for_lesson[lesson_key] ||= Set.new()
+                    materialamt_for_lesson[lesson_key] << row['u.email']
+                end
+            end
+        end
+
+        lessons_for_user = {}
+        schueler_for_lesson = {}
+        schueler_offset_in_lesson = {}
+        @@user_info.keys.sort do |a, b|
+            (@@user_info[a][:last_name].downcase == @@user_info[b][:last_name].downcase) ?
+            (@@user_info[a][:first_name].downcase <=> @@user_info[b][:first_name].downcase) :
+            (@@user_info[a][:last_name].downcase <=> @@user_info[b][:last_name].downcase)
+        end.each do |email|
+            user = @@user_info[email]
+            # abroad: in no course until back
+            next if user[:abroad]
+            lessons = nil
+            if user_has_role(email, :teacher)
+                lessons = @@lessons_for_shorthand[user[:shorthand]].dup
+            elsif user_has_role(email, :schueler)
+                lessons = @@lessons_for_klasse[user[:klasse]].dup
+            end
+            if user_has_role(email, :schueler)
+                if ['11', '12'].include?(user[:klasse])
+                    lessons = (@@kurse_for_schueler[email] || Set.new()).to_a
+                end
+            end
+            lessons ||= []
+            if user_has_role(email, :schueler)
+                lessons.reject! do |lesson_key|
+                    lesson = @@lessons[:lesson_keys][lesson_key]
+                    # girls' and boys' sport: divers students keep both
+                    (lesson[:fach] == 'SpoM' && user[:geschlecht] == 'm') ||
+                    (lesson[:fach] == 'SpoJ' && user[:geschlecht] == 'w')
+                end
+            end
+            lessons += wahlpflicht_sus_for_lesson_key.keys
+            lessons.uniq!
+            if user_has_role(email, :schueler)
+                lessons.each do |lesson_key|
+                    if wahlpflicht_sus_for_lesson_key.include?(lesson_key)
+                        next unless wahlpflicht_sus_for_lesson_key[lesson_key].include?(email)
+                    end
+                    schueler_for_lesson[lesson_key] ||= []
+                    schueler_for_lesson[lesson_key] << email
+                    lessons_for_user[email] ||= Set.new()
+                    lessons_for_user[email] << lesson_key
+                end
+            end
+        end
+        schueler_for_lesson.each_pair do |lesson_key, emails|
+            schueler_offset_in_lesson[lesson_key] ||= {}
+            sorted_emails = emails.sort do |a, b|
+                @@user_info[a][:display_name] <=> @@user_info[b][:display_name]
+            end
+            sorted_emails.each.with_index do |email, i|
+                schueler_offset_in_lesson[lesson_key][email] = i
+            end
+        end
+
+        schueler_for_teacher = {}
+        @@lessons_for_shorthand.each_pair do |shorthand, lesson_keys|
+            schueler_for_teacher[shorthand] ||= Set.new()
+            lesson_keys.each do |lesson_key|
+                (schueler_for_lesson[lesson_key] || []).each do |email|
+                    schueler_for_teacher[shorthand] << email
+                end
+            end
+        end
+
+        kurs_list_prefix_count = {}
+        list = []
+        Main.iterate_kurse do |lesson_key|
+            list << lesson_key
+        end
+        list += wahlpflicht_lesson_ids
+        list.each do |lesson_key|
+            list_email = 'kurs-' + lesson_key.downcase.split('_').first.gsub('~', '-').gsub('_', '-').gsub(' ', '-')
+            kurs_list_prefix_count[list_email] ||= 0
+            kurs_list_prefix_count[list_email] += 1
+            list_email += "-#{kurs_list_prefix_count[list_email]}"
+            @@lessons[:lesson_keys][lesson_key][:list_email] = list_email
+        end
+
+        # all at once: requests running meanwhile see the old or the new state
+        @@kurse_for_lehrer = kurse_for_lehrer
+        @@materialamt_for_lesson = materialamt_for_lesson
+        @@schueler_offset_in_lesson = schueler_offset_in_lesson
+        @@schueler_for_lesson = schueler_for_lesson
+        @@lessons_for_user = lessons_for_user
+        @@schueler_for_teacher = schueler_for_teacher
+        @@wahlpflicht_lesson_ids = wahlpflicht_lesson_ids
+    end
+
     def self.collect_data
         @@user_info = {}
         @@login_shortcuts = {}
@@ -1363,111 +1483,10 @@ class Main < Sinatra::Base
         # group courses: from the database (include/course_groups.rb; before
         # its import from kurswahl/wahlpflicht.yaml, from the file)
         wahlpflicht_sus_for_lesson_key = course_group_members(parser, lesson_key_tr, @@user_info.reject { |x, y| y[:teacher] }, @@schueler_for_klasse)
-        @@wahlpflicht_lesson_ids = wahlpflicht_sus_for_lesson_key.keys
-
-        @@kurse_for_lehrer = {}
-        @@lessons[:lesson_keys].keys.each do |lesson_key|
-            info = @@lessons[:lesson_keys][lesson_key]
-            next unless info[:klassen].include?('11') || info[:klassen].include?('12') || wahlpflicht_sus_for_lesson_key.include?(lesson_key)
-            info[:lehrer].each do |shorthand|
-                @@kurse_for_lehrer[@@shorthands[shorthand]] ||= []
-                @@kurse_for_lehrer[@@shorthands[shorthand]] << lesson_key
-            end
-        end
-
-        @@materialamt_for_lesson = {}
-        $neo4j.neo4j_query(<<~END_OF_QUERY).each do |row|
-            MATCH (u:User {has_dashboard_amt: TRUE}) RETURN u.email;
-        END_OF_QUERY
-            email = row['u.email']
-            if @@user_info[email]
-                (@@lessons_for_klasse[@@user_info[email][:klasse]] || []).each do |lesson_key|
-                    @@materialamt_for_lesson[lesson_key] ||= Set.new()
-                    @@materialamt_for_lesson[lesson_key] << row['u.email']
-                end
-            end
-        end
-
-        @@lessons_for_user = {}
-        @@schueler_for_lesson = {}
-        @@schueler_offset_in_lesson = {}
-        @@user_info.keys.sort do |a, b|
-            (@@user_info[a][:last_name].downcase == @@user_info[b][:last_name].downcase) ?
-            (@@user_info[a][:first_name].downcase <=> @@user_info[b][:first_name].downcase) :
-            (@@user_info[a][:last_name].downcase <=> @@user_info[b][:last_name].downcase)
-        end.each do |email|
-            user = @@user_info[email]
-            # abroad: in no course until back
-            next if user[:abroad]
-            lessons = nil
-            if user_has_role(email, :teacher)
-                lessons = @@lessons_for_shorthand[user[:shorthand]].dup
-            elsif user_has_role(email, :schueler)
-                lessons = @@lessons_for_klasse[user[:klasse]].dup
-            end
-            if user_has_role(email, :schueler)
-                if ['11', '12'].include?(user[:klasse])
-                    lessons = (kurse_for_schueler[email] || Set.new()).to_a
-                end
-            end
-            lessons ||= []
-            if user_has_role(email, :schueler)
-                lessons.reject! do |lesson_key|
-                    lesson = @@lessons[:lesson_keys][lesson_key]
-                    # girls' and boys' sport: divers students keep both
-                    (lesson[:fach] == 'SpoM' && user[:geschlecht] == 'm') ||
-                    (lesson[:fach] == 'SpoJ' && user[:geschlecht] == 'w')
-                end
-            end
-            lessons += wahlpflicht_sus_for_lesson_key.keys
-            lessons.uniq!
-            if user_has_role(email, :schueler)
-                lessons.each do |lesson_key|
-                    if wahlpflicht_sus_for_lesson_key.include?(lesson_key)
-                        next unless wahlpflicht_sus_for_lesson_key[lesson_key].include?(email)
-                    end
-                    @@schueler_for_lesson[lesson_key] ||= []
-                    @@schueler_for_lesson[lesson_key] << email
-                    @@lessons_for_user[email] ||= Set.new()
-                    @@lessons_for_user[email] << lesson_key
-                end
-            end
-        end
-        @@schueler_for_lesson.each_pair do |lesson_key, emails|
-            @@schueler_offset_in_lesson[lesson_key] ||= {}
-            sorted_emails = emails.sort do |a, b|
-                @@user_info[a][:display_name] <=> @@user_info[b][:display_name]
-            end
-            sorted_emails.each.with_index do |email, i|
-                @@schueler_offset_in_lesson[lesson_key][email] = i
-            end
-        end
-
-        @@schueler_for_teacher = {}
-        @@lessons_for_shorthand.each_pair do |shorthand, lesson_keys|
-            @@schueler_for_teacher[shorthand] ||= Set.new()
-            lesson_keys.each do |lesson_key|
-                (@@schueler_for_lesson[lesson_key] || []).each do |email|
-                    @@schueler_for_teacher[shorthand] << email
-                end
-            end
-        end
+        apply_group_memberships(wahlpflicht_sus_for_lesson_key)
 
         @@pausenaufsichten = parser.parse_pausenaufsichten(@@config)
 
-        kurs_list_prefix_count = {}
-        list = []
-        Main.iterate_kurse do |lesson_key|
-            list << lesson_key
-        end
-        list += @@wahlpflicht_lesson_ids
-        list.each do |lesson_key|
-            list_email = 'kurs-' + lesson_key.downcase.split('_').first.gsub('~', '-').gsub('_', '-').gsub(' ', '-')
-            kurs_list_prefix_count[list_email] ||= 0
-            kurs_list_prefix_count[list_email] += 1
-            list_email += "-#{kurs_list_prefix_count[list_email]}"
-            @@lessons[:lesson_keys][lesson_key][:list_email] = list_email
-        end
 
         @@mailing_lists = {}
         self.update_antikenfahrt_groups()

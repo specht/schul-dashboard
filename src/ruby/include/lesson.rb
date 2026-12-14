@@ -9,6 +9,8 @@ class Main < Sinatra::Base
         data[:klassen] = (info[:klassen] || []).map { |k| {:klasse => k, :label => tr_klasse(k)} }
         data[:fach] = info[:fach]
         data[:tests] = lesson_tests(lesson_key)
+        # who is in the course, set by its teacher (include/course_groups.rb)
+        data[:course_group] = course_group_editable?(lesson_key)
         "\nvar pv_lessons = #{data.to_json.gsub('</', '<\\/')};"
     end
 

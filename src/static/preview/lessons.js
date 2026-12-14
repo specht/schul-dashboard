@@ -784,11 +784,116 @@
             pdf.setAttribute('aria-label', 'Kursbuch als PDF herunterladen');
             actions.appendChild(pdf);
         }
+        // who is in the course (include/course_groups.rb): its teachers and
+        // admins set it for group courses (Religion, WF, mixed classes)
+        if (data.course_group) {
+            var members = el('button', 'btn pv-kb-members');
+            members.type = 'button';
+            members.id = 'bu_kb_course_group';
+            members.appendChild(icon('users'));
+            members.appendChild(el('span', null, 'Kursliste'));
+            members.addEventListener('click', open_course_group);
+            actions.appendChild(members);
+        }
         bar.appendChild(actions);
         // above the list (the pane beside it reaches up to the top)
         var list = container.querySelector('.lc_table');
         if (list) list.insertBefore(bar, list.firstChild);
         else container.insertBefore(bar, container.firstChild);
+    }
+
+    // ---------- who is in the course (include/course_groups.rb) ----------
+    // The students of the course's classes, ticked who is in it; saved, it
+    // applies at once (the page loads again), the students' timetables and
+    // the mailing list follow within a few minutes.
+    var group_modal = null;
+    function open_course_group() {
+        api_call('/api/course_group', { lesson_key: window.lesson_key }, function (d) {
+            if (!d.success) return;
+            if (group_modal) group_modal.remove();
+            group_modal = el('div', 'modal pv-sheet pv-kb-modal');
+            group_modal.id = 'courseGroupModal';
+            group_modal.tabIndex = -1;
+            group_modal.setAttribute('role', 'dialog');
+            group_modal.setAttribute('aria-labelledby', 'lb_kb_group_title');
+            var dialog = el('div', 'modal-dialog modal-dialog-scrollable');
+            dialog.setAttribute('role', 'document');
+            var content = el('div', 'modal-content');
+            var header = el('div', 'modal-header');
+            var h = el('h5', 'modal-title', 'Wer ist in diesem Kurs?');
+            h.id = 'lb_kb_group_title';
+            header.appendChild(h);
+            var body = el('div', 'modal-body');
+            body.appendChild(el('p', 'pv-kb-group-state', d.defined
+                ? 'Festgelegt' + (d.updated_by ? ' von ' + d.updated_by : '') + (d.updated_at ? ' am ' + d.updated_at : '') + '. Hak an, wer im Kurs ist.'
+                : 'Noch nicht festgelegt: Zurzeit sind alle aus ' + d.klassen.join(' und ') + ' im Kurs. Hak an, wer wirklich dabei ist.'));
+            var count = el('p', 'pv-kb-group-count');
+            var boxes = [];
+            var update_count = function () {
+                var n = boxes.filter(function (b) { return b.checked; }).length;
+                count.textContent = n === 1 ? '1 Schülerin oder Schüler ausgewählt' : n + ' Schülerinnen und Schüler ausgewählt';
+            };
+            var by_klasse = {};
+            d.students.forEach(function (x) { (by_klasse[x.klasse] = by_klasse[x.klasse] || []).push(x); });
+            Object.keys(by_klasse).forEach(function (klasse) {
+                var head = el('div', 'pv-kb-group-head');
+                head.appendChild(el('b', null, 'Klasse ' + klasse));
+                var all = el('button', 'btn btn-sm btn-secondary', 'Alle');
+                all.type = 'button';
+                var none = el('button', 'btn btn-sm btn-secondary', 'Keine');
+                none.type = 'button';
+                head.appendChild(all);
+                head.appendChild(none);
+                body.appendChild(head);
+                var list = el('div', 'pv-kb-group-list');
+                var mine = [];
+                by_klasse[klasse].forEach(function (x, i) {
+                    var row = el('div', 'form-check');
+                    var box = el('input', 'form-check-input');
+                    box.type = 'checkbox';
+                    box.id = 'ti_kb_group_' + klasse.replace(/\W/g, '') + '_' + i;
+                    box.checked = !!x.member;
+                    box.setAttribute('data-email', x.email);
+                    box.addEventListener('change', update_count);
+                    var label = el('label', 'form-check-label', x.name);
+                    label.setAttribute('for', box.id);
+                    row.appendChild(box);
+                    row.appendChild(label);
+                    list.appendChild(row);
+                    boxes.push(box);
+                    mine.push(box);
+                });
+                all.addEventListener('click', function () { mine.forEach(function (b) { b.checked = true; }); update_count(); });
+                none.addEventListener('click', function () { mine.forEach(function (b) { b.checked = false; }); update_count(); });
+                body.appendChild(list);
+            });
+            body.appendChild(count);
+            update_count();
+            var foot = el('div', 'modal-footer');
+            var cancel = el('button', 'btn btn-secondary', 'Abbrechen');
+            cancel.type = 'button';
+            cancel.setAttribute('data-dismiss', 'modal');
+            var save = el('button', 'btn btn-primary', 'Speichern');
+            save.type = 'button';
+            save.id = 'bu_save_course_group';
+            save.addEventListener('click', function () {
+                save.disabled = true;
+                var emails = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-email'); });
+                api_call('/api/save_course_group', { lesson_key: window.lesson_key, emails: emails }, function (r) {
+                    if (!r.success) { save.disabled = false; return; }
+                    location.reload();
+                });
+            });
+            foot.appendChild(cancel);
+            foot.appendChild(save);
+            content.appendChild(header);
+            content.appendChild(body);
+            content.appendChild(foot);
+            dialog.appendChild(content);
+            group_modal.appendChild(dialog);
+            document.body.appendChild(group_modal);
+            window.jQuery(group_modal).modal('show');
+        });
     }
 
     function scroll_to_today(smooth) {

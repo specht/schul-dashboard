@@ -124,6 +124,14 @@ class TimetableRepl < Sinatra::Base
         'ok'
     end
 
+    # a group course changed (include/course_groups.rb): the memberships
+    # from the database, then every timetable anew
+    get '/api/reload_course_groups' do
+        Main.rebuild_group_memberships
+        @@queue << {:which => 'all'}
+        'ok'
+    end
+
     get '/api/update_messages' do
         @@queue << {:which => :all_messages, :wait => true}
     end

@@ -172,10 +172,11 @@ class Main < Sinatra::Base
                 /* the dialog lies outside the page's container: calm like the page's secondary buttons */
                 .ui-preview #problemReportModal .modal-body .btn-secondary { background-color: var(--pv-hover); border-color: var(--pv-line); color: var(--pv-ink); }
                 .pr-spin { display: block; flex: none; width: 1.8rem; height: 1.8rem; transform-origin: 50% 50%; color: var(--acc, #1a73e8); animation: pr-spin 0.9s linear infinite; }
+                /* above the open dialog (.modal: 8100) – it was hidden behind it */
                 /* while the picture is taken (before the dialog, the page held up for a
                    moment): the page dimmed, a card that says so – the turning runs in
                    the browser's compositor, also while the page is busy */
-                .pr-taking { position: fixed; inset: 0; z-index: 8060; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 18, 22, 0.35); }
+                .pr-taking { position: fixed; inset: 0; z-index: 8200; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 18, 22, 0.35); }
                 .pr-taking[hidden] { display: none; }
                 .pr-taking-card { display: flex; align-items: center; gap: 0.9rem; max-width: 24rem; padding: 1rem 1.3rem; border-radius: 16px; background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.28); }
                 .pr-taking-card b { display: block; }

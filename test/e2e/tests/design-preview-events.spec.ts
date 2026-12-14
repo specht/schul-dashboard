@@ -258,3 +258,34 @@ test('Neues Design: Einladungen an externe Teilnehmer mit Stand und Fortschritt'
     for (const email of [a, b]) await page.request.post('/api/delete_external_user', { data: { email } });
   }
 });
+
+// Tidying up: all of one's own Termine of a past school year at once
+// (reported: one by one was tedious), with a question first; never one of
+// the current school year. Each project uses a school year of its own.
+test('Termine: alle eines vergangenen Schuljahres auf einmal löschen', async ({ page }, testInfo) => {
+  const year = testInfo.project.name === 'mobile' ? 2008 : 2009;
+  await login(page, ACCOUNTS.admin);
+  await createEvent(page, `Aufräumen A ${year}`, `${year}-10-01`);
+  await createEvent(page, `Aufräumen B ${year}`, `${year + 1}-03-01`);
+  await page.goto('/events');
+  const group = page.locator(`.pv-events-year[data-school-year="${year}"]`);
+  const toggle = group.locator('.pv-lgroup-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  const button = group.locator('.pv-events-year-delete');
+  await expect(button).toBeVisible();
+  await button.click();
+  const dialog = dashboardDialog(page);
+  await expect(dialog).toContainText(`Termine aus dem Schuljahr ${year}/${String(year + 1).slice(2)} werden gelöscht`);
+  // the question focuses »Abbrechen«; »Löschen« is red
+  await expect(dialog.getByRole('button', { name: 'Löschen' })).toHaveClass(/btn-danger/);
+  const reloaded = page.waitForEvent('load');
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await reloaded;
+  const r = await page.request.post('/api/get_events_archive', { data: { school_year: year } });
+  expect(((await r.json()).events as unknown[]).length).toBe(0);
+  // the current school year: refused
+  const now = new Date();
+  const current = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const refused = await page.request.post('/api/delete_events_of_school_year', { data: { school_year: current } });
+  expect(refused.status()).not.toBe(200);
+});

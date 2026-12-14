@@ -123,6 +123,23 @@
                 label: 'Letzte vier Wochen', count: count(recent.length), cls: 'pv-events-recent',
                 render: function (body) { fill(body, recent, 'Ältere Termine laden', 'recent'); },
             });
+        // a past school year: all of it deleted at once (event.rb)
+        var delete_year_button = function (body, y, n) {
+            if (moment().format('YYYY-MM-DD') < (y + 1) + '-08-01' || n === 0) return;
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-secondary btn-sm pv-events-year-delete';
+            b.textContent = 'Alle Termine dieses Schuljahres löschen …';
+            b.addEventListener('click', function () {
+                dashboardConfirm((n === 1 ? 'Ein Termin' : n + ' Termine') + ' aus dem ' + pv_list.school_year_label(y) +
+                    ' werden gelöscht, auch bei allen, die eingeladen waren. Das lässt sich nicht rückgängig machen.', function () {
+                    api_call('/api/delete_events_of_school_year', { school_year: y }, function (d) {
+                        if (d.success) location.reload();
+                    });
+                }, { title: 'Alle Termine löschen?', confirm: 'Löschen', danger: true });
+            });
+            body.appendChild(b);
+        };
         years.forEach(function (y) {
             var list = (older[y] || []).sort(desc);
             var g = pv_list.group(root, {
@@ -131,7 +148,7 @@
                 folded: true, open: !!open_groups[y], cls: 'pv-events-year',
                 on_toggle: function (open) { open_groups[y] = open; },
                 render: function (body) {
-                    if (loaded_years[y]) { fill(body, list, 'Ältere Termine laden', 'year:' + y); return; }
+                    if (loaded_years[y]) { fill(body, list, 'Ältere Termine laden', 'year:' + y); delete_year_button(body, y, list.length); return; }
                     var p = document.createElement('p');
                     p.className = 'pv-lempty';
                     p.textContent = 'Wird geladen …';
@@ -144,6 +161,7 @@
                             return e.info.date < from && pv_list.school_year(e.info.date) === y;
                         }).sort(desc);
                         fill(body, mine, 'Ältere Termine laden', 'year:' + y);
+                        delete_year_button(body, y, mine.length);
                         var c = g.section.querySelector('.pv-lgroup-count');
                         if (c) c.textContent = count(mine.length);
                     });

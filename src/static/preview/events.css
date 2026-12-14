@@ -43,3 +43,8 @@
 .ui-preview #composeModal .modal-body > .form-group:last-child {
     margin-bottom: 0;
 }
+
+/* the end of a past school year: all of it deleted at once (events.js) */
+.ui-preview .pv-events-year-delete {
+    margin: 10px 0 4px;
+}

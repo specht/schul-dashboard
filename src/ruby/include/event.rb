@@ -259,6 +259,29 @@ class Main < Sinatra::Base
         respond(:ok => true, :eid => data[:eid])
     end
     
+    # Tidying up: all of one's own Termine of a past school year at once
+    # (reported: one by one was tedious). Deleted like a single one (also
+    # for the participants); never one of the current school year.
+    post '/api/delete_events_of_school_year' do
+        assert(user_with_role_logged_in?(:can_create_events))
+        data = parse_request_data(:required_keys => [:school_year], :types => {:school_year => Integer})
+        year = data[:school_year]
+        assert(year >= 2000 && year <= 2100)
+        assert("#{year + 1}-08-01" <= Date.today.to_s, 'only past school years')
+        timestamp = Time.now.to_i
+        count = neo4j_query_expect_one(<<~END_OF_QUERY, :email => @session_user[:email], :from => "#{year}-08-01", :to => "#{year + 1}-08-01", :timestamp => timestamp)['n']
+            MATCH (:User {email: $email})<-[:ORGANIZED_BY]-(e:Event)
+            WHERE e.date >= $from AND e.date < $to AND COALESCE(e.deleted, false) = false
+            SET e.updated = $timestamp, e.deleted = true
+            WITH e
+            OPTIONAL MATCH (:User)-[rt:IS_PARTICIPANT]->(e)
+            SET rt.updated = $timestamp, rt.deleted = true
+            RETURN count(DISTINCT e) AS n;
+        END_OF_QUERY
+        trigger_update('all') if count > 0
+        respond(:ok => true, :count => count)
+    end
+
     post '/api/get_external_invitations_for_event' do
         assert(user_with_role_logged_in?(:can_create_events))
         data = parse_request_data(:optional_keys => [:eid])

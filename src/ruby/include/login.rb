@@ -5,6 +5,39 @@ LOGIN_METHODS = {:email => 'Code per E-Mail', :sms => 'Code per SMS', :otp => 'O
 LOGIN_METHODS_SHORT = {:email => 'E-Mail', :sms => 'SMS', :otp => 'OTP'}
 
 class Main < Sinatra::Base
+    # Login attempts for the admins (login_log.rb): written along the way,
+    # never in the way of a login – a failure here is only logged.
+    def login_log_start(email, log_id, props)
+        neo4j_query(<<~END_OF_QUERY, :email => email, :props => props.merge(:id => log_id, :ts => Time.now.to_i))
+            MATCH (u:User {email: $email})
+            CREATE (a:LoginAttempt)-[:BELONGS_TO]->(u)
+            SET a = $props;
+        END_OF_QUERY
+        neo4j_query(<<~END_OF_QUERY, :email => email, :keep => LoginLog::KEEP_PER_USER, :before => Time.now.to_i - LoginLog::KEEP_DAYS * 24 * 3600)
+            MATCH (a:LoginAttempt)-[:BELONGS_TO]->(:User {email: $email})
+            WITH a ORDER BY a.ts DESC
+            WITH collect(a) AS attempts
+            UNWIND range(0, size(attempts) - 1) AS i
+            WITH attempts[i] AS a, i
+            WHERE i >= $keep OR a.ts < $before
+            DETACH DELETE a;
+        END_OF_QUERY
+    rescue StandardError => e
+        debug "Login log: #{e.class}"
+    end
+
+    def login_log_update(log_id, props, increment = nil)
+        return if log_id.nil?
+        neo4j_query(<<~END_OF_QUERY, :id => log_id, :props => props, :key => increment.to_s)
+            MATCH (a:LoginAttempt {id: $id})
+            SET a += $props
+            FOREACH (_ IN CASE WHEN $key = 'wrong' THEN [1] ELSE [] END | SET a.wrong = COALESCE(a.wrong, 0) + 1)
+            FOREACH (_ IN CASE WHEN $key = 'resends' THEN [1] ELSE [] END | SET a.resends = COALESCE(a.resends, 0) + 1);
+        END_OF_QUERY
+    rescue StandardError => e
+        debug "Login log: #{e.class}"
+    end
+
     def create_session(email, expire_hours)
         sid = RandomTag::generate(24)
         assert(sid =~ /^[0-9A-Za-z]+$/)
@@ -60,10 +93,11 @@ class Main < Sinatra::Base
         assert_with_delay(result['l'][:tries] <= MAX_LOGIN_TRIES, "Too many code resends for #{result['u'][:email]}", true)
         email_recipient = result['u'][:email]
         random_code = result['l'][:code]
+        log_id = result['l'][:log_id]
         begin
             deliver_mail do
                 to email_recipient
-                # no copy to SMTP_FROM: a mailbox collecting everyone's login codes
+                bcc SMTP_FROM
                 from SMTP_FROM
 
                 subject "Dein Anmeldecode lautet #{random_code}"
@@ -80,7 +114,9 @@ class Main < Sinatra::Base
                     io.string
                 end
             end
+            login_log_update(log_id, {:method => 'email', :sent => true}, :resends)
         rescue StandardError => e
+            login_log_update(log_id, {:method => 'email', :sent => false}, :resends)
             if DEVELOPMENT
                 debug "Cannot send e-mail in DEVELOPMENT mode, continuing anyway:"
                 STDERR.puts e
@@ -122,9 +158,13 @@ class Main < Sinatra::Base
             otp_token = user[:otp_token]
             assert(!otp_token.nil?)
             totp = ROTP::TOTP.new(otp_token, issuer: "Dashboard")
-            assert_with_delay(totp.verify(data[:code], drift_behind: 15, drift_ahead: 15), "Wrong OTP code entered for #{user[:email]}", true)
+            code_ok = totp.verify(data[:code], drift_behind: 15, drift_ahead: 15)
+            login_log_update(login_code[:log_id], {}, :wrong) unless code_ok
+            assert_with_delay(code_ok, "Wrong OTP code entered for #{user[:email]}", true)
         else
-            assert_with_delay(data[:code] == login_code[:code], "Wrong e-mail code entered for #{user[:email]}", true)
+            code_ok = data[:code] == login_code[:code]
+            login_log_update(login_code[:log_id], {}, :wrong) unless code_ok
+            assert_with_delay(code_ok, "Wrong e-mail code entered for #{user[:email]}", true)
         end
         if Time.at(login_code[:valid_to]) < Time.now
             respond({:error => 'code_expired'})
@@ -163,6 +203,7 @@ class Main < Sinatra::Base
                 SET l.code2 = $code2
                 RETURN l;
             END_OF_QUERY
+            login_log_update(login_code[:log_id], {:step => 'second'})
             response = {
                 :force_2fa => true,
                 :first_method => first_method,
@@ -175,7 +216,7 @@ class Main < Sinatra::Base
             elsif available_second_methods == ['email']
                 deliver_mail do
                     to user[:email]
-                    # no copy to SMTP_FROM: a mailbox collecting everyone's login codes
+                    bcc SMTP_FROM
                     from SMTP_FROM
 
                     subject "Dein Anmeldecode lautet #{random_code}"
@@ -206,7 +247,8 @@ class Main < Sinatra::Base
 
             respond(response)
         else
-            session_id = create_session(user[:email], login_code[:tainted] ? 2 : 365 * 24)
+            login_log_update(login_code[:log_id], {:done => Time.now.to_i})
+        session_id = create_session(user[:email], login_code[:tainted] ? 2 : 365 * 24)
             neo4j_query(<<~END_OF_QUERY, :session_id => session_id, :method => login_code[:method])
                 MATCH (s:Session {sid: $session_id})
                 SET s.method = $method;
@@ -271,8 +313,10 @@ class Main < Sinatra::Base
             respond({:error => 'code_expired'})
         end
         assert(Time.at(login_code[:valid_to]) >= Time.now, 'code expired', true)
+        login_log_update(login_code[:log_id], {}, :wrong) unless found_match
         assert(found_match)
 
+        login_log_update(login_code[:log_id], {:done => Time.now.to_i})
         session_id = create_session(user[:email], login_code[:tainted] ? 2 : 365 * 24)
         neo4j_query(<<~END_OF_QUERY, :session_id => session_id, :method => login_code[:method])
             MATCH (s:Session {sid: $session_id})
@@ -321,7 +365,7 @@ class Main < Sinatra::Base
         elsif data[:method] == 'email'
             deliver_mail do
                 to user[:email]
-                # no copy to SMTP_FROM: a mailbox collecting everyone's login codes
+                bcc SMTP_FROM
                 from SMTP_FROM
 
                 subject "Dein Anmeldecode lautet #{login_code[:code2]}"
@@ -584,6 +628,7 @@ class Main < Sinatra::Base
         END_OF_QUERY
         if open_attempts >= MAX_OPEN_LOGIN_ATTEMPTS
             debug "Too many open login attempts for #{data[:email]}"
+            login_log_start(data[:email], RandomTag::generate(12), :blocked => true)
             sleep 3.0
             respond(:error => 'too_many_login_attempts')
             return
@@ -592,6 +637,7 @@ class Main < Sinatra::Base
         random_code = '123456' if DEVELOPMENT
         random_code = DEMO_ACCOUNT_FIXED_PIN if data[:email] == DEMO_ACCOUNT_EMAIL
         tag = RandomTag::generate(8)
+        log_id = RandomTag::generate(12)
         # debug "!!!!! #{data[:email]} => #{tag} / #{random_code} !!!!!"
         valid_to = Time.now + 600
         # was causing problems with a user... maybe? huh...
@@ -599,9 +645,9 @@ class Main < Sinatra::Base
 #             MATCH (l:LoginCode)-[:BELONGS_TO]->(n:User {email: $email})
 #             DETACH DELETE l;
 #         END_OF_QUERY
-        result = neo4j_query_expect_one(<<~END_OF_QUERY, :email => data[:email], :tag => tag, :code => random_code, :valid_to => valid_to.to_i, :return_to => return_to)
+        result = neo4j_query_expect_one(<<~END_OF_QUERY, :email => data[:email], :tag => tag, :code => random_code, :valid_to => valid_to.to_i, :return_to => return_to, :log_id => log_id)
             MATCH (n:User {email: $email})
-            CREATE (l:LoginCode {tag: $tag, code: $code, valid_to: $valid_to, return_to: $return_to})-[:BELONGS_TO]->(n)
+            CREATE (l:LoginCode {tag: $tag, code: $code, valid_to: $valid_to, return_to: $return_to, log_id: $log_id})-[:BELONGS_TO]->(n)
             RETURN n, l;
         END_OF_QUERY
         telephone_number = result['n'][:telephone_number]
@@ -620,6 +666,7 @@ class Main < Sinatra::Base
             SET l.method = $method, l.sms_fallback = $sms_fallback;
         END_OF_QUERY
         email_recipient = data[:email]
+        login_log_start(data[:email], log_id, :method => preferred_login_method, :valid_to => valid_to.to_i, :sms_fallback => sms_fallback)
         begin
             if preferred_login_method == 'sms'
                 send_sms(telephone_number.deobfuscate(SMS_PHONE_NUMBER_PASSPHRASE), "Dein Anmeldecode lautet #{random_code}", email: data[:email], purpose: 'login')
@@ -627,7 +674,7 @@ class Main < Sinatra::Base
             else
                 deliver_mail do
                     to email_recipient
-                    # no copy to SMTP_FROM: a mailbox collecting everyone's login codes
+                    bcc SMTP_FROM
                     from SMTP_FROM
 
                     subject "Dein Anmeldecode lautet #{random_code}"
@@ -643,7 +690,9 @@ class Main < Sinatra::Base
                     end
                 end
             end
+            login_log_update(log_id, {:sent => true}) unless preferred_login_method == 'otp'
         rescue StandardError => e
+            login_log_update(log_id, {:sent => false})
             if DEVELOPMENT
                 debug "Cannot send e-mail in DEVELOPMENT mode, continuing anyway:"
                 STDERR.puts e
@@ -731,6 +780,19 @@ class Main < Sinatra::Base
             end
         end
         respond(:ok => true)
+    end
+
+    # an admin's look at someone's login attempts (admin page), newest first
+    post '/api/admin_login_attempts' do
+        require_admin!
+        data = parse_request_data(:required_keys => [:email], :max_body_length => 512)
+        assert(@@user_info.include?(data[:email]))
+        rows = neo4j_query(<<~END_OF_QUERY, :email => data[:email]).map { |x| x['a'] }
+            MATCH (a:LoginAttempt)-[:BELONGS_TO]->(:User {email: $email})
+            RETURN a ORDER BY a.ts DESC;
+        END_OF_QUERY
+        now = Time.now
+        respond(:name => @@user_info[data[:email]][:display_name], :lines => rows.map { |a| LoginLog.describe(a, now) })
     end
 
     post '/api/purge_session_for_user' do

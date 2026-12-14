@@ -20,6 +20,7 @@ require './fach_code.rb'
 require './vertretung_lesson_key.rb'
 require './student_lessons.rb'
 require './mail_guard.rb'
+require './login_log.rb'
 require './mail_text.rb'
 require './ical_import.rb'
 require './page_template.rb'
@@ -371,6 +372,7 @@ class SetupDatabase
         'Lab9Projekt/nr',
         'Lesson/key',
         'LessonMailTemplate/reason',
+        'LoginAttempt/id',
         'LoginCode/tag',
         'Mail/tag',
         'Message/key',
@@ -621,6 +623,10 @@ class SetupDatabase
                     RETURN COUNT(l) as count;
                 END_OF_QUERY
                 debug "Purged #{purged_login_code_count} stale login codes..."
+                neo4j_query(<<~END_OF_QUERY, :before => Time.now.to_i - LoginLog::KEEP_DAYS * 24 * 3600)
+                    MATCH (a:LoginAttempt) WHERE a.ts < $before
+                    DETACH DELETE a;
+                END_OF_QUERY
                 debug "Setup finished."
                 break
             rescue

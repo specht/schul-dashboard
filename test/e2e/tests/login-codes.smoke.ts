@@ -3,8 +3,9 @@ import { ACCOUNTS, clearLoginMails, waitForMailedCode } from './fixtures';
 
 const MAILPIT_URL = process.env.MAILPIT_URL || 'http://localhost:8126';
 
-// A login code mail goes to the person who asked for it – and nobody else.
-test('Anmeldecode-Mail ohne Kopie an weitere Empfänger', async ({ baseURL }) => {
+// A login code mail goes to the person who asked for it, and a hidden copy
+// to the dashboard's own mailbox (the sender) for support – nobody else.
+test('Anmeldecode-Mail an die Person, Kopie nur ans Dashboard-Postfach', async ({ baseURL }) => {
   const request = await playwrightRequest.newContext({ baseURL });
   await clearLoginMails(ACCOUNTS.schueler);
   const r = await request.post('/api/login', { data: { email: ACCOUNTS.schueler } });
@@ -16,7 +17,7 @@ test('Anmeldecode-Mail ohne Kopie an weitere Empfänger', async ({ baseURL }) =>
   const m = messages[0];
   expect((m.To || []).map((x: { Address: string }) => x.Address)).toEqual([ACCOUNTS.schueler]);
   expect(m.Cc || []).toEqual([]);
-  expect(m.Bcc || []).toEqual([]);
+  expect((m.Bcc || []).map((x: { Address: string }) => x.Address)).toEqual([m.From.Address]);
   await clearLoginMails(ACCOUNTS.schueler);
   await request.dispose();
 });

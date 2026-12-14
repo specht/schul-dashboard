@@ -198,11 +198,12 @@ class Main < Sinatra::Base
                 end
                 io.puts "</div>"
                 io.puts "</td>"
+                io.puts "<td style='white-space: nowrap;'>"
                 if all_sessions.include?(email)
-                    io.puts "<td><button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button></td>"
-                else
-                    io.puts "<td></td>"
+                    io.puts "<button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button>"
                 end
+                io.puts "<button type='button' class='btn btn-xs btn-secondary btn-login-attempts' data-email='#{htmlentities(email)}'>Anmeldeversuche</button>"
+                io.puts "</td>"
                 io.puts "</tr>"
                 (all_sessions[email] || []).each do |s|
                     scrambled_sid = Digest::SHA2.hexdigest(SESSION_SCRAMBLER + s[:sid]).to_i(16).to_s(36)[0, 16]
@@ -258,11 +259,12 @@ class Main < Sinatra::Base
                     #     io.puts "<td><button class='btn btn-secondary btn-xs btn-toggle-homeschooling' data-email='#{user[:email]}'><i class='ti ti-building'></i>&nbsp;&nbsp;Präsenz</button></td>"
                     # end
                     io.puts "<td>#{twofa_status[email]}</td>"
+                    io.puts "<td style='white-space: nowrap;'>"
                     if all_sessions.include?(email)
-                        io.puts "<td><button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button></td>"
-                    else
-                        io.puts "<td></td>"
+                        io.puts "<button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button>"
                     end
+                    io.puts "<button type='button' class='btn btn-xs btn-secondary btn-login-attempts' data-email='#{htmlentities(email)}'>Anmeldeversuche</button>"
+                    io.puts "</td>"
                     io.puts "</tr>"
                     (all_sessions[email] || []).each do |s|
                         scrambled_sid = Digest::SHA2.hexdigest(SESSION_SCRAMBLER + s[:sid]).to_i(16).to_s(36)[0, 16]
@@ -315,11 +317,12 @@ class Main < Sinatra::Base
                 io.puts "<td style='white-space: normal;'>#{user[:roles].to_a.sort.map { |x| AVAILABLE_ROLES[x] }.join(', ')}</td>"
                 io.puts "<td><button class='btn btn-warning btn-xs btn-impersonate' data-impersonate-email='#{user[:email]}'><i class='ti ti-id-badge'></i>&nbsp;&nbsp;Anmelden</button></td>"
                 io.puts "<td>#{twofa_status[email]}</td>"
+                io.puts "<td style='white-space: nowrap;'>"
                 if all_sessions.include?(email)
-                    io.puts "<td><button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button></td>"
-                else
-                    io.puts "<td></td>"
+                    io.puts "<button class='btn-sessions btn btn-xs btn-secondary' data-sessions-id='#{@@user_info[email][:id]}'>#{all_sessions[email].size} Session#{all_sessions[email].size == 1 ? '' : 's'}</button>"
                 end
+                io.puts "<button type='button' class='btn btn-xs btn-secondary btn-login-attempts' data-email='#{htmlentities(email)}'>Anmeldeversuche</button>"
+                io.puts "</td>"
                 io.puts "</tr>"
                 (all_sessions[email] || []).each do |s|
                     scrambled_sid = Digest::SHA2.hexdigest(SESSION_SCRAMBLER + s[:sid]).to_i(16).to_s(36)[0, 16]

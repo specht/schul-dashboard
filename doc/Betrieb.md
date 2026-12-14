@@ -155,6 +155,22 @@ Neue Stundenpläne, Personenlisten usw. in `INPUT_DATA_PATH` ablegen (Format:
 cd src/scripts && ./update-timetables.rb
 ```
 
+## Wenn sich jemand nicht anmelden kann
+
+- **Anmeldeversuche:** Auf `/admin` hat jede Person in ihrer Zeile den Knopf
+  »Anmeldeversuche«. Er zeigt ihre Versuche der letzten 30 Tage (höchstens
+  20), z. B. „Code per E-Mail verschickt. Nicht angemeldet, der Code ist
+  abgelaufen.“ – ob der Code hinausging (E-Mail, SMS oder Authenticator-App),
+  falsche Codes, erneut geschickte Mails, ob die Anmeldung klappte. Die Codes
+  selbst und eingetippte Adressen werden nicht gespeichert (Knoten
+  `LoginAttempt`, `src/ruby/login_log.rb`).
+- **Kopie der Code-Mails:** Mails mit Anmeldecodes gehen zusätzlich als
+  Blindkopie an die Absenderadresse des Dashboards (`SMTP_FROM`). Dieses
+  Postfach enthält damit gültige Codes für alle Konten – der Zugang dazu
+  gehört nur in wenige Hände.
+- Ist der Code verschickt, aber nie eingegeben worden, liegt es meist am
+  Postfach der Person (Passwort vergessen, Spam-Ordner).
+
 ## Logs
 
 | Was | Wo |

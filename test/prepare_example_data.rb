@@ -78,6 +78,8 @@ append_lines(File.join(target, 'extra-dashboard-accounts.csv'), [
     # only for the test of the login attempt limit (login-codes.smoke.ts) –
     # it leaves open login attempts behind, no other test may use it
     'anmeldelimit@beispielschule.de,w,Limit,Lina,',
+    # only for login-attempts.spec.ts (the admins' view of login attempts)
+    'anmeldeversuche@beispielschule.de,m,Versuch,Viktor,',
 ])
 {
     'ZEUGNIS_ADMIN' => ['zeugnis.admin@beispielschule.de'],

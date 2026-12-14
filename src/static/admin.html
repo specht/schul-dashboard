@@ -76,6 +76,17 @@
             else
                 row.show();
         });
+        // someone cannot log in: when they asked for a code, whether it went
+        // out, wrong codes, whether they got in (include/login.rb, login_log.rb)
+        $('.btn-login-attempts').click(function (e) {
+            const email = $(e.currentTarget).data('email');
+            api_call('/api/admin_login_attempts', { email: email }, function (data) {
+                if (!data.success) return;
+                const text = data.lines.length > 0 ? data.lines.join('\n\n') :
+                    'Keine Anmeldeversuche in den letzten 30 Tagen.';
+                dashboardAlert(text, `Anmeldeversuche: ${data.name}`);
+            });
+        });
         $('.btn-reset-teacher-2fa').click(function (e) {
             const button = $(e.currentTarget);
             const email = button.data('email');

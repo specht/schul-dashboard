@@ -7789,3 +7789,26 @@ body.ui-preview:has(.container-fluid.solid)::before {
     margin: 0;
 }
 
+/* ---------- Dashboard-Amt in the lesson sheet (phones) ----------
+   The hint and the homework field were squeezed into narrow columns of the
+   sheet's one-row footer (reported: »man sieht nicht, was man geschrieben
+   hat«). While they are shown the row wraps: hint and field a line each,
+   the buttons below. */
+@media (max-width: 767px) {
+    .ui-preview #lessonModal.pv-sheet .modal-footer:has(> .small.show-ha-amt-only:not([style*='display: none']), > .ha-amt-container:not([style*='display: none'])) {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+
+    .ui-preview #lessonModal.pv-sheet .modal-footer > .small.show-ha-amt-only,
+    .ui-preview #lessonModal.pv-sheet .modal-footer > .ha-amt-container {
+        flex: 0 0 100%;
+        margin: 0 0 6px;
+    }
+
+    .ui-preview #lessonModal.pv-sheet #ta_ha_amt_text {
+        min-height: 6rem;
+        /* 16 px: iPhones don't zoom into the field */
+        font-size: 16px;
+    }
+}

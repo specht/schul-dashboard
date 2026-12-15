@@ -543,3 +543,43 @@
 .ui-preview .pv-pw-mbox-action {
     margin: 0 0 0 -9px;
 }
+
+/* students: their own setup page, as a QR code from the screen or as a link
+   on the phone itself (the code is hidden there: one can't scan one's own
+   screen) */
+.ui-preview .pv-pw-setup {
+    margin-top: 18px;
+}
+.ui-preview .pv-pw-setup-row {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+}
+.ui-preview .pv-pw-setup-qr {
+    flex: 0 0 auto;
+    width: 132px;
+    padding: 8px;
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid var(--pv-line);
+    line-height: 0;
+}
+.ui-preview .pv-pw-setup-qr svg {
+    width: 100%;
+    height: auto;
+}
+.ui-preview .pv-pw-setup-text {
+    min-width: 0;
+}
+.ui-preview .pv-pw-setup .btn > .ti {
+    margin-right: 6px;
+}
+@media (max-width: 575px) {
+    .ui-preview .pv-pw-setup-qr,
+    .ui-preview .pv-pw-setup-scan {
+        display: none;
+    }
+}
+.ui-preview .pv-pw-reset-h {
+    margin-top: 22px;
+}

@@ -99,7 +99,7 @@ async function mails(to: string, subject: string) {
   return (messages || []) as MailSummary[];
 }
 
-const PARENT_NOTICE = 'Passwort des schulischen E-Mail-Postfachs Ihres Kindes zurückgesetzt';
+const PARENT_NOTICE = 'Passwort des schulischen E-Mail-Postfachs deines Kindes zurückgesetzt';
 // WEBSITE_MAINTAINER_EMAIL of credentials.template.rb
 const ADMIN_MAIL = 'mueller@beispielschule.de';
 const APPROVAL_NOTICE = 'bitte freigeben';
@@ -233,6 +233,18 @@ test('Klassenleitung: Schüler- und Eltern-Postfach, die Antwort mit dem E-Mail-
   await expect(done.locator('.pv-pw-st')).toHaveAttribute('data-state', 'done');
   await done.locator('.bu_pv_show_password').click();
   await expect(done.locator('.pv-pw-secret-field .pv-copy-text')).toHaveText(password);
+  // the new E-Mail-Brief to hand over, right there (a PDF in a new tab)
+  const letterResponse = page.waitForResponse('**/api/print_email_letters');
+  const popup = page.waitForEvent('popup');
+  await done.locator('.bu_pv_mail_letter').click();
+  const response = await letterResponse;
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('application/pdf');
+  // the reset mailbox is marked in it
+  expect(response.request().postDataJSON()).toEqual({ emails: [b.email], reset: [parents] });
+  await (await popup).close();
+  const letter = await page.request.post('/api/print_email_letters', { data: { emails: [b.email], reset: [parents] } });
+  expect(letter.headers()['content-type']).toContain('application/pdf');
 
   // the admin answers the Klassenleitung with the letter to pass on
   const draft = await (await admin.post('/api/mail_password_case_reply_draft', { data: { id } })).json();

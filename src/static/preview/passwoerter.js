@@ -185,7 +185,39 @@
         else if (entry.state === 'rejected' || entry.state === 'cancelled') hint = 'Bitte wende dich an die Administration.';
         if (hint) box.appendChild(el('div', 'pv-pw-st-hint', hint));
         if (entry.state === 'done' && f.item.password) box.appendChild(secret_field(f.item.password, 'Passwort', mailbox + ' ' + entry.id));
+        // the Klassenleitung: the new E-Mail-Brief to hand over, the reset
+        // mailbox marked in it (its QR codes set up the mailboxes)
+        if (entry.state === 'done' && !STUDENT) {
+            var letter = el('button', 'pv-pw-act bu_pv_mail_letter');
+            letter.type = 'button';
+            letter.appendChild(icon('file-text'));
+            letter.appendChild(el('span', null, 'E-Mail-Brief'));
+            letter.setAttribute('title', 'E-Mail-Brief mit den Zugangsdaten (PDF)');
+            letter.addEventListener('click', function () { letters([mailbox.replace(/^eltern\./, '')], [mailbox]); });
+            box.appendChild(letter);
+        }
         return box;
+    }
+
+    // the E-Mail-Brief as a PDF in a new tab; the tab opens right away (in
+    // the click), phones block it once the PDF is there (as on the class page)
+    function letters(emails, reset) {
+        var win = window.open('', '_blank');
+        fetch('/api/print_email_letters', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ emails: emails, reset: reset || [] }),
+        }).then(function (response) {
+            if (!response.ok) throw new Error(response.status);
+            return response.blob();
+        }).then(function (blob) {
+            if (blob.type.indexOf('pdf') < 0) throw new Error(blob.type);
+            var url = window.URL.createObjectURL(blob);
+            if (win && !win.closed) win.location.href = url; else window.open(url, '_blank');
+        }).catch(function () {
+            if (win && !win.closed) win.close();
+            dashboardAlert('Der E-Mail-Brief ließ sich nicht erstellen.', 'E-Mail-Brief');
+        });
     }
 
     // a short word for the list rows on phones

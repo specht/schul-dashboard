@@ -1,4 +1,4 @@
-import { test, expect, ACCOUNTS } from './fixtures';
+import { test, expect, login, ACCOUNTS } from './fixtures';
 import { createHmac } from 'crypto';
 
 // Setting up a school mailbox without typing (reported: mailboxes with
@@ -91,4 +91,16 @@ test('Hilfe: öffentlich, mit dem Weg über den QR-Code im E-Mail-Brief', async 
   await expect(page.locator('.hilfe-mail')).toContainText('Bitte wähle kein einfaches Passwort');
   // the one profile for everybody is gone (it would have replaced the first account)
   await expect(page.locator('a[href$=".mobileconfig"]')).toHaveCount(0);
+});
+
+// Logged in on a computer, without the letter at hand: the own setup page
+// as a QR code on /passwoerter (on phones only the link).
+test('Passwörter (Schüler): das eigene Postfach per QR-Code vom Bildschirm einrichten', async ({ page }, testInfo) => {
+  await login(page, ACCOUNTS.schueler);
+  await page.goto('/passwoerter');
+  const setup = page.locator('#pv_pw_mail_setup');
+  await expect(setup).toContainText('Auf dem Handy einrichten');
+  await expect(setup.locator('#bu_pv_mail_setup')).toHaveAttribute('href', new RegExp(`/postfach/${token(STUDENT)}$`));
+  const qr = setup.locator('.pv-pw-setup-qr svg');
+  if (testInfo.project.name === 'mobile') await expect(qr).toBeHidden(); else await expect(qr).toBeVisible();
 });

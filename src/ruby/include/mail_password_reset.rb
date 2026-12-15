@@ -153,9 +153,26 @@ class Main < Sinatra::Base
         io.puts "<h3 class='pv-pw-h'>#{schueler_logged_in? ? 'E-Mail-Postfach' : 'E-Mail-Postfächer'}</h3>"
         if schueler_logged_in?
             email = @session_user[:email]
-            io.puts "<p class='pv-pw-text'>Wenn du das Passwort für dein schulisches E-Mail-Postfach vergessen hast, kannst du hier beantragen, dass es auf dein ursprüngliches Passwort zurückgesetzt wird – das aus deinem E-Mail-Brief. Die Administration prüft jede Anfrage; danach geht es meistens schnell. Deine Eltern bekommen anschließend eine kurze Nachricht an ihre E-Mail-Adresse.</p>"
             io.puts "<div class='pv-pw-own' data-mailbox='#{CGI.escapeHTML(email)}' data-label='#{CGI.escapeHTML(@session_user[:display_name].to_s)}'>"
             io.puts "<dl class='pv-pw-facts'><div class='pv-pw-fact'><dt>Dein Postfach</dt><dd>#{password_preview_copy_field(email, 'Adresse')}</dd></div></dl>"
+            # setting up without typing first (what most need): the setup page
+            # of the own mailbox, as from the QR code of the E-Mail-Brief –
+            # scanned from the screen, or opened on the phone itself
+            setup = Main.mail_setup_url(email)
+            qr = RQRCode::QRCode.new(setup).as_svg(offset: 0, color: '000', shape_rendering: 'crispEdges', module_size: 3, standalone: true).gsub("\n", '')
+            io.puts "<div class='pv-pw-setup' id='pv_pw_mail_setup'>"
+            io.puts "<h4 class='pv-pw-sub'>Auf dem Handy einrichten</h4>"
+            io.puts "<div class='pv-pw-setup-row'>"
+            io.puts "<span class='pv-pw-setup-qr' aria-hidden='true'>#{qr}</span>"
+            io.puts "<div class='pv-pw-setup-text'>"
+            io.puts "<p class='pv-pw-text'><span class='pv-pw-setup-scan'>Scanne den Code mit der Kamera deines Handys. </span>Die Seite richtet dein Postfach ein, ohne dass du etwas eintippst, wie der QR-Code in deinem E-Mail-Brief.</p>"
+            io.puts "<a class='btn btn-secondary' id='bu_pv_mail_setup' href='#{CGI.escapeHTML(setup)}' target='_blank' rel='noopener noreferrer'><i class='ti ti-device-mobile' aria-hidden='true'></i><span>Einrichtungsseite öffnen</span></a>"
+            io.puts "</div>"
+            io.puts "</div>"
+            io.puts "</div>"
+            # then the reset, for a forgotten own password or a locked mailbox
+            io.puts "<h4 class='pv-pw-sub pv-pw-reset-h'>Passwort vergessen oder Postfach gesperrt?</h4>"
+            io.puts "<p class='pv-pw-text'>Dann kannst du hier beantragen, dass wieder das Passwort aus deinem E-Mail-Brief gilt. Ein selbst gewähltes Passwort gilt danach nicht mehr. Die Administration prüft jede Anfrage; danach geht es meistens schnell. Deine Eltern bekommen anschließend eine kurze Nachricht.</p>"
             io.puts "<div class='pv-pw-own-state'></div>"
             io.puts "<div class='pv-pw-own-action'></div>"
             io.puts "</div>"
@@ -290,11 +307,11 @@ class Main < Sinatra::Base
         deliver_mail do
             to parents
             from SMTP_FROM
-            subject 'Passwort des schulischen E-Mail-Postfachs Ihres Kindes zurückgesetzt'
+            subject 'Passwort des schulischen E-Mail-Postfachs deines Kindes zurückgesetzt'
             StringIO.open do |io|
                 io.puts "<p>Hallo!</p>"
-                io.puts "<p>Das Passwort des schulischen E-Mail-Postfachs #{CGI.escapeHTML(mailbox)} (#{CGI.escapeHTML(info[:display_name])}) wurde am #{when_text} auf das ursprüngliche Passwort zurückgesetzt. Angefordert wurde das über das Dashboard-Konto Ihres Kindes.</p>"
-                io.puts "<p>Falls Ihr Kind das nicht selbst angefordert hat, wenden Sie sich bitte an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{WEBSITE_MAINTAINER_EMAIL}).</p>"
+                io.puts "<p>Das Passwort des schulischen E-Mail-Postfachs #{CGI.escapeHTML(mailbox)} (#{CGI.escapeHTML(info[:display_name])}) wurde am #{when_text} auf das ursprüngliche Passwort aus dem E-Mail-Brief zurückgesetzt. Angefordert wurde das über das Dashboard-Konto deines Kindes.</p>"
+                io.puts "<p>Falls dein Kind das nicht selbst angefordert hat, wende dich bitte an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{WEBSITE_MAINTAINER_EMAIL}).</p>"
                 io.puts "<p>Viele Grüße,<br />#{WEBSITE_MAINTAINER_NAME}</p>"
                 io.string
             end

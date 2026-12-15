@@ -713,18 +713,33 @@ class Main < Sinatra::Base
         respond(:ok => true)
     end
 
+    # reset (optional): mailboxes of these students just reset – marked in
+    # the letter with the day of their last reset (Klassenleitung on
+    # /passwoerter, after a reset)
     post '/api/print_email_letters' do
         require_teacher!
-        data = parse_request_data(:required_keys => [:emails], :types => {:emails => Array}, :max_body_length => 1024 * 1024)
+        data = parse_request_data(:required_keys => [:emails], :optional_keys => [:reset],
+                                  :types => {:emails => Array, :reset => Array}, :max_body_length => 1024 * 1024)
         emails = data[:emails]
+        # (next, not return: return would end the request with an empty answer)
         emails.reject! do |email|
-            return true unless @@user_info[email]
-            return true unless admin_logged_in? || klassenleiter_for_klasse_or_admin_logged_in?(@@user_info[email][:klasse]) || user_with_role_logged_in?(:sekretariat)
+            next true unless @@user_info[email]
+            next true unless admin_logged_in? || klassenleiter_for_klasse_or_admin_logged_in?(@@user_info[email][:klasse]) || user_with_role_logged_in?(:sekretariat)
             false
         end
         raise 'nope' if emails.empty?
 
-        respond_raw_with_mimetype(Main.print_email_letters(emails), 'application/pdf')
+        reset = (data[:reset] || []).map { |x| x.to_s.strip.downcase }.uniq.select { |m| emails.include?(m.sub(/\Aeltern\./, '')) }
+        reset_at = nil
+        unless reset.empty?
+            reset_at = neo4j_query(<<~END_OF_QUERY, :mailboxes => reset).map { |x| x['ts'] }.first
+                MATCH (c:MailPasswordCase {state: 'done'})
+                WHERE any(m IN c.mailboxes WHERE toLower(m) IN $mailboxes)
+                RETURN max(c.ts_done) AS ts;
+            END_OF_QUERY
+            reset = [] unless reset_at
+        end
+        respond_raw_with_mimetype(Main.print_email_letters(emails, reset: reset, reset_at: reset_at), 'application/pdf')
     end
 
     get '/api/print_email_letter_test' do

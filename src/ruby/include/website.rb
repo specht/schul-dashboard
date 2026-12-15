@@ -579,33 +579,50 @@ class Main < Sinatra::Base
         respond(:entries => results)
     end
 
-    # Asks the website to render its pages again (what: 'news' or 'all') and
-    # waits until it has. true if it did; false if it can't be reached or
-    # fails – the buttons say so (before, the page's arrow kept turning).
-    def refresh_school_website(what, staging)
-        url = "#{SCHOOL_WEBSITE_API_URL}/api/update_#{what}_#{staging ? 'staging' : 'live'}"
-        c = Curl::Easy.new(url)
+    def website_http(method, path)
+        c = Curl::Easy.new("#{SCHOOL_WEBSITE_API_URL}#{path}")
         c.connect_timeout = 5
-        c.timeout = 300
-        c.http_post
-        return true if c.response_code == 200
-        debug "Website refresh #{url}: HTTP #{c.response_code}"
-        false
+        c.timeout = 30
+        method == :post ? c.http_post : c.perform
+        [c.response_code, c.body_str]
+    end
+
+    # Asks the website to render its pages again (what: 'news' or 'all'),
+    # see WebsiteRefresh. Never raises: a website that can't be reached is
+    # {:website_ok => false}.
+    def refresh_school_website(what, staging)
+        WebsiteRefresh.start(what, staging,
+            :post => lambda { |path| website_http(:post, path) },
+            :get => lambda { |path| website_http(:get, path) })
     rescue StandardError => e
-        debug "Website refresh #{url}: #{e.class}"
-        false
+        debug "Website refresh #{what} #{staging ? 'staging' : 'live'}: #{e.class}"
+        { :website_ok => false }
     end
 
     post '/api/refresh_news_on_website' do
         require_user_who_can_manage_news!
         data = parse_request_data(:required_keys => [:staging])
-        respond(:website_ok => refresh_school_website('news', data[:staging] == 'yes'))
+        respond(refresh_school_website('news', data[:staging] == 'yes'))
     end
 
     post '/api/refresh_entire_website' do
         require_admin!
         data = parse_request_data(:required_keys => [:staging])
-        respond(:website_ok => refresh_school_website('all', data[:staging] == 'yes'))
+        respond(refresh_school_website('all', data[:staging] == 'yes'))
+    end
+
+    # while an update is still running: is it done now?
+    post '/api/website_refresh_state' do
+        # the news buttons and the admin page's
+        assert(user_who_can_manage_news_logged_in? || admin_logged_in?)
+        data = parse_request_data(:required_keys => [:job])
+        result = begin
+            WebsiteRefresh.state(data[:job], :get => lambda { |path| website_http(:get, path) })
+        rescue StandardError => e
+            debug "Website refresh state: #{e.class}"
+            { :website_ok => false }
+        end
+        respond(result)
     end
 
     post '/api/update_news_entry' do

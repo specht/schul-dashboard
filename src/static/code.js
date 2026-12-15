@@ -173,21 +173,35 @@ function api_call(url, data, callback, options) {
 // The website's refresh buttons (news, Termine, admin): the arrow turns
 // until the website has rendered its pages, then a check mark for a moment;
 // the button stays disabled meanwhile, so a second click doesn't queue
-// another update. Before, the arrow kept turning when the request failed.
+// another update. A long update (all pages) goes on in the background:
+// the page asks every 2 seconds whether it is done (WebsiteRefresh).
 function refresh_school_website(button, route, staging) {
     var icon = $(button).find('.ti').first();
     $(button).prop('disabled', true);
     icon.removeClass('ti-check').addClass('ti-refresh ti-spin');
-    api_call(route, { staging: staging ? 'yes' : 'no' }, function (data) {
+    var finish = function (data) {
         $(button).prop('disabled', false);
         icon.removeClass('ti-spin');
         if (data.success && data.website_ok === false) {
-            dashboardAlert('Die Website hat nicht geantwortet, die Seiten sind nicht aktualisiert. Bitte versuche es in ein paar Minuten noch einmal.', 'Website aktualisieren');
+            dashboardAlert('Die Website hat nicht geantwortet oder konnte die Seiten nicht erstellen, sie sind nicht aktualisiert. Bitte versuche es in ein paar Minuten noch einmal.', 'Website aktualisieren');
         } else if (data.success) {
             icon.removeClass('ti-refresh').addClass('ti-check');
             setTimeout(function () { icon.removeClass('ti-check').addClass('ti-refresh'); }, 2000);
         }
-    });
+    };
+    var tries = 0;
+    var handle = function (data) {
+        if (data.success && data.website_job && tries < 300) {
+            tries += 1;
+            setTimeout(function () {
+                api_call('/api/website_refresh_state', { job: data.website_job }, handle, { no_please_wait: true });
+            }, 2000);
+            return;
+        }
+        if (data.success && data.website_job) data.website_ok = false;
+        finish(data);
+    };
+    api_call(route, { staging: staging ? 'yes' : 'no' }, handle);
 }
 
 function agr_api_call(url, data, callback, options) {

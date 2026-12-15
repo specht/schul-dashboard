@@ -2947,150 +2947,21 @@ class Main
         password
     end
 
-    def self.print_email_letters(emails)
-        main = self
-        doc = Prawn::Document.new(:page_size => 'A4', :page_layout => :portrait, :margin => 0) do
-            font_families.update("AlegreyaSans" => {
-                :normal => "/app/fonts/AlegreyaSans-Regular.ttf",
-                :italic => "/app/fonts/AlegreyaSans-Italic.ttf",
-                :bold => "/app/fonts/AlegreyaSans-Bold.ttf",
-                :bold_italic => "/app/fonts/AlegreyaSans-BoldItalic.ttf"
-            })
-            font_families.update("PTMono" => {
-                :normal => "/app/fonts/PTMono-Regular.ttf"
-            })
-            first_page = true
-            emails.each do |email|
-                start_new_page unless first_page
-                first_page = false
-                user_info = @@user_info[email]
-
-                def item(a, b, gap = 5.mm, font = 'AlegreyaSans')
-                    translate(0, 0) do
-                        text(a, inline_format: true)
-                    end
-                    move_up(14.4.pt)
-                    translate(gap, 0) do
-                        font font do
-                            text(b, inline_format: true, size: font == 'PTMono' ? 10.5 : nil)
-                        end
-                    end
-                    move_down 1.mm
-                end
-
-                font('AlegreyaSans') do
-                    bounding_box([20.mm, 282.mm], width: 170.mm, height: 267.mm) do
-                        font_size(16) do
-                            text("<b>Dein E-Mail-Postfach am Gymnasium Steglitz</b>", inline_format: true)
-                        end
-                        move_down 5.mm
-                        text("Hallo #{user_info[:first_name]}!")
-                        move_down 3.mm
-                        text("Da alle wichtigen Informationen aus der Schule per E-Mail an dich und deine Eltern gesendet werden, ist es wichtig, dass du dein E-Mail-Postfach einrichtest. Es dauert nur fünf Minuten! Und so geht es:", align: :justify, leading: 2, inline_format: true)
-
-                        move_down 3.mm
-
-                        bounding_box([0.mm, 230.mm], width: 80.mm, height: 55.mm) do
-                            float do
-                                image "/app/email-templates/squircle2.png", at: [62.mm, 55.mm], width: 18.mm
-                            end
-                            image "/app/email-templates/gmail.png", :at => [64.mm, 53.mm], :width => 14.mm, :height => 14.mm
-                            font_size(12) do
-                                text("<b>Einrichtung von Gmail (Android)</b>", inline_format: true)
-                            end
-                            move_down 3.mm
-                            item('1.', 'Wähle im Menü »Einstellungen« <br>und »Konto hinzufügen«')
-                            item('2.', 'Wähle »Sonstige« und gib deine <br>E-Mail-Adresse ein')
-                            item('3.', "Wähle als Kontotyp: »Privat (IMAP)«")
-                            item('4.', "Gib dein Passwort ein")
-                            item('5.', "Eingangsserver / Server: imap.ionos.de")
-                            item('6.', "Ausgangsserver / Server: smtp.ionos.de")
-                        end
-                        bounding_box([85.mm, 230.mm], width: 80.mm, height: 55.mm) do
-                            float do
-                                image "/app/email-templates/squircle2.png", at: [62.mm, 55.mm], width: 18.mm
-                            end
-                            image "/app/email-templates/apple-mail.png", :at => [64.mm, 53.mm], :width => 14.mm, :height => 14.mm
-                            font_size(12) do
-                                text("<b>Einrichtung von Apple Mail (iOS)</b>", inline_format: true)
-                            end
-                            move_down 3.mm
-                            item('1.', 'Wähle im Menü »Postfächer«<br>und dann »Bearbeiten«')
-                            item('2.', 'Wähle »Mail« und »Accounts«')
-                            item('3.', 'Wähle »Account hinzufügen« und »Andere«')
-                            item('4.', 'Wähle »Mail-Account hinzufügen«')
-                            item('5.', 'Gib deine Zugangsdaten ein')
-                            item('6.', 'Eintreffende Mails / Hostname: imap.ionos.de')
-                            item('7.', 'Ausgehende Mails / Hostname: smtp.ionos.de')
-                        end
-
-                        move_down 4.mm
-                        float do
-                            translate(145.mm, 0.mm) do
-                                float do
-                                    image "/app/email-templates/squircle2.png", at: [-2.mm, 173.mm], width: 24.mm
-                                end
-                                render_qr_code(RQRCode::QRCode.new("https://dashboard.gymnasiumsteglitz.de/hilfe", level: :h), stroke: false, extent: 20.mm)
-                            end
-                        end
-                        text("Eine ausführliche Anleitung mit Bildern findest du auf der Hilfeseite des Dashboards: https://dashboard.gymnasiumsteglitz.de/hilfe", inline_format: true)
-
-                        move_down 4.mm
-                        font_size(14) do
-                            text("<b>Warum ist die Einrichtung wichtig?</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-
-                        text("Du bekommst deine E-Mails direkt auf dein Handy und kannst sie jederzeit lesen. So verpasst du keine wichtigen Informationen aus der Schule. Dein Anmeldecode für das Dashboard kommt auch per E-Mail. Übrigens: du kannst dein Postfach natürlich auch auf mehreren Geräten und mit anderen Apps nutzen.", align: :justify, leading: 2, inline_format: true)
-
-                        move_down 3.mm
-                        font_size(14) do
-                            text("<b>Zugangsdaten für dein Postfach</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-                        item('<b>E-Mail-Adresse:</b>', user_info[:email], 30.mm, 'PTMono')
-                        move_down 1.mm
-                        item('<b>Passwort:</b>', "#{main.gen_password_for_email(user_info[:email])}", 30.mm, 'PTMono')
-                        move_down 1.mm
-                        move_down 5.mm
-                        font_size(12) do
-                            text("<b>Zugangsdaten für deine Eltern</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-                        item('<b>E-Mail-Adresse:</b>', 'eltern.' + user_info[:email], 30.mm, 'PTMono')
-                        move_down 1.mm
-                        item('<b>Passwort:</b>', "#{main.gen_password_for_email('eltern.' + user_info[:email])}", 30.mm, 'PTMono')
-                        move_down 1.mm
-                        move_down 5.mm
-                        font_size(12) do
-                            text("<b>Server-Einstellungen</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-                        item('Posteingangsserver:', 'imap.ionos.de (Port 993, SSL/TLS)', 40.mm, 'PTMono')
-                        move_down 1.mm
-                        item('Postausgangsserver:', 'smtp.ionos.de (Port 465, SSL/TLS)', 40.mm, 'PTMono')
-                        move_down 1.mm
-
-                        move_down 5.mm
-                        font_size(14) do
-                            text("<b>Du möchtest dein Passwort ändern?</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-                        text("Melde dich einfach bei https://mail.ionos.de an, um dein Passwort zu ändern.")
-
-                        move_down 5.mm
-                        font_size(14) do
-                            text("<b>Du hast dein Passwort vergessen?</b>", inline_format: true)
-                        end
-                        move_down 3.mm
-                        text("Kein Problem, schreib einfach eine E-Mail an #{WEBSITE_MAINTAINER_NAME_AKKUSATIV} (#{WEBSITE_MAINTAINER_EMAIL}). Dann wird dein Passwort zurückgesetzt.", align: :justify, leading: 2, inline_format: true)
-                        bounding_box([0.mm, 0.mm], width: 170.mm, height: 10.mm) do
-                            text("<em>#{user_info[:display_name]} (#{main.tr_klasse(user_info[:klasse])})</em>", :align => :right, inline_format: true)
-                        end
-                    end
-                end
-            end
+    # The E-Mail-Brief (EmailLetter): for printing (/api/print_email_letters),
+    # the reply after a mailbox check and after a password reset (reset: the
+    # mailboxes just reset, marked in the letter).
+    def self.print_email_letters(emails, reset: [], reset_at: nil)
+        letters = emails.map do |email|
+            user_info = @@user_info[email]
+            parents = 'eltern.' + user_info[:email]
+            {
+                :first_name => user_info[:first_name],
+                :display_name => user_info[:display_name],
+                :klasse => tr_klasse(user_info[:klasse]),
+                :mailboxes => [user_info[:email], parents].map { |address| [address, gen_password_for_email(address), mail_setup_url(address)] },
+            }
         end
-        return sanitize_pdf_with_ghostscript(doc.render)
+        pdf = EmailLetter.render(letters, EmailLetter.settings_from_config, reset: reset, reset_at: reset_at)
+        sanitize_pdf_with_ghostscript(pdf)
     end
 end

@@ -540,9 +540,9 @@ class Main < Sinatra::Base
         sender = [@session_user[:first_name], @session_user[:last_name]].map(&:to_s).reject(&:empty?).join(' ')
         body = if c[:source] == 'dashboard'
             # the Klassenleitung asked: they pass the letter on
-            "Hallo,\n\nich habe das Passwort für #{mail_password_case_phrase(c)} zurückgesetzt. Im Anhang findest du den E-Mail-Brief mit den Zugangsdaten – bitte gib ihn weiter.\n\nViele Grüße\n#{sender}\n"
+            "Hallo,\n\nich habe das Passwort für #{mail_password_case_phrase(c)} zurückgesetzt. Im Anhang findest du den E-Mail-Brief mit den Zugangsdaten – bitte gib ihn weiter. Das Passwort gilt wieder so, wie es im Brief steht: am besten behalten und das Postfach einmal in der Mail-App einrichten, die Anleitung steht im Brief.\n\nViele Grüße\n#{sender}\n"
         else
-            "Sehr geehrte Frau / Herr …,\n\nich habe das Passwort für #{mail_password_case_phrase(c)} zurückgesetzt und sende Ihnen die Zugangsdaten im Anhang.\n\nViele Grüße\n#{sender}\n"
+            "Sehr geehrte Frau / Herr …,\n\nich habe das Passwort für #{mail_password_case_phrase(c)} zurückgesetzt und sende Ihnen die Zugangsdaten im Anhang. Bitte behalten Sie das Passwort aus dem Brief und richten Sie das Postfach einmal in der Mail-App ein (Anleitung im Brief), dann müssen Sie es nicht mehr eintippen. Ein einfaches Passwort wird leicht erraten, dann sperrt der Anbieter das Postfach wieder.\n\nViele Grüße\n#{sender}\n"
         end
         {
             :to => c[:reply_to] || '',
@@ -568,7 +568,9 @@ class Main < Sinatra::Base
         students = mail_password_case_students(c)
         assert(!students.empty?)
         filename = students.size == 1 ? "E-Mail-Brief #{@@user_info[students.first][:display_name]}.pdf" : 'E-Mail-Briefe.pdf'
-        [Main.print_email_letters(students), filename]
+        # the reset mailboxes marked in the letter (a password chosen by
+        # oneself no longer applies)
+        [Main.print_email_letters(students, reset: c[:mailboxes] || [], reset_at: c[:ts_done]), filename]
     end
 
     # "a@x.de, b@y.de" -> checked list, nil if one is invalid or there are

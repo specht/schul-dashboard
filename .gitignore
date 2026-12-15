@@ -65,8 +65,6 @@ dump*.txt.gz
 *.fls
 *.fdb_latexmk
 *.synctex.gz
-src/ruby/email-templates/*.log
-src/ruby/email-templates/*.out
 
 # Logs, Betriebssystem-Müll
 *.log

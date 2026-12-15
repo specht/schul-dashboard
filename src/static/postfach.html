@@ -1,0 +1,108 @@
+#{this_is_a_mail_setup_page}
+<style>
+/* address and password in the typewriter font of the E-Mail-Brief (0/O, l/1) */
+@font-face { font-family: 'Setup 0xProto'; font-weight: 400; font-display: swap; src: url(/fonts/0xProtoNerdFontMono-Regular.woff2) format('woff2'); }
+.pv-setup { max-width: 46em; margin: 0 auto; }
+.pv-setup h2 { margin: 0.2em 0 0.3em 0; }
+.pv-setup h3 { font-size: 1.15em; font-weight: bold; margin: 1.6em 0 0.5em 0; }
+.pv-setup .pv-setup-lead { color: var(--pv-muted); margin-bottom: 1.2em; }
+.pv-setup .pv-setup-address { font-weight: bold; color: var(--pv-ink); overflow-wrap: anywhere; }
+.pv-setup ol { padding-left: 1.5em; list-style: decimal; }
+.pv-setup ol li { margin-bottom: 0.4em; }
+.pv-setup .pv-setup-note { color: var(--pv-muted); font-size: 0.95em; }
+.pv-setup .pv-setup-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5em 1em; align-items: start; margin: 0.8em 0; }
+.pv-setup .pv-setup-facts dt { font-weight: normal; color: var(--pv-muted); padding-top: 0.45em; }
+.pv-setup .pv-setup-facts dd { margin: 0; min-width: 0; }
+.pv-setup .pv-setup-pw { display: flex; gap: 0.5em; align-items: flex-start; flex-wrap: wrap; }
+.pv-setup .pv-setup-pw .pv-copy { flex: 1 1 14em; }
+.pv-setup .pv-setup-mono, .pv-setup .pv-setup-mono .pv-copy-text { font-family: 'Setup 0xProto', ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+.pv-setup hr { border-color: var(--pv-line); margin: 1.6em 0; }
+@media (max-width: 575px) {
+    .pv-setup .pv-setup-facts { grid-template-columns: minmax(0, 1fr); gap: 0.2em; }
+    .pv-setup .pv-setup-facts dt { padding-top: 0.6em; }
+}
+</style>
+<div class='container'>
+<div class='pv-setup'>
+    <h2>Postfach einrichten</h2>
+    <p class='pv-setup-lead'>
+        #{@mail_setup[:parents] ? 'Eltern-Postfach' : 'Postfach'} <span class='pv-setup-address pv-setup-mono' id='mail_setup_address'>#{CGI.escapeHTML(@mail_setup[:address]).sub('@', '<wbr>@')}</span>.
+        Läuft es schon in deiner Mail-App? Dann musst du hier nichts tun.
+    </p>
+
+    <h3 id='apple'>iPhone, iPad und Mac</h3>
+    <p>Ein Tipp richtet das Postfach in Apple Mail ein, mit Adresse und Passwort. Du musst nichts eintippen.</p>
+    <p>
+        <a class='btn btn-primary' id='bu_mail_setup_profile' href='/postfach/#{@mail_setup[:token]}/Schul-Postfach.mobileconfig'><i class='ti ti-device-mobile' aria-hidden='true'></i>&nbsp;&nbsp;Auf diesem Gerät einrichten</a>
+    </p>
+    <ol>
+        <li>Bestätige mit »Erlauben«. Am Mac öffnet sich das Profil gleich.</li>
+        <li>Öffne die Einstellungen: Oben steht »Profil geladen«. Tippe darauf und dann auf »Installieren«. Am Mac: Systemeinstellungen, »Datenschutz &amp; Sicherheit«, »Profile«.</li>
+        <li>Fertig: Das Postfach erscheint in der Mail-App.</li>
+    </ol>
+    <p class='pv-setup-note'>
+        Dort steht »Nicht signiert«. Das ist bei diesem Profil in Ordnung.
+        Hast du das Postfach früher von Hand eingerichtet, lösche das alte Konto vorher (Einstellungen, »Apps«, »Mail«, »Mail-Accounts«), sonst erscheint es doppelt.
+    </p>
+
+    <h3 id='android'>Android und andere Programme</h3>
+    <p>Kopiere Adresse und Passwort und füge sie in deiner Mail-App ein. In Gmail: »Einstellungen«, »Konto hinzufügen«, »Sonstige«, Kontotyp »Privat (IMAP)«.</p>
+    <dl class='pv-setup-facts'>
+        <dt>E-Mail-Adresse</dt>
+        <dd class='pv-setup-mono'><button type='button' class='pv-copy' id='bu_mail_setup_copy_address' data-copy='#{CGI.escapeHTML(@mail_setup[:address])}' data-what='Adresse' aria-label='Adresse kopieren'><span class='pv-copy-text'>#{CGI.escapeHTML(@mail_setup[:address])}</span><span class='pv-copy-end'><i class='ti ti-copy pv-copy-icon' aria-hidden='true'></i><i class='ti ti-check pv-copy-ok' aria-hidden='true'></i></span></button></dd>
+        <dt>Passwort</dt>
+        <dd class='pv-setup-pw pv-setup-mono'>
+            <button type='button' class='pv-copy' id='bu_mail_setup_copy_password' data-copy='#{CGI.escapeHTML(@mail_setup[:password])}' data-what='Passwort' aria-label='Passwort kopieren'><span class='pv-copy-text' aria-hidden='true'>••••••••••••</span><span class='pv-copy-end'><i class='ti ti-copy pv-copy-icon' aria-hidden='true'></i><i class='ti ti-check pv-copy-ok' aria-hidden='true'></i></span></button>
+            <button type='button' class='btn btn-secondary' id='bu_mail_setup_show_password' aria-pressed='false'><i class='ti ti-eye' aria-hidden='true'></i>&nbsp;&nbsp;<span>Anzeigen</span></button>
+        </dd>
+        <dt>Eingehend</dt>
+        <dd>#{CGI.escapeHTML(SCHUL_MAIL_LOGIN_IMAP_HOST)}, Port 993, SSL/TLS</dd>
+        <dt>Ausgehend</dt>
+        <dd>#{CGI.escapeHTML(SCHUL_MAIL_LOGIN_SMTP_HOST)}, Port 465, SSL/TLS</dd>
+        <dt>Benutzername</dt>
+        <dd>die E-Mail-Adresse</dd>
+    </dl>
+
+    <h3 id='webmail'>Im Browser</h3>
+    <p>
+        Du kannst deine E-Mails auch unter <a href='#{CGI.escapeHTML(SCHUL_MAIL_LOGIN_URL)}' target='_blank' rel='noopener noreferrer'>#{CGI.escapeHTML(SCHUL_MAIL_LOGIN_URL)}</a> lesen.
+        Lass dort deinen Browser oder Passwort-Manager das Passwort speichern, statt es jedes Mal einzutippen.
+    </p>
+
+    <hr />
+    <p class='pv-setup-note'>
+        <strong>Bitte kein einfaches Passwort wählen:</strong> Es wird von außen erraten, dann sperrt der E-Mail-Anbieter das Postfach.
+        Funktioniert das Passwort nicht oder ist das Postfach gesperrt? Sag deiner Klassenleitung Bescheid, dann gilt wieder das Passwort aus dem E-Mail-Brief.
+    </p>
+</div>
+</div>
+<script>
+(function () {
+    var copy = function (button) {
+        var text = button.getAttribute('data-copy');
+        var what = button.getAttribute('data-what') || 'Text';
+        var done = function () {
+            button.classList.add('pv-copied');
+            setTimeout(function () { button.classList.remove('pv-copied'); }, 1600);
+        };
+        if (window.pv_copy && pv_copy.run) { pv_copy.run(button, text, { what: what }); return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { dashboardAlert('Das ließ sich nicht kopieren. Tippe auf »Anzeigen« und markiere es selbst.', 'Kopieren'); });
+        }
+    };
+    document.querySelectorAll('.pv-setup .pv-copy').forEach(function (b) {
+        b.addEventListener('click', function (e) { copy(e.currentTarget); });
+    });
+    var show = document.getElementById('bu_mail_setup_show_password');
+    var field = document.getElementById('bu_mail_setup_copy_password');
+    show.addEventListener('click', function (e) {
+        var on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+        var text = field.querySelector('.pv-copy-text');
+        text.textContent = on ? field.getAttribute('data-copy') : '••••••••••••';
+        if (on) text.removeAttribute('aria-hidden'); else text.setAttribute('aria-hidden', 'true');
+        e.currentTarget.setAttribute('aria-pressed', on ? 'true' : 'false');
+        e.currentTarget.querySelector('i').className = 'ti ti-' + (on ? 'eye-off' : 'eye');
+        e.currentTarget.querySelector('span').textContent = on ? 'Verbergen' : 'Anzeigen';
+    });
+})();
+</script>

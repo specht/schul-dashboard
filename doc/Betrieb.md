@@ -478,7 +478,7 @@ aufrufen.
 | Zweck | Skripte |
 |---|---|
 | Stundenpläne und Inhalte neu schreiben | `update-timetables.rb`, `update-messages.rb`, `refresh-images.rb` |
-| E-Mails | `send-pending-emails.rb`, `print-email-letters.rb` |
+| E-Mails | `send-pending-emails.rb` (die E-Mail-Briefe erstellt das Dashboard, z. B. bei der Antwort nach dem Zurücksetzen eines Passworts) |
 | Datenbank | `dump-database.rb`, `load-dump.rb`, `clear-database.rb` (**löscht alles**) |
 | Nextcloud | `create-nc-users.rb`, `create-nc-folders.rb`, `share-nc-folders.rb`, `unshare-shares-to-klassen.rb`, `scan-nc-user-folders.rb`, `archive-nc-folders.rb`, `remove-broken-nc-shares.rb`, `collect-nextcloud-files-from-sus.rb` (siehe [Nextcloud](file.Nextcloud.html)) |
 | Projekte, Listen, Druck | `import-projekte.rb`, `projekttage-assign.rb`, `print-sus.rb`, `print-zeugniskonferenz.rb` |

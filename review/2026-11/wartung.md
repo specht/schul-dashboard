@@ -147,7 +147,7 @@ Basis: `AGENTS.md`, `TODO.md` §2/§3, `doc/Architektur.md` and reading/grepping
 **Probably keep (ask):**
 - `src/scripts/json_nodes_to_xlsx.rb` (2026-08): tool for dumps; add `caxlsx` to the Gemfile (group `:scripts`) or switch to `write_xlsx`.
 - `src/ruby/fragments/dump-assigned-projects.rb` (2026-06): reads `/internal/debug/*.yaml`, one-off tool for Projekttage. Keep or delete. It must not write any output into the repo.
-- `src/ruby/email-templates/letter-page.ru.tex` (2022): Russian letter variant, but `print-email-letters.rb` doesn't know about it. Integrate or delete.
+- `src/ruby/email-templates/letter-page.ru.tex` (2022): Russian variant of the old LaTeX letter. The LaTeX letter (`print-email-letters.rb`, its templates and drawings) was removed on 2026-12-15 – the dashboard builds the E-Mail-Brief with Prawn (`Main.print_email_letters`). Only in local checkouts (not in git): delete, or carry the Russian text over to the Prawn letter.
 
 **Delete:**
 - `src/ruby/include/projekte_old.rb` (see above)

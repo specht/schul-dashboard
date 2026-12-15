@@ -45,6 +45,24 @@ test('Projekttage: Verantwortliche ändern die Gruppe einer Schülerin oder eine
   await reloaded;
   await expect(box).toContainText('in einer Gruppe mit Lea Umzugtest und Max Umzugtest.');
 
+  // a third one brought in from the page of a group's member – a group of
+  // three, not a swap (reported: from Lea's page, naming Ole only sent Lea
+  // to Ole and left Max behind)
+  await move('Ole', '');
+  await page.goto(`/projekttage/${email('Lea')}`);
+  await expect(box).toContainText('in einer Gruppe mit Max Umzugtest.');
+  await box.locator('#ti_group_move_target').fill('Ole Umzugtest');
+  await box.locator('#bu_group_bring').click();
+  await expect(dashboardDialog(page)).toContainText('Danach sind in der Gruppe: Lea Umzugtest, Max Umzugtest und Ole Umzugtest.');
+  reloaded = page.waitForEvent('load');
+  await dashboardDialog(page).getByRole('button', { name: 'Ändern' }).click();
+  await reloaded;
+  await expect(box).toContainText('Lea Umzugtest ist zurzeit in einer Gruppe mit Max Umzugtest und Ole Umzugtest.');
+  // sending Lea away says whom she leaves – and is cancelled here
+  await box.locator('#ti_group_move_target').fill('Ole Umzugtest');
+  await box.locator('#bu_group_move').click();
+  await expect(dashboardDialog(page)).toContainText('schon in dieser Gruppe');
+
   // students can't do this
   const student = await playwrightRequest.newContext({ baseURL });
   await apiLogin(student, email('Lea'));

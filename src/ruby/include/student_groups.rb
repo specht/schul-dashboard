@@ -269,6 +269,7 @@ class Main < Sinatra::Base
             email != sus_email && user_has_role(email, :schueler) && group[:eligible].call(@@user_info, email)
         end.sort_by { |e| @@user_info[e][:display_name].to_s }
         name = @@user_info[sus_email][:display_name]
+        first_name = @@user_info[sus_email][:first_name] || name
         StringIO.open do |io|
             io.puts "<div class='alert alert-white pv-group-manage' data-testid='group_manage'>"
             io.puts "<p><strong>Gruppe ändern</strong> (für Verantwortliche, in jeder Phase)<br />"
@@ -279,27 +280,45 @@ class Main < Sinatra::Base
             io.puts "</datalist>"
             io.puts "<div class='d-flex flex-wrap' style='gap: 0.5em;'>"
             io.puts "<input class='form-control' style='max-width: 20em;' id='ti_group_move_target' list='li_group_move_#{key}' placeholder='Name einer Schülerin oder eines Schülers' />"
-            io.puts "<button type='button' class='btn btn-secondary' id='bu_group_move'>In deren Gruppe verschieben</button>"
+            io.puts "<button type='button' class='btn btn-secondary' id='bu_group_bring'>In diese Gruppe holen</button>"
+            io.puts "<button type='button' class='btn btn-secondary' id='bu_group_move'>#{CGI.escapeHTML(first_name)} in deren Gruppe verschieben</button>"
             io.puts "<button type='button' class='btn btn-secondary' id='bu_group_leave'#{mates.empty? ? ' disabled' : ''}>Aus der Gruppe nehmen</button>"
             io.puts "</div>"
             io.puts "</div>"
             io.puts <<~END_OF_SCRIPT
                 <script>
                 window.addEventListener('load', function () {
-                    var move = function (target, text) {
+                    var name = #{name.to_json};
+                    var mates = #{mates.to_json};
+                    var list = function (names) {
+                        return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1];
+                    };
+                    var move = function (target, direction, text) {
                         dashboardConfirm(text, function () {
-                            api_call('/api/move_#{key}_member', { sus_email: #{sus_email.to_json}, target_name: target }, function (d) {
+                            api_call('/api/move_#{key}_member', { sus_email: #{sus_email.to_json}, target_name: target, direction: direction }, function (d) {
                                 if (d.success) location.reload();
                             });
                         }, { title: 'Gruppe ändern?', confirm: 'Ändern' });
                     };
-                    document.getElementById('bu_group_move').addEventListener('click', function () {
+                    var chosen = function (question) {
                         var target = document.getElementById('ti_group_move_target').value.trim();
-                        if (!target) { dashboardAlert('Bitte wähle aus, in wessen Gruppe ' + #{name.to_json} + ' soll.', 'Gruppe ändern'); return; }
-                        move(target, #{name.to_json} + ' kommt in die Gruppe von ' + target + ' und verlässt die bisherige.');
+                        if (!target) dashboardAlert(question, 'Gruppe ändern');
+                        return target;
+                    };
+                    document.getElementById('bu_group_bring').addEventListener('click', function () {
+                        var target = chosen('Bitte wähle aus, wer in die Gruppe von ' + name + ' kommen soll.');
+                        if (!target) return;
+                        if (mates.indexOf(target) >= 0) { dashboardAlert(target + ' ist schon in dieser Gruppe.', 'Gruppe ändern'); return; }
+                        move(target, 'here', target + ' kommt in diese Gruppe und verlässt die bisherige. Danach sind in der Gruppe: ' + list([name].concat(mates, [target])) + '.');
+                    });
+                    document.getElementById('bu_group_move').addEventListener('click', function () {
+                        var target = chosen('Bitte wähle aus, in wessen Gruppe ' + name + ' soll.');
+                        if (!target) return;
+                        if (mates.indexOf(target) >= 0) { dashboardAlert(target + ' ist schon in dieser Gruppe.', 'Gruppe ändern'); return; }
+                        move(target, 'there', name + ' wechselt in die Gruppe von ' + target + (mates.length ? ' und verlässt die Gruppe mit ' + list(mates) + '.' : '.'));
                     });
                     document.getElementById('bu_group_leave').addEventListener('click', function () {
-                        move('', #{name.to_json} + ' verlässt die Gruppe und bekommt eine eigene.');
+                        move('', 'there', name + ' verlässt die Gruppe mit ' + list(mates) + ' und bekommt eine eigene.');
                     });
                 });
                 </script>
@@ -473,15 +492,25 @@ class Main < Sinatra::Base
 
         post "/api/move_#{key}_member" do
             assert(user_with_role_logged_in?(group[:manager_role]))
-            data = parse_request_data(:required_keys => [:sus_email, :target_name])
+            data = parse_request_data(:required_keys => [:sus_email, :target_name], :optional_keys => [:direction])
             sus_email = data[:sus_email]
             assert(@@user_info.include?(sus_email) && user_has_role(sus_email, :schueler))
+            # »there« (default): sus_email into target's group; »here«:
+            # target into sus_email's group (reported: from a student's page
+            # one could only send them away, not bring someone in)
+            direction = data[:direction] || 'there'
+            assert(%w(there here).include?(direction))
             target_email = nil
             unless data[:target_name].strip.empty?
                 target_email = @@user_info.keys.find { |email| user_has_role(email, :schueler) && @@user_info[email][:display_name] == data[:target_name].strip }
                 assert(target_email && group[:eligible].call(@@user_info, target_email), 'unknown student')
             end
-            move_student_group_member!(group, sus_email, target_email)
+            if direction == 'here'
+                assert(target_email, 'unknown student')
+                move_student_group_member!(group, target_email, sus_email)
+            else
+                move_student_group_member!(group, sus_email, target_email)
+            end
             respond(:ok => true)
         end
 

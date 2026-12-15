@@ -4,6 +4,7 @@
         <div class='col-md-12'>
             <h2 style='margin-bottom: 30px;'>Website-Termine verwalten</h2>
             <hr />
+            <div class='api_messages' style='display: none;'></div>
             <div class='pull-right'>
                 <button class='btn btn-secondary bu-refresh-staging'><i id='refresh-icon-staging'
                         class='ti ti-refresh'></i>&nbsp;&nbsp;Vorschau-Seite aktualisieren</button>
@@ -115,26 +116,15 @@
             $('#deleteModal').modal('hide');
         });
         $('.bu-refresh-staging').click(function (e) {
-            $('#refresh-icon-staging').addClass('ti-spin');
-            api_call('/api/refresh_news_on_website', { staging: 'yes' }, function (data) {
-                if (data.success) {
-                    $('#refresh-icon-staging').removeClass('ti-spin');
-                    console.log('success');
-                }
-            });
+            refresh_school_website(e.currentTarget, '/api/refresh_news_on_website', true);
         });
         $('.bu-refresh-live').click(function (e) {
+            let button = e.currentTarget;
             showTemplateModal('Website aktualisieren',
                 'Bist du sicher, dass du die Website aktualisieren möchtest?',
                 "<i class='ti ti-check'></i>&nbsp;&nbsp;Website aktualisieren", 'btn-success',
                 'Abbrechen', 'btn-secondary', function () {
-                    $('#refresh-icon-live').addClass('ti-spin');
-                    api_call('/api/refresh_news_on_website', { staging: 'no' }, function (data) {
-                        if (data.success) {
-                            $('#refresh-icon-live').removeClass('ti-spin');
-                            console.log('success');
-                        }
-                    });
+                    refresh_school_website(button, '/api/refresh_news_on_website', false);
                 }
             );
         });

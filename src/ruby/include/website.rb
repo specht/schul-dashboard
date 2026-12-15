@@ -579,18 +579,33 @@ class Main < Sinatra::Base
         respond(:entries => results)
     end
 
+    # Asks the website to render its pages again (what: 'news' or 'all') and
+    # waits until it has. true if it did; false if it can't be reached or
+    # fails – the buttons say so (before, the page's arrow kept turning).
+    def refresh_school_website(what, staging)
+        url = "#{SCHOOL_WEBSITE_API_URL}/api/update_#{what}_#{staging ? 'staging' : 'live'}"
+        c = Curl::Easy.new(url)
+        c.connect_timeout = 5
+        c.timeout = 300
+        c.http_post
+        return true if c.response_code == 200
+        debug "Website refresh #{url}: HTTP #{c.response_code}"
+        false
+    rescue StandardError => e
+        debug "Website refresh #{url}: #{e.class}"
+        false
+    end
+
     post '/api/refresh_news_on_website' do
         require_user_who_can_manage_news!
         data = parse_request_data(:required_keys => [:staging])
-        c = Curl.post("#{SCHOOL_WEBSITE_API_URL}/api/update_news_#{(data[:staging] == 'yes') ? 'staging' : 'live'}")
-        respond(:yay => 'sure')
+        respond(:website_ok => refresh_school_website('news', data[:staging] == 'yes'))
     end
 
     post '/api/refresh_entire_website' do
         require_admin!
         data = parse_request_data(:required_keys => [:staging])
-        c = Curl.post("#{SCHOOL_WEBSITE_API_URL}/api/update_all_#{(data[:staging] == 'yes') ? 'staging' : 'live'}")
-        respond(:yay => 'sure')
+        respond(:website_ok => refresh_school_website('all', data[:staging] == 'yes'))
     end
 
     post '/api/update_news_entry' do

@@ -170,6 +170,26 @@ function api_call(url, data, callback, options) {
     });
 }
 
+// The website's refresh buttons (news, Termine, admin): the arrow turns
+// until the website has rendered its pages, then a check mark for a moment;
+// the button stays disabled meanwhile, so a second click doesn't queue
+// another update. Before, the arrow kept turning when the request failed.
+function refresh_school_website(button, route, staging) {
+    var icon = $(button).find('.ti').first();
+    $(button).prop('disabled', true);
+    icon.removeClass('ti-check').addClass('ti-refresh ti-spin');
+    api_call(route, { staging: staging ? 'yes' : 'no' }, function (data) {
+        $(button).prop('disabled', false);
+        icon.removeClass('ti-spin');
+        if (data.success && data.website_ok === false) {
+            dashboardAlert('Die Website hat nicht geantwortet, die Seiten sind nicht aktualisiert. Bitte versuche es in ein paar Minuten noch einmal.', 'Website aktualisieren');
+        } else if (data.success) {
+            icon.removeClass('ti-refresh').addClass('ti-check');
+            setTimeout(function () { icon.removeClass('ti-check').addClass('ti-refresh'); }, 2000);
+        }
+    });
+}
+
 function agr_api_call(url, data, callback, options) {
     let data_json = JSON.stringify(data);
     api_call('/api/get_agr_jwt_token', { url: url, payload: data_json }, function (data) {

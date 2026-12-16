@@ -5,8 +5,8 @@
 
 Lehrkräfte bauen kleine Übungs-Apps, oft mit Hilfe einer KI: Noten lesen,
 Intervalle hören, Vokabeln, Kopfrechnen. Das Dashboard bietet dafür einen
-festen Rahmen: Die Apps laufen auf einer eigenen Adresse, die Anmeldung
-kommt vom Dashboard, und die Plattform legt fest, was gespeichert wird und
+festen Rahmen: Die Apps liegen unter einer gemeinsamen Adresse der
+Schule, jede in ihrem eigenen Ordner, die Anmeldung kommt vom Dashboard, und die Plattform legt fest, was gespeichert wird und
 wer es sieht. Darum braucht nicht jede App eine eigene Datenschutzprüfung,
 und Schüler:innen müssen sich nirgends neu anmelden.
 
@@ -18,8 +18,8 @@ Diese Seite hat zwei Teile:
   Schule findest du im Dashboard unter „Lern-Apps“.
 
 In den Beispielen steht `<dashboard>` für die Adresse des Dashboards und
-`<app-domain>` für die Adresse, unter der die Apps liegen (jede App unter
-ihrer eigenen Subdomain, zum Beispiel `kopfrechnen.app.example.de`).
+`<app-host>` für die Adresse, unter der die Apps liegen. Jede App hat dort
+ihren eigenen Pfad, zum Beispiel `https://app.example.de/kopfrechnen/`.
 
 ---
 
@@ -32,10 +32,10 @@ jeder App im Dashboard, in der App selbst (Info-Knopf) und im öffentlichen
 Verzeichnis aller Apps, damit Schüler:innen, Eltern und Lehrkräfte dasselbe
 lesen.
 
-| | **Stufe 0: Bleibt auf dem Gerät** | **Stufe 1: Privat gespeichert** | **Stufe 2: Mit Überblick für die Lehrkraft** |
+| | **Stufe 0: Bleibt auf dem Gerät** | **Stufe 1: Privat gespeichert** | **Stufe 2: Mit Rückmeldung an die Lehrkraft** |
 |---|---|---|---|
-| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche (zum Beispiel Übungszeit) |
-| Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte der Kurse, denen die App zugeordnet ist |
+| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder je freigeschalteter Aufgabe (zum Beispiel Übungszeit, gelöste Aufgaben) |
+| Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte, die ihr die App freigeschaltet haben |
 | Anmeldung | nicht nötig | über das Dashboard | über das Dashboard |
 | Wie lange | solange der Browser es behält | bis zum Ende des Schuljahres | bis zum Ende des Schuljahres |
 | Löschen | im Browser | jederzeit selbst, je App | den Lernstand jederzeit selbst, die Zahlen mit dem Schuljahr |
@@ -46,8 +46,9 @@ von anderen Servern, Daten an andere Server, Verwendung für Noten.
 
 **Stufe 0 ist der Normalfall.** Die meisten Übungs-Apps brauchen nicht
 mehr. Stufe 1 lohnt sich, wenn die App sich merken soll, wo jemand steht,
-auch auf einem anderen Gerät. Stufe 2 ist für Förderung gedacht, etwa wenn
-du sehen musst, ob jemand regelmäßig übt.
+auch auf einem anderen Gerät. Stufe 2 ist für Förderung und Aufgaben
+gedacht, etwa wenn du sehen musst, ob jemand regelmäßig übt, oder wenn du
+eine Übung aufgibst und sehen willst, wer sie erledigt hat.
 
 Daten aus Lern-Apps dienen dem Üben. Sie werden **nicht zur
 Leistungsbewertung** verwendet. In Stufe 2 sieht die Schüler:in genau
@@ -148,29 +149,35 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    verbessert die App.
 6. **Freigabe:** Jemand aus der Administration probiert die Version in der
    Vorschau aus und gibt sie frei oder schreibt dir, was noch fehlt.
-7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar.
+7. **Fertig:** Die App ist unter `https://<app-host>/<id>/` erreichbar.
    Neue Versionen gehen denselben Weg, bis zur Freigabe bleibt die bisherige
    in Betrieb.
 
-### So finden Schüler:innen die App
+### Apps freischalten
 
 Freigegebene Apps gehören der Schule: Jede Lehrkraft kann jede freigegebene
 App nutzen, nicht nur die, die sie gebaut hat.
 
-- **Im Kurs:** Ordne die App einem deiner Kurse zu. Die Schüler:innen sehen
-  sie dann bei jeder Stunde des Kurses unter „Lern-Apps“.
-- **In einer Stunde:** Wähle die App in der Stundeninfo eines Tages aus,
-  neben Stundenthema und Hausaufgaben, zum Beispiel als Übung zu Hause.
-  Bietet die App Einstiege an (etwa „Nur Terzen“), kannst du einen davon
-  wählen.
-- **Unter „Lern-Apps“** im Dashboard: erst die Apps der eigenen Kurse, dann
+- **Freischalten:** Unter „Lern-Apps“ im Dashboard schaltest du eine App
+  frei, für einen deiner Kurse, eine Klasse, die du unterrichtest oder
+  leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
+  zur Förderung). Dazu kannst du einen Einstieg wählen (etwa „Nur
+  Terzen“), ein Datum, bis wann geübt werden soll, und eine kurze Notiz.
+- **Für die Schüler:innen** erscheint die App dann auf ihrer Startseite
+  und unter „Lern-Apps“, mit deinem Namen und deiner Notiz. Gehört die
+  Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
+  Stundenthema und Hausaufgaben.
+- **Unter „Lern-Apps“** im Dashboard: erst die freigeschalteten Apps, dann
   alle nach Fach.
 - **Als Link:** Die Adresse der App funktioniert auch so, zum Beispiel im
   Chat, in der Nextcloud oder als QR-Code an der Tafel. Wo eine Anmeldung
   nötig ist, führt der Link über das Dashboard und zurück.
 
-Bei Stufe 2 siehst du die Zahlen der Schüler:innen der Kurse, denen du die
-App zugeordnet hast, und nur dort.
+Öffnen kann jede:r eine freigegebene App, auch ohne Freischaltung. Die
+Freischaltung sorgt dafür, dass die Schüler:innen sie finden, und legt
+fest, was du siehst: Bei Stufe 2 siehst du die Rückmeldungen nur der
+Schüler:innen, denen du die App freigeschaltet hast, und erst ab der
+Freischaltung. Sie sehen genau dasselbe, mit deinem Namen.
 
 ### Was bleibt, wenn …
 
@@ -238,7 +245,10 @@ README.md             optional
   ausgeliefert. Wenn du ein Framework oder einen Bundler verwendest, lege
   das fertige Ergebnis in einen Ordner (zum Beispiel `dist/`), committe ihn
   und trage ihn unter `"dir"` ein.
-- Nur relative Pfade innerhalb der App, außer `/_lernapp/lernapp-1.js`.
+- Nur relative Pfade, auch für die Schnittstelle (`_lernapp/lernapp-1.js`),
+  nie `/…` und kein `<base>`. Die App liegt im Betrieb in einem Unterordner
+  (`https://<app-host>/<id>/`) und muss unter jedem Pfad laufen, auch auf
+  GitHub Pages oder aus einem beliebigen Ordner.
 - Bibliotheken (zum Beispiel für Notensatz oder Klang), Schriften, Bilder,
   Klänge und Noten gehören als Datei ins Repository, nie per CDN oder als
   Verweis auf eine andere Seite, jeweils mit Lizenzangabe (siehe unten).
@@ -318,7 +328,7 @@ welcher Lizenz sie steht.
 
 | Feld | Bedeutung |
 |---|---|
-| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich |
+| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Pfad der App (`https://<app-host>/<id>/`) und der Anfang aller Speicher-Schlüssel |
 | `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
 | `subject` | Fach, ausgeschrieben |
 | `version` | `MAJOR.MINOR.PATCH`, bei jeder neuen Version höher |
@@ -328,10 +338,11 @@ welcher Lizenz sie steht.
 | `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
 | `starts` | optional: Einstiege, die Lehrkräfte beim Verlinken wählen können; `id` wie bei `id` oben, `label` kurz und auf Deutsch |
 | `permissions` | leer, oder `"microphone"` / `"midi"`, wenn die App das wirklich braucht; muss bei der Freigabe genehmigt werden |
-| `teacher_view` | nur Stufe 2: die Zahlen, die Lehrkräfte sehen (siehe unten) |
+| `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
+| `results` | nur Stufe 2: die Zahlen je freigeschalteter Aufgabe, die Lehrkräfte sehen (siehe unten) |
 
-Wo die App erscheint (Kurse, einzelne Stunden), legen Lehrkräfte im
-Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
+Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen, einzelne
+Stunden), legen Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
 sich allein funktionieren, wenn jemand nur ihre Adresse öffnet.
 
 ### Ohne Dashboard lauffähig
@@ -351,8 +362,19 @@ das und speichert dann im Browser (siehe „Lokal testen“). Daraus folgt:
 
 ### Technische Rahmenbedingungen
 
-Die App läuft auf ihrer eigenen Adresse `https://<id>.<app-domain>/`. Der
-Browser setzt diese Regeln durch (Content Security Policy):
+Die App läuft unter `https://<app-host>/<id>/`, zusammen mit den anderen
+Apps der Schule unter derselben Adresse. Daraus folgt:
+
+- Alle Pfade relativ (siehe „Repository“). `https://<app-host>/<id>` ohne
+  Schrägstrich leitet auf `/<id>/` weiter.
+- Der Speicher des Browsers (`localStorage`, `sessionStorage`, IndexedDB)
+  ist für alle Apps derselbe: Jeder Schlüssel beginnt mit `<id>.`, zum
+  Beispiel `kopfrechnen.einstellungen`. Den Lernstand ab Stufe 1 speichert
+  `lernapp-1.js`, nicht die App.
+- Keine Cookies, keine Service Worker, `history.pushState` nur innerhalb
+  von `/<id>/`.
+
+Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
 
 - Alles wird von der eigenen Adresse geladen. Anfragen an andere Server
   scheitern, auch `fetch`, WebSockets, Schriften und Bilder. Nur
@@ -377,13 +399,15 @@ steht in `status.json` (siehe „Veröffentlichen“).
    `url()`, `@import`, `import`, `fetch`, `XMLHttpRequest`, `WebSocket`,
    `EventSource`, `<base>`, `<meta http-equiv>` und SVG-Verweisen.
 2. **Browser ohne Netz:** Die App wird mit genau den Regeln des Betriebs in
-   einem Browser ohne Internetverbindung geöffnet: Einstieg und jeder
-   Einstieg aus `starts`, Handy- und Rechnergröße, hell und dunkel. Die
-   Prüfung scheitert bei jedem Versuch, einen anderen Server zu erreichen
-   (auch über zur Laufzeit zusammengesetzte Adressen), bei Verstößen gegen
-   die Content Security Policy, bei JavaScript-Fehlern, nativen Dialogen,
-   einem Seitenwechsel zu einer anderen Seite ohne Klick und einem
-   fehlenden Info-Knopf.
+   einem Browser ohne Internetverbindung geöffnet, unter einem Unterordner:
+   Einstieg und jeder Einstieg aus `starts`, in Handy-, Tablet- und
+   Rechnergröße, hell und dunkel. Die Prüfung scheitert bei jedem Versuch,
+   einen anderen Server zu erreichen (auch über zur Laufzeit
+   zusammengesetzte Adressen), bei Verstößen gegen die Content Security
+   Policy, bei JavaScript-Fehlern, nativen Dialogen, einem Seitenwechsel
+   zu einer anderen Seite ohne Klick, einem fehlenden Info-Knopf, seitlich
+   scrollenden Seiten, Speicher-Schlüsseln ohne `<id>.` und Cookies. Die
+   Bildschirmfotos aller Größen sieht die Person, die freigibt.
 3. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
    Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App.
 
@@ -393,8 +417,11 @@ bauen, sag es der Lehrkraft.
 ### Gestaltung
 
 - Sprache Deutsch, Schüler:innen werden geduzt.
-- Muss am Handy (ab 360 px Breite), am Tablet und am Rechner funktionieren,
-  mit Touch und mit Maus und Tastatur.
+- **Pflicht:** Die App funktioniert am Handy (ab 360 px Breite), am Tablet
+  und am Rechner, mit Touch und mit Maus und Tastatur. Die Seite scrollt
+  nie seitlich; breite Inhalte (Notenzeilen, Tabellen) scrollen in ihrem
+  eigenen Bereich. Bedienelemente sind mit dem Finger gut zu treffen
+  (mindestens 44 px). Nichts setzt Hover voraus.
 - Hell und dunkel: Richte dich nach `LernApp.ready()` (`theme`). Das Skript
   setzt außerdem `data-theme` auf `<html>`.
 - Ruhig: wenige Farben, große Schaltflächen, keine Animationen, die vom Üben
@@ -409,12 +436,14 @@ bauen, sag es der Lehrkraft.
 Binde in jede HTML-Seite der App dieses Skript ein, vor deinem eigenen Code:
 
 ```html
-<script src="/_lernapp/lernapp-1.js"></script>
+<script src="_lernapp/lernapp-1.js"></script>
 ```
 
-Auf dem Server liefert die Plattform immer ihre aktuelle Fassung aus. Für
-lokale Tests lade die Datei einmal von
-`https://<app-domain>/_lernapp/lernapp-1.js` herunter und lege sie unter
+Der Pfad ist relativ zur HTML-Seite; liegt eine Seite in einem
+Unterordner der App, entsprechend `../_lernapp/lernapp-1.js`. Auf dem
+Server liefert die Plattform an dieser Stelle immer ihre aktuelle Fassung
+aus. Für lokale Tests lade die Datei einmal von
+`https://<app-host>/_lernapp/lernapp-1.js` herunter und lege sie unter
 `_lernapp/` in den ausgelieferten Ordner.
 
 `lernapp-1.js` und diese Vorgaben stehen unter freien Lizenzen (MIT und
@@ -440,7 +469,7 @@ Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 1, role: 'student', theme: 'dark', online: true, start: 'terzen' }
+// info = { level: 1, role: 'student', theme: 'dark', online: true, start: 'terzen', assignment: null }
 ```
 
 - Ab Stufe 1 meldet das Skript die Person beim ersten Aufruf über das
@@ -450,11 +479,15 @@ const info = await LernApp.ready();
 - `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
-  solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
+  solchen Link geöffnet wurde (`https://<app-host>/<id>/?start=terzen`),
   sonst `null`. Unbekannte Werte kommen als `null` an. Die Anmeldung über
   das Dashboard behält den Einstieg bei. Ohne Einstieg zeigt die App ihren
   normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
   den Wechsel zu anderen Übungen zu.
+- `assignment`: nur Stufe 2, wenn die App über eine Freischaltung mit
+  Rückmeldung geöffnet wurde: `{ start: 'terzen' }` (der Einstieg der
+  Freischaltung oder `null`), sonst `null`. Dann meldet die App ihr Ergebnis
+  mit `LernApp.result()`.
 - Die App erfährt **keine** Namen, E-Mail-Adressen, Klassen oder Kennungen.
   Frage auch nicht danach.
 
@@ -481,8 +514,8 @@ LernApp.save(stand);
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
-Lehrkräfte sehen je Schüler:in und Woche nur die Zahlen, die in
-`lernapp.json` unter `teacher_view` stehen:
+Lehrkräfte, die einer Schüler:in die App freigeschaltet haben, sehen je
+Woche nur die Zahlen, die in `lernapp.json` unter `teacher_view` stehen:
 
 ```json
 "teacher_view": [
@@ -502,6 +535,33 @@ LernApp.report({ minuten: 23, stufe: 4 });
   Stufe), keine, die wie eine Note wirken (Fehlerquote einer einzelnen
   Übung).
 
+#### `LernApp.result(ergebnis)` (nur Stufe 2)
+
+Wurde die App über eine Freischaltung geöffnet (`assignment` aus
+`ready()`), meldet sie dazu ein Ergebnis. Die Lehrkraft dieser
+Freischaltung sieht je Schüler:in: nicht begonnen, begonnen oder erledigt,
+und die Zahlen, die in `lernapp.json` unter `results` stehen:
+
+```json
+"results": [
+  { "key": "geloest", "label": "Gelöste Aufgaben" },
+  { "key": "von", "label": "Aufgaben insgesamt" }
+]
+```
+
+```js
+LernApp.result({ erledigt: false, geloest: 3, von: 10 });
+// … später
+LernApp.result({ erledigt: true, geloest: 10, von: 10 });
+```
+
+- `erledigt` (`true`/`false`) und nur deklarierte Zahlen, höchstens 5.
+- Es gilt der zuletzt gemeldete Wert. Ohne Meldung steht dort „nicht
+  begonnen“, nach der ersten „begonnen“.
+- Die App legt selbst fest, wann eine Aufgabe erledigt ist, und sagt es
+  der Schüler:in in der App.
+- Keine Zeitpunkte, keine einzelnen Antworten.
+
 ### Lokal testen
 
 Starte im ausgelieferten Ordner einen Webserver, zum Beispiel:
@@ -510,7 +570,10 @@ Starte im ausgelieferten Ordner einen Webserver, zum Beispiel:
 python3 -m http.server 8000
 ```
 
-und öffne `http://localhost:8000/`. Lokal meldet das Skript niemanden an,
+und öffne `http://localhost:8000/`. Starte den Server auch einmal eine
+Ebene höher und öffne die App in ihrem Unterordner (zum Beispiel
+`http://localhost:8000/dist/`), denn im Betrieb liegt sie ebenfalls in
+einem Unterordner. Lokal meldet das Skript niemanden an,
 speichert im `localStorage` des Browsers und gibt `report()` in der Konsole
 aus. Mit `?lernapp-debug` an der Adresse erscheint eine kleine Leiste:
 Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,
@@ -521,6 +584,12 @@ dem Server.
 
 Voraussetzung: Die Lehrkraft hat die App mit derselben `id` und der Adresse
 des Repositorys im Dashboard angemeldet.
+
+> **Solange die automatische Prüfung noch nicht in Betrieb ist**, gibt es
+> `status.json` und den Abruf über `/api/lernapp/<id>/fetch` noch nicht.
+> Dann: Version erhöhen, Tag setzen und pushen (Schritt 3), und der
+> Lehrkraft sagen, dass sie der Dashboard-Administration Bescheid gibt.
+> Die Administration prüft und veröffentlicht von Hand.
 
 1. **Prüfen lassen, ohne einzureichen:** Committe und pushe auf den
    Hauptzweig. Das Dashboard prüft jeden neuen Commit, spätestens nach zehn
@@ -544,7 +613,7 @@ des Repositorys im Dashboard angemeldet.
      "latest": { "commit": "3f2a…", "check": "ok", "messages": [] },
      "tags": [
        { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "eingereicht",
-         "preview": "https://intervalle-hoeren.<app-domain>/_vorschau/…/" },
+         "preview": "https://<app-host>/_vorschau/…/" },
        { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "freigegeben" }
      ],
      "live": "v1.0.0"
@@ -568,7 +637,7 @@ des Repositorys im Dashboard angemeldet.
    mit höherer Version (Tags nicht verschieben).
 
 4. **Freigabe abwarten:** Status `freigegeben` (live unter
-   `https://<id>.<app-domain>/`) oder `zurückgegeben` mit einer Notiz
+   `https://<app-host>/<id>/`) oder `zurückgegeben` mit einer Notiz
    unter `note`. Freigegeben wird genau der Commit des Tags. Spätere Pushes
    gehen nie von selbst live.
 
@@ -585,10 +654,12 @@ Lies sie vor jeder Änderung. Kurz:
 
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
 - Alles mitliefern, jede Datei mit Lizenz nach REUSE; `reuse lint` muss passen.
-- /_lernapp/lernapp-1.js einbinden, LernApp.ready() zuerst abwarten.
+- Nur relative Pfade; läuft unter jedem Unterordner (im Betrieb /<id>/).
+- _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
+- Speicher-Schlüssel beginnen mit "<id>.", keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
-- Deutsch, du-Form, Handy bis Rechner, hell und dunkel.
+- Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
   https://<dashboard>/lernapps/<id>/status.json lesen.
 ```
@@ -599,11 +670,15 @@ Lies sie vor jeder Änderung. Kurz:
       Tag `v<version>`
 - [ ] keine Adressen anderer Server in HTML, CSS oder JavaScript (außer
       in Links `<a href>`)
+- [ ] nur relative Pfade; läuft in einem Unterordner
+- [ ] alle Speicher-Schlüssel beginnen mit `<id>.`; keine Cookies, keine
+      Service Worker
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, keine Freitexte, keine Zeitstempel
-- [ ] Stufe 2: nur deklarierte Zahlen
-- [ ] funktioniert lokal, am Handy, hell und dunkel, direkt aufgerufen
-      und mit jedem Einstieg aus `starts` (`?start=…`)
+- [ ] Stufe 2: nur deklarierte Zahlen; `result()` nur bei `assignment`
+- [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
+      Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,
+      direkt aufgerufen und mit jedem Einstieg aus `starts` (`?start=…`)
 - [ ] funktioniert ohne Dashboard (anderer Server, ohne Anmeldung, ohne
       gespeicherten Stand)
 - [ ] keine `alert`/`confirm`/`prompt`
@@ -639,7 +714,7 @@ Lies sie vor jeder Änderung. Kurz:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kopfrechnen</title>
-  <script src="/_lernapp/lernapp-1.js"></script>
+  <script src="_lernapp/lernapp-1.js"></script>
   <style>
     :root { color-scheme: light; font-family: system-ui, sans-serif; }
     :root[data-theme="dark"] { color-scheme: dark; }

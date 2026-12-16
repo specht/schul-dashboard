@@ -84,7 +84,7 @@ case by case.
 One definition, used verbatim in the spec, the dashboard, the app's info
 panel, the public register and the parents' text:
 
-| | Stufe 0: »Bleibt auf dem Gerät« | Stufe 1: »Privat gespeichert« | Stufe 2: »Mit Überblick für die Lehrkraft« |
+| | Stufe 0: »Bleibt auf dem Gerät« | Stufe 1: »Privat gespeichert« | Stufe 2: »Mit Rückmeldung an die Lehrkraft« |
 |---|---|---|---|
 | icon (Tabler) | `ti-device-laptop` | `ti-lock` | `ti-eye` |
 | stored | nothing, or on the device | the app's progress, in the dashboard | as 1, plus up to 5 numbers per week |
@@ -424,6 +424,162 @@ use every approved app (the music trainer for all music courses).
   teacher view to coarse weekly numbers (no »last activity«) and tell
   students, or move the app onto the platform as level 2 if its logic can
   run in the browser.
+
+## Pilot: Musikwerkstatt (2026-12-16)
+
+A colleague's music theory trainer is the first real app. The document any
+AI building an app is pointed to is the public spec
+[doc/Lern-Apps.md](../../doc/Lern-Apps.md) (»Für die KI«) – for every app,
+not this one. The decisions below are written into it. For the pilot there
+are only short app-specific notes on top
+([musikwerkstatt-brief.md](musikwerkstatt-brief.md)), given out together
+with `lernapp-1.js` after the maintainer's review.
+
+### What the app is
+
+- One HTML file of 4.6 MB (samples, fonts and notation glyphs embedded),
+  plus a newer design in a folder with its own CSS, script and `woff2`
+  fonts. No build step, no automated tests.
+- 18 games in five areas (Notennamen, Rhythmus, Intervalle, Tonleitern,
+  Harmonie), each with a stored learning path, plus free practice.
+- Loads nothing from other hosts and sends nothing anywhere – only links
+  (sources, licences). No native dialogs. It already meets the external
+  content rule.
+- Material: FluidR3 samples (CC BY 3.0, credited in the app), Leland,
+  Atkinson Hyperlegible Next, Bricolage Grotesque (OFL), the school's
+  building logo.
+- Repository: private on GitHub, no `LICENSE`.
+
+### What it stores (all in `localStorage`)
+
+| Key(s) | Content | At level 1 |
+|---|---|---|
+| `notenstudio.training.v1`, `notenstudio.v2.learning` | learning path per game: level, pass, streak, items covered; no timestamps | synced – the app's state |
+| `…interval.settings`, `…v2.course.settings`, `…memory.options`, `…interval.determination`, `…scale.construction` | settings | synced |
+| `…scale.introduced.v4`, `…v1.interval.lessons` | introductions already seen | synced |
+| `notenstudio.v1.events` | up to 2,000 attempts with item, right/wrong, milliseconds and a timestamp | **stays on the device** (per-attempt timestamps) |
+| `notenstart-scores-v1`, `…v1.interval.scores` | 60-second rounds with a typed-in name (≤ 24 characters) and date | **stays on the device** (names) |
+| `notenstudio.lastView.v1` | last view | stays on the device |
+
+### Fit with the levels
+
+- **Level 0** fits today. Weak point: on shared school iPads and in
+  computer rooms the next student inherits progress and name lists.
+- **Level 1** is the natural target: the app's own roadmap lists storage
+  across devices. The state above is a few KB, well under 100 KB.
+- **Level 2** would fit cleanly with five numbers, the progress per area in
+  percent, which the app already computes. Only if the music teachers want
+  it.
+- No new level is needed. A leaderboard shared by a course is the only
+  candidate the app suggests; not offered (competition between students,
+  data about students that classmates see).
+
+### Working assumptions (open until the maintainer confirms)
+
+1. **Everything bundled** (decided 2026-12-02, restated 2026-12-16).
+2. **Public by default:** app files are open to anyone with the link; from
+   level 1 the login is only needed to save. »Nur mit Anmeldung« per app
+   as an exception (needs its own session on the app domain, checked by
+   nginx on every file – built only when an app needs it). The
+   Musikwerkstatt is public.
+3. **Lean phase 1:** the contract is built as specified (`lernapp.json`,
+   `lernapp-1.js`, own subdomain with the fixed CSP, login token, state
+   API), but registration, checks and deployment are manual: the colleague
+   pushes a tag, the maintainer reviews and approves, a script fetches the
+   tagged commit, runs the static check and puts it live. Self-service
+   (polling, `status.json`, the browser run without network) comes when
+   there are more apps. Nothing in the contract changes then.
+4. **Level 1 for the Musikwerkstatt from the start**, local mode as now
+   without the dashboard.
+5. **Public repository with an open licence** – once the app is public its
+   files are readable anyway; a private repository only hides history and
+   documentation.
+6. **One host, a path per app** (maintainer, 2026-12-16): apps live at
+   `https://app.gymnasiumsteglitz.de/<id>/` – one certificate, no wildcard
+   domain, no DNS changes per app. Replaces `<id>.app.…` above. What the
+   contract must say, because all apps now share one origin:
+   - Every URL inside the app is relative (`style.css`, `_lernapp/lernapp-1.js`,
+     never `/…`), no `<base>`; the app works under any path prefix –
+     `/<id>/` here, `/<repo>/` on GitHub Pages, a folder on a USB stick.
+     `/<id>` redirects to `/<id>/`.
+   - The platform's script is `_lernapp/lernapp-1.js` relative to the app;
+     nginx serves the platform's copy at `/<id>/_lernapp/` (it wins over
+     the app's).
+   - Browser storage is shared by all apps: every `localStorage`,
+     `sessionStorage` and IndexedDB key starts with `<id>.`. No cookies, no
+     service workers, no `history.pushState` outside `/<id>/`. The browser
+     run lists every key and cookie after the run and fails on others.
+   - Accepted consequence: apps on the host can read each other's storage,
+     including a level 1 token. A token only reaches one student's state in
+     one app for 12 hours, and every app is reviewed. An app that needs
+     more isolation is no self-service app.
+   - The CSP stays per response (nginx `location /<id>/`), so permissions
+     such as the microphone can still differ per app.
+   - The dashboard host stays separate, so the cookie hardening (step 0) is
+     still needed.
+7. **Teachers activate apps** (maintainer, 2026-12-16): every approved app
+   is usable by every teacher. A teacher activates an app – optionally with
+   a start point, a due date and a short note – for one of their courses, a
+   class they teach or lead, or individual students they teach (support
+   cases). Only their own students: the dashboard knows who teaches whom.
+   - For students: the app appears on their start page and the Lern-Apps
+     page (and in the lesson sheet when tied to a lesson), with the
+     teacher's name and the note.
+   - Opening an app never depends on an activation (apps are public); the
+     activation is for finding the app and decides what that teacher may
+     see.
+   - Aim: apps good enough to replace bought platforms (bettermarks was the
+     example), which means assignments and results – see 8.
+8. **Level 2 covers results**: »Rückmeldung an die Lehrkraft«, two
+   forms, both declared in the manifest and approved case by case:
+   - weekly numbers (as before);
+   - results of an activation: not started / started / done, plus up to 5
+     declared numbers (e.g. tasks solved, out of). The app reports with
+     `LernApp.result({…})` when opened through the activation (`ready()`
+     returns `assignment`).
+   The teacher sees this only for the students and activations they
+   created, from the moment of activation, never a »last activity« time.
+   Students see exactly the same, with the teacher's name. Results never
+   count for grades (maintainer, 2026-12-16), also when an app replaces a
+   bought platform for homework.
+9. **Desktop, tablet and phone are required** (maintainer, 2026-12-16),
+   with touch and with mouse and keyboard. The browser run opens every
+   start point at phone (360 × 740, touch), tablet (820 × 1180, touch) and
+   desktop (1440 × 900) size, light and dark; it fails on horizontal
+   scrolling of the page (scroll areas inside the page are fine) and on
+   errors, and the screenshots of all three go to the reviewer, who also
+   tries the app on a real phone.
+
+### Questions for the colleague
+
+- Which version goes live: `dist/` or the new design? (One folder, `dir`.)
+- Is `dynamik.html` part of the app?
+- Level 2 wanted (progress per area, seen by the teachers of the courses
+  the app is attached to)?
+- The test bar (skip levels, »Zum gespeicherten Stand«): for teachers only
+  (`role` from `LernApp.ready()`)?
+- The school's logo: allowed as `LicenseRef-` with the school as rights
+  holder, or replaced?
+
+### Platform work for the pilot (in order)
+
+0. Cookie hardening (kept locally) – still open on 2026-12-16; tests and a
+   deploy before any app host exists.
+1. `lernapp-1.js` with local mode and the info button, so the colleague's
+   AI can build against it. The brief goes out with this file.
+2. App hosting: optional `config.rb` setting for the app host (output
+   byte-identical without it), one nginx host with a `location /<id>/` per
+   app from `internal/lernapps/<id>/<sha>/` with CSP and
+   Permissions-Policy, `/<id>/_lernapp/lernapp-1.js` from the dashboard;
+   the deploy script with the static check.
+3. Level 1: login token, state API, CORS, »Meine Lern-App-Daten« in the
+   profile, deletion at the start of the school year; the public info page
+   and register (needed before level 1 data is stored).
+4. Activating: »Lern-Apps« in the menu and a Lern-Apps page; teachers
+   activate apps for courses, classes and single students, with start
+   point, due date and note; shown on the students' start page.
+5. Level 2 (weekly numbers, results of activations) when the first app
+   needs it.
 
 ## Phases
 

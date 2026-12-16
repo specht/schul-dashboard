@@ -668,6 +668,22 @@ dashboard from declared values the app computes in each student's browser
 values; `capabilities` (microphone, camera, midi) shown as icons next to
 the tier; teacher settings at activation.
 
+### What apps can't do (decided 2026-12-17)
+
+- **Allowed now:** free text (drafts, notes) in the level 1 state – only
+  the student sees it; never in reports or results. A class goal without
+  names: values declared `class_total` are summed by the dashboard over
+  the activation and given to the app as a total only, from five students.
+- **Planned platform functions**, listed in the spec so apps wait for them
+  instead of building workarounds: hand-ins to the teacher
+  (`LernApp.submit`, a new rung »Abgabe an die Lehrkraft«), live sessions
+  (room code, first names, nothing stored), AI through the dashboard
+  (only after a school decision on provider and contract), offline through
+  a platform service worker.
+- **Stays no:** leaderboards and anything where students see each other's
+  content or results; outside content apart from links; tests and grades;
+  own server logic.
+
 ## Phases
 
 0. **Before anything else** – keeping the cookies apart (kept locally), with

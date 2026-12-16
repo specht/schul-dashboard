@@ -83,10 +83,13 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
   Klassen fragen, auch nicht für eine Bestenliste auf dem Gerät. Ist
   jemand angemeldet, gibt das Dashboard der App den Vornamen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
-- Abgaben an dich (Texte, Bilder, Aufnahmen), Arbeiten mit der ganzen
-  Klasse (gemeinsame Tafeln, Bestenlisten), Live-Abfragen im Unterricht
-  und KI-Dienste: Das kann die App nicht selbst. Manches davon kann später
-  das Dashboard bieten.
+- Bestenlisten und alles, worin Schüler:innen Inhalte oder Ergebnisse
+  anderer sehen (gemeinsame Tafeln, gegenseitiges Bewerten). Erlaubt ist
+  ein gemeinsames Ziel ohne Namen, etwa „Eure Klasse hat diese Woche 500
+  Aufgaben gelöst“ (siehe „Für die KI“).
+- Abgaben an dich (Texte, Bilder, Aufnahmen), Live-Abfragen im Unterricht
+  und KI-Dienste baut die App nicht selbst. Dafür sind Funktionen der
+  Plattform geplant (siehe „Geplante Funktionen der Plattform“).
 - Geheimes in der App: Alle Dateien einer App sind für jeden lesbar, der
   die Adresse kennt. Also keine Lösungen von Klassenarbeiten, keine
   personenbezogenen Daten.
@@ -528,8 +531,9 @@ LernApp.save(stand);
 - Ein JSON-Objekt je App und Schüler:in, höchstens 100 KB.
 - `save()` darf oft aufgerufen werden. Das Skript fasst Aufrufe zusammen und
   speichert spätestens, wenn die Seite verlassen wird.
-- Speichere den Lernstand, keine Freitexte der Schüler:innen und kein
-  Protokoll einzelner Versuche mit Zeitpunkten. Erlaubt sind Tage, die die
+- Speichere den Lernstand und kein Protokoll einzelner Versuche mit
+  Zeitpunkten. Freitexte der Schüler:in (Entwürfe, Notizen) dürfen in den
+  Stand, denn ihn sieht nur sie selbst; in `report()` und `result()` nie. Erlaubt sind Tage, die die
   App zum Planen braucht, etwa wann eine Vokabel wieder dran ist
   (Wiederholung in Abständen), als Datum ohne Uhrzeit.
 - Lege eine `version` im Objekt an, damit spätere App-Versionen alte Stände
@@ -649,6 +653,42 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
   der Schüler:in in der App.
 - Keine Zeitpunkte, keine einzelnen Antworten.
 
+#### Gemeinsames Ziel ohne Namen (nur Stufe 2)
+
+Ein Wert aus `teacher_view` oder `results`, der mit `"class_total": true`
+deklariert ist, zählt das Dashboard über alle Schüler:innen der
+Freischaltung zusammen. Die App bekommt nur die Summe, nie einzelne Werte
+oder Namen:
+
+```json
+"results": [ { "key": "geloest", "label": "Gelöste Aufgaben", "class_total": true } ]
+```
+
+```js
+const info = await LernApp.ready();
+// info.assignment = { start: null, class_totals: { geloest: 512 } }
+```
+
+- `class_totals` gibt es nur, wenn die App über eine Freischaltung
+  geöffnet wurde, und erst ab fünf Schüler:innen in der Freischaltung
+  (sonst `null`), damit niemand auf einzelne schließen kann.
+- Zeige die Summe als gemeinsames Ziel, nie als Vergleich zwischen
+  Schüler:innen.
+
+### Geplante Funktionen der Plattform
+
+Diese Funktionen gibt es noch nicht. Sie kommen, wenn eine App sie
+braucht, als Teil von `lernapp-1.js`. Baue sie nicht selbst nach, auch
+nicht über einen eigenen Server oder einen anderen Dienst; sag der
+Lehrkraft, dass die App darauf wartet.
+
+| Funktion | Wozu | Wie es aussehen soll |
+|---|---|---|
+| Abgabe an die Lehrkraft | Texte, Bilder, Aufnahmen (etwa gesungene Intervalle) | `LernApp.submit(…)` je Freischaltung; nur die Lehrkraft dieser Freischaltung sieht die Abgabe und kann antworten; mit Größengrenze, gelöscht mit dem Schuljahr; eine eigene Stufe „Abgabe an die Lehrkraft“ |
+| Live im Unterricht | Abfragen mit dem Bildschirm der Lehrkraft und den Geräten der Klasse | ein Raum mit Code, Vornamen aus der Anmeldung, Antworten zusammengefasst, nichts gespeichert |
+| KI | Rückmeldung zu Texten, Erklärungen, Hilfen | über das Dashboard bei einem Anbieter mit Vertrag der Schule, ohne Namen, mit Grenzen, je App freigegeben; erst nach einer Entscheidung der Schule |
+| Offline | Üben ohne Verbindung, etwa Vokabeln am Handy | ein Service Worker der Plattform, der die freigegebene Fassung zwischenspeichert |
+
 ### Lokal testen
 
 Starte im ausgelieferten Ordner einen Webserver, zum Beispiel:
@@ -744,7 +784,7 @@ Lies sie vor jeder Änderung. Kurz:
 - Nur relative Pfade; läuft auch in einem Unterordner.
 - _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
 - Keine Cookies, keine Service Worker.
-- Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
+- Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
@@ -761,7 +801,8 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] nur relative Pfade; läuft in einem Unterordner
 - [ ] keine Cookies, keine Service Worker
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
-- [ ] ab Stufe 1: Stand mit `version`, keine Freitexte, keine Zeitstempel
+- [ ] ab Stufe 1: Stand mit `version`, kein Protokoll von Versuchen mit
+      Zeitpunkten; Freitexte nur im Stand, nie in `report()`/`result()`
 - [ ] Stufe 2: nur deklarierte Zahlen; `result()` nur bei `assignment`
 - [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
       Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,

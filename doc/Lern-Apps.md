@@ -41,8 +41,10 @@ lesen.
 | Löschen | im Browser | jederzeit selbst, je App | den Lernstand jederzeit selbst, die Zahlen mit dem Schuljahr |
 | Freigabe | normal | normal, mit einem Satz, wozu gespeichert wird | einzeln, Zweck und Zahlen werden geprüft |
 
-**In keiner Stufe:** Namen oder andere persönliche Daten in der App, Inhalte
-von anderen Servern, Daten an andere Server, Verwendung für Noten.
+**In keiner Stufe:** persönliche Daten in der App (einzige Ausnahme: Ab
+Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
+speichert ihn nicht), Inhalte von anderen Servern, Daten an andere Server,
+Verwendung für Noten.
 
 **Stufe 0 ist der Normalfall.** Die meisten Übungs-Apps brauchen nicht
 mehr. Stufe 1 lohnt sich, wenn die App sich merken soll, wo jemand steht,
@@ -74,7 +76,9 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
   Ordnung).
 - Daten irgendwohin schicken, Statistik- oder Werbedienste einbinden.
 - KI-Dienste aus der App heraus aufrufen.
-- Eigene Anmeldung, Namen, E-Mail-Adressen oder Klassen abfragen.
+- Eine eigene Anmeldung bauen oder nach Namen, E-Mail-Adressen oder
+  Klassen fragen, auch nicht für eine Bestenliste auf dem Gerät. Ist
+  jemand angemeldet, gibt das Dashboard der App den Vornamen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
 - Geheimes in der App: Alle Dateien einer App sind für jeden lesbar, der
   die Adresse kennt. Also keine Lösungen von Klassenarbeiten, keine
@@ -451,8 +455,8 @@ zurück.
 #### Info-Knopf
 
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
-bei Stufe 2 die Zahlen und wer sie sieht, „Stand herunterladen“ und „Stand
-laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
+bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
+(wenn jemand angemeldet ist), „Stand herunterladen“ und „Stand laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
 Stelle stehen, lege dort ein leeres Element an:
 
 ```html
@@ -465,7 +469,7 @@ Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 1, role: 'student', theme: 'dark', online: true, start: 'terzen', assignment: null }
+// info = { level: 1, role: 'student', first_name: 'Anna', theme: 'dark', online: true, start: 'terzen', assignment: null }
 ```
 
 - Ab Stufe 1 meldet das Skript die Person beim ersten Aufruf über das
@@ -484,8 +488,13 @@ const info = await LernApp.ready();
   Rückmeldung geöffnet wurde: `{ start: 'terzen' }` (der Einstieg der
   Freischaltung oder `null`), sonst `null`. Dann meldet die App ihr Ergebnis
   mit `LernApp.result()`.
-- Die App erfährt **keine** Namen, E-Mail-Adressen, Klassen oder Kennungen.
-  Frage auch nicht danach.
+- `first_name`: der Vorname der angemeldeten Person, sonst `null` (Gast,
+  Stufe 0, lokal). Nur zum Anzeigen, etwa zur Begrüßung oder in den
+  eigenen Bestleistungen. Speichere ihn nicht, weder mit `save()` noch im
+  Speicher des Browsers: Er kommt bei jedem Start neu. Ohne Vornamen
+  sprich die Person mit „du“ an.
+- Mehr erfährt die App nicht: keine Nachnamen, E-Mail-Adressen, Klassen
+  oder Kennungen. Frage auch nicht danach, und lass keine Namen eingeben.
 
 #### `LernApp.load()` und `LernApp.save(stand)` (ab Stufe 1)
 
@@ -654,6 +663,7 @@ Lies sie vor jeder Änderung. Kurz:
 - _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
 - Keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
+- Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
@@ -677,6 +687,7 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] funktioniert ohne Dashboard (anderer Server, ohne Anmeldung, ohne
       gespeicherten Stand)
 - [ ] keine `alert`/`confirm`/`prompt`
+- [ ] keine Eingabe von Namen; `first_name` nur angezeigt, nie gespeichert
 - [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
 - [ ] `LICENSE` mit der eigenen offenen Lizenz; jede Datei mit Lizenz nach
       REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler

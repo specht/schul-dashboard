@@ -583,9 +583,10 @@ the next 5–10 years. Proposals, not decided:
 - **Publish the exact CSP.** The app plays sound on iPhone/iPad through
   `blob:` audio – blocked under `media-src 'self'`. The planned header
   allows `data: blob:` for media and images; the spec must print it.
-- **Names:** the spec forbids asking for names, the app has a first-name
-  field and name fields in its high scores. Decide: forbidden also on the
-  device (simplest), so the app drops them.
+- **Names** (decided 2026-12-17): the app gets the first name from the
+  login (`ready().first_name`), shows it, never stores it; no name fields,
+  also not on the device. The Musikwerkstatt drops its first-name and
+  high-score name fields.
 - **Level 1 without login:** does a level 1 app open for guests (parents,
   other schools)? Proposal: yes, in local mode; `ready()` offers the login
   instead of forcing it.
@@ -676,7 +677,9 @@ the test stack, so the tests never fetch from the internet.
 2. Who approves – only the maintainer, or a small group with the new role?
 3. Private repositories (with a read-only token stored in the dashboard), or
    public only?
-4. Does an app get the student's first name (greeting), or nothing at all?
+4. ~~Does an app get the student's first name?~~ Decided 2026-12-17: yes,
+   from level 1 when logged in (`ready().first_name`), to show, never to
+   store; asking for names stays forbidden, also on the device.
 5. Level 0 apps public without login – by default, or only on request?
 6. Level 2: is »teachers of the courses that attached the app« right, or
    also Klassenleitung, or one named teacher for support cases?

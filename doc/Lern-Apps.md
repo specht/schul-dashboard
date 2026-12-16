@@ -46,6 +46,9 @@ Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
 speichert ihn nicht), Inhalte von anderen Servern, Daten an andere Server,
 Verwendung für Noten.
 
+Braucht eine App Mikrofon, Kamera oder MIDI, steht das als Symbol neben
+der Stufe.
+
 **Stufe 0 ist der Normalfall.** Die meisten Übungs-Apps brauchen nicht
 mehr. Stufe 1 lohnt sich, wenn die App sich merken soll, wo jemand steht,
 auch auf einem anderen Gerät. Stufe 2 ist für Förderung und Aufgaben
@@ -80,6 +83,10 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
   Klassen fragen, auch nicht für eine Bestenliste auf dem Gerät. Ist
   jemand angemeldet, gibt das Dashboard der App den Vornamen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
+- Abgaben an dich (Texte, Bilder, Aufnahmen), Arbeiten mit der ganzen
+  Klasse (gemeinsame Tafeln, Bestenlisten), Live-Abfragen im Unterricht
+  und KI-Dienste: Das kann die App nicht selbst. Manches davon kann später
+  das Dashboard bieten.
 - Geheimes in der App: Alle Dateien einer App sind für jeden lesbar, der
   die Adresse kennt. Also keine Lösungen von Klassenarbeiten, keine
   personenbezogenen Daten.
@@ -167,6 +174,11 @@ App nutzen, nicht nur die, die sie gebaut hat.
   leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
   zur Förderung). Dazu kannst du einen Einstieg wählen (etwa „Nur
   Terzen“), ein Datum, bis wann geübt werden soll, und eine kurze Notiz.
+- **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
+  Freischalten aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
+  Wortliste. Schaltest du die App für einzelne Schüler:innen frei, gelten
+  die Einstellungen nur für sie. Was du einträgst, sehen die
+  Schüler:innen; trage nichts Persönliches ein.
 - **Für die Schüler:innen** erscheint die App dann auf ihrer Startseite
   und unter „Lern-Apps“, mit deinem Namen und deiner Notiz. Gehört die
   Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
@@ -243,7 +255,7 @@ README.md             optional
   ganze Repository). Dateien und Ordner, die mit `.` beginnen, sowie
   `README.md` und `AGENTS.md` werden nicht ausgeliefert.
 - Erlaubte Dateitypen im ausgelieferten Ordner: `html css js mjs json svg
-  png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md`. Keine
+  png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest`. Keine
   symbolischen Links. Höchstens 20 MB.
 - Kein Build-Schritt auf dem Server: Was im Repository liegt, wird so
   ausgeliefert. Wenn du ein Framework oder einen Bundler verwendest, lege
@@ -325,7 +337,8 @@ welcher Lizenz sie steht.
     { "id": "terzen", "label": "Nur Terzen" },
     { "id": "quinten", "label": "Quinten und Quarten" }
   ],
-  "permissions": [],
+  "capabilities": [],
+  "settings": [],
   "teacher_view": []
 }
 ```
@@ -341,7 +354,8 @@ welcher Lizenz sie steht.
 | `dir` | der Ordner, der ausgeliefert wird (Standard `"."`) |
 | `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
 | `starts` | optional: Einstiege, die Lehrkräfte beim Verlinken wählen können; `id` wie bei `id` oben, `label` kurz und auf Deutsch |
-| `permissions` | leer, oder `"microphone"` / `"midi"`, wenn die App das wirklich braucht; muss bei der Freigabe genehmigt werden |
+| `capabilities` | was die App über das Übliche hinaus braucht: `"microphone"`, `"camera"`, `"midi"`; nur, wenn die App es wirklich braucht; wird bei der Freigabe genehmigt und erscheint mit der Stufe als Symbol an der App (siehe unten) |
+| `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Freischalten ausfüllen (siehe unten) |
 | `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
 | `results` | nur Stufe 2: die Zahlen je freigeschalteter Aufgabe, die Lehrkräfte sehen (siehe unten) |
 
@@ -385,7 +399,7 @@ Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
 - Formulare werden nicht abgeschickt; behandle Eingaben in JavaScript.
 - Keine nativen Dialoge (`alert`, `confirm`, `prompt`). Baue Rückmeldungen
   in die Seite ein.
-- Mikrofon und MIDI nur mit Eintrag unter `permissions`. Audio verlässt das
+- Mikrofon, Kamera und MIDI nur mit Eintrag unter `capabilities`. Audio verlässt das
   Gerät nicht.
 
 ### So prüft die Plattform
@@ -428,6 +442,9 @@ bauen, sag es der Lehrkraft.
   ablenken. Schrift aus dem System (`system-ui`) oder als `woff2` im
   Repository.
 - Ausreichender Kontrast und Bedienbarkeit per Tastatur.
+- Soll die App vom Home-Bildschirm im Vollbild starten (Tablet), lege eine
+  `manifest.webmanifest` mit relativer `start_url` und `scope` an und
+  verlinke sie relativ. Service Worker sind dafür nicht nötig.
 - Ein Link „Zum Dashboard“ (`https://<dashboard>/`) an gut sichtbarer
   Stelle.
 
@@ -455,6 +472,7 @@ zurück.
 #### Info-Knopf
 
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
+die Einstellungen der Lehrkraft,
 bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
 (wenn jemand angemeldet ist), „Stand herunterladen“ und „Stand laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
 Stelle stehen, lege dort ein leeres Element an:
@@ -488,6 +506,8 @@ const info = await LernApp.ready();
   Rückmeldung geöffnet wurde: `{ start: 'terzen' }` (der Einstieg der
   Freischaltung oder `null`), sonst `null`. Dann meldet die App ihr Ergebnis
   mit `LernApp.result()`.
+- `settings`: die Einstellungen der Lehrkraft aus `settings` in
+  `lernapp.json`, sonst deren `default`-Werte (siehe unten).
 - `first_name`: der Vorname der angemeldeten Person, sonst `null` (Gast,
   Stufe 0, lokal). Nur zum Anzeigen, etwa zur Begrüßung oder in den
   eigenen Bestleistungen. Speichere ihn nicht, weder mit `save()` noch im
@@ -508,14 +528,74 @@ LernApp.save(stand);
 - Ein JSON-Objekt je App und Schüler:in, höchstens 100 KB.
 - `save()` darf oft aufgerufen werden. Das Skript fasst Aufrufe zusammen und
   speichert spätestens, wenn die Seite verlassen wird.
-- Speichere den Lernstand, keine Freitexte der Schüler:innen und keine
-  Zeitstempel einzelner Übungen.
+- Speichere den Lernstand, keine Freitexte der Schüler:innen und kein
+  Protokoll einzelner Versuche mit Zeitpunkten. Erlaubt sind Tage, die die
+  App zum Planen braucht, etwa wann eine Vokabel wieder dran ist
+  (Wiederholung in Abständen), als Datum ohne Uhrzeit.
 - Lege eine `version` im Objekt an, damit spätere App-Versionen alte Stände
   umwandeln können.
 - `LernApp.reset()` löscht den Stand (zum Beispiel für „Von vorn
   beginnen“).
 - Lehrkräfte haben beim Ausprobieren einen eigenen Stand, wie
   Schüler:innen.
+
+#### Einstellungen der Lehrkraft (`settings`, alle Stufen)
+
+Soll eine Lehrkraft die App beim Freischalten anpassen können (Tagesziel,
+Stufe, eigene Wörter oder Aufgaben), beschreibe die Einstellungen in
+`lernapp.json`. Das Dashboard zeigt daraus das Formular, prüft die
+Eingaben und gibt sie über `ready()` an die App:
+
+```json
+"settings": [
+  { "key": "ziel", "label": "Minuten am Tag", "type": "number", "min": 5, "max": 60, "default": 15 },
+  { "key": "stufe", "label": "Ab Stufe", "type": "choice", "options": [
+      { "value": "1", "label": "Grundreihe" }, { "value": "2", "label": "Obere Reihe" } ], "default": "1" },
+  { "key": "woerter", "label": "Eigene Wörter (eins je Zeile)", "type": "lines", "max_items": 200, "max_length": 60 }
+]
+```
+
+- Typen: `number` (mit `min`, `max`), `choice` (mit `options`), `text`
+  (eine Zeile, `max_length`), `lines` (eine Liste, `max_items`,
+  `max_length`). Alles zusammen höchstens 20 KB.
+- Die App muss mit den `default`-Werten allein funktionieren (ohne
+  Freischaltung, ohne Dashboard). Prüfe jede Einstellung trotzdem selbst.
+- Wird die App über eine Freischaltung geöffnet, gelten deren
+  Einstellungen. Wird sie direkt geöffnet, gelten die der neuesten
+  Freischaltung für diese Schüler:in, sonst die `default`-Werte.
+- Einstellungen sind Material, keine Schülerdaten. Die Schüler:innen sehen
+  sie im Info-Knopf.
+
+#### Was die Lehrkraft sieht (Stufe 2)
+
+Die App fasst zusammen, das Dashboard zeigt an:
+
+1. Die App rechnet im Browser der Schüler:in aus deren eigenem Stand die
+   deklarierten Werte aus und meldet sie: `report()` je Woche, `result()`
+   je Freischaltung.
+2. Das Dashboard baut daraus die Übersicht für die Lehrkraft, mit Namen,
+   und rechnet Summen und Mittelwerte für den Kurs aus.
+3. Die Schüler:in sieht ihre eigene Zeile genauso.
+
+Die App bekommt dafür nie die Daten anderer Schüler:innen und nie Namen.
+Eine eigene Lehrkräfte-Ansicht in der App mit den Daten aller gibt es
+nicht; was die Lehrkraft sieht, steht vollständig in `lernapp.json`.
+
+Neben Zahlen kann ein Wert ein **Raster** sein, etwa wie sicher jemand
+welche Intervalle kann. Das Dashboard zeigt es je Schüler:in farbig und
+für den Kurs zusammengezählt:
+
+```json
+{ "key": "intervalle", "label": "Intervalle", "type": "grid",
+  "rows": [ { "key": "terz", "label": "Terzen" }, { "key": "quinte", "label": "Quinten" } ],
+  "values": [ { "key": "neu", "label": "neu" }, { "key": "unsicher", "label": "unsicher" }, { "key": "sicher", "label": "sicher" } ] }
+```
+
+```js
+LernApp.report({ minuten: 23, intervalle: { terz: 'sicher', quinte: 'unsicher' } });
+```
+
+Ein Raster hat höchstens 40 Zeilen und 4 Werte und zählt als ein Wert.
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
@@ -533,7 +613,8 @@ Woche nur die Zahlen, die in `lernapp.json` unter `teacher_view` stehen:
 LernApp.report({ minuten: 23, stufe: 4 });
 ```
 
-- Nur Zahlen, nur deklarierte Schlüssel; alles andere wird abgelehnt.
+- Nur Zahlen (oder Raster, siehe oben), nur deklarierte Schlüssel; alles
+  andere wird abgelehnt.
 - Es gilt der zuletzt gemeldete Wert der laufenden Woche. Melde also
   Wochensummen oder den aktuellen Stand, keine einzelnen Ereignisse.
 - Höchstens 5 Werte. Wähle Werte, die beim Fördern helfen (Übungszeit,
@@ -560,7 +641,8 @@ LernApp.result({ erledigt: false, geloest: 3, von: 10 });
 LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 ```
 
-- `erledigt` (`true`/`false`) und nur deklarierte Zahlen, höchstens 5.
+- `erledigt` (`true`/`false`) und nur deklarierte Zahlen oder Raster,
+  höchstens 5.
 - Es gilt der zuletzt gemeldete Wert. Ohne Meldung steht dort „nicht
   begonnen“, nach der ersten „begonnen“.
 - Die App legt selbst fest, wann eine Aufgabe erledigt ist, und sagt es

@@ -645,6 +645,29 @@ the next 5–10 years. Proposals, not decided:
   (dashboard, local, later Moodle/LTI); no xAPI (per-event timestamps);
   publish the register as schema.org/LRMI metadata.
 
+### The built-in apps against the spec (2026-12-17)
+
+What the Tipptrainer (`include/typing.rb`) and the Altgriechisch-App
+(`/agr_app`, own server) need, and where the spec now stands:
+
+| Need | Tipptrainer | Altgriechisch | Spec |
+|---|---|---|---|
+| teacher sets values per student | level, daily goal | – | `settings`, filled in when activating, also for single students |
+| teacher or app content | – | vocabulary by lesson | `settings` (`lines`), or bundled |
+| detail per student | – | progress per lesson | `grid` values |
+| values per day | minutes per day, 14 days, against the goal | today / 7 / 28 days | **open**: weekly only so far |
+| spaced repetition | – | when a word is due | allowed: dates without time in the level 1 state, no attempt log |
+| home screen, full screen | web manifest (iPad) | phone app | `manifest.webmanifest` allowed, no service worker |
+| offline | – | likely (phone) | later: a platform service worker as capability `offline` |
+| »last activity« | – | yes | stays forbidden |
+| server-side logic | summary computed on the server | own server | the app computes in the browser |
+
+Decided 2026-12-17 (maintainer): the teacher summary is built by the
+dashboard from declared values the app computes in each student's browser
+– never a teacher view inside the app with all students' data; `grid`
+values; `capabilities` (microphone, camera, midi) shown as icons next to
+the tier; teacher settings at activation.
+
 ## Phases
 
 0. **Before anything else** – keeping the cookies apart (kept locally), with

@@ -172,11 +172,12 @@ The spec page states this for teachers in plain words (»Was bleibt, wenn
 - Apps are served by nginx, one subdomain per app: `<id>.<app domain>`,
   never under the dashboard's host name. Each app is its own origin, so
   apps cannot read each other's storage or the dashboard's.
-- `<app domain>` is `app.gymnasiumsteglitz.de`. **Before the start** the app
-  hosts and the dashboard keep their cookies apart (details kept locally);
-  if that is not possible, a separate registrable domain instead.
-- A wildcard certificate for `*.app.gymnasiumsteglitz.de` (Let's Encrypt,
-  DNS-01 through the DNS provider's API – not the provider's control panel).
+- `<app domain>` is `apps.gymnasiumsteglitz.de`, each app at the root of
+  `<id>.apps.gymnasiumsteglitz.de` (decided 2026-12-17). The app hosts and
+  the dashboard keep their cookies apart: the dashboard's session cookies
+  are host-only (`__Host-` prefix, cookie change of 2026-12-17).
+- One certificate per app (Let's Encrypt, HTTP-01, issued at approval), a
+  wildcard DNS record, no wildcard certificate.
 - Files: `internal/lernapps/<id>/<sha>/` (not in the repository, not in
   `data/`). nginx serves the approved commit only; earlier approved commits
   stay for a rollback. A preview of a checked, not yet approved commit at

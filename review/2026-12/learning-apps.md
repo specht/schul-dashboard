@@ -47,7 +47,8 @@ apps calling AI services or other outside services, grading.
 - **Delivery through git.** A teacher registers a repository once; a version
   is a git tag. No zip upload.
 - **Deployment is documented** in the spec page so that a teacher's AI agent
-  can build, check and publish an app on its own, up to the approval.
+  can build, check and submit an app on its own; the first version is
+  approved, later ones the teacher publishes (see »Delivery through git«).
 
 ## Decisions (maintainer, 2026-12-02)
 
@@ -267,9 +268,38 @@ out of the dashboard deletes the user's tokens.
   (public: id, latest commit, its check result, tags with status, live
   version, preview URL of the latest checked tag – nothing personal).
 - **Submission** is the tag: a tag that passes the check is »eingereicht«.
-  The approver approves exactly that commit; later pushes never go live by
-  themselves. Rollback: the approver switches back to an earlier approved
-  commit.
+  Later pushes never go live by themselves; what goes live is exactly the
+  commit of a tag.
+- **Who publishes (decided 2026-12-17):** the approver approves an app's
+  **first** version. After that, the app's teachers publish their own
+  versions: tag → automatic check → try the preview → »Veröffentlichen« in
+  the dashboard. Not the tag alone: the repository is not ours, and anyone
+  with push access (co-authors, students, a leaked token) could otherwise
+  put a version live; the click comes from a logged-in teacher with a
+  second factor and is logged.
+  - **Back to the approver** automatically when a version differs from the
+    last approved one in `level`, `capabilities`, `purpose`,
+    `teacher_view`/`results` (incl. `class_total`), or when the app is to
+    be open without login. `status.json` says so (`needs_approval`,
+    `approval_reasons`).
+  - **Oversight:** the approver sees every self-published version (check
+    report, screenshots, changed files), spot-checks when they like, rolls
+    an app back to an earlier version in one click (earlier commits stay),
+    and can switch an app back to »every version needs approval«. CSP
+    reports from operation flag an app for them.
+  - Why this is safe enough: the hard limits don't depend on the version –
+    the CSP comes from nginx, each app has its own origin, `lernapp-1.js`
+    is ours, `report()`/`result()` accept only declared values. A careless
+    update can hurt content and quality, not data protection; content is
+    the teacher's responsibility (confirmed at registration).
+- **New checks because updates go out unreviewed:** old states (sample
+  states in `lernapp-tests/staende/`, one per state `version`, never
+  deleted, plus the state the live version saved during its own check –
+  fail on JS errors, `reset()` without a click, or a state replaced by one
+  without/with a lower `version`); the manifest comparison above; a
+  warning (not a failure) for a full-height bar at the left edge or a fixed
+  bottom bar with several buttons at phone size – the dashboard's own
+  navigation places, which an app's AI can't know otherwise.
 - A new role `can_approve_lernapps`. Checklist for the reviewer: the check
   report, a try-out in the preview, the purpose text for level 1/2 (shown to
   students), requested permissions, audience, spot checks of the license

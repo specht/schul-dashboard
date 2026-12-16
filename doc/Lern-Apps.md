@@ -132,10 +132,15 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 2. Die App wird automatisch in einem Browser ohne Internetverbindung
    geöffnet, am Handy und am Rechner, hell und dunkel, mit jedem Einstieg.
    Jeder Versuch, einen anderen Server zu erreichen, wird festgestellt.
-   Die Bildschirmfotos sieht die Person, die freigibt.
-3. Im Betrieb verhindert der Browser jeden solchen Zugriff ohnehin, und die
-   Plattform erfährt davon.
-4. Die Plattform selbst hat Tests, die all das bei jeder Änderung
+   Die Bildschirmfotos sieht, wer freigibt oder veröffentlicht.
+3. Jede neue Version wird mit gespeicherten Ständen früherer Versionen
+   geöffnet: Ein Update darf keinen Lernstand verlieren.
+4. Weicht eine Version von dem ab, was freigegeben wurde (Stufe,
+   Berechtigungen, Zahlen für Lehrkräfte, Zweck), braucht sie wieder eine
+   Freigabe.
+5. Im Betrieb verhindert der Browser jeden Zugriff auf andere Server
+   ohnehin, und die Plattform erfährt davon.
+6. Die Plattform selbst hat Tests, die all das bei jeder Änderung
    überprüfen.
 
 ### Was du brauchst
@@ -161,11 +166,21 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
    verbessert die App.
-6. **Freigabe:** Jemand aus der Administration probiert die Version in der
-   Vorschau aus und gibt sie frei oder schreibt dir, was noch fehlt.
+6. **Erste Freigabe:** Die erste Version probiert jemand aus der
+   Administration in der Vorschau aus und gibt sie frei oder schreibt dir,
+   was noch fehlt.
 7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar.
-   Neue Versionen gehen denselben Weg, bis zur Freigabe bleibt die bisherige
-   in Betrieb.
+8. **Neue Versionen veröffentlichst du selbst:** Deine KI reicht sie ein
+   wie in Schritt 5. Besteht eine Version die Prüfung, probierst du sie in
+   der Vorschau aus und klickst im Dashboard unter „Lern-Apps“ auf
+   „Veröffentlichen“. Bis dahin bleibt die bisherige Version in Betrieb,
+   und frühere Versionen kannst du jederzeit wieder einschalten.
+   - Ändert eine Version, was freigegeben wurde (Stufe, `capabilities`,
+     die Zahlen für Lehrkräfte, den Zweck) oder soll die App ohne
+     Anmeldung offen sein, geht sie wieder an die Administration.
+   - Die Administration sieht jede veröffentlichte Version, schaut sie
+     sich stichprobenartig an und kann eine App auf eine frühere Version
+     zurückstellen oder wieder jede Version selbst freigeben.
 
 ### Apps freischalten
 
@@ -251,12 +266,13 @@ LICENSE               die eigene Lizenz der App (Pflicht, die Lehrkraft wählt s
 LICENSES/             Lizenztexte aller verwendeten Lizenzen, z. B. LICENSES/MIT.txt
 REUSE.toml            Lizenzangaben für Ordner und Dateien ohne Kopfzeile
 AGENTS.md             Hinweise für KI-Agenten (Vorlage unten)
+lernapp-tests/staende/ Beispielstände früherer Versionen (siehe „Alte Stände“)
 README.md             optional
 ```
 
 - Ausgeliefert wird der Ordner aus `"dir"` in `lernapp.json` (Standard: das
   ganze Repository). Dateien und Ordner, die mit `.` beginnen, sowie
-  `README.md` und `AGENTS.md` werden nicht ausgeliefert.
+  `README.md`, `AGENTS.md` und `lernapp-tests/` werden nicht ausgeliefert.
 - Erlaubte Dateitypen im ausgelieferten Ordner: `html css js mjs json svg
   png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest`. Keine
   symbolischen Links. Höchstens 20 MB.
@@ -424,9 +440,27 @@ steht in `status.json` (siehe „Veröffentlichen“).
    Policy, bei JavaScript-Fehlern, nativen Dialogen, einem Seitenwechsel
    zu einer anderen Seite ohne Klick, einem fehlenden Info-Knopf, seitlich
    scrollenden Seiten und Cookies. Die
-   Bildschirmfotos aller Größen sieht die Person, die freigibt.
-3. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
-   Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App.
+   Bildschirmfotos aller Größen sieht, wer freigibt oder veröffentlicht.
+   Einen **Hinweis** (keinen Fehler) gibt es bei einer Leiste über die
+   volle Höhe am linken Rand und, in Handygröße, bei einer festen Leiste
+   mit mehreren Knöpfen am unteren Rand (siehe „Gestaltung“). Hinweise
+   stehen unter `messages` mit `"art": "hinweis"`; lies sie und ändere die
+   Navigation, statt sie zu übergehen.
+3. **Alte Stände:** Die App wird mit jedem Beispielstand aus
+   `lernapp-tests/staende/` geöffnet und mit dem Stand, den die zuletzt
+   veröffentlichte Version bei ihrer Prüfung gespeichert hat. Die Prüfung
+   scheitert bei JavaScript-Fehlern, bei `reset()` ohne Klick und wenn die
+   App den Stand durch einen ohne `version` oder mit kleinerer `version`
+   ersetzt. Fehlt ein Beispielstand für eine `version`, die eine frühere
+   Version gespeichert hat, scheitert sie ebenfalls.
+4. **Vergleich mit der Freigabe:** `level`, `capabilities`, `purpose`,
+   `teacher_view` und `results` (auch `class_total`) werden mit der zuletzt
+   von der Administration freigegebenen Version verglichen. Weicht etwas
+   ab, braucht die Version eine neue Freigabe (`needs_approval` in
+   `status.json`, siehe „Veröffentlichen“).
+5. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
+   Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App,
+   und die Administration erfährt davon.
 
 Umgehe keine dieser Prüfungen. Lässt sich etwas ohne andere Server nicht
 bauen, sag es der Lehrkraft.
@@ -440,10 +474,16 @@ bauen, sag es der Lehrkraft.
   Tabler Icons, MIT) und das Logo der Schule sind erlaubt. Nicht erlaubt
   ist, was wie die Bedienung des Dashboards aussieht, aber anders
   funktioniert:
-  - keine Seitenleiste, Kopfzeile oder Menü im Stil des Dashboards. Wer
-    die App sieht, darf nicht glauben, das Menü des Dashboards vor sich zu
-    haben. Die Navigation der App liegt in ihrer eigenen Fläche: Reiter,
-    eine Übersicht auf der Startseite, ein Zurück-Knopf.
+  - **nicht die Stellen, an denen das Dashboard navigiert.** Das Dashboard
+    hat am Rechner und am Tablet eine Seitenleiste links über die volle
+    Höhe, am Handy eine Tab-Leiste am unteren Rand. Eine App hat deshalb
+    keine Leiste über die volle Höhe am linken Rand und am Handy keine
+    feste Tab-Leiste unten, in keiner Gestaltung. Wer die App sieht, soll
+    nie glauben, das Menü des Dashboards vor sich zu haben.
+  - Die Navigation der App liegt in ihrer eigenen Fläche: Reiter oder ein
+    Umschalter oben in der Fläche, eine Übersicht auf der Startseite, ein
+    Zurück-Knopf. Einstellungen (Ton an, hell oder dunkel) gehören in die
+    Fläche oder hinter einen Knopf in ihrer Ecke.
   - kein Name oder Schriftzug des Dashboards; der Name der App steht gut
     sichtbar auf ihrer Startseite.
   - keine Anmeldeseiten und keine Felder für Codes oder Passwörter: Die App
@@ -554,8 +594,20 @@ LernApp.save(stand);
   Stand, denn ihn sieht nur sie selbst; in `report()` und `result()` nie. Erlaubt sind Tage, die die
   App zum Planen braucht, etwa wann eine Vokabel wieder dran ist
   (Wiederholung in Abständen), als Datum ohne Uhrzeit.
-- Lege eine `version` im Objekt an, damit spätere App-Versionen alte Stände
-  umwandeln können.
+- **Pflicht: alte Stände.** Lege eine `version` im Objekt an. Jede neue
+  Version der App lädt die Stände aller früheren Versionen und wandelt sie
+  um; ein Update darf keinen Lernstand verlieren, denn neue Versionen gehen
+  ohne Durchsicht der Administration live. Lege für jede `version` des
+  Stands einen Beispielstand unter `lernapp-tests/staende/` ab (`v1.json`,
+  `v2.json`, …) und lösche alte nie:
+
+  ```json
+  { "stand": { "version": 1, "intervalle": { "quinte": { "richtig": 12, "falsch": 3 } } } }
+  ```
+
+  Dasselbe gilt auf Stufe 0 für alles, was die App im Browser speichert:
+  `{ "localStorage": { "<schlüssel>": "<wert>" } }` (beides darf in einer
+  Datei stehen).
 - `LernApp.reset()` löscht den Stand (zum Beispiel für „Von vorn
   beginnen“).
 - Lehrkräfte haben beim Ausprobieren einen eigenen Stand, wie
@@ -758,9 +810,10 @@ des Repositorys im Dashboard angemeldet.
      "id": "intervalle-hoeren",
      "latest": { "commit": "3f2a…", "check": "ok", "messages": [] },
      "tags": [
-       { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "eingereicht",
+       { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "bereit",
+         "needs_approval": false, "approval_reasons": [],
          "preview": "https://<id>.<app-domain>/_vorschau/…/" },
-       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "freigegeben" }
+       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "veröffentlicht" }
      ],
      "live": "v1.0.0"
    }
@@ -769,6 +822,15 @@ des Repositorys im Dashboard angemeldet.
    `check` ist `"ok"`, `"fehler"` oder `"läuft"`. Unter `messages` steht
    bei Fehlern je Problem eine Meldung mit Datei und, wo möglich, Zeile.
    Behebe alle und prüfe erneut.
+
+   `status` eines Tags:
+
+   | Status | Bedeutung |
+   |---|---|
+   | `bereit` | geprüft; die Lehrkraft kann die Version veröffentlichen |
+   | `wartet auf Freigabe` | erste Version der App oder `needs_approval`; die Gründe stehen unter `approval_reasons` |
+   | `veröffentlicht` | ist oder war live |
+   | `zurückgegeben` | von der Administration nicht freigegeben, Notiz unter `note` |
 
 3. **Einreichen:** Erhöhe `version` in `lernapp.json`, committe, setze ein
    Tag mit genau dieser Version und pushe es:
@@ -782,13 +844,18 @@ des Repositorys im Dashboard angemeldet.
    nicht besteht, wird ignoriert: Behebe den Fehler und setze ein neues Tag
    mit höherer Version (Tags nicht verschieben).
 
-4. **Freigabe abwarten:** Status `freigegeben` (live unter
-   `https://<id>.<app-domain>/`) oder `zurückgegeben` mit einer Notiz
-   unter `note`. Freigegeben wird genau der Commit des Tags. Spätere Pushes
-   gehen nie von selbst live.
+4. **Veröffentlichen lassen:** Du veröffentlichst nicht selbst.
+   - Status `bereit`: Sag der Lehrkraft, dass sie die Version in der
+     Vorschau ausprobieren und im Dashboard unter „Lern-Apps“ auf
+     „Veröffentlichen“ klicken kann.
+   - Status `wartet auf Freigabe`: Die Administration gibt die Version
+     frei; nenne der Lehrkraft die Gründe aus `approval_reasons`.
 
-Sag der Lehrkraft nach dem Einreichen, dass die Version auf die Freigabe
-wartet, und nenne ihr die Vorschau-Adresse zum Ausprobieren.
+   Live geht genau der Commit des Tags. Spätere Pushes gehen nie von selbst
+   live.
+
+Nenne der Lehrkraft nach dem Einreichen immer die Vorschau-Adresse zum
+Ausprobieren.
 
 ### Vorlage: AGENTS.md für das Repository
 
@@ -807,11 +874,14 @@ Lies sie vor jeder Änderung. Kurz:
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
-- Gestaltung frei (eigen oder passend zum Dashboard), aber seine Bedienung
-  nicht nachbauen: keine Seitenleiste oder Kopfzeile in seinem Stil, nie
-  nach Zugangsdaten fragen.
+- Gestaltung frei (eigen oder passend zum Dashboard), aber keine Leiste
+  über die volle Höhe am linken Rand und am Handy keine Tab-Leiste unten;
+  Navigation in der eigenen Fläche; nie nach Zugangsdaten fragen.
+- Alte Stände immer laden und umwandeln; je Stand-version ein Beispiel
+  unter lernapp-tests/staende/, nie löschen.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
-  https://<dashboard>/lernapps/<id>/status.json lesen.
+  https://<dashboard>/lernapps/<id>/status.json lesen. Veröffentlichen
+  tut die Lehrkraft im Dashboard, nicht die KI.
 ```
 
 ### Prüfliste vor dem Einreichen
@@ -825,6 +895,9 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, kein Protokoll von Versuchen mit
       Zeitpunkten; Freitexte nur im Stand, nie in `report()`/`result()`
+- [ ] alte Stände (auch im Browser gespeicherte) werden geladen und
+      umgewandelt; für jede `version` ein Beispielstand unter
+      `lernapp-tests/staende/`, keiner gelöscht
 - [ ] Stufe 2: nur deklarierte Zahlen; `result()` nur bei `assignment`
 - [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
       Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,
@@ -834,9 +907,9 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] keine `alert`/`confirm`/`prompt`
 - [ ] keine Eingabe von Namen; `first_name` nur angezeigt, nie gespeichert
 - [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
-- [ ] keine Seitenleiste, Kopfzeile oder Menü im Stil des Dashboards;
-      Navigation in der eigenen Fläche; Name der App auf der Startseite;
-      keine Felder für Zugangsdaten
+- [ ] keine Leiste über die volle Höhe am linken Rand, am Handy keine
+      Tab-Leiste unten; Navigation in der eigenen Fläche; Name der App auf
+      der Startseite; keine Felder für Zugangsdaten
 - [ ] `LICENSE` mit der eigenen offenen Lizenz; jede Datei mit Lizenz nach
       REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler
 - [ ] kein Material aus Schulbüchern, keine Bilder oder Klänge ohne freie

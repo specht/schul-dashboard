@@ -433,6 +433,24 @@ bauen, sag es der Lehrkraft.
 
 ### Gestaltung
 
+- **Eigene Gestaltung, aber nicht die Bedienung des Dashboards
+  nachbauen.** Wie die App aussieht, entscheidest du. Sie darf ganz eigen
+  gestaltet sein oder so, als gehöre sie zum Dashboard: Farben eines
+  Farbschemas, Muster und Hintergründe, Flächen und Karten, Symbole (etwa
+  Tabler Icons, MIT) und das Logo der Schule sind erlaubt. Nicht erlaubt
+  ist, was wie die Bedienung des Dashboards aussieht, aber anders
+  funktioniert:
+  - keine Seitenleiste, Kopfzeile oder Menü im Stil des Dashboards. Wer
+    die App sieht, darf nicht glauben, das Menü des Dashboards vor sich zu
+    haben. Die Navigation der App liegt in ihrer eigenen Fläche: Reiter,
+    eine Übersicht auf der Startseite, ein Zurück-Knopf.
+  - kein Name oder Schriftzug des Dashboards; der Name der App steht gut
+    sichtbar auf ihrer Startseite.
+  - keine Anmeldeseiten und keine Felder für Codes oder Passwörter: Die App
+    fragt nie nach Zugangsdaten, angemeldet wird allein im Dashboard.
+
+  Die Grundsätze teilt sie: ruhig, gut lesbar, du-Form, hell und dunkel
+  (siehe unten).
 - Sprache Deutsch, Schüler:innen werden geduzt.
 - **Pflicht:** Die App funktioniert am Handy (ab 360 px Breite), am Tablet
   und am Rechner, mit Touch und mit Maus und Tastatur. Die Seite scrollt
@@ -688,6 +706,7 @@ Lehrkraft, dass die App darauf wartet.
 | Live im Unterricht | Abfragen mit dem Bildschirm der Lehrkraft und den Geräten der Klasse | ein Raum mit Code, Vornamen aus der Anmeldung, Antworten zusammengefasst, nichts gespeichert |
 | KI | Rückmeldung zu Texten, Erklärungen, Hilfen | über das Dashboard bei einem Anbieter mit Vertrag der Schule, ohne Namen, mit Grenzen, je App freigegeben; erst nach einer Entscheidung der Schule |
 | Offline | Üben ohne Verbindung, etwa Vokabeln am Handy | ein Service Worker der Plattform, der die freigegebene Fassung zwischenspeichert |
+| Farbschema und Muster | Apps, die es wollen, übernehmen, was jemand im Dashboard eingestellt hat, statt fest eingebauter Farben | `LernApp.ready()` liefert die Farben des gewählten Schemas und das gewählte Muster als CSS-Variablen; die App entscheidet selbst, ob und wie weit sie sie nutzt; ohne Dashboard gelten ihre eigenen Farben |
 
 ### Lokal testen
 
@@ -788,6 +807,9 @@ Lies sie vor jeder Änderung. Kurz:
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
+- Gestaltung frei (eigen oder passend zum Dashboard), aber seine Bedienung
+  nicht nachbauen: keine Seitenleiste oder Kopfzeile in seinem Stil, nie
+  nach Zugangsdaten fragen.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
   https://<dashboard>/lernapps/<id>/status.json lesen.
 ```
@@ -812,6 +834,9 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] keine `alert`/`confirm`/`prompt`
 - [ ] keine Eingabe von Namen; `first_name` nur angezeigt, nie gespeichert
 - [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
+- [ ] keine Seitenleiste, Kopfzeile oder Menü im Stil des Dashboards;
+      Navigation in der eigenen Fläche; Name der App auf der Startseite;
+      keine Felder für Zugangsdaten
 - [ ] `LICENSE` mit der eigenen offenen Lizenz; jede Datei mit Lizenz nach
       REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler
 - [ ] kein Material aus Schulbüchern, keine Bilder oder Klänge ohne freie

@@ -368,11 +368,29 @@ function reusesSessions(fresh?: boolean) {
   }
 }
 
+// The dashboard's own cookies carry the __Host- prefix outside development
+// (Main.host_cookie_name); the test stack runs in production mode.
+export const hostCookie = (name: string) => `__Host-${name}`;
+export const SESSION_COOKIE = hostCookie('sid');
+
+// A __Host- cookie can only be added with a secure URL (no Domain); the
+// browser still sends it to http://localhost, a secure context.
+export function hostCookieFor(baseURL: string, name: string, value: string) {
+  return { name: hostCookie(name), value, url: `https://${new URL(baseURL).hostname}/`, secure: true };
+}
+
+function restorable(cookies: Cookie[]) {
+  return cookies.map((c) => c.name.startsWith('__Host-')
+    ? { name: c.name, value: c.value, url: `https://${c.domain.replace(/^\./, '')}/`, secure: true,
+        httpOnly: c.httpOnly, sameSite: c.sameSite, expires: c.expires }
+    : c);
+}
+
 export async function login(page: Page, email: string, options: { fresh?: boolean } = {}) {
   const reuse = reusesSessions(options.fresh);
   const saved = reuse ? SESSIONS.get(email) : undefined;
   if (saved) {
-    await page.context().addCookies(saved);
+    await page.context().addCookies(restorable(saved));
     // where a real login ends, too
     await page.goto('/');
     if ((await page.locator('#email').count()) === 0) return;
@@ -382,7 +400,7 @@ export async function login(page: Page, email: string, options: { fresh?: boolea
   await loginWithCode(page, email);
   if (reuse) {
     const cookies = await page.context().cookies();
-    const sid = cookies.find((c) => c.name === 'sid');
+    const sid = cookies.find((c) => c.name === SESSION_COOKIE);
     if (sid && !sid.value.includes(',') && !decodeURIComponent(sid.value).includes(',')) SESSIONS.set(email, cookies);
   }
 }

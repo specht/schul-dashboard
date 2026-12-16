@@ -446,13 +446,7 @@ class Main < Sinatra::Base
         logout()
         token = create_device_token(data[:device], 365 * 24)
         purge_missing_sessions(nil, true)
-        response.set_cookie('device_token',
-            :value => token,
-            :expires => Time.new + COOKIE_EXPIRY_TIME,
-            :path => '/',
-            :httponly => true,
-            :same_site => :lax,
-            :secure => DEVELOPMENT ? false : true)
+        set_host_cookie('device_token', token)
         respond(:ok => 'yeah')
     end
 
@@ -483,7 +477,7 @@ class Main < Sinatra::Base
     end
 
     def all_sessions
-        sids = request.cookies['sid']
+        sids = host_cookie('sid')
         users = []
         if (sids.is_a? String) && (sids =~ /^[0-9A-Za-z,]+$/)
             sids.split(',').each do |sid|
@@ -504,7 +498,7 @@ class Main < Sinatra::Base
     end
 
     def purge_missing_sessions(current_sid = nil, remove_other = false)
-        sid = request.cookies['sid']
+        sid = host_cookie('sid')
         existing_sids = []
         unless remove_other
             if (sid.is_a? String) && (sid =~ /^[0-9A-Za-z,]+$/)
@@ -531,22 +525,15 @@ class Main < Sinatra::Base
             existing_sids.unshift(current_sid)
         end
         new_cookie_value = existing_sids.join(',')
-        if new_cookie_value.empty? && request.cookies['sid']
-            response.delete_cookie('sid')
-        end
-        if (request.cookies['sid'] || '') != new_cookie_value
-            response.set_cookie('sid',
-                                :value => new_cookie_value,
-                                :expires => Time.new + COOKIE_EXPIRY_TIME,
-                                :path => '/',
-                                :httponly => true,
-                                :same_site => :lax,
-                                :secure => DEVELOPMENT ? false : true)
+        if new_cookie_value.empty?
+            delete_host_cookie('sid') if sid
+        elsif (sid || '') != new_cookie_value
+            set_host_cookie('sid', new_cookie_value)
         end
     end
 
     def logout()
-        sid = request.cookies['sid']
+        sid = host_cookie('sid')
         if sid =~ /^[0-9A-Za-z,]+$/
             current_sid = sid.split(',').first
             if current_sid =~ /^[0-9A-Za-z]+$/
@@ -574,7 +561,7 @@ class Main < Sinatra::Base
     post '/api/switch_current_session' do
         data = parse_request_data(:required_keys => [:sid_index],
                                   :types => {:sid_index => Integer})
-        sid = request.cookies['sid']
+        sid = host_cookie('sid')
         if sid =~ /^[0-9A-Za-z,]+$/
             sids = sid.split(',')
             if data[:sid_index] < sids.size

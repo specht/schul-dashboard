@@ -2322,8 +2322,8 @@ class Main < Sinatra::Base
 
         @session_device = nil
         @session_device_token = nil
-        if request.cookies.include?('device_token')
-            token = request.cookies['device_token']
+        token, plain = host_cookie_with_origin('device_token')
+        unless token.nil?
             if (token.is_a? String) && (token =~ /^[0-9A-Za-z,]+$/)
                 results = neo4j_query(<<~END_OF_QUERY, :token => token, :today => Date.today.to_s).to_a
                     MATCH (s:DeviceToken {token: $token})
@@ -2333,6 +2333,7 @@ class Main < Sinatra::Base
                 if results.size == 1
                     @session_device = results.first['s'][:device]
                     @session_device_token = token
+                    set_host_cookie('device_token', token) if plain
                 end
             end
         end
@@ -2340,9 +2341,9 @@ class Main < Sinatra::Base
         # before any API request, determine currently logged in user via the provided session ID
         @session_user = nil
         @used_session = nil
-        if request.cookies.include?('sid')
-            sid = request.cookies['sid']
-#             debug "SID: [#{sid}]"
+        sid, plain = host_cookie_with_origin('sid')
+        unless sid.nil?
+            set_host_cookie('sid', sid) if plain && sid =~ /\A[0-9A-Za-z,]+\z/
             if (sid.is_a? String) && (sid =~ /^[0-9A-Za-z,]+$/)
                 first_sid = sid.split(',').first
                 if first_sid =~ /^[0-9A-Za-z]+$/
@@ -2567,6 +2568,56 @@ class Main < Sinatra::Base
         base_domain = parts.last(2).join(".")
 
         ".#{base_domain}"
+    end
+
+    # The dashboard's own cookies (session, device, look) carry the __Host-
+    # prefix outside development: the browser keeps them for this host only,
+    # Secure, for Path=/ and without Domain. Development runs over plain
+    # http and keeps the plain names.
+    #
+    # Until HOST_COOKIE_TRANSITION_UNTIL the plain name is still read when
+    # the prefixed one is missing (cookies set before the change), and
+    # replaced: nobody has to log in again.
+    HOST_COOKIE_TRANSITION_UNTIL = Date.new(2027, 3, 1)
+
+    def self.host_cookie_name(name)
+        DEVELOPMENT ? name : "__Host-#{name}"
+    end
+
+    # the value of the dashboard's cookie, and whether it came under the
+    # plain name (to be replaced)
+    def host_cookie_with_origin(name)
+        prefixed = Main.host_cookie_name(name)
+        return [request.cookies[prefixed], false] if request.cookies.include?(prefixed) || prefixed == name
+        return [nil, false] unless Date.today < HOST_COOKIE_TRANSITION_UNTIL
+        value = request.cookies[name]
+        [value, !value.nil?]
+    end
+
+    def host_cookie(name)
+        host_cookie_with_origin(name).first
+    end
+
+    def set_host_cookie(name, value, expires: Time.new + COOKIE_EXPIRY_TIME)
+        response.set_cookie(Main.host_cookie_name(name),
+                            :value => value,
+                            :expires => expires,
+                            :path => '/',
+                            :httponly => true,
+                            :same_site => :lax,
+                            :secure => DEVELOPMENT ? false : true)
+        drop_plain_host_cookie(name)
+    end
+
+    def delete_host_cookie(name)
+        response.delete_cookie(Main.host_cookie_name(name), :path => '/', :secure => !DEVELOPMENT)
+        drop_plain_host_cookie(name)
+    end
+
+    # the cookie under its plain name, from before the prefix
+    def drop_plain_host_cookie(name)
+        return if Main.host_cookie_name(name) == name || !request.cookies.include?(name)
+        response.delete_cookie(name, :path => '/')
     end
 
     get "/sso/refresh" do

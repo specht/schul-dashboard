@@ -71,7 +71,7 @@ for (const [role, { email, pages }] of Object.entries(TOUR)) {
       for (const mode of MODES) {
         // light or dark: the account's setting (logged out: the look cookie)
         if (email) await page.request.post('/api/set_dark_css', { data: { mode } });
-        else await context.addCookies([{ name: 'ui_preview', value: mode, url: baseURL! }]);
+        else await context.addCookies([{ name: '__Host-ui_preview', value: mode, url: `https://${new URL(baseURL!).hostname}/`, secure: true }]);
         for (const url of urls) {
           const response = await page.goto(url);
           await page.waitForTimeout(1500);

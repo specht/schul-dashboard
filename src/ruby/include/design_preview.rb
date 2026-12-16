@@ -175,7 +175,7 @@ class Main < Sinatra::Base
     end
 
     def ui_preview_cookie
-        (request.cookies[UI_PREVIEW_COOKIE] rescue nil)
+        (host_cookie(UI_PREVIEW_COOKIE) rescue nil)
     end
 
     # on every page while logged in: the cookie follows the account (light /
@@ -184,13 +184,7 @@ class Main < Sinatra::Base
         return unless user_logged_in?
         look = @session_user[:dark] ? 'dark' : 'light'
         return if look == ui_preview_cookie
-        response.set_cookie(UI_PREVIEW_COOKIE,
-                            :value => look,
-                            :expires => Time.new + COOKIE_EXPIRY_TIME,
-                            :path => '/',
-                            :httponly => true,
-                            :same_site => :lax,
-                            :secure => DEVELOPMENT ? false : true)
+        set_host_cookie(UI_PREVIEW_COOKIE, look)
     end
 
     # body classes of the new design; pv-public: logged out (no navigation)

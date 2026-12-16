@@ -1,4 +1,4 @@
-import { test, expect, login, typeEmail, totp, ACCOUNTS } from './fixtures';
+import { test, expect, login, typeEmail, totp, hostCookie, hostCookieFor, ACCOUNTS } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // The login pages in the new design. Logged out there is no account to ask
@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 // (include/design_preview.rb, UI_PREVIEW_COOKIE).
 
 const lookCookie = async (page: Page) =>
-  (await page.context().cookies()).find((c) => c.name === 'ui_preview');
+  (await page.context().cookies()).find((c) => c.name === hostCookie('ui_preview'));
 
 test('Neues Design: die Anmeldeseiten, hell oder dunkel wie zuletzt', async ({ page }) => {
   await login(page, ACCOUNTS.admin);
@@ -67,12 +67,13 @@ test('Neues Design: das Cookie ist nur ein Aussehen', async ({ page, baseURL }) 
   await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
 
   // only "light" or "dark" count
-  await page.context().addCookies([{ name: 'ui_preview', value: '<b>', url: baseURL! }]);
+  const look = (value: string) => hostCookieFor(baseURL!, 'ui_preview', value);
+  await page.context().addCookies([look('<b>')]);
   await page.goto('/');
   await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
 
   // set by hand: the login pages look dark – nothing more
-  await page.context().addCookies([{ name: 'ui_preview', value: 'dark', url: baseURL! }]);
+  await page.context().addCookies([look('dark')]);
   await page.goto('/');
   await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   expect((await page.request.post('/api/set_subject_colour', { data: { subject: 'en', colour: '#5f3577' } })).status()).not.toBe(200);

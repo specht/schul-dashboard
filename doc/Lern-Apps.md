@@ -5,8 +5,8 @@
 
 Lehrkräfte bauen kleine Übungs-Apps, oft mit Hilfe einer KI: Noten lesen,
 Intervalle hören, Vokabeln, Kopfrechnen. Das Dashboard bietet dafür einen
-festen Rahmen: Die Apps liegen unter einer gemeinsamen Adresse der
-Schule, jede in ihrem eigenen Ordner, die Anmeldung kommt vom Dashboard, und die Plattform legt fest, was gespeichert wird und
+festen Rahmen: Jede App läuft unter ihrer eigenen Adresse, die Anmeldung
+kommt vom Dashboard, und die Plattform legt fest, was gespeichert wird und
 wer es sieht. Darum braucht nicht jede App eine eigene Datenschutzprüfung,
 und Schüler:innen müssen sich nirgends neu anmelden.
 
@@ -18,8 +18,8 @@ Diese Seite hat zwei Teile:
   Schule findest du im Dashboard unter „Lern-Apps“.
 
 In den Beispielen steht `<dashboard>` für die Adresse des Dashboards und
-`<app-host>` für die Adresse, unter der die Apps liegen. Jede App hat dort
-ihren eigenen Pfad, zum Beispiel `https://app.example.de/kopfrechnen/`.
+`<app-domain>` für die Adresse, unter der die Apps liegen. Jede App hat
+dort ihre eigene Subdomain, zum Beispiel `https://kopfrechnen.apps.example.de/`.
 
 ---
 
@@ -149,7 +149,7 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    verbessert die App.
 6. **Freigabe:** Jemand aus der Administration probiert die Version in der
    Vorschau aus und gibt sie frei oder schreibt dir, was noch fehlt.
-7. **Fertig:** Die App ist unter `https://<app-host>/<id>/` erreichbar.
+7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar.
    Neue Versionen gehen denselben Weg, bis zur Freigabe bleibt die bisherige
    in Betrieb.
 
@@ -246,9 +246,9 @@ README.md             optional
   das fertige Ergebnis in einen Ordner (zum Beispiel `dist/`), committe ihn
   und trage ihn unter `"dir"` ein.
 - Nur relative Pfade, auch für die Schnittstelle (`_lernapp/lernapp-1.js`),
-  nie `/…` und kein `<base>`. Die App liegt im Betrieb in einem Unterordner
-  (`https://<app-host>/<id>/`) und muss unter jedem Pfad laufen, auch auf
-  GitHub Pages oder aus einem beliebigen Ordner.
+  nie `/…` und kein `<base>`. Im Betrieb liegt die App an der Wurzel ihrer
+  Adresse, die Vorschau vor der Freigabe aber in einem Unterordner, ebenso
+  auf GitHub Pages: Sie muss unter jedem Pfad laufen.
 - Bibliotheken (zum Beispiel für Notensatz oder Klang), Schriften, Bilder,
   Klänge und Noten gehören als Datei ins Repository, nie per CDN oder als
   Verweis auf eine andere Seite, jeweils mit Lizenzangabe (siehe unten).
@@ -328,7 +328,7 @@ welcher Lizenz sie steht.
 
 | Feld | Bedeutung |
 |---|---|
-| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Pfad der App (`https://<app-host>/<id>/`) und der Anfang aller Speicher-Schlüssel |
+| `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Name ihrer Adresse (`https://<id>.<app-domain>/`) |
 | `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
 | `subject` | Fach, ausgeschrieben |
 | `version` | `MAJOR.MINOR.PATCH`, bei jeder neuen Version höher |
@@ -362,17 +362,13 @@ das und speichert dann im Browser (siehe „Lokal testen“). Daraus folgt:
 
 ### Technische Rahmenbedingungen
 
-Die App läuft unter `https://<app-host>/<id>/`, zusammen mit den anderen
-Apps der Schule unter derselben Adresse. Daraus folgt:
+Die App läuft unter ihrer eigenen Adresse `https://<id>.<app-domain>/`,
+getrennt vom Dashboard und von anderen Apps: Ihr Speicher im Browser
+(`localStorage`, IndexedDB) gehört nur ihr. Daraus folgt:
 
-- Alle Pfade relativ (siehe „Repository“). `https://<app-host>/<id>` ohne
-  Schrägstrich leitet auf `/<id>/` weiter.
-- Der Speicher des Browsers (`localStorage`, `sessionStorage`, IndexedDB)
-  ist für alle Apps derselbe: Jeder Schlüssel beginnt mit `<id>.`, zum
-  Beispiel `kopfrechnen.einstellungen`. Den Lernstand ab Stufe 1 speichert
-  `lernapp-1.js`, nicht die App.
-- Keine Cookies, keine Service Worker, `history.pushState` nur innerhalb
-  von `/<id>/`.
+- Alle Pfade relativ (siehe „Repository“).
+- Keine Cookies, keine Service Worker. `history.pushState` nur mit
+  relativen Pfaden.
 
 Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
 
@@ -406,7 +402,7 @@ steht in `status.json` (siehe „Veröffentlichen“).
    zusammengesetzte Adressen), bei Verstößen gegen die Content Security
    Policy, bei JavaScript-Fehlern, nativen Dialogen, einem Seitenwechsel
    zu einer anderen Seite ohne Klick, einem fehlenden Info-Knopf, seitlich
-   scrollenden Seiten, Speicher-Schlüsseln ohne `<id>.` und Cookies. Die
+   scrollenden Seiten und Cookies. Die
    Bildschirmfotos aller Größen sieht die Person, die freigibt.
 3. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
    Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App.
@@ -443,7 +439,7 @@ Der Pfad ist relativ zur HTML-Seite; liegt eine Seite in einem
 Unterordner der App, entsprechend `../_lernapp/lernapp-1.js`. Auf dem
 Server liefert die Plattform an dieser Stelle immer ihre aktuelle Fassung
 aus. Für lokale Tests lade die Datei einmal von
-`https://<app-host>/_lernapp/lernapp-1.js` herunter und lege sie unter
+`https://<dashboard>/lernapps/lernapp-1.js` herunter und lege sie unter
 `_lernapp/` in den ausgelieferten Ordner.
 
 `lernapp-1.js` und diese Vorgaben stehen unter freien Lizenzen (MIT und
@@ -479,7 +475,7 @@ const info = await LernApp.ready();
 - `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
-  solchen Link geöffnet wurde (`https://<app-host>/<id>/?start=terzen`),
+  solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
   sonst `null`. Unbekannte Werte kommen als `null` an. Die Anmeldung über
   das Dashboard behält den Einstieg bei. Ohne Einstieg zeigt die App ihren
   normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
@@ -613,7 +609,7 @@ des Repositorys im Dashboard angemeldet.
      "latest": { "commit": "3f2a…", "check": "ok", "messages": [] },
      "tags": [
        { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "eingereicht",
-         "preview": "https://<app-host>/_vorschau/…/" },
+         "preview": "https://<id>.<app-domain>/_vorschau/…/" },
        { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "freigegeben" }
      ],
      "live": "v1.0.0"
@@ -637,7 +633,7 @@ des Repositorys im Dashboard angemeldet.
    mit höherer Version (Tags nicht verschieben).
 
 4. **Freigabe abwarten:** Status `freigegeben` (live unter
-   `https://<app-host>/<id>/`) oder `zurückgegeben` mit einer Notiz
+   `https://<id>.<app-domain>/`) oder `zurückgegeben` mit einer Notiz
    unter `note`. Freigegeben wird genau der Commit des Tags. Spätere Pushes
    gehen nie von selbst live.
 
@@ -654,9 +650,9 @@ Lies sie vor jeder Änderung. Kurz:
 
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
 - Alles mitliefern, jede Datei mit Lizenz nach REUSE; `reuse lint` muss passen.
-- Nur relative Pfade; läuft unter jedem Unterordner (im Betrieb /<id>/).
+- Nur relative Pfade; läuft auch in einem Unterordner.
 - _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
-- Speicher-Schlüssel beginnen mit "<id>.", keine Cookies, keine Service Worker.
+- Keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, Freitexte, Zeitstempel.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
@@ -671,8 +667,7 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] keine Adressen anderer Server in HTML, CSS oder JavaScript (außer
       in Links `<a href>`)
 - [ ] nur relative Pfade; läuft in einem Unterordner
-- [ ] alle Speicher-Schlüssel beginnen mit `<id>.`; keine Cookies, keine
-      Service Worker
+- [ ] keine Cookies, keine Service Worker
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, keine Freitexte, keine Zeitstempel
 - [ ] Stufe 2: nur deklarierte Zahlen; `result()` nur bei `assignment`

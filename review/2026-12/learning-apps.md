@@ -431,9 +431,10 @@ A colleague's music theory trainer is the first real app. The document any
 AI building an app is pointed to is the public spec
 [doc/Lern-Apps.md](../../doc/Lern-Apps.md) (»Für die KI«) – for every app,
 not this one. The decisions below are written into it. For the pilot there
-are only short app-specific notes on top
-([musikwerkstatt-brief.md](musikwerkstatt-brief.md)), given out together
-with `lernapp-1.js` after the maintainer's review.
+is no separate brief (maintainer, 2026-12-17): the colleague's AI gets the
+link to the spec, together with `lernapp-1.js`; whatever it would have to
+guess belongs in the spec. The open questions below go to the colleague
+directly.
 
 ### What the app is
 
@@ -494,29 +495,19 @@ with `lernapp-1.js` after the maintainer's review.
 5. **Public repository with an open licence** – once the app is public its
    files are readable anyway; a private repository only hides history and
    documentation.
-6. **One host, a path per app** (maintainer, 2026-12-16): apps live at
-   `https://app.gymnasiumsteglitz.de/<id>/` – one certificate, no wildcard
-   domain, no DNS changes per app. Replaces `<id>.app.…` above. What the
-   contract must say, because all apps now share one origin:
-   - Every URL inside the app is relative (`style.css`, `_lernapp/lernapp-1.js`,
-     never `/…`), no `<base>`; the app works under any path prefix –
-     `/<id>/` here, `/<repo>/` on GitHub Pages, a folder on a USB stick.
-     `/<id>` redirects to `/<id>/`.
-   - The platform's script is `_lernapp/lernapp-1.js` relative to the app;
-     nginx serves the platform's copy at `/<id>/_lernapp/` (it wins over
-     the app's).
-   - Browser storage is shared by all apps: every `localStorage`,
-     `sessionStorage` and IndexedDB key starts with `<id>.`. No cookies, no
-     service workers, no `history.pushState` outside `/<id>/`. The browser
-     run lists every key and cookie after the run and fails on others.
-   - Accepted consequence: apps on the host can read each other's storage,
-     including a level 1 token. A token only reaches one student's state in
-     one app for 12 hours, and every app is reviewed. An app that needs
-     more isolation is no self-service app.
-   - The CSP stays per response (nginx `location /<id>/`), so permissions
-     such as the microphone can still differ per app.
-   - The dashboard host stays separate, so the cookie hardening (step 0) is
-     still needed.
+6. **One subdomain per app, the app at its root** (maintainer,
+   2026-12-17; briefly one host with a path per app on 2026-12-16, dropped):
+   `https://<id>.apps.gymnasiumsteglitz.de/`. One origin per app keeps
+   storage, login tokens, browser permissions (microphone) and the damage
+   of a bug or XSS within one app – with one shared origin any app could
+   act as any other, and »clear site data« would wipe all of them. No
+   wildcard certificate: a wildcard DNS record for
+   `*.apps.gymnasiumsteglitz.de` and one certificate per app (HTTP-01, as
+   for the other hosts), requested by the deploy script on the first
+   approval; one generated nginx server block per app. Relative paths stay
+   required (the preview and GitHub Pages serve the app from a subfolder);
+   the `<id>.` storage prefix is no longer needed. The dashboard's cookies
+   got the `__Host-` prefix (branch `host-cookies`), which this needs.
 7. **Teachers activate apps** (maintainer, 2026-12-16): every approved app
    is usable by every teacher. A teacher activates an app – optionally with
    a start point, a due date and a short note – for one of their courses, a
@@ -563,15 +554,15 @@ with `lernapp-1.js` after the maintainer's review.
 
 ### Platform work for the pilot (in order)
 
-0. Cookie hardening (kept locally) – still open on 2026-12-16; tests and a
-   deploy before any app host exists.
+0. Cookie hardening: done on branch `host-cookies` (2026-12-17), to be
+   deployed before any app host exists.
 1. `lernapp-1.js` with local mode and the info button, so the colleague's
    AI can build against it. The brief goes out with this file.
-2. App hosting: optional `config.rb` setting for the app host (output
-   byte-identical without it), one nginx host with a `location /<id>/` per
-   app from `internal/lernapps/<id>/<sha>/` with CSP and
-   Permissions-Policy, `/<id>/_lernapp/lernapp-1.js` from the dashboard;
-   the deploy script with the static check.
+2. App hosting: optional `config.rb` setting for the app domain (output
+   byte-identical without it), one generated nginx server block and
+   certificate per app serving `internal/lernapps/<id>/<sha>/` with CSP and
+   Permissions-Policy, `/_lernapp/lernapp-1.js` from the dashboard; the
+   deploy script with the static check.
 3. Level 1: login token, state API, CORS, »Meine Lern-App-Daten« in the
    profile, deletion at the start of the school year; the public info page
    and register (needed before level 1 data is stored).
@@ -580,6 +571,78 @@ with `lernapp-1.js` after the maintainer's review.
    point, due date and note; shown on the students' start page.
 5. Level 2 (weekly numbers, results of activations) when the first app
    needs it.
+
+## Reviews (2026-12-17)
+
+Two independent agent runs on the spec: a dry run as the Musikwerkstatt
+author's AI (spec and app only, read-only), and a review of the design for
+the next 5–10 years. Proposals, not decided:
+
+### Spec gaps an AI would have to guess (dry run)
+
+- **Publish the exact CSP.** The app plays sound on iPhone/iPad through
+  `blob:` audio – blocked under `media-src 'self'`. The planned header
+  allows `data: blob:` for media and images; the spec must print it.
+- **Names:** the spec forbids asking for names, the app has a first-name
+  field and name fields in its high scores. Decide: forbidden also on the
+  device (simplest), so the app drops them.
+- **Level 1 without login:** does a level 1 app open for guests (parents,
+  other schools)? Proposal: yes, in local mode; `ready()` offers the login
+  instead of forcing it.
+- **Interface semantics:** errors, offline, quota, expired login, two tabs,
+  »Stand laden« replacing the state while the app runs (an event), what
+  `online` means on GitHub Pages, theme changes, the info button above
+  modal `<dialog>`s, whether device-only storage is allowed next to level 1
+  state (it is, for what must not be synced).
+- **REUSE details:** snippets inside a file, `reuse lint` on the whole
+  repository vs. `dir`, `LICENSE`/`REUSE.toml` outside the served folder,
+  where `_lernapp/` lies.
+- **A local check for the AI:** the exact headers, the static scanner and
+  the browser run as one script or container it can run before tagging.
+- **`start` semantics** when a game exists in learning path and free
+  practice; whether a 404 (favicon) counts as an error.
+- Moving old local progress: impossible across origins (file:// or
+  localhost to the app domain) – »Stand herunterladen/laden« is the way;
+  drop the »take over« idea from the notes.
+
+### Design review
+
+- **Tiers:** keep them as one »who sees my data« ladder for students and
+  parents. Add a separate `capabilities` list (microphone, camera, midi,
+  `teacher_content`, later `live`, `ai`), shown as icons. Reserve two
+  rungs for maintainer-built features, not self-service: »Abgabe an die
+  Lehrkraft« (hand-ins with free text, drawings, audio) and »Mit der
+  Klasse« (classmates see it).
+- **Biggest gap: teacher-authored content** (word lists, task sets): today
+  every change is a new app version. Proposal: `teacher_content` – a JSON
+  checked against a schema in the manifest, stored with the activation,
+  delivered by `ready().assignment.content`; no personal data.
+- **Live sessions, shared boards, peer review, leaderboards, AI services:**
+  rightly out of self-service now; AI later perhaps through the dashboard
+  with a contracted provider.
+- **Browser drift:** Safari deletes script-written storage after about 7
+  days without use – level 0 »on the device« must say so, and level 1 is
+  the answer for progress over weeks. Run the browser check in WebKit too
+  (iPads); Web MIDI doesn't exist on iOS. WebRTC can't be blocked by CSP:
+  flag `RTCPeerConnection`. Save on `visibilitychange`, not on leaving.
+- **Versioning:** manifest format version and JSON schema; `state_version`
+  and app version stored with the state, no overwrite of a newer state
+  after a rollback; frozen `start`/report keys once used; `lernapp-1.js`
+  only grows within 1, `lernapp-2.js` beside it; the info button in a
+  closed shadow DOM; nginx refuses service worker scripts.
+- **Data protection:** legal basis is the school's task (Art. 6(1)(e)
+  GDPR), not consent; a DPIA for the platform (level 2 = monitoring of
+  minors). Retention: level 1 while the student is at the school (deleted
+  12 months after last use or on leaving), not every summer; level 2 per
+  school year; »download everything« before deletion.
+- **Continuity and scale:** mirror every approved commit into a
+  school-owned organisation; an owner field and adoption of orphaned apps;
+  monthly re-check of live apps; review by a second role for versions that
+  change no level, permission or key; axe-core in the browser run.
+- **Standards:** implement none now. Borrow LTI's progress vocabulary for
+  results (initialized … completed); keep `lernapp.js` backends swappable
+  (dashboard, local, later Moodle/LTI); no xAPI (per-event timestamps);
+  publish the register as schema.org/LRMI metadata.
 
 ## Phases
 

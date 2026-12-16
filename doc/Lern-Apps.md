@@ -443,9 +443,11 @@ steht in `status.json` (siehe „Veröffentlichen“).
    Bildschirmfotos aller Größen sieht, wer freigibt oder veröffentlicht.
    Einen **Hinweis** (keinen Fehler) gibt es bei einer Leiste über die
    volle Höhe am linken Rand und, in Handygröße, bei einer festen Leiste
-   mit mehreren Knöpfen am unteren Rand (siehe „Gestaltung“). Hinweise
-   stehen unter `messages` mit `"art": "hinweis"`; lies sie und ändere die
-   Navigation, statt sie zu übergehen.
+   mit mehreren Knöpfen am unteren Rand. Solche Leisten sind erlaubt; der
+   Hinweis erinnert daran, die Regel unter „Gestaltung“ zu prüfen (die App
+   darf nicht mit dem Dashboard zu verwechseln sein). Hinweise stehen unter
+   `messages` mit `"art": "hinweis"`; lies sie und prüfe sie, statt sie zu
+   übergehen.
 3. **Alte Stände:** Die App wird mit jedem Beispielstand aus
    `lernapp-tests/staende/` geöffnet und mit dem Stand, den die zuletzt
    veröffentlichte Version bei ihrer Prüfung gespeichert hat. Die Prüfung
@@ -467,23 +469,27 @@ bauen, sag es der Lehrkraft.
 
 ### Gestaltung
 
-- **Eigene Gestaltung, aber nicht die Bedienung des Dashboards
-  nachbauen.** Wie die App aussieht, entscheidest du. Sie darf ganz eigen
-  gestaltet sein oder so, als gehöre sie zum Dashboard: Farben eines
-  Farbschemas, Muster und Hintergründe, Flächen und Karten, Symbole (etwa
-  Tabler Icons, MIT) und das Logo der Schule sind erlaubt. Nicht erlaubt
-  ist, was wie die Bedienung des Dashboards aussieht, aber anders
-  funktioniert:
-  - **nicht die Stellen, an denen das Dashboard navigiert.** Das Dashboard
-    hat am Rechner und am Tablet eine Seitenleiste links über die volle
-    Höhe, am Handy eine Tab-Leiste am unteren Rand. Eine App hat deshalb
-    keine Leiste über die volle Höhe am linken Rand und am Handy keine
-    feste Tab-Leiste unten, in keiner Gestaltung. Wer die App sieht, soll
-    nie glauben, das Menü des Dashboards vor sich zu haben.
-  - Die Navigation der App liegt in ihrer eigenen Fläche: Reiter oder ein
-    Umschalter oben in der Fläche, eine Übersicht auf der Startseite, ein
-    Zurück-Knopf. Einstellungen (Ton an, hell oder dunkel) gehören in die
-    Fläche oder hinter einen Knopf in ihrer Ecke.
+- **Eigene Gestaltung, aber nicht mit dem Dashboard zu verwechseln.** Wie
+  die App aussieht, entscheidest du. Sie darf ganz eigen gestaltet sein
+  oder so, als gehöre sie zum Dashboard: Farben eines Farbschemas, Muster
+  und Hintergründe, Flächen und Karten, Symbole (etwa Tabler Icons, MIT)
+  und das Logo der Schule sind erlaubt. Wer die App sieht, darf aber nie
+  glauben, im Dashboard zu sein und dessen Menü vor sich zu haben.
+  - **So navigiert das Dashboard:** Am Rechner und am Tablet hat es links
+    eine helle Leiste über die volle Höhe, oben das Logo und der Name der
+    Schule, darunter Einträge aus Symbol und Name, manche mit einem Pfeil
+    nach rechts, der aktuelle in der Akzentfarbe hinterlegt; daneben liegt
+    der Inhalt auf einer Fläche über einem Hintergrundbild oder Muster. Am
+    Handy hat es unten eine Tab-Leiste mit Symbolen und Namen (etwa
+    „Heute“, „Woche“, „Nachrichten“, „Mehr“).
+  - **Daraus folgt eines von beidem:** Ist die App passend zum Dashboard
+    gestaltet (sein Farbschema, seine Muster oder Hintergründe), liegt ihre
+    Navigation in ihrer eigenen Fläche: Reiter oder ein Umschalter oben in
+    der Fläche, eine Übersicht auf der Startseite, ein Zurück-Knopf. Hat
+    die App eine Leiste am linken oder unteren Rand, sieht die App als
+    Ganzes eigen aus (eigene Farben, keine Hintergründe oder Muster des
+    Dashboards), und eine seitliche Leiste trägt oben Namen und Symbol der
+    App.
   - kein Name oder Schriftzug des Dashboards; der Name der App steht gut
     sichtbar auf ihrer Startseite.
   - keine Anmeldeseiten und keine Felder für Codes oder Passwörter: Die App
@@ -874,9 +880,10 @@ Lies sie vor jeder Änderung. Kurz:
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
-- Gestaltung frei (eigen oder passend zum Dashboard), aber keine Leiste
-  über die volle Höhe am linken Rand und am Handy keine Tab-Leiste unten;
-  Navigation in der eigenen Fläche; nie nach Zugangsdaten fragen.
+- Gestaltung frei, aber nie mit dem Dashboard zu verwechseln: passend zum
+  Dashboard gestaltet, dann Navigation in der eigenen Fläche; mit Leiste
+  links oder unten, dann eigene Farben und Name der App in der Leiste.
+  Nie nach Zugangsdaten fragen.
 - Alte Stände immer laden und umwandeln; je Stand-version ein Beispiel
   unter lernapp-tests/staende/, nie löschen.
 - Version in lernapp.json erhöhen, Tag v<version> pushen, dann
@@ -907,9 +914,10 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] keine `alert`/`confirm`/`prompt`
 - [ ] keine Eingabe von Namen; `first_name` nur angezeigt, nie gespeichert
 - [ ] Link „Zum Dashboard“ vorhanden, Info-Knopf sichtbar
-- [ ] keine Leiste über die volle Höhe am linken Rand, am Handy keine
-      Tab-Leiste unten; Navigation in der eigenen Fläche; Name der App auf
-      der Startseite; keine Felder für Zugangsdaten
+- [ ] nicht mit dem Dashboard zu verwechseln: passend zum Dashboard
+      gestaltet und Navigation in der eigenen Fläche, oder Leiste links
+      bzw. unten und eigene Farben; Name der App auf der Startseite; keine
+      Felder für Zugangsdaten
 - [ ] `LICENSE` mit der eigenen offenen Lizenz; jede Datei mit Lizenz nach
       REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler
 - [ ] kein Material aus Schulbüchern, keine Bilder oder Klänge ohne freie

@@ -300,7 +300,11 @@ out of the dashboard deletes the user's tokens.
   without/with a lower `version`); the manifest comparison above; a
   warning (not a failure) for a full-height bar at the left edge or a fixed
   bottom bar with several buttons at phone size – the dashboard's own
-  navigation places, which an app's AI can't know otherwise.
+  navigation places. Such bars are allowed (decided 2026-12-17); the app
+  just must not be mistaken for the dashboard. The spec describes the
+  dashboard's frame in words (an app's AI can't know it otherwise) and asks
+  for one of two: a dashboard-like look with navigation inside the app's
+  surface, or a bar with the app's own colours and its name in the bar.
 - A new role `can_approve_lernapps`. Checklist for the reviewer: the check
   report, a try-out in the preview, the purpose text for level 1/2 (shown to
   students), requested permissions, audience, spot checks of the license

@@ -146,8 +146,9 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 ### Was du brauchst
 
 - Ein Konto bei einem Git-Dienst: [Codeberg](https://codeberg.org)
-  (gemeinnützig, in der EU) oder GitHub. Dort liegt der Code deiner App in
-  einem öffentlichen Repository.
+  (gemeinnützig, in der EU), GitHub oder GitLab. Dort liegt der Code deiner
+  App in einem Repository, öffentlich oder privat (siehe „Repository“ bei
+  den Vorgaben für die KI).
 - Eine KI, die mit Git umgehen kann (zum Beispiel ein Programmier-Assistent
   auf deinem Rechner). Sie übernimmt das Bauen und Veröffentlichen.
 
@@ -219,19 +220,22 @@ Das Dashboard bietet einen sicheren Ort für Lern-Apps, aber es soll sie
 nicht festhalten. Eine App muss auch ohne das Dashboard weiterleben können.
 
 - **… du die Schule verlässt:** Die App bleibt in der freigegebenen Version
-  in Betrieb. Weil der Code in deinem öffentlichen Repository unter einer
-  offenen Lizenz liegt, darf die Schule ihn weiter anbieten, und eine
-  andere Lehrkraft kann die App übernehmen und weiterentwickeln.
+  in Betrieb; das Dashboard bewahrt jede freigegebene Version auf. Weil der
+  Code unter einer offenen Lizenz steht, darf die Schule ihn weiter
+  anbieten, und eine andere Lehrkraft kann die App übernehmen und
+  weiterentwickeln. Ist dein Repository privat, übertrage es vorher an die
+  Lehrkraft, die übernimmt, oder mach es öffentlich.
 - **… du die App woanders anbieten möchtest:** Die App besteht aus
   gewöhnlichen Webseiten-Dateien. Du kannst sie jederzeit auch auf einem
   anderen Webserver veröffentlichen (zum Beispiel Codeberg Pages oder
   GitHub Pages). Dort läuft sie ohne Anmeldung, der Lernstand bleibt im
-  Browser.
+  Browser. Damit ist sie für alle offen: Prüfe vorher, dass wirklich jede
+  Datei frei lizenziert ist.
 - **… es das Dashboard nicht mehr gibt:** Das wird rechtzeitig angekündigt,
   mindestens bis zum Ende des Schuljahres. Schüler:innen laden ihren Stand
   herunter und können ihn in einer anderswo laufenden Kopie der App wieder
   laden. Die Schule veröffentlicht zum Schluss die Liste aller Apps mit
-  Repository und freigegebener Version. Danach wird alles Gespeicherte
+  Repository (bei öffentlichen) und freigegebener Version. Danach wird alles Gespeicherte
   gelöscht.
 - **… eine andere Schule die App nutzen möchte:** Das Dashboard ist freie
   Software, und die Schnittstelle der Apps steht unter einer freien Lizenz.
@@ -254,8 +258,21 @@ der gewünschten App im Weg steht, statt sie zu umgehen.
 
 ### Repository
 
-Ein öffentliches Git-Repository auf Codeberg, GitHub oder GitLab, zum
-Beispiel:
+Ein Git-Repository auf Codeberg, GitHub oder GitLab, öffentlich oder
+privat.
+
+- **Privat:** Bei der Anmeldung zeigt das Dashboard einen Schlüssel
+  (Deploy-Schlüssel). Die Lehrkraft trägt ihn im Repository ein, nur zum
+  Lesen (GitHub: Settings → Deploy keys, ohne „Allow write access“;
+  Codeberg: Einstellungen → Deploy-Schlüssel; GitLab: Settings →
+  Repository → Deploy keys). Damit holt allein das Dashboard die App.
+  Lege nirgends sonst Zugangsdaten an und mach das Repository nicht über
+  andere Wege zugänglich.
+- Auch ein privates Repository braucht `LICENSE` und die Lizenzangaben: Sie
+  regeln, was die Schule mit der App tun darf, auch wenn die Lehrkraft die
+  Schule verlässt.
+
+Zum Beispiel:
 
 ```
 lernapp.json          Beschreibung der App (Pflicht)
@@ -810,6 +827,11 @@ des Repositorys im Dashboard angemeldet.
    ```
    curl https://<dashboard>/lernapps/<id>/status.json
    ```
+
+   Bei einem privaten Repository ist der Status nicht öffentlich: Hänge
+   `?schluessel=<Statusschlüssel>` an. Den Statusschlüssel zeigt das
+   Dashboard der Lehrkraft bei ihrer App; sie gibt ihn dir. Schreib ihn
+   nicht ins Repository.
 
    ```json
    {

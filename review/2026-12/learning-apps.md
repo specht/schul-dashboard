@@ -120,7 +120,7 @@ the higher one stored.
 - **Parents** (no dashboard account): a public page
   `https://<dashboard>/lernapps/info` with the tiers in plain words, and a
   public **register of all approved apps** (title, subject, tier, purpose,
-  level 2 numbers, source repository, license, approved since). A text block
+  level 2 numbers, source repository if public, license, approved since). A text block
   for the Elternbrief and the school website points there.
 - **Teachers:** the spec page; the registration form shows the tier table;
   attaching a level 2 app to a course says »Du siehst ab dieser Woche … für
@@ -133,7 +133,8 @@ the higher one stored.
 An app must outlive the dashboard, its author's time at the school and the
 platform itself. The design keeps every piece portable:
 
-- **Code:** in the author's public repository, never only on our server.
+- **Code:** in the author's repository (public or private), never only on
+  our server; the dashboard keeps every approved version.
   The author's own work is under an open license (MIT or EUPL for code,
   CC BY or CC BY-SA for material), so the school may keep the approved
   version running after the author leaves and anyone may continue it.
@@ -261,13 +262,29 @@ out of the dashboard deletes the user's tokens.
   `git archive <sha>` and extract. Reject symlinks, hard links and files
   outside the allowed types – nginx would otherwise serve whatever a
   symlink points to.
+- **Private repositories (decided 2026-12-17):** allowed, besides public
+  ones – a teacher who isn't sure about every file's rights shouldn't have
+  to publish them to the world. At registration the dashboard generates an
+  ed25519 key pair per app; the private key stays in `internal/` (mode
+  0600, never in Neo4j), the teacher adds the public one as a **read-only
+  deploy key** (GitHub, Codeberg/Forgejo and GitLab all have them). Fetch
+  over SSH with `GIT_SSH_COMMAND` = that key only (`IdentitiesOnly`), host
+  keys of the three services pinned in a known_hosts file of our own
+  (`StrictHostKeyChecking=yes`), no agent. `LICENSE` and REUSE stay
+  required – they are what lets the school keep and hand on the app.
+  `status.json` of a private app needs the app's status key
+  (`?schluessel=…`, shown to the teacher). The public register lists the
+  repository only for public ones. Phase 1 (manual): the form stores
+  public/private and shows the key; the maintainer fetches with it by
+  hand.
 - **Checks:** static, licenses, and a run in a browser (see »Content and
   licenses« and »Enforcement« below). Messages in plain German, each with
   file and line where possible, written so a teacher can paste them to
   their AI. A commit passes only if all three pass.
 - **Status for agents:** `https://<dashboard>/lernapps/<id>/status.json`
-  (public: id, latest commit, its check result, tags with status, live
-  version, preview URL of the latest checked tag – nothing personal).
+  (public for public repositories, with the status key for private ones:
+  id, latest commit, its check result, tags with status, live version,
+  preview URL of the latest checked tag – nothing personal).
 - **Submission** is the tag: a tag that passes the check is »eingereicht«.
   Later pushes never go live by themselves; what goes live is exactly the
   commit of a tag.
@@ -527,9 +544,12 @@ directly.
    there are more apps. Nothing in the contract changes then.
 4. **Level 1 for the Musikwerkstatt from the start**, local mode as now
    without the dashboard.
-5. **Public repository with an open licence** – once the app is public its
-   files are readable anyway; a private repository only hides history and
-   documentation.
+5. **Open licence; public or private repository** (maintainer,
+   2026-12-17; was: public only). Note: a private repository only keeps
+   material out of public view if the app's files are behind the login
+   too – otherwise anyone with the address reads the served files. Login
+   for every app (files served only to logged-in users) is proposed and
+   not yet decided.
 6. **One subdomain per app, the app at its root** (maintainer,
    2026-12-17; briefly one host with a path per app on 2026-12-16, dropped):
    `https://<id>.apps.gymnasiumsteglitz.de/`. One origin per app keeps
@@ -770,7 +790,9 @@ the test stack, so the tests never fetch from the internet.
   the check messages and `status.json` have to carry most of it.
 - Abandoned apps that break in a new browser: withdraw, don't fix.
 - Copyright of material in apps (sheet music, pictures): the teacher
-  confirms the rights at registration; public repositories make it visible.
+  confirms the rights at registration; public repositories make mistakes
+  visible to everyone, private ones together with login for every app keep
+  them inside the school.
 - Fetching untrusted repositories on the server: done as described above,
   covered by unit tests.
 - `'unsafe-inline'`: contained by the separate domain and the CSP; an app

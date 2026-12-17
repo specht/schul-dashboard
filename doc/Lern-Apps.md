@@ -46,6 +46,13 @@ Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
 speichert ihn nicht), Inhalte von anderen Servern, Daten an andere Server,
 Verwendung für Noten.
 
+**Anmeldung im Unterricht:** Eine App der Stufe 0 kann ohne Anmeldung
+offen sein; dann reicht im Unterricht ihr Link. Braucht eine App die
+Anmeldung (Stufe 1 und 2), melden sich die Schüler:innen an wie im
+Dashboard. Wer sein Postfach gerade nicht zur Hand hat, muss nicht warten:
+Auf der Seite der Klasse zeigst du unter „Live-Anmeldungen der Klasse“ die
+Anmeldecodes am Beamer.
+
 Braucht eine App Mikrofon, Kamera oder MIDI, steht das als Symbol neben
 der Stufe.
 

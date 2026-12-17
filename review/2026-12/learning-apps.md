@@ -263,8 +263,9 @@ out of the dashboard deletes the user's tokens.
   outside the allowed types – nginx would otherwise serve whatever a
   symlink points to.
 - **Private repositories (decided 2026-12-17):** allowed, besides public
-  ones – a teacher who isn't sure about every file's rights shouldn't have
-  to publish them to the world. At registration the dashboard generates an
+  ones – for teachers who don't want their history, drafts and unreleased
+  work public (the served files of an approved version are reachable by
+  address either way). At registration the dashboard generates an
   ed25519 key pair per app; the private key stays in `internal/` (mode
   0600, never in Neo4j), the teacher adds the public one as a **read-only
   deploy key** (GitHub, Codeberg/Forgejo and GitLab all have them). Fetch
@@ -548,8 +549,12 @@ directly.
    2026-12-17; was: public only). Note: a private repository only keeps
    material out of public view if the app's files are behind the login
    too – otherwise anyone with the address reads the served files. Login
-   for every app (files served only to logged-in users) is proposed and
-   not yet decided.
+   for every app was proposed and **declined** (maintainer, 2026-12-17):
+   level 0 apps may stay open without login, for simplicity in class.
+   Where a login is needed, teachers are pointed to »Live-Anmeldungen der
+   Klasse« (login codes on the projector). So a private repository hides
+   history and unreleased work, not the served files; the rule against
+   material without a free licence carries the copyright risk.
 6. **One subdomain per app, the app at its root** (maintainer,
    2026-12-17; briefly one host with a path per app on 2026-12-16, dropped):
    `https://<id>.apps.gymnasiumsteglitz.de/`. One origin per app keeps
@@ -790,9 +795,9 @@ the test stack, so the tests never fetch from the internet.
   the check messages and `status.json` have to carry most of it.
 - Abandoned apps that break in a new browser: withdraw, don't fix.
 - Copyright of material in apps (sheet music, pictures): the teacher
-  confirms the rights at registration; public repositories make mistakes
-  visible to everyone, private ones together with login for every app keep
-  them inside the school.
+  confirms the rights at registration; served files are public for open
+  apps whatever the repository, so the review and the licence check carry
+  this risk.
 - Fetching untrusted repositories on the server: done as described above,
   covered by unit tests.
 - `'unsafe-inline'`: contained by the separate domain and the CSP; an app

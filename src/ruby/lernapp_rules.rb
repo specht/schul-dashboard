@@ -280,10 +280,29 @@ end
 # dashboard's own address (https in production; the test stack serves the
 # apps at http://<id>.apps.localhost:8125).
 module LernAppOrigin
+    ID = /[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]/
+
     def self.of(id, domain, web_root)
         uri = URI.parse(web_root)
         port = uri.port && uri.port != uri.default_port ? ":#{uri.port}" : ''
         "#{uri.scheme}://#{id}.#{domain}#{port}"
+    end
+
+    # the id of an app from a browser's Origin header, or nil
+    def self.id_from(origin, domain, web_root)
+        return nil unless origin.is_a?(String)
+        pattern = Regexp.escape(of('ID', domain, web_root)).sub('ID', "(#{ID.source})")
+        m = origin.match(/\A#{pattern}\z/)
+        m ? m[1] : nil
+    end
+
+    # where the login sends the browser back to: a path on the app's own
+    # address (with its query, without a fragment), else its start
+    def self.return_path(path)
+        path = path.to_s.split('#', 2).first.to_s
+        return '/' unless path.start_with?('/') && !path.start_with?('//', '/\\')
+        return '/' if path.size > 2000 || path =~ /[[:cntrl:][:space:]]/
+        path
     end
 end
 

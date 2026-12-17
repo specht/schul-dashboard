@@ -406,9 +406,15 @@ export async function login(page: Page, email: string, options: { fresh?: boolea
 }
 
 async function loginWithCode(page: Page, email: string) {
+  await page.goto('/');
+  await loginOnThisPage(page, email);
+}
+
+// Logs in on the login form the page shows now (e.g. after a redirect to
+// /login?return_to=…) and waits until the code page is left.
+export async function loginOnThisPage(page: Page, email: string) {
   const factors = LOGIN_FACTORS[email] || { first: 'email' };
   await clearLoginMails(email);
-  await page.goto('/');
   await typeEmail(page, email);
   await page.locator('#submit').click();
   await page.waitForURL(/\/c\//);

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, login, loginOnThisPage, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 import * as fs from 'fs';
 
 // The interface of the Lern-Apps (src/static/lernapps/lernapp-1.js,
@@ -11,13 +11,33 @@ import * as fs from 'fs';
 const DASHBOARD = 'http://localhost:8125';
 const STUFE_0 = 'http://beispiel-stufe-0.apps.localhost:8125';
 const LOKAL_0 = 'http://lokal-stufe-0.apps.localhost:8125';
+const STUFE_1 = 'http://beispiel-stufe-1.apps.localhost:8125';
+const LOKAL_1 = 'http://lokal-stufe-1.apps.localhost:8125';
+const FR = 'fachraum@beispielschule.de';
 
 async function ready(page: any) {
   return page.evaluate(() => (window as any).LernApp.ready());
 }
 
+// opens an app that logs in over the dashboard: the first visit goes there
+// and comes back, so wait until ready() answers on the app's own page
+async function openApp(page: any, url: string) {
+  await page.goto(url);
+  let info: any = null;
+  await expect.poll(async () => {
+    try {
+      info = await ready(page);
+    } catch (e) {
+      info = null;
+    }
+    return info !== null && new URL(page.url()).origin === new URL(url).origin;
+  }, { timeout: 15000 }).toBe(true);
+  return info;
+}
+
 // answers the shown task correctly
 async function answerRight(page: any) {
+  await expect(page.locator('#aufgabe')).toHaveText(/×/);
   const task = (await page.locator('#aufgabe').textContent()) as string;
   const [a, b] = task.split('×').map((x) => Number(x.trim()));
   await page.locator('#antwort').fill(String(a * b));
@@ -165,4 +185,131 @@ test('Lern-Apps Schnittstelle: das Dashboard bietet die Schnittstelle zum Herunt
   expect(r.status()).toBe(200);
   const own = await request.get(`${STUFE_0}/_lernapp/lernapp-1.js`);
   expect(await own.text()).toBe(await r.text());
+});
+
+// ---------- Stufe 1: login over the dashboard, the state in the dashboard ----------
+
+async function tokenOf(page: any, id: string) {
+  return page.evaluate((key: string) => sessionStorage.getItem(key), `lernapp:${id}:token`);
+}
+
+// waits until the app has written its state to the dashboard
+function stateSaved(page: any) {
+  return page.waitForResponse((r: any) => r.url().endsWith('/api/lernapp/v1/state') && r.request().method() === 'PUT');
+}
+
+test('Lern-Apps Schnittstelle: Stufe 1 – wer nicht angemeldet ist, meldet sich im Dashboard an und kommt zurück', async ({ page }) => {
+  await page.goto(`${STUFE_1}/?start=quadrate`);
+  await page.waitForURL((url) => url.origin === DASHBOARD && url.pathname === '/login');
+  expect(new URL(page.url()).searchParams.get('return_to')).toBe(
+    `${DASHBOARD}/lernapp/login?app=beispiel-stufe-1&path=${encodeURIComponent('/?start=quadrate')}`);
+  await loginOnThisPage(page, ACCOUNTS.schueler);
+  // back where it started, the token out of the address
+  await page.waitForURL(`${STUFE_1}/?start=quadrate`);
+  const info = await ready(page);
+  expect(info).toMatchObject({ level: 1, role: 'student', first_name: 'Max', online: true, start: 'quadrate' });
+  expect(page.url()).not.toContain('lernapp_token');
+  await expect(page.locator('#gruss')).toContainText('Hallo Max!');
+
+  await page.getByTestId('lernapp_info').click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 1: Privat gespeichert');
+  await expect(panel.getByTestId('lernapp_zweck')).toHaveText(
+    'Wozu: Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.');
+  await expect(panel).toContainText('Die App kennt deinen Vornamen');
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 – der Lernstand liegt im Dashboard, für jede Person ihr eigener', async ({ page, newUserPage }, testInfo) => {
+  // each project its own student: the two run at the same time
+  const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler;
+  await login(page, student);
+  expect((await openApp(page, `${STUFE_1}/`)).role).toBe('student');
+  await page.evaluate(() => (window as any).LernApp.reset());
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('0');
+  await answerRight(page);
+  await Promise.all([stateSaved(page), answerRight(page)]);
+  await expect(page.locator('#beste')).toHaveText('2');
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('2');
+
+  // on another device, the same state
+  const other = await newUserPage();
+  await login(other, student);
+  await openApp(other, `${STUFE_1}/`);
+  await expect(other.locator('#beste')).toHaveText('2');
+
+  // a teacher has her own (and is a teacher for the app)
+  const teacher = await newUserPage();
+  await login(teacher, FR);
+  expect((await openApp(teacher, `${STUFE_1}/`)).role).toBe('teacher');
+  await expect(teacher.locator('#beste')).toHaveText('0');
+
+  // »Von vorn beginnen« deletes it, after asking
+  await page.locator('#bu_vorn').click();
+  await expect(page.locator('#bu_vorn_nein')).toBeFocused();
+  await page.locator('#bu_vorn_ja').click();
+  await expect(page.locator('#beste')).toHaveText('0');
+  await other.reload();
+  await expect(other.locator('#beste')).toHaveText('0');
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer Adresse', async ({ page, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
+  const student = ACCOUNTS.schueler_oberstufe;
+  await login(page, student, { fresh: true });
+  await openApp(page, `${STUFE_1}/`);
+  const token = await tokenOf(page, 'beispiel-stufe-1');
+  expect(token).toMatch(/^[0-9a-z]{32}$/);
+  const url = `${DASHBOARD}/api/lernapp/v1/state`;
+  const bearer = { Authorization: `Bearer ${token}` };
+
+  // the token, and nothing else
+  expect((await request.get(url)).status()).toBe(401);
+  expect((await request.get(url, { headers: { Authorization: 'Bearer falsch0000000000000000' } })).status()).toBe(401);
+  expect((await page.request.get(url)).status()).toBe(401); // the session alone is not enough
+  const own = await request.get(url, { headers: { ...bearer, Origin: STUFE_1 } });
+  expect(own.status()).toBe(200);
+  expect(own.headers()['access-control-allow-origin']).toBe(STUFE_1);
+  expect((await request.get(url, { headers: { ...bearer, Origin: STUFE_0 } })).status()).toBe(403);
+  expect((await request.get(url, { headers: { ...bearer, Origin: 'https://andere.example.org' } })).status()).toBe(403);
+
+  // the browser asks first (CORS), for the app's address only
+  const pre = await request.fetch(url, { method: 'OPTIONS', headers: {
+    Origin: STUFE_1, 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization, content-type' } });
+  expect(pre.headers()['access-control-allow-origin']).toBe(STUFE_1);
+  expect(pre.headers()['access-control-allow-methods']).toContain('PUT');
+  const foreign = await request.fetch(url, { method: 'OPTIONS', headers: { Origin: 'https://andere.example.org' } });
+  expect(foreign.headers()['access-control-allow-origin']).toBeUndefined();
+
+  // at most 100 KB, an object
+  const big = await request.put(url, { headers: { ...bearer, Origin: STUFE_1 }, data: { stand: { version: 1, x: 'x'.repeat(101 * 1024) } } });
+  expect(big.status()).toBe(413);
+  const saved = await request.put(url, { headers: { ...bearer, Origin: STUFE_1 }, data: { stand: { version: 1, beste: 3 } } });
+  expect(saved.status()).toBe(200);
+  expect(await (await request.get(url, { headers: bearer })).json()).toEqual({ stand: { version: 1, beste: 3 } });
+
+  // the login sends back to the app's own address only, and only for apps that need it
+  const back = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-1&path=${encodeURIComponent('//andere.example.org/')}`, { maxRedirects: 0 });
+  expect(back.status()).toBe(303);
+  expect(back.headers()['location']).toMatch(new RegExp(`^${STUFE_1.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
+  expect((await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-0`, { maxRedirects: 0 })).status()).toBe(404);
+  expect((await page.request.get(`${DASHBOARD}/lernapp/login?app=gibt-es-nicht`, { maxRedirects: 0 })).status()).toBe(404);
+
+  // logging out of the dashboard ends the apps' logins
+  expect((await page.request.post(`${DASHBOARD}/api/logout`, { data: {} })).status()).toBe(200);
+  expect((await request.get(url, { headers: bearer })).status()).toBe(401);
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 ohne Plattform speichert im Browser', async ({ page }) => {
+  await page.goto(`${LOKAL_1}/`);
+  expect(await ready(page)).toMatchObject({ level: 1, online: false, role: 'guest', first_name: null });
+  await Promise.all([
+    page.waitForFunction(() => Object.keys(localStorage).some((k) => k.endsWith(':stand'))),
+    answerRight(page),
+  ]);
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('1');
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  expect(keys).toEqual(['lernapp:beispiel-stufe-1:stand']);
 });

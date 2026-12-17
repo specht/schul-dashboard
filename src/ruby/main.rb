@@ -2282,6 +2282,9 @@ class Main < Sinatra::Base
     # they don't carry anybody's browser cookies.
     def foreign_browser_request?
         return false if request.get? || request.head? || request.options?
+        # the Lern-Apps' interface: called from the apps' own addresses, with
+        # a bearer token and never with the session (include/lernapps.rb)
+        return false if request.path.start_with?('/api/lernapp/v1/')
         origin = request.env['HTTP_ORIGIN']
         if origin
             return false if (CROSS_ORIGIN_POSTS[request.path] || []).include?(origin)

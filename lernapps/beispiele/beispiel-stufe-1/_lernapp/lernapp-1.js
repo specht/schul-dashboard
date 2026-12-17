@@ -1,0 +1,691 @@
+// SPDX-FileCopyrightText: 2026 Autor:innen des Schul-Dashboards
+// SPDX-License-Identifier: MIT
+//
+// lernapp-1.js – die Schnittstelle zwischen einer Lern-App und dem
+// Schul-Dashboard (Vorgaben: doc/Lern-Apps.md, »Die Schnittstelle«).
+//
+// Eingebunden als <script src="_lernapp/lernapp-1.js"></script>. Auf der
+// Plattform liefert der App-Host neben dieser Datei _lernapp/app.json aus
+// (Stufe, Zweck, Adresse des Dashboards). Fehlt sie (lokal, anderer Server),
+// läuft das Skript lokal: niemand wird angemeldet, gespeichert wird im
+// localStorage, Meldungen landen in der Konsole; ?lernapp-debug zeigt eine
+// Leiste zum Ausprobieren.
+
+(function () {
+    'use strict';
+    if (window.LernApp) return;
+
+    var VERSION = 1;
+    var STATE_MAX = 100 * 1024;
+    var VALUES_MAX = 5;
+    var KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+    var START_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$|^[a-z0-9]$/;
+    var LEVEL_NAMES = {
+        0: 'Stufe 0: Bleibt auf dem Gerät',
+        1: 'Stufe 1: Privat gespeichert',
+        2: 'Stufe 2: Mit Rückmeldung an die Lehrkraft'
+    };
+
+    var script = document.currentScript;
+    var base = new URL('.', script && script.src ? script.src : location.href);
+    var root = new URL('..', base);
+    var params = new URLSearchParams(location.search);
+    var debug = params.has('lernapp-debug');
+
+    // ---------- small helpers ----------
+
+    function storageGet(store, key) {
+        try { return window[store].getItem(key); } catch (e) { return null; }
+    }
+    function storageSet(store, key, value) {
+        try {
+            if (value === null) window[store].removeItem(key);
+            else window[store].setItem(key, value);
+        } catch (e) { /* storage off: nothing to keep */ }
+    }
+    function fetchJson(url, options) {
+        return fetch(url, Object.assign({ credentials: 'omit', cache: 'no-cache' }, options || {})).then(function (r) {
+            if (!r.ok) {
+                var error = new Error('HTTP ' + r.status);
+                error.status = r.status;
+                throw error;
+            }
+            return r.status === 204 ? null : r.json();
+        });
+    }
+    function isPlainObject(x) {
+        return x !== null && typeof x === 'object' && !Array.isArray(x);
+    }
+    function fail(message) {
+        return Promise.reject(new Error('LernApp: ' + message));
+    }
+    function systemTheme() {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    function setTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+    }
+
+    // as early as possible, so the page doesn't flash in the wrong colours
+    var debugTheme = debug ? storageGet('sessionStorage', 'lernapp-debug:theme') : null;
+    setTheme(debugTheme || systemTheme());
+
+    // ---------- what the app declares ----------
+
+    // the parts of lernapp.json the script needs, checked
+    function cleanManifest(m) {
+        var out = { starts: [], settings: [], teacher_view: [], results: [] };
+        if (!isPlainObject(m)) return out;
+        if (Array.isArray(m.starts)) {
+            out.starts = m.starts.filter(function (s) {
+                return isPlainObject(s) && typeof s.id === 'string' && START_PATTERN.test(s.id);
+            });
+        }
+        if (Array.isArray(m.settings)) {
+            out.settings = m.settings.filter(function (s) {
+                return isPlainObject(s) && typeof s.key === 'string' && KEY_PATTERN.test(s.key);
+            });
+        }
+        ['teacher_view', 'results'].forEach(function (k) {
+            if (Array.isArray(m[k])) {
+                out[k] = m[k].filter(function (v) {
+                    return isPlainObject(v) && typeof v.key === 'string' && KEY_PATTERN.test(v.key);
+                }).slice(0, VALUES_MAX);
+            }
+        });
+        return out;
+    }
+
+    function defaultSettings(manifest) {
+        var settings = {};
+        manifest.settings.forEach(function (s) {
+            if (s.default !== undefined) settings[s.key] = s.default;
+            else if (s.type === 'lines') settings[s.key] = [];
+            else settings[s.key] = null;
+        });
+        return settings;
+    }
+
+    // the numbers of report() and result(): only declared keys, numbers or
+    // grids with declared rows and values
+    function checkValues(values, declared, extra) {
+        if (!isPlainObject(values)) return 'erwartet ein Objekt';
+        var byKey = {};
+        declared.forEach(function (d) { byKey[d.key] = d; });
+        var keys = Object.keys(values).filter(function (k) { return !(extra && k in extra); });
+        if (keys.length > VALUES_MAX) return 'höchstens ' + VALUES_MAX + ' Werte';
+        for (var i = 0; i < keys.length; i++) {
+            var key = keys[i];
+            var d = byKey[key];
+            if (!d) return '»' + key + '« ist in lernapp.json nicht deklariert';
+            var v = values[key];
+            if (d.type === 'grid') {
+                if (!isPlainObject(v)) return '»' + key + '« ist ein Raster';
+                var rows = (d.rows || []).map(function (r) { return r.key; });
+                var allowed = (d.values || []).map(function (r) { return r.key; });
+                for (var row in v) {
+                    if (rows.indexOf(row) < 0) return 'Raster »' + key + '«: unbekannte Zeile »' + row + '«';
+                    if (allowed.indexOf(v[row]) < 0) return 'Raster »' + key + '«: unbekannter Wert in »' + row + '«';
+                }
+            } else if (typeof v !== 'number' || !isFinite(v)) {
+                return '»' + key + '« ist keine Zahl';
+            }
+        }
+        return null;
+    }
+
+    // ---------- start: platform or local ----------
+
+    var app = null;          // _lernapp/app.json on the platform, else null
+    var manifest = cleanManifest(null);
+    var level = null;        // null: unknown (local without lernapp.json)
+    var info = null;         // what ready() gives
+    var token = null;
+    var prefix = 'lernapp:' + root.pathname + ':';
+    var problem = null;      // a message for the info panel
+    var reported = { report: null, result: null };
+
+    function loginUrl() {
+        var path = location.pathname + location.search;
+        return app.dashboard + '/lernapp/login?app=' + encodeURIComponent(app.id) +
+            '&path=' + encodeURIComponent(path);
+    }
+
+    function api(method, path, body, keepalive) {
+        var options = {
+            method: method,
+            headers: { 'Authorization': 'Bearer ' + token },
+            keepalive: !!keepalive
+        };
+        if (body !== undefined) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(body);
+        }
+        return fetchJson(app.dashboard + '/api/lernapp/v1/' + path, options);
+    }
+
+    // the token comes back from the dashboard in the fragment
+    function takeTokenFromFragment() {
+        var hash = location.hash.replace(/^#/, '');
+        if (hash.indexOf('lernapp_token=') < 0) return false;
+        var h = new URLSearchParams(hash);
+        var t = h.get('lernapp_token');
+        h.delete('lernapp_token');
+        var rest = h.toString();
+        history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+        if (t && /^[0-9A-Za-z]{16,64}$/.test(t)) {
+            storageSet('sessionStorage', prefix + 'token', t);
+            return true;
+        }
+        return false;
+    }
+
+    function goLogin() {
+        // at most once a minute: a loop would keep the page jumping
+        var last = Number(storageGet('sessionStorage', prefix + 'login_at') || 0);
+        if (Date.now() - last < 60 * 1000) {
+            problem = 'Die Anmeldung über das Dashboard hat nicht geklappt. Lade die Seite in einer Minute neu.';
+            return false;
+        }
+        storageSet('sessionStorage', prefix + 'login_at', String(Date.now()));
+        location.replace(loginUrl());
+        return true;
+    }
+
+    function startOnline() {
+        var needsLogin = level >= 1 || !app.open_without_login;
+        if (!needsLogin) {
+            return Promise.resolve({ role: 'guest', first_name: null, theme: systemTheme() });
+        }
+        var fresh = takeTokenFromFragment();
+        token = storageGet('sessionStorage', prefix + 'token');
+        if (!token) {
+            if (goLogin()) return new Promise(function () {});
+            return Promise.resolve(null);
+        }
+        var assignment = params.get('freischaltung');
+        var query = assignment && /^[0-9A-Za-z]{8,64}$/.test(assignment) ? '?freischaltung=' + assignment : '';
+        return api('GET', 'session' + query).then(function (session) {
+            storageSet('sessionStorage', prefix + 'login_at', null);
+            return session;
+        }, function (error) {
+            if (error.status === 401) {
+                storageSet('sessionStorage', prefix + 'token', null);
+                token = null;
+                if (!fresh && goLogin()) return new Promise(function () {});
+                problem = problem || 'Die Anmeldung über das Dashboard hat nicht geklappt.';
+                return null;
+            }
+            problem = 'Das Dashboard ist gerade nicht erreichbar. Gespeichert wird, sobald es wieder da ist.';
+            return null;
+        });
+    }
+
+    function startLocal() {
+        var role = debug ? storageGet('sessionStorage', 'lernapp-debug:role') : null;
+        var withAssignment = debug && storageGet('sessionStorage', 'lernapp-debug:assignment') === '1';
+        return Promise.resolve({
+            role: ['guest', 'student', 'teacher'].indexOf(role) >= 0 ? role : 'guest',
+            first_name: null,
+            theme: debugTheme || systemTheme(),
+            assignment: withAssignment ? { start: null, class_totals: null } : null
+        });
+    }
+
+    var readyPromise = fetchJson(new URL('app.json', base)).then(function (a) {
+        if (!isPlainObject(a) || typeof a.id !== 'string' || typeof a.dashboard !== 'string') throw new Error('no app');
+        return a;
+    }).then(function (a) {
+        app = a;
+        return a.manifest;
+    }, function () {
+        return fetchJson(new URL('lernapp.json', root)).catch(function () { return null; });
+    }).then(function (m) {
+        manifest = cleanManifest(m);
+        if (app) {
+            level = app.level;
+            prefix = 'lernapp:' + app.id + ':';
+        } else if (isPlainObject(m)) {
+            level = [0, 1, 2].indexOf(m.level) >= 0 ? m.level : null;
+            if (typeof m.id === 'string') prefix = 'lernapp:' + m.id + ':';
+        }
+        return app ? startOnline() : startLocal();
+    }).then(function (session) {
+        session = session || {};
+        var start = params.get('start');
+        var known = manifest.starts.map(function (s) { return s.id; });
+        if (!start || (known.length > 0 ? known.indexOf(start) < 0 : !START_PATTERN.test(start))) start = null;
+        var assignment = level === 2 || level === null ? (session.assignment || null) : null;
+        info = {
+            level: level === null ? 0 : level,
+            role: session.role || 'guest',
+            first_name: session.first_name || null,
+            theme: session.theme === 'dark' ? 'dark' : (session.theme === 'light' ? 'light' : systemTheme()),
+            online: !!app,
+            start: start,
+            assignment: assignment,
+            settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest)
+        };
+        setTheme(info.theme);
+        whenBodyReady(function () {
+            addInfoButton();
+            if (debug && !app) addDebugBar();
+        });
+        return JSON.parse(JSON.stringify(info));
+    });
+
+    // ---------- the state ----------
+
+    var pendingState;        // undefined: nothing waiting
+    var saveTimer = null;
+
+    function levelAtLeast(n, what) {
+        if (level !== null && level < n) return what + ' gibt es erst ab Stufe ' + n + ' (lernapp.json: "level": ' + level + ').';
+        return null;
+    }
+
+    function flushState(keepalive) {
+        if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+        if (pendingState === undefined) return Promise.resolve();
+        var stand = pendingState;
+        pendingState = undefined;
+        if (!app) {
+            storageSet('localStorage', prefix + 'stand', JSON.stringify(stand));
+            return Promise.resolve();
+        }
+        if (!token) return Promise.resolve();
+        return api('PUT', 'state', { stand: stand }, keepalive).catch(function () {
+            // keep it for the next try
+            if (pendingState === undefined) pendingState = stand;
+        });
+    }
+
+    window.addEventListener('pagehide', function () { flushState(true); });
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') flushState(true);
+    });
+
+    function load() {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(1, 'load()');
+            if (e) return fail(e);
+            if (pendingState !== undefined) return JSON.parse(JSON.stringify(pendingState));
+            if (!app) {
+                var raw = storageGet('localStorage', prefix + 'stand');
+                try { return raw ? JSON.parse(raw) : null; } catch (x) { return null; }
+            }
+            if (!token) return null;
+            return api('GET', 'state').then(function (r) { return r && isPlainObject(r.stand) ? r.stand : null; });
+        });
+    }
+
+    function save(stand) {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(1, 'save()');
+            if (e) return fail(e);
+            if (!isPlainObject(stand)) return fail('save() erwartet ein Objekt.');
+            var json;
+            try { json = JSON.stringify(stand); } catch (x) { return fail('save(): Der Stand lässt sich nicht als JSON speichern.'); }
+            if (new Blob([json]).size > STATE_MAX) return fail('save(): Der Stand ist größer als 100 KB.');
+            if (stand.version === undefined) console.warn('LernApp: Der Stand hat keine »version« (siehe »Alte Stände«).');
+            pendingState = JSON.parse(json);
+            if (saveTimer) clearTimeout(saveTimer);
+            saveTimer = setTimeout(function () { flushState(false); }, 1000);
+        });
+    }
+
+    function reset() {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(1, 'reset()');
+            if (e) return fail(e);
+            pendingState = undefined;
+            if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+            if (!app) {
+                storageSet('localStorage', prefix + 'stand', null);
+                return;
+            }
+            if (token) return api('DELETE', 'state').then(function () {});
+        });
+    }
+
+    // ---------- what the teacher sees (level 2) ----------
+
+    var reportTimer = null;
+    var pendingReport = null;
+
+    function sendReport(keepalive) {
+        if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
+        if (!pendingReport) return;
+        var body = pendingReport;
+        pendingReport = null;
+        api('PUT', body.kind, body.data, keepalive).catch(function () {});
+    }
+    window.addEventListener('pagehide', function () { sendReport(true); });
+
+    function report(values) {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(2, 'report()');
+            if (e) return fail(e);
+            var error = checkValues(values, manifest.teacher_view, null);
+            if (error) return fail('report(): ' + error + '.');
+            reported.report = JSON.parse(JSON.stringify(values));
+            if (!app) {
+                console.info('LernApp.report', reported.report);
+                updateDebugBar();
+                return;
+            }
+            if (!token || info.role !== 'student') return;
+            sendReport(false);
+            pendingReport = { kind: 'report', data: { werte: reported.report } };
+            reportTimer = setTimeout(function () { sendReport(false); }, 2000);
+        });
+    }
+
+    function result(ergebnis) {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(2, 'result()');
+            if (e) return fail(e);
+            if (!info.assignment) return fail('result() nur, wenn die App über eine Freischaltung geöffnet wurde (ready().assignment).');
+            if (!isPlainObject(ergebnis) || typeof ergebnis.erledigt !== 'boolean') return fail('result() braucht »erledigt« (true oder false).');
+            var error = checkValues(ergebnis, manifest.results, { erledigt: true });
+            if (error) return fail('result(): ' + error + '.');
+            reported.result = JSON.parse(JSON.stringify(ergebnis));
+            if (!app) {
+                console.info('LernApp.result', reported.result);
+                updateDebugBar();
+                return;
+            }
+            if (!token || info.role !== 'student') return;
+            sendReport(false);
+            pendingReport = { kind: 'result', data: { freischaltung: params.get('freischaltung'), ergebnis: reported.result } };
+            reportTimer = setTimeout(function () { sendReport(false); }, 2000);
+        });
+    }
+
+    // ---------- downloading and loading the state ----------
+
+    function ownLocalStorage() {
+        var out = {};
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (key.indexOf('lernapp:') !== 0) out[key] = localStorage.getItem(key);
+            }
+        } catch (e) { /* storage off */ }
+        return out;
+    }
+
+    // the same format as the samples in lernapp-tests/staende/
+    function exportState() {
+        if (level >= 1) return load().then(function (stand) { return { stand: stand }; });
+        return Promise.resolve({ localStorage: ownLocalStorage() });
+    }
+
+    function importState(data) {
+        if (!isPlainObject(data)) return fail('Die Datei enthält keinen Stand.');
+        if (level >= 1) {
+            if (!isPlainObject(data.stand)) return fail('Die Datei enthält keinen Stand dieser App.');
+            return save(data.stand).then(function () { return flushState(false); });
+        }
+        if (!isPlainObject(data.localStorage)) return fail('Die Datei enthält keinen Stand dieser App.');
+        try {
+            Object.keys(ownLocalStorage()).forEach(function (k) { localStorage.removeItem(k); });
+            Object.keys(data.localStorage).forEach(function (k) {
+                if (k.indexOf('lernapp:') !== 0) localStorage.setItem(k, String(data.localStorage[k]));
+            });
+        } catch (e) {
+            return fail('Der Browser lässt die App nichts speichern.');
+        }
+        return Promise.resolve();
+    }
+
+    // ---------- the info button ----------
+
+    var ICON_INFO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 9h.01"/><path d="M11 12h1v4h1"/></svg>';
+    var ICON_X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>';
+
+    var STYLE = [
+        ':host { all: initial; font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.45; }',
+        ':host { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f3f5f7; }',
+        ':host(.dark) { --bg: #1f2328; --fg: #f0f3f6; --muted: #9ea7b3; --line: #3d444d; --soft: #2a3038; }',
+        '.knopf { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--fg); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,.15); }',
+        '.knopf:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }',
+        '.fest { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2147483000; }',
+        '.panel { position: fixed; z-index: 2147483001; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.25); }',
+        '.panel[hidden] { display: none; }',
+        '@media (max-width: 480px) { .panel { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 12px 12px 0 0; max-height: 85vh; } }',
+        '.kopf { display: flex; align-items: flex-start; gap: 8px; }',
+        '.kopf h2 { flex: 1; margin: 0; font-size: 17px; }',
+        '.zu { width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: none; color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
+        'p { margin: 8px 0; }',
+        '.stufe { font-weight: 600; margin-top: 12px; }',
+        '.leise { color: var(--muted); }',
+        'ul { margin: 4px 0 8px; padding-left: 20px; }',
+        '.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }',
+        '.knoepfe button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--fg); font: inherit; cursor: pointer; }',
+        '.hinweis { background: var(--soft); border-radius: 8px; padding: 8px 10px; }',
+        '.debug { position: fixed; left: 8px; top: 8px; z-index: 2147483000; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px); background: var(--bg); color: var(--fg); border: 1px dashed var(--muted); border-radius: 8px; padding: 6px 8px; font-size: 13px; }',
+        '.debug select, .debug button { font: inherit; min-height: 32px; }',
+        '.debug pre { flex-basis: 100%; max-height: 40vh; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; }'
+    ].join('\n');
+
+    function el(tag, attrs, text) {
+        var e = document.createElement(tag);
+        Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        if (text !== undefined) e.textContent = text;
+        return e;
+    }
+
+    function whenBodyReady(f) {
+        if (document.body) f();
+        else document.addEventListener('DOMContentLoaded', f);
+    }
+
+    function makeHost(target) {
+        var host = el('lernapp-info', {});
+        if (info.theme === 'dark') host.className = 'dark';
+        target.appendChild(host);
+        var shadow = host.attachShadow({ mode: 'open' });
+        shadow.appendChild(el('style', {}, STYLE));
+        return { host: host, shadow: shadow };
+    }
+
+    function title() {
+        return (app && app.title) || document.title || 'Lern-App';
+    }
+
+    function settingLabel(s, value) {
+        if (s.type === 'choice' && Array.isArray(s.options)) {
+            var o = s.options.filter(function (x) { return x && x.value === value; })[0];
+            if (o) return o.label;
+        }
+        if (Array.isArray(value)) return value.length + (value.length === 1 ? ' Eintrag' : ' Einträge');
+        return value === null || value === undefined ? '–' : String(value);
+    }
+
+    function fillPanel(panel, close) {
+        panel.textContent = '';
+        var kopf = el('div', { 'class': 'kopf' });
+        kopf.appendChild(el('h2', { id: 'lernapp-info-titel' }, title()));
+        var zu = el('button', { 'class': 'zu', type: 'button', 'aria-label': 'Schließen' });
+        zu.innerHTML = ICON_X;
+        zu.addEventListener('click', close);
+        kopf.appendChild(zu);
+        panel.appendChild(kopf);
+
+        if (problem) panel.appendChild(el('p', { 'class': 'hinweis', 'data-testid': 'lernapp_problem' }, problem));
+        if (!app) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Lokaler Test: Niemand ist angemeldet, gespeichert wird nur in diesem Browser.'));
+
+        var lv = level === null ? 0 : level;
+        panel.appendChild(el('p', { 'class': 'stufe', 'data-testid': 'lernapp_stufe' }, LEVEL_NAMES[lv]));
+        if (lv === 0) {
+            panel.appendChild(el('p', {}, 'Die App speichert nichts im Dashboard. Was sie sich merkt, bleibt in diesem Browser.'));
+        } else {
+            panel.appendChild(el('p', {}, 'Die App speichert deinen Lernstand im Dashboard. Nur du siehst ihn.'));
+            var purpose = app ? app.purpose : null;
+            if (purpose) panel.appendChild(el('p', { 'data-testid': 'lernapp_zweck' }, 'Wozu: ' + purpose));
+        }
+        if (lv === 2) {
+            var shown = manifest.teacher_view.concat(manifest.results);
+            if (shown.length > 0) {
+                panel.appendChild(el('p', {}, 'Deine Lehrkraft sieht davon nur diese Werte:'));
+                var ul = el('ul', { 'data-testid': 'lernapp_werte' });
+                shown.forEach(function (v) { ul.appendChild(el('li', {}, v.label || v.key)); });
+                panel.appendChild(ul);
+            }
+        }
+        if (info.first_name) {
+            panel.appendChild(el('p', { 'class': 'leise' }, 'Die App kennt deinen Vornamen, um dich anzusprechen. Sie speichert ihn nicht.'));
+        }
+        var settings = manifest.settings.filter(function (s) { return s.key in info.settings; });
+        if (settings.length > 0) {
+            panel.appendChild(el('p', {}, 'Einstellungen:'));
+            var su = el('ul', { 'data-testid': 'lernapp_einstellungen' });
+            settings.forEach(function (s) { su.appendChild(el('li', {}, (s.label || s.key) + ': ' + settingLabel(s, info.settings[s.key]))); });
+            panel.appendChild(su);
+        }
+
+        var knoepfe = el('div', { 'class': 'knoepfe' });
+        var down = el('button', { type: 'button', 'data-testid': 'lernapp_herunterladen' }, 'Stand herunterladen');
+        down.addEventListener('click', function () {
+            exportState().then(function (data) {
+                var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                var a = el('a', { download: (app ? app.id : 'lernapp') + '-stand.json' });
+                a.href = URL.createObjectURL(blob);
+                panel.appendChild(a);
+                a.click();
+                setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+            });
+        });
+        knoepfe.appendChild(down);
+        var file = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
+        var up = el('button', { type: 'button', 'data-testid': 'lernapp_laden' }, 'Stand laden');
+        up.addEventListener('click', function () { file.click(); });
+        file.addEventListener('change', function () {
+            var f = file.files && file.files[0];
+            file.value = '';
+            if (!f) return;
+            f.text().then(function (text) {
+                var data;
+                try { data = JSON.parse(text); } catch (e) { data = null; }
+                askToLoad(panel, data, close);
+            });
+        });
+        knoepfe.appendChild(up);
+        knoepfe.appendChild(file);
+        panel.appendChild(knoepfe);
+    }
+
+    // replacing the state: ask first, »Abbrechen« has the focus
+    function askToLoad(panel, data, close) {
+        var box = el('div', { 'class': 'hinweis', role: 'alertdialog', 'aria-label': 'Stand laden' });
+        box.appendChild(el('p', {}, 'Damit ersetzt du deinen jetzigen Stand. Die Seite lädt danach neu.'));
+        var knoepfe = el('div', { 'class': 'knoepfe' });
+        var cancel = el('button', { type: 'button' }, 'Abbrechen');
+        var ok = el('button', { type: 'button', 'data-testid': 'lernapp_laden_ok' }, 'Laden');
+        cancel.addEventListener('click', function () { box.remove(); });
+        ok.addEventListener('click', function () {
+            importState(data).then(function () {
+                location.reload();
+            }, function (e) {
+                box.textContent = '';
+                box.appendChild(el('p', { 'data-testid': 'lernapp_laden_fehler' }, e.message.replace(/^LernApp: /, '')));
+            });
+        });
+        knoepfe.appendChild(cancel);
+        knoepfe.appendChild(ok);
+        box.appendChild(knoepfe);
+        panel.appendChild(box);
+        cancel.focus();
+    }
+
+    function addInfoButton() {
+        var spot = document.querySelector('[data-lernapp-info]');
+        var made = makeHost(spot || document.body);
+        var knopf = el('button', { 'class': 'knopf' + (spot ? '' : ' fest'), type: 'button', 'aria-label': 'Über diese App',
+                                   'aria-expanded': 'false', 'data-testid': 'lernapp_info' });
+        knopf.innerHTML = ICON_INFO;
+        var panel = el('div', { 'class': 'panel', role: 'dialog', 'aria-labelledby': 'lernapp-info-titel', hidden: '' });
+        function close() {
+            panel.hidden = true;
+            knopf.setAttribute('aria-expanded', 'false');
+            knopf.focus();
+        }
+        knopf.addEventListener('click', function () {
+            if (!panel.hidden) { close(); return; }
+            fillPanel(panel, close);
+            panel.hidden = false;
+            knopf.setAttribute('aria-expanded', 'true');
+            panel.querySelector('.zu').focus();
+        });
+        panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        made.shadow.appendChild(knopf);
+        made.shadow.appendChild(panel);
+        if (problem) knopf.setAttribute('data-problem', '1');
+    }
+
+    // ---------- ?lernapp-debug (local only) ----------
+
+    var debugOut = null;
+
+    function updateDebugBar() {
+        if (!debugOut || debugOut.hidden) return;
+        load().catch(function () { return undefined; }).then(function (stand) {
+            debugOut.textContent = JSON.stringify({
+                stand: level >= 1 ? stand : undefined,
+                localStorage: level >= 1 ? undefined : ownLocalStorage(),
+                report: reported.report,
+                result: reported.result
+            }, null, 2);
+        });
+    }
+
+    function addDebugBar() {
+        var made = makeHost(document.body);
+        var bar = el('div', { 'class': 'debug', 'data-testid': 'lernapp_debug' });
+        bar.appendChild(el('strong', {}, 'lernapp-debug'));
+        function choice(label, key, options, current) {
+            var select = el('select', { 'aria-label': label });
+            options.forEach(function (o) {
+                var option = el('option', { value: o[0] }, o[1]);
+                if (o[0] === current) option.selected = true;
+                select.appendChild(option);
+            });
+            select.addEventListener('change', function () {
+                storageSet('sessionStorage', 'lernapp-debug:' + key, select.value || null);
+                location.reload();
+            });
+            bar.appendChild(select);
+        }
+        choice('Rolle', 'role', [['guest', 'Gast'], ['student', 'Schüler:in'], ['teacher', 'Lehrkraft']], info.role);
+        choice('Farben', 'theme', [['', 'wie System'], ['light', 'hell'], ['dark', 'dunkel']], debugTheme || '');
+        if (level === 2 || level === null) {
+            choice('Freischaltung', 'assignment', [['', 'direkt geöffnet'], ['1', 'über Freischaltung']], info.assignment ? '1' : '');
+        }
+        var show = el('button', { type: 'button' }, 'Stand und Meldungen');
+        debugOut = el('pre', { hidden: '' });
+        show.addEventListener('click', function () {
+            debugOut.hidden = !debugOut.hidden;
+            updateDebugBar();
+        });
+        bar.appendChild(show);
+        var clear = el('button', { type: 'button' }, 'Stand löschen');
+        clear.addEventListener('click', function () {
+            (level >= 1 ? reset() : Promise.resolve(Object.keys(ownLocalStorage()).forEach(function (k) { localStorage.removeItem(k); })))
+                .then(function () { location.reload(); });
+        });
+        bar.appendChild(clear);
+        bar.appendChild(debugOut);
+        made.shadow.appendChild(bar);
+    }
+
+    window.LernApp = Object.freeze({
+        version: VERSION,
+        ready: function () { return readyPromise; },
+        load: load,
+        save: save,
+        reset: reset,
+        report: report,
+        result: result
+    });
+})();

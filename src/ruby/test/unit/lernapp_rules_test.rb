@@ -296,6 +296,27 @@ class LernAppOriginTest < Minitest::Test
     def test_test_stack
         assert_equal 'http://noten.apps.localhost:8125', LernAppOrigin.of('noten', 'apps.localhost', 'http://localhost:8125')
     end
+
+    def test_id_from_origin
+        web = 'https://dashboard.example.org'
+        assert_equal 'noten-2', LernAppOrigin.id_from('https://noten-2.apps.example.org', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from('http://noten.apps.example.org', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from('https://noten.apps.example.org:8443', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from('https://a.b.apps.example.org', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from('https://noten.appsXexample.org', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from('https://dashboard.example.org', 'apps.example.org', web)
+        assert_nil LernAppOrigin.id_from(nil, 'apps.example.org', web)
+        assert_equal 'noten', LernAppOrigin.id_from('http://noten.apps.localhost:8125', 'apps.localhost', 'http://localhost:8125')
+    end
+
+    def test_return_path
+        assert_equal '/', LernAppOrigin.return_path(nil)
+        assert_equal '/uebung/?start=terzen', LernAppOrigin.return_path('/uebung/?start=terzen#oben')
+        ['//andere.example.org/', '/\\andere.example.org', 'https://andere.example.org/', 'relativ',
+         "/a\nb", '/a b', '/' + 'x' * 2000].each do |path|
+            assert_equal '/', LernAppOrigin.return_path(path), path.inspect
+        end
+    end
 end
 
 # what lernapp-1.js gets from lernapp.json: checked, the rest left out

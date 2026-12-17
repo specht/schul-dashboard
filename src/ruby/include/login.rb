@@ -533,6 +533,13 @@ class Main < Sinatra::Base
     end
 
     def logout()
+        if @session_user
+            # the Lern-Apps' logins end with it (include/lernapps.rb)
+            neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email])
+                MATCH (t:LernAppToken)-[:FOR]->(:User {email: $email})
+                DETACH DELETE t;
+            END_OF_QUERY
+        end
         sid = host_cookie('sid')
         if sid =~ /^[0-9A-Za-z,]+$/
             current_sid = sid.split(',').first
@@ -583,7 +590,8 @@ class Main < Sinatra::Base
         return_to = data[:return_to]
         return_to = nil if return_to.nil? || return_to.strip == ''
         if return_to
-            raise 'invalid return target' unless return_to.index('https://dashboard.gymnasiumsteglitz.de/') == 0 || return_to.index('https://sv.gymnasiumsteglitz.de/') == 0
+            raise 'invalid return target' unless return_to.index('https://dashboard.gymnasiumsteglitz.de/') == 0 || return_to.index('https://sv.gymnasiumsteglitz.de/') == 0 ||
+                                                 return_to.index("#{WEB_ROOT}/lernapp/login?") == 0
         end
         data[:email] = data[:email].strip.downcase
         if @@login_shortcuts.include?(data[:email])

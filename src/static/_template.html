@@ -971,7 +971,9 @@
 });
 
         window.addEventListener('resize', function () {
-            render_timespans();
+            // the bundle (with jQuery) loads deferred: before it is there,
+            // there is nothing to draw yet
+            if (window.jQuery) render_timespans();
         });
 
         var MONTHS = #{ MONTHS.to_json };

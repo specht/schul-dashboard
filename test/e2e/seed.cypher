@@ -107,3 +107,13 @@ SET a.title = 'Einmaleins (Beispiel Stufe 0)', a.subject = 'Mathematik',
     a.capabilities = [], a.rights_confirmed = true, a.status = 'aktiv',
     a.created = 1765000000, a.updated = 1765000000, a.enabled_at = 1765000000
 MERGE (a)-[:REGISTERED_BY]->(u);
+
+MATCH (u:User {email: 'clarke@beispielschule.de'})
+MERGE (a:LernApp {id: 'beispiel-stufe-1'})
+SET a.title = 'Einmaleins (Beispiel Stufe 1)', a.subject = 'Mathematik',
+    a.repo = 'https://github.com/specht/schul-dashboard', a.repo_private = false,
+    a.deploy_key_added = false, a.level = 1, a.open_without_login = false,
+    a.purpose = 'Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.',
+    a.capabilities = [], a.rights_confirmed = true, a.status = 'aktiv',
+    a.created = 1765000000, a.updated = 1765000000, a.enabled_at = 1765000000
+MERGE (a)-[:REGISTERED_BY]->(u);

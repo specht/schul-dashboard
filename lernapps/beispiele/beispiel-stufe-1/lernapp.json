@@ -1,0 +1,19 @@
+{
+  "id": "beispiel-stufe-1",
+  "title": "Einmaleins (Beispiel Stufe 1)",
+  "description": "Rechne Aufgaben aus dem Einmaleins. Die App merkt sich, welche Reihen du schon kannst, und übt die anderen öfter.",
+  "subject": "Mathematik",
+  "version": "1.0.0",
+  "level": 1,
+  "entry": "index.html",
+  "dir": ".",
+  "purpose": "Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.",
+  "starts": [
+    { "id": "kleines", "label": "Kleines Einmaleins" },
+    { "id": "quadrate", "label": "Nur Quadratzahlen" }
+  ],
+  "capabilities": [],
+  "settings": [
+    { "key": "bis", "label": "Größter Faktor", "type": "number", "min": 5, "max": 20, "default": 10 }
+  ]
+}

@@ -668,6 +668,157 @@ class Main < Sinatra::Base
         )
     end
 
+    # ---------- logging in to an app (doc/Lern-Apps.md, »LernApp.ready()«) ----------
+    #
+    # Apps from level 1 on (and level 0 apps not open without a login) send
+    # the browser to /lernapp/login. The dashboard asks for the login as on
+    # any page and sends the browser back to the app's own address only, with
+    # a token in the fragment (browsers don't send fragments to servers, so it
+    # stays out of logs). lernapp-1.js uses it as a bearer token for
+    # /api/lernapp/v1/; those routes read nothing else, no cookies – so
+    # requests from other sites gain nothing (main.rb lets them through).
+    #
+    #   (:LernAppToken {token, app, created, expires})-[:FOR]->(:User)
+    #   (:LernAppState {app, json, updated})-[:OF]->(:User)
+
+    LERNAPP_TOKEN_SECONDS = 12 * 3600
+    LERNAPP_STATE_MAX = 100 * 1024
+
+    # an active app that needs the dashboard's login, or nil
+    def lernapp_needing_login(id)
+        return nil unless id.is_a?(String) && id =~ /\A[a-z0-9-]{3,40}\z/
+        row = neo4j_query(<<~END_OF_QUERY, :id => id).first
+            MATCH (a:LernApp {id: $id, status: 'aktiv'})
+            RETURN a;
+        END_OF_QUERY
+        return nil if row.nil?
+        app = row['a']
+        return nil if app[:level].to_i == 0 && app[:open_without_login] == true
+        app
+    end
+
+    get '/lernapp/login' do
+        app = lernapp_needing_login(params['app'])
+        halt 404, 'Diese Lern-App gibt es nicht.' if app.nil?
+        path = LernAppOrigin.return_path(params['path'])
+        unless user_logged_in?
+            here = "#{WEB_ROOT}/lernapp/login?app=#{CGI.escape(app[:id])}&path=#{CGI.escape(path)}"
+            redirect "#{WEB_ROOT}/login?return_to=#{CGI.escape(here)}", 303
+        end
+        unless teacher_logged_in? || schueler_logged_in?
+            halt 403, 'Lern-Apps gibt es für Schüler:innen und Lehrkräfte.'
+        end
+        token = RandomTag.generate(32)
+        now = Time.now.to_i
+        token_data = {:email => @session_user[:email], :app => app[:id], :token => token, :now => now, :expires => now + LERNAPP_TOKEN_SECONDS}
+        neo4j_query_expect_one(<<~END_OF_QUERY, token_data)
+            MATCH (u:User {email: $email})
+            OPTIONAL MATCH (old:LernAppToken)-[:FOR]->(u)
+            WHERE old.expires < $now
+            DETACH DELETE old
+            WITH DISTINCT u
+            CREATE (t:LernAppToken {token: $token, app: $app, created: $now, expires: $expires})-[:FOR]->(u)
+            RETURN t.token;
+        END_OF_QUERY
+        redirect "#{lernapp_origin(app[:id])}#{path}#lernapp_token=#{token}", 303
+    end
+
+    # every answer to an app names its own origin (CORS); the token decides
+    # what it gets
+    before '/api/lernapp/v1/*' do
+        origin = request.env['HTTP_ORIGIN']
+        if LernAppOrigin.id_from(origin, LERNAPPS_DOMAIN, WEB_ROOT)
+            headers 'Access-Control-Allow-Origin' => origin, 'Vary' => 'Origin'
+        end
+    end
+
+    options '/api/lernapp/v1/*' do
+        headers 'Access-Control-Allow-Methods' => 'GET, PUT, DELETE',
+                'Access-Control-Allow-Headers' => 'Authorization, Content-Type',
+                'Access-Control-Max-Age' => '600'
+        respond({})
+    end
+
+    # {email, user, user_node, app} for the bearer token of lernapp-1.js;
+    # 401 without a valid one, 403 from another app's address
+    def lernapp_token!
+        token = request.env['HTTP_AUTHORIZATION'].to_s[/\ABearer ([0-9A-Za-z]{16,64})\z/, 1]
+        halt 401 if token.nil?
+        row = neo4j_query(<<~END_OF_QUERY, :token => token, :now => Time.now.to_i).first
+            MATCH (t:LernAppToken {token: $token})-[:FOR]->(u:User)
+            WHERE t.expires > $now
+            MATCH (a:LernApp {id: t.app, status: 'aktiv'})
+            RETURN u, a;
+        END_OF_QUERY
+        halt 401 if row.nil?
+        app = row['a']
+        origin = request.env['HTTP_ORIGIN']
+        halt 403 if origin && origin != lernapp_origin(app[:id])
+        email = row['u'][:email]
+        user = @@user_info[email]
+        halt 401 if user.nil?
+        {:email => email, :user => user, :user_node => row['u'], :app => app}
+    end
+
+    def require_lernapp_level!(t, level)
+        halt 403 if t[:app][:level].to_i < level
+    end
+
+    # what ready() tells the app about the person: role, first name, colours
+    get '/api/lernapp/v1/session' do
+        t = lernapp_token!
+        mode = Main.dark_mode_of(t[:user_node])
+        content_type 'application/json'
+        respond(
+            :role => t[:user][:teacher] ? 'teacher' : 'student',
+            :first_name => t[:user][:first_name],
+            :theme => %w(light dark).include?(mode) ? mode : nil,
+            :settings => nil,
+            :assignment => nil,
+        )
+    end
+
+    get '/api/lernapp/v1/state' do
+        t = lernapp_token!
+        require_lernapp_level!(t, 1)
+        row = neo4j_query(<<~END_OF_QUERY, :email => t[:email], :app => t[:app][:id]).first
+            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
+            RETURN s.json AS json;
+        END_OF_QUERY
+        stand = row ? (JSON.parse(row['json']) rescue nil) : nil
+        content_type 'application/json'
+        respond(:stand => stand)
+    end
+
+    put '/api/lernapp/v1/state' do
+        t = lernapp_token!
+        require_lernapp_level!(t, 1)
+        halt 413 if request.content_length.to_i > LERNAPP_STATE_MAX + 1024
+        data = parse_request_data(:required_keys => [:stand], :types => {:stand => Hash},
+                                  :max_body_length => LERNAPP_STATE_MAX + 1024)
+        json = data[:stand].to_json
+        halt 413 if json.bytesize > LERNAPP_STATE_MAX
+        neo4j_query_expect_one(<<~END_OF_QUERY, :email => t[:email], :app => t[:app][:id], :json => json, :ts => Time.now.to_i)
+            MATCH (u:User {email: $email})
+            MERGE (s:LernAppState {app: $app})-[:OF]->(u)
+            SET s.json = $json, s.updated = $ts
+            RETURN s.app;
+        END_OF_QUERY
+        content_type 'application/json'
+        respond(:ok => true)
+    end
+
+    delete '/api/lernapp/v1/state' do
+        t = lernapp_token!
+        require_lernapp_level!(t, 1)
+        neo4j_query(<<~END_OF_QUERY, :email => t[:email], :app => t[:app][:id])
+            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
+            DETACH DELETE s;
+        END_OF_QUERY
+        content_type 'application/json'
+        respond(:ok => true)
+    end
+
     # ---------- giving an app to a group ----------
 
     LERNAPP_ASSIGNMENT_KEYS = {

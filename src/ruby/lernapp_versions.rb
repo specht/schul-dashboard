@@ -547,7 +547,8 @@ module LernAppCheck
 
     # why a version needs the review again: [text]
     def self.approval_reasons(values, approved)
-        return ['Erste Version der App.'] if approved.nil?
+        named = 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'
+        return ['Erste Version der App.'] + (values['feedback'] == 'mit_namen' ? [named] : []) if approved.nil?
         reasons = []
         if values['level'] != approved['level']
             reasons << "Die Stufe ändert sich (#{approved['level']} → #{values['level']})."
@@ -561,7 +562,7 @@ module LernAppCheck
             reasons << 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'
         end
         if values['feedback'] == 'mit_namen' && approved['feedback'] != 'mit_namen'
-            reasons << 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'
+            reasons << named
         end
         reasons
     end

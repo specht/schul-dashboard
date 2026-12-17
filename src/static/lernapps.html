@@ -495,7 +495,7 @@ function la_feedback_section(app) {
             done.setAttribute('data-testid', 'la_feedback_done');
             done.addEventListener('click', function (e) {
                 e.currentTarget.disabled = true;
-                api_call('/api/lernapp_feedback_done', { id: app.id, feedback_id: f.id }, function (data) {
+                api_call('/api/lernapp_inbox_done', { id: app.id, feedback_id: f.id }, function (data) {
                     if (!data.success) { done.disabled = false; return; }
                     items = data.feedback;
                     LA.apps = data.apps;
@@ -507,7 +507,7 @@ function la_feedback_section(app) {
             list.appendChild(item);
         });
     }
-    api_call('/api/lernapp_feedback', { id: app.id }, function (data) {
+    api_call('/api/lernapp_inbox', { id: app.id }, function (data) {
         if (!data.success) return;
         items = data.feedback;
         render();

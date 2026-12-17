@@ -79,7 +79,7 @@ class Main < Sinatra::Base
             CREATE (f)-[:FOR]->(a)
             CREATE (f)-[:FROM]->(u)
             WITH a, owner
-            MATCH (open:LernAppFeedback)-[:FOR]->(a)
+            OPTIONAL MATCH (open:LernAppFeedback)-[:FOR]->(a)
             WHERE coalesce(open.test, false) = false
             RETURN a.title AS title, owner.email AS owner, count(open) AS open;
         END_OF_QUERY
@@ -119,7 +119,7 @@ class Main < Sinatra::Base
         found[0]
     end
 
-    post '/api/lernapp_feedback' do
+    post '/api/lernapp_inbox' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
         app = require_lernapp_owner!(data[:id])
@@ -127,7 +127,7 @@ class Main < Sinatra::Base
     end
 
     # »Erledigt«: gone
-    post '/api/lernapp_feedback_done' do
+    post '/api/lernapp_inbox_done' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id, :feedback_id],
                                   :max_value_lengths => {:id => 100, :feedback_id => 32})

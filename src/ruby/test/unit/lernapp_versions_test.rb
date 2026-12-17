@@ -307,6 +307,7 @@ class LernAppCheckTest < Minitest::Test
         # nothing, also after an approval from before »feedback« existed
         named = LernAppCheck.approval_values(base.merge('feedback' => 'mit_namen'))
         assert_equal ['Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'], LernAppCheck.approval_reasons(named, approved)
+        assert_equal ['Erste Version der App.', 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'], LernAppCheck.approval_reasons(named, nil)
         assert_equal [], LernAppCheck.approval_reasons(named, named)
         assert_equal [], LernAppCheck.approval_reasons(approved, named)
         assert_equal [], LernAppCheck.approval_reasons(approved, approved.reject { |k, _| k == 'feedback' })

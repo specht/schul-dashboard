@@ -413,7 +413,12 @@ class LernAppManifestTest < Minitest::Test
     end
 
     def test_nothing_usable
-        assert_equal({'starts' => [], 'settings' => [], 'teacher_view' => [], 'results' => []}, LernAppManifest.public_part(nil, 2))
+        assert_equal({'feedback' => 'anonym', 'starts' => [], 'settings' => [], 'teacher_view' => [], 'results' => []}, LernAppManifest.public_part(nil, 2))
+    end
+
+    def test_feedback
+        assert_equal 'mit_namen', LernAppManifest.public_part({'feedback' => 'mit_namen'}, 0)['feedback']
+        assert_equal 'anonym', LernAppManifest.public_part({'feedback' => 'aus'}, 2)['feedback']
     end
 end
 

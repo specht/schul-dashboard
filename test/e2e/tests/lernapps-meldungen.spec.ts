@@ -41,7 +41,7 @@ async function owner(baseURL: string | undefined) {
 }
 
 async function reports(c: APIRequestContext, id: string): Promise<any[]> {
-  const r = await c.post('/api/lernapp_feedback', { data: { id } });
+  const r = await c.post('/api/lernapp_inbox', { data: { id } });
   expect(r.status()).toBe(200);
   return (await r.json()).feedback;
 }
@@ -49,7 +49,7 @@ async function reports(c: APIRequestContext, id: string): Promise<any[]> {
 // a clean start: no open reports (and so no limit reached)
 async function clearReports(c: APIRequestContext, id: string) {
   for (const f of await reports(c, id)) {
-    expect((await c.post('/api/lernapp_feedback_done', { data: { id, feedback_id: f.id } })).status()).toBe(200);
+    expect((await c.post('/api/lernapp_inbox_done', { data: { id, feedback_id: f.id } })).status()).toBe(200);
   }
 }
 
@@ -76,6 +76,8 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
     // the platform's form, with exactly what is sent
     await login(page, ACCOUNTS.schueler);
     await openApp(page, `${STUFE_1}/`);
+    // the example binds its buttons once its state is loaded
+    await expect(page.locator('#aufgabe')).toHaveText(/×/);
     await page.locator('#bu_melden').click();
     const form = page.getByTestId('lernapp_melden');
     await expect(form).toBeVisible();
@@ -141,9 +143,9 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
     // only she sees and closes them; the interface only with a token
     const other = await playwrightRequest.newContext({ baseURL });
     await apiLogin(other, ACCOUNTS.teacher);
-    expect((await other.post('/api/lernapp_feedback', { data: { id } })).status()).not.toBe(200);
+    expect((await other.post('/api/lernapp_inbox', { data: { id } })).status()).not.toBe(200);
     const left = (await reports(c, id))[0];
-    expect((await other.post('/api/lernapp_feedback_done', { data: { id, feedback_id: left.id } })).status()).not.toBe(200);
+    expect((await other.post('/api/lernapp_inbox_done', { data: { id, feedback_id: left.id } })).status()).not.toBe(200);
     await other.dispose();
     expect((await c.put(`${DASHBOARD}/api/lernapp/v1/feedback`, { data: { text: 'x' } })).status()).toBe(401);
   } finally {
@@ -161,6 +163,7 @@ test('Lern-Apps Meldungen: Stufe 0 ohne Anmeldung meldet sich zum Senden kurz an
     await login(page, ACCOUNTS.schueler);
     await page.goto(`${STUFE_0}/`);
     expect((await ready(page)).role).toBe('guest');
+    await expect(page.locator('#aufgabe')).toHaveText(/×/);
     await page.locator('#bu_melden').click();
     const form = page.getByTestId('lernapp_melden');
     await form.getByTestId('lernapp_melden_text').fill('Die Quadratzahlen sind zu leicht.');
@@ -185,6 +188,7 @@ test('Lern-Apps Meldungen: Stufe 0 ohne Anmeldung meldet sich zum Senden kurz an
     // on its own (another server, locally): nothing sent, the form says so
     await page.goto(`${LOKAL_0}/`);
     await ready(page);
+    await expect(page.locator('#aufgabe')).toHaveText(/×/);
     expect(await page.evaluate(() => (window as any).LernApp.feedback({ text: 'Lokal' }))).toBe(true);
     await page.locator('#bu_melden').click();
     await expect(form).toContainText('Lokaler Test: Gesendet wird nichts');
@@ -227,14 +231,15 @@ test('Lern-Apps Meldungen: mit Namen, wenn lernapp.json es sagt', async ({ page,
     await expect(form).not.toContainText('Bitte ohne Namen');
     await form.getByTestId('lernapp_melden_text').fill('Im Test gefunden.');
     await form.getByTestId('lernapp_melden_senden').click();
+    await expect(form.getByTestId('lernapp_melden_danke')).toBeVisible();
     await form.getByRole('button', { name: 'Schließen' }).click();
     expect(await answer).toBe(true);
-    const list = (await (await teacher.post('/api/lernapp_feedback', { data: { id } })).json()).feedback;
+    const list = (await (await teacher.post('/api/lernapp_inbox', { data: { id } })).json()).feedback;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ text: 'Im Test gefunden.', role: 'student', test: true, tag: 'v1.0.0', commit: v1.commit });
     expect(list[0].name).toBeTruthy();
     // only the teacher who registered it, not the review either
-    expect((await admin.post('/api/lernapp_feedback', { data: { id } })).status()).not.toBe(200);
+    expect((await admin.post('/api/lernapp_inbox', { data: { id } })).status()).not.toBe(200);
   } finally {
     expect((await admin.post('/api/lernapp_delete', { data: { id } })).status()).toBe(200);
     await admin.dispose();

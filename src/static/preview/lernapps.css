@@ -390,3 +390,18 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
 .ui-preview .pv-la-students .form-check[hidden] {
     display: none;
 }
+
+/* a saved state of an app, as the app wrote it */
+.ui-preview .pv-la-state {
+    margin: 0;
+    padding: 10px 12px;
+    max-height: 60vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+    color: var(--pv-ink);
+    background: var(--pv-hover);
+    border: 1px solid var(--pv-line);
+    border-radius: 8px;
+}

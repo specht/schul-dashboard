@@ -117,3 +117,9 @@ SET a.title = 'Einmaleins (Beispiel Stufe 1)', a.subject = 'Mathematik',
     a.capabilities = [], a.rights_confirmed = true, a.status = 'aktiv',
     a.created = 1765000000, a.updated = 1765000000, a.enabled_at = 1765000000
 MERGE (a)-[:REGISTERED_BY]->(u);
+
+// a state from a past school year: gone as soon as it is read
+// (lernapps-schnittstelle.spec.ts)
+MATCH (u:User {email: 'anna.wahlfach@mail.beispielschule.de'})
+CREATE (s:LernAppState {app: 'beispiel-stufe-1', json: '{"version":1,"beste":99,"reihen":{}}',
+                        updated: 1600000000, school_year: '2000-08-10'})-[:OF]->(u);

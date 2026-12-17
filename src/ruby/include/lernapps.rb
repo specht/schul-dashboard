@@ -166,10 +166,12 @@ class Main < Sinatra::Base
             data[:assignments] = lernapp_assignments_mine
             data[:targets] = lernapp_target_choices
             data[:note_max] = LernAppTargets::NOTE_MAX
+            data[:states] = lernapp_my_states
         else
             data[:role] = 'schueler'
             data[:catalog] = lernapps_catalog
             data[:assigned] = lernapps_assigned_to_me
+            data[:states] = lernapp_my_states
         end
         data.to_json.gsub('</', '<\\/')
     end
@@ -632,6 +634,15 @@ class Main < Sinatra::Base
             OPTIONAL MATCH (x:LernAppAssignment)-[:FOR_APP]->(a)
             DETACH DELETE x, a;
         END_OF_QUERY
+        # what the app kept for people, and their logins to it
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (s:LernAppState {app: $id})
+            DETACH DELETE s;
+        END_OF_QUERY
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (t:LernAppToken {app: $id})
+            DETACH DELETE t;
+        END_OF_QUERY
         LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
         lernapp_write_hosts
         respond(:ok => true, :apps => lernapps_all)
@@ -760,6 +771,67 @@ class Main < Sinatra::Base
         {:email => email, :user => user, :user_node => row['u'], :app => app}
     end
 
+    # what apps keep is deleted at the start of a new school year: each
+    # state notes the school year it was saved in (its first day, from the
+    # config), older ones are gone
+    def lernapp_school_year
+        @@config[:first_school_day].to_s
+    end
+
+    def lernapp_drop_old_states(email)
+        neo4j_query(<<~END_OF_QUERY, :email => email, :school_year => lernapp_school_year)
+            MATCH (s:LernAppState)-[:OF]->(:User {email: $email})
+            WHERE coalesce(s.school_year, '') <> $school_year
+            DETACH DELETE s;
+        END_OF_QUERY
+    end
+
+    # the JSON of one person's state of an app, or nil
+    def lernapp_state_json(email, app_id)
+        lernapp_drop_old_states(email)
+        row = neo4j_query(<<~END_OF_QUERY, :email => email, :app => app_id).first
+            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
+            RETURN s.json AS json;
+        END_OF_QUERY
+        row && row['json']
+    end
+
+    # »Deine gespeicherten Daten« on /lernapps: what apps keep for the person
+    def lernapp_my_states
+        email = @session_user[:email]
+        lernapp_drop_old_states(email)
+        neo4j_query(<<~END_OF_QUERY, :email => email).map do |row|
+            MATCH (s:LernAppState)-[:OF]->(:User {email: $email})
+            MATCH (a:LernApp {id: s.app})
+            RETURN a.id AS id, a.title AS title, s.updated AS updated, size(s.json) AS size
+            ORDER BY toLower(a.title);
+        END_OF_QUERY
+            {:app_id => row['id'], :title => row['title'], :updated => row['updated'], :size => row['size']}
+        end
+    end
+
+    def require_lernapp_user!
+        assert(teacher_logged_in? || schueler_logged_in?, 'Lern-Apps: teachers and students')
+    end
+
+    post '/api/lernapp_state_show' do
+        require_lernapp_user!
+        data = parse_request_data(:required_keys => [:app_id], :max_value_lengths => {:app_id => 100})
+        json = lernapp_state_json(@session_user[:email], data[:app_id])
+        assert(json, 'no state')
+        respond(:ok => true, :stand => (JSON.parse(json) rescue nil))
+    end
+
+    post '/api/lernapp_state_delete' do
+        require_lernapp_user!
+        data = parse_request_data(:required_keys => [:app_id], :max_value_lengths => {:app_id => 100})
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :app => data[:app_id])
+            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
+            DETACH DELETE s;
+        END_OF_QUERY
+        respond(:ok => true, :states => lernapp_my_states)
+    end
+
     def require_lernapp_level!(t, level)
         halt 403 if t[:app][:level].to_i < level
     end
@@ -781,11 +853,8 @@ class Main < Sinatra::Base
     get '/api/lernapp/v1/state' do
         t = lernapp_token!
         require_lernapp_level!(t, 1)
-        row = neo4j_query(<<~END_OF_QUERY, :email => t[:email], :app => t[:app][:id]).first
-            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
-            RETURN s.json AS json;
-        END_OF_QUERY
-        stand = row ? (JSON.parse(row['json']) rescue nil) : nil
+        json = lernapp_state_json(t[:email], t[:app][:id])
+        stand = json ? (JSON.parse(json) rescue nil) : nil
         content_type 'application/json'
         respond(:stand => stand)
     end
@@ -798,10 +867,11 @@ class Main < Sinatra::Base
                                   :max_body_length => LERNAPP_STATE_MAX + 1024)
         json = data[:stand].to_json
         halt 413 if json.bytesize > LERNAPP_STATE_MAX
-        neo4j_query_expect_one(<<~END_OF_QUERY, :email => t[:email], :app => t[:app][:id], :json => json, :ts => Time.now.to_i)
+        values = {:email => t[:email], :app => t[:app][:id], :json => json, :ts => Time.now.to_i, :school_year => lernapp_school_year}
+        neo4j_query_expect_one(<<~END_OF_QUERY, values)
             MATCH (u:User {email: $email})
             MERGE (s:LernAppState {app: $app})-[:OF]->(u)
-            SET s.json = $json, s.updated = $ts
+            SET s.json = $json, s.updated = $ts, s.school_year = $school_year
             RETURN s.app;
         END_OF_QUERY
         content_type 'application/json'

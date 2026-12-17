@@ -21,6 +21,12 @@
         <p class='pv-la-lead' id='lernapps_catalog_lead'></p>
         <div id='lernapps_catalog'></div>
     </section>
+    <!-- what apps keep for the person (level 1 and 2); teachers see it under »Alle Apps« -->
+    <section class='pv-la-part' id='lernapps_daten' hidden>
+        <h3 class='pv-la-heading'>Deine gespeicherten Daten</h3>
+        <p class='pv-la-lead'>Was Lern-Apps für dich im Dashboard speichern, damit du weitermachen kannst. Nur du siehst es. Zu Beginn des neuen Schuljahres wird alles gelöscht.</p>
+        <div id='lernapps_states'></div>
+    </section>
     <section class='pv-la-part' id='lernapps_tab_freigeschaltet' data-tab='freigeschaltet' hidden>
         <p class='pv-la-lead'>Was du deinen Kursen, Klassen und einzelnen Schüler:innen freigeschaltet hast. Sie finden es unter »Lern-Apps« und bis zum Datum auch auf ihrer Startseite.</p>
         <div id='lernapps_assignments'></div>
@@ -129,6 +135,23 @@
             <div class='modal-footer'>
                 <button type='button' class='btn btn-secondary' id='bu_close_lernapp' data-dismiss='modal'>Abbrechen</button>
                 <button type='button' class='btn btn-primary' id='bu_save_lernapp'>Anmelden</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class='modal' id='lernappStateModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_state_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_state_title'></h5>
+                <div class='pv-la-sub'>So hat die App deinen Stand gespeichert.</div>
+            </div>
+            <div class='modal-body'>
+                <pre class='pv-la-state' id='lernapp_state_json'></pre>
+            </div>
+            <div class='modal-footer'>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_state' data-dismiss='modal'>Schließen</button>
             </div>
         </div>
     </div>
@@ -760,6 +783,71 @@ function la_render_assigned() {
     });
 }
 
+// ---------- what apps keep for the person ----------
+
+// »3 KB«
+function la_size(chars) {
+    if (chars < 1024) return chars + ' Zeichen';
+    return Math.round(chars / 1024) + ' KB';
+}
+
+function la_render_states() {
+    var section = document.getElementById('lernapps_daten');
+    var root = document.getElementById('lernapps_states');
+    root.textContent = '';
+    var any = LA.states.length > 0;
+    if (LA.role === 'teacher') {
+        // a part of »Alle Apps«, only while there is something
+        if (any) section.setAttribute('data-tab', 'alle'); else section.removeAttribute('data-tab');
+        var current = document.querySelector('#lernapps_nav .pv-la-tab[aria-current]');
+        section.hidden = !any || (current && current.getAttribute('data-tab') !== 'alle');
+    } else {
+        section.hidden = !any;
+    }
+    LA.states.forEach(function (x) {
+        var extra = lernapps.el('div', 'pv-la-catalog-extra');
+        var buttons = lernapps.el('div', 'pv-la-row-buttons');
+        var show = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Ansehen');
+        show.type = 'button';
+        show.setAttribute('data-testid', 'la_state_show');
+        show.addEventListener('click', function () { la_show_state(x); });
+        var remove = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Löschen');
+        remove.type = 'button';
+        remove.setAttribute('data-testid', 'la_state_delete');
+        remove.addEventListener('click', function () { la_delete_state(x); });
+        buttons.appendChild(show);
+        buttons.appendChild(remove);
+        extra.appendChild(buttons);
+        var row = pv_list.row({
+            title: x.title,
+            cls: 'pv-la-row pv-la-state-row',
+            facts: ['gespeichert am ' + lernapps.date(x.updated), la_size(x.size)],
+            extra: extra,
+        });
+        row.setAttribute('data-app', x.app_id);
+        root.appendChild(row);
+    });
+}
+
+function la_show_state(x) {
+    api_call('/api/lernapp_state_show', { app_id: x.app_id }, function (data) {
+        if (!data.success) return;
+        document.getElementById('lernapp_state_title').textContent = x.title;
+        document.getElementById('lernapp_state_json').textContent = JSON.stringify(data.stand, null, 2);
+        $('#lernappStateModal').modal('show');
+    });
+}
+
+function la_delete_state(x) {
+    dashboardConfirm('Was »' + x.title + '« für dich gespeichert hat, löschen? Die App fängt dann von vorn an.', function () {
+        api_call('/api/lernapp_state_delete', { app_id: x.app_id }, function (data) {
+            if (!data.success) return;
+            LA.states = data.states;
+            la_render_states();
+        });
+    }, { title: 'Daten löschen', confirm: 'Löschen', danger: true });
+}
+
 // ---------- the page ----------
 
 function la_init_teacher() {
@@ -772,6 +860,7 @@ function la_init_teacher() {
     la_render();
     la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
     la_render_assignments();
+    la_render_states();
     la_tab((location.hash || '').replace(/^#/, ''));
     window.addEventListener('hashchange', function () { la_tab((location.hash || '').replace(/^#/, '')); });
     // also when the address already names the part (after a dialog)
@@ -811,6 +900,7 @@ function la_init_student() {
     document.getElementById('lernapps_catalog_lead').hidden = true;
     la_render_assigned();
     la_render_catalog(document.getElementById('lernapps_catalog'), { assign: false });
+    la_render_states();
 }
 
 document.addEventListener('DOMContentLoaded', function () {

@@ -1,4 +1,4 @@
-import { test, expect, login, loginOnThisPage, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
+import { test, expect, login, loginOnThisPage, dashboardDialog, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 import * as fs from 'fs';
 
 // The interface of the Lern-Apps (src/static/lernapps/lernapp-1.js,
@@ -220,7 +220,6 @@ test('Lern-Apps Schnittstelle: Stufe 1 – wer nicht angemeldet ist, meldet sich
 });
 
 test('Lern-Apps Schnittstelle: Stufe 1 – der Lernstand liegt im Dashboard, für jede Person ihr eigener', async ({ page, newUserPage }, testInfo) => {
-  // each project its own student: the two run at the same time
   const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler;
   await login(page, student);
   expect((await openApp(page, `${STUFE_1}/`)).role).toBe('student');
@@ -312,4 +311,44 @@ test('Lern-Apps Schnittstelle: Stufe 1 ohne Plattform speichert im Browser', asy
   await expect(page.locator('#beste')).toHaveText('1');
   const keys = await page.evaluate(() => Object.keys(localStorage));
   expect(keys).toEqual(['lernapp:beispiel-stufe-1:stand']);
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 – unter »Lern-Apps« siehst du, was Apps für dich speichern, und kannst es löschen', async ({ page, newUserPage }) => {
+  // with a state from a past school year (seed.cypher; the first run uses it up)
+  const student = 'anna.wahlfach@mail.beispielschule.de';
+  await login(page, student);
+  // what was saved last school year is gone
+  await page.goto('/lernapps');
+  await expect(page.locator('#lernapps_daten')).toBeHidden();
+  const app = await newUserPage();
+  await login(app, student);
+  await openApp(app, `${STUFE_1}/`);
+  await expect(app.locator('#beste')).toHaveText('0');
+  await Promise.all([stateSaved(app), answerRight(app)]);
+
+  await page.reload();
+  const section = page.locator('#lernapps_daten');
+  await expect(section).toBeVisible();
+  await expect(section).toContainText('Nur du siehst es.');
+  const row = section.locator('.pv-la-state-row[data-app="beispiel-stufe-1"]');
+  await expect(row).toContainText('Einmaleins (Beispiel Stufe 1)');
+  const d = new Date();
+  await expect(row).toContainText(`gespeichert am ${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`);
+
+  await row.getByTestId('la_state_show').click();
+  const modal = page.locator('#lernappStateModal');
+  await expect(modal).toBeVisible();
+  const shown = JSON.parse((await modal.locator('#lernapp_state_json').textContent()) as string);
+  expect(shown).toMatchObject({ version: 1, beste: 1 });
+  // (on phones a sheet without »Schließen«)
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+
+  await row.getByTestId('la_state_delete').click();
+  const confirm = dashboardDialog(page);
+  await expect(confirm).toContainText('Die App fängt dann von vorn an.');
+  await confirm.getByRole('button', { name: 'Löschen' }).click();
+  await expect(section).toBeHidden();
+  await app.reload();
+  await expect(app.locator('#beste')).toHaveText('0');
 });

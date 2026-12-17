@@ -313,3 +313,59 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
     await fr.dispose();
   }
 });
+
+// »Nur zum Testen« (the review, /lernapps_admin): the app leaves »Alle Apps«
+// of other teachers and students and can't be given by them; the teacher who
+// registered it and the review still see and give it
+test('Lern-Apps: »Nur zum Testen« hält eine App aus »Alle Apps« der anderen heraus', async ({ page, newUserPage, baseURL }, testInfo) => {
+  const app = await activeApp(baseURL, testInfo, 'nurtest');
+  const fr = await playwrightRequest.newContext({ baseURL });
+  await apiLogin(fr, FR);
+  const give = { app_id: app.id, due: '', note: '', kind: 'course', lesson_key: COURSE };
+  try {
+    await login(page, ACCOUNTS.admin);
+    await page.goto(`/lernapps_admin#${app.id}`);
+    const modal = page.locator('#lernappReviewModal');
+    await expect(modal).toBeVisible();
+    const box = modal.locator('#ti_lernapp_catalog_hidden');
+    await expect(box).not.toBeChecked();
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/lernapp_catalog_hidden'));
+    await box.check();
+    expect((await saved).status()).toBe(200);
+    await expect(page.locator(`#lernapps_review_list .pv-la-row[data-id="${app.id}"]`)).toContainText('nur zum Testen');
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    // the review itself still has it in »Alle Apps«
+    await page.goto('/lernapps#alle');
+    await expect(page.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
+
+    // another teacher: not listed, and the server refuses to give it
+    const other = await newUserPage();
+    await login(other, FR);
+    await other.goto('/lernapps#alle');
+    await expect(other.locator('#lernapps_catalog')).toBeVisible();
+    await expect(other.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toHaveCount(0);
+    expect((await fr.post('/api/lernapp_assign', { data: give })).status()).not.toBe(200);
+
+    // the teacher who registered it: listed, with the note in »Meine Apps«
+    const owner = await newUserPage();
+    await login(owner, ACCOUNTS.teacher);
+    await owner.goto('/lernapps#alle');
+    await expect(owner.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
+    await owner.goto('/lernapps#meine');
+    await expect(owner.locator(`#lernapps_list .pv-la-row[data-id="${app.id}"]`)).toContainText('nur zum Testen');
+
+    // only the review may change it
+    expect((await fr.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).not.toBe(200);
+    expect((await app.admin.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: 'nein' } })).status()).not.toBe(200);
+
+    // back in the catalog: listed for everyone, and can be given again
+    expect((await app.admin.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).toBe(200);
+    await other.reload();
+    await expect(other.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
+    expect((await (await fr.post('/api/lernapp_assign', { data: give })).json()).ok).toBe(true);
+  } finally {
+    await removeApp(app);
+    await fr.dispose();
+  }
+});

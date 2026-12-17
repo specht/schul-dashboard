@@ -14,8 +14,9 @@ Diese Seite hat zwei Teile:
 
 - **Für Lehrkräfte:** was möglich ist und wie eine App ins Dashboard kommt.
 - **Für die KI:** die genauen Vorgaben zum Bauen und Veröffentlichen. Gib
-  deiner KI den Link zu dieser Seite. Die Fassung mit den Adressen deiner
-  Schule findest du im Dashboard unter „Lern-Apps“.
+  deiner KI den Link zu dieser Seite. Im Dashboard steht unter „Lern-Apps“
+  → „Meine Apps“ ein Text für deine KI zum Kopieren, mit dem Link und den
+  Adressen deiner Schule.
 
 In den Beispielen steht `<dashboard>` für die Adresse des Dashboards und
 `<app-domain>` für die Adresse, unter der die Apps liegen. Jede App hat
@@ -162,8 +163,9 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 ### Ablauf
 
 1. **Idee klären:** Was sollen die Schüler:innen üben? Welche Stufe reicht?
-2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite und beschreibe
-   die App. Sie legt das Repository an und baut die App nach den Vorgaben.
+2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite (oder den
+   Text unter „Lern-Apps“ → „Meine Apps“ → „So baust du eine Lern-App“, der
+   auch die Adressen deiner Schule nennt) und beschreibe die App. Sie legt das Repository an und baut die App nach den Vorgaben.
 3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet (siehe
    „Lokal testen“; mit `?lernapp-debug` an der Adresse spielst du auch
    Schüler:in und Lehrkraft durch).
@@ -172,7 +174,7 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    lange vor der ersten fertigen Version. Ab dann prüft das Dashboard jeden
    Stand, den deine KI hochlädt, und zeigt dir unter „Meine Apps“ das
    Ergebnis und eine Vorschau. Eingereicht ist dabei noch nichts: Das
-   geschieht erst mit einem Versions-Tag (Schritt 5). Beim Anmelden gibst
+   geschieht erst mit einem Versions-Tag (Schritt 6). Beim Anmelden gibst
    du an:
    ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
    Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
@@ -183,18 +185,30 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    bekommt eine Nachricht, prüft die App und schaltet sie frei oder gibt
    sie dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
    dem Freischalten ist die Adresse in wenigen Minuten eingerichtet.
-5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
+5. **Im Dashboard ausprobieren:** Jeder geprüfte Stand hat eine Vorschau,
+   so wie ihn die Schüler:innen sehen, aber ohne Anmeldung. Speichert die
+   App etwas (Stufe 1 und 2), öffnet „Testen“ daneben genau diesen Stand
+   unter `https://test-<id>.<app-domain>/` mit deiner Anmeldung im
+   Dashboard. Eine Leiste in der App zeigt den Testmodus; dort spielst du
+   Schüler:in oder Lehrkraft und löschst deine Testdaten. Gespeichert wird
+   nur in diesen Testdaten, nach sieben Tagen werden sie gelöscht; die
+   Zahlen für Lehrkräfte (Stufe 2) siehst du bei deiner App unter
+   „Rückmeldungen (Test)“. Das geht vom Anmelden an, auch bevor die App
+   freigeschaltet ist, und nur für dich und die Administration.
+6. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort, wenn deine KI die Prüfung
    anstößt, sonst innerhalb von zehn Minuten (oder mit „Jetzt prüfen“ bei
    deiner App unter „Meine Apps“). Dort siehst du jede Version mit ihrem
    Stand, und du bekommst eine Mail. Meldet die Prüfung Fehler, liest deine
    KI sie selbst (oder du gibst ihr die Meldungen) und verbessert die App.
-6. **Erste Freigabe:** Die erste Version probiert jemand aus der
+7. **Erste Freigabe:** Die erste Version probiert jemand aus der
    Administration in der Vorschau aus und gibt sie frei oder schreibt dir,
    was noch fehlt.
-7. **Fertig:** Die App ist unter `https://<id>.<app-domain>/` erreichbar.
-8. **Neue Versionen veröffentlichst du selbst:** Deine KI reicht sie ein
-   wie in Schritt 5. Besteht eine Version die Prüfung, probierst du sie in
+8. **Veröffentlichen:** Du klickst bei der freigegebenen Version auf
+   „Veröffentlichen“. Dann ist die App unter `https://<id>.<app-domain>/`
+   erreichbar.
+9. **Neue Versionen veröffentlichst du selbst:** Deine KI reicht sie ein
+   wie in Schritt 6. Besteht eine Version die Prüfung, probierst du sie in
    der Vorschau aus und klickst im Dashboard unter „Lern-Apps“ auf
    „Veröffentlichen“. Bis dahin bleibt die bisherige Version in Betrieb,
    und frühere Versionen kannst du jederzeit wieder einschalten.
@@ -834,6 +848,18 @@ aus. Mit `?lernapp-debug` an der Adresse erscheint eine kleine Leiste:
 Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,
 gemeldete Werte sehen. Die App muss sich lokal genauso verhalten wie auf
 dem Server.
+
+### Im Dashboard testen
+
+Ab Stufe 1 kann die Lehrkraft jeden geprüften Stand mit ihrer Anmeldung im
+Dashboard ausprobieren, bevor sie ihn einreicht oder veröffentlicht: unter
+`https://test-<id>.<app-domain>/<commit>/` (im Dashboard „Testen“ neben der
+Vorschau). Die App läuft dort wie im Betrieb, mit `ready()`, `load()`,
+`save()`, `report()` und `result()`. Das Skript zeigt eine Leiste
+„Testmodus“, mit der die Lehrkraft Schüler:in oder Lehrkraft spielt und
+ihre Testdaten löscht; gespeichert wird nur in diesen Testdaten. Für die
+App ändert sich nichts: Baue nichts Eigenes für den Testmodus, und
+verwende keine `id`, die mit `test-` beginnt.
 
 ### Veröffentlichen
 

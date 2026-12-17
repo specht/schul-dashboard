@@ -623,3 +623,69 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
 .ui-preview .pv-la-test .pv-la-hint {
     margin: 0 0 0.5rem 0;
 }
+
+/* »So baust du eine Lern-App« (»Meine Apps«): the way to the first app */
+.ui-preview .pv-la-guide {
+    margin: 0 0 1.4em 0;
+    color: var(--pv-ink);
+    max-width: 46rem;
+}
+
+.ui-preview .pv-la-guide summary {
+    font-weight: 600;
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-guide-heading {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 1.2em 0 0.4em 0;
+}
+
+.ui-preview .pv-la-guide p {
+    margin: 0 0 0.6em 0;
+}
+
+.ui-preview .pv-la-guide ul,
+.ui-preview .pv-la-guide ol {
+    padding-left: 1.5em;
+    margin: 0 0 0.6em 0;
+}
+
+.ui-preview .pv-la-guide ul {
+    list-style: disc;
+}
+
+.ui-preview .pv-la-guide ol {
+    list-style: decimal;
+}
+
+.ui-preview .pv-la-guide li {
+    margin-bottom: 0.3em;
+}
+
+.ui-preview .pv-la-guide code {
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-lernapps .pv-la-prompt {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 0.9rem;
+    color: var(--pv-ink);
+    background: var(--pv-hover);
+    border: 1px solid var(--pv-line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 0 0 0.5em 0;
+}
+
+.ui-preview .pv-la-copy-prompt {
+    margin: 0 0 0.8em 0;
+}
+
+.ui-preview .pv-la-copy-icons {
+    display: inline-block;
+    width: 1.2em;
+    margin-right: 0.35em;
+}

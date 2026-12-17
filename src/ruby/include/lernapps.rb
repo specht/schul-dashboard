@@ -90,6 +90,7 @@ class Main < Sinatra::Base
             :updated => node[:updated],
             :enabled_at => node[:enabled_at],
             :url => lernapp_url(node[:id]),
+            :catalog_hidden => node[:catalog_hidden] == true,
         }
         if node[:status] == 'aktiv'
             # the address, as the host script reports it (none yet: being set up)
@@ -208,10 +209,29 @@ class Main < Sinatra::Base
 
     # ---------- the active apps, and who may use them ----------
 
-    # every active app, by subject and name: what the list shows
+    # what a teacher gives their AI to start (»Meine Apps«): the guide, with
+    # this school's addresses for <dashboard> and <app-domain>
+    def lernapps_ai_prompt
+        dashboard = WEB_ROOT.sub(%r{\Ahttps?://}, '').chomp('/')
+        <<~END_OF_TEXT.strip
+            Bau mit mir eine Lern-App für das Schul-Dashboard meiner Schule. Halte dich genau an die Vorgaben in dieser Anleitung, vor allem an den Teil »Für die KI«:
+            #{LERNAPPS_SPEC_URL}
+
+            Bei uns ist <dashboard> #{dashboard} und <app-domain> #{LERNAPPS_DOMAIN}.
+
+            Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen.
+
+            Die App soll:
+        END_OF_TEXT
+    end
+
+    # every active app, by subject and name: what the list shows. Apps the
+    # review keeps out of the catalog (»Nur zum Testen«) only the teacher who
+    # registered them and the review see
     def lernapps_catalog
-        neo4j_query(<<~END_OF_QUERY).map do |row|
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :all => lernapp_reviewer_logged_in?).map do |row|
             MATCH (a:LernApp {status: 'aktiv'})-[:REGISTERED_BY]->(u:User)
+            WHERE $all OR u.email = $email OR coalesce(a.catalog_hidden, false) = false
             RETURN a, u.email AS email;
         END_OF_QUERY
             a = row['a']
@@ -659,6 +679,21 @@ class Main < Sinatra::Base
             Im Dashboard findest du sie unter »Lern-Apps«:
             #{WEB_ROOT}/lernapps
         END_OF_TEXT
+        respond(:ok => true, :apps => lernapps_all)
+    end
+
+    # »Nur zum Testen«: the review keeps an app out of the catalog (only the
+    # teacher who registered it and the review see it and can give it)
+    post '/api/lernapp_catalog_hidden' do
+        require_lernapp_reviewer!
+        data = parse_request_data(:required_keys => [:id, :hidden], :types => {:hidden => Object},
+                                  :max_value_lengths => {:id => 100})
+        assert([true, false].include?(data[:hidden]))
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => data[:id], :hidden => data[:hidden])
+            MATCH (a:LernApp {id: $id})
+            SET a.catalog_hidden = $hidden
+            RETURN a.id;
+        END_OF_QUERY
         respond(:ok => true, :apps => lernapps_all)
     end
 
@@ -1217,6 +1252,7 @@ class Main < Sinatra::Base
         data = parse_lernapp_assignment(:app_id)
         app = lernapp_with_owner(data[:app_id])
         assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
+        assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
         f, error = lernapp_assignment_fields(data)
         if error
             respond(error.merge(:ok => false))

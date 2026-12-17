@@ -366,3 +366,36 @@ test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anme
   expect((await teacher.post('/api/lernapp_withdraw', { data: { id } })).status()).toBe(200);
   await teacher.dispose();
 });
+
+// »So baust du eine Lern-App« on »Meine Apps«: open for a teacher without
+// apps (Fachraum registers none in the tests), with what she can build, what
+// she needs, the text for her AI (the guide and this school's addresses, to
+// copy) and the way from the repository to her class
+test('Lern-Apps: »So baust du eine Lern-App« für Lehrkräfte ohne App, mit dem Text für die KI zum Kopieren', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await login(page, 'fachraum@beispielschule.de');
+  await page.goto('/lernapps#meine');
+  const guide = page.locator('#lernapps_guide');
+  await expect(guide).toBeVisible();
+  await expect(guide).toHaveAttribute('open', '');
+  await expect(page.locator('#lernapps_list .pv-lempty')).toContainText('noch keine Lern-App');
+  const headings = guide.locator('.pv-la-guide-heading');
+  await expect(headings).toHaveText(['Was du bauen kannst', 'Was du brauchst', 'Was du deiner KI sagst', 'Vom Repository zu deiner Klasse']);
+  await expect(guide.locator('.pv-la-guide-levels li')).toHaveCount(3);
+  await expect(guide.locator('.pv-la-guide-steps li')).toHaveCount(6);
+  await expect(guide.locator('.pv-la-guide-steps')).toContainText('Testen');
+  await expect(guide.locator('.pv-la-guide-steps')).toContainText('Veröffentlichen');
+  // the text for the AI: the guide and the addresses of this school
+  const prompt = (await page.locator('#lernapps_prompt').textContent()) || '';
+  expect(prompt).toContain('https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md');
+  expect(prompt).toContain(`<app-domain> ${DOMAIN}`);
+  expect(prompt).toContain('<dashboard> localhost:8125');
+  expect(prompt.trim().endsWith('Die App soll:')).toBe(true);
+  const copy = page.locator('#bu_lernapps_copy_prompt');
+  await copy.click();
+  await expect(copy).toHaveClass(/pv-copied/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
+  // folded away and back
+  await guide.locator('summary').click();
+  await expect(page.locator('#lernapps_prompt')).toBeHidden();
+});

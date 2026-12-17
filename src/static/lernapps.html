@@ -33,9 +33,50 @@
     </section>
     <section class='pv-la-part' id='lernapps_tab_meine' data-tab='meine' hidden>
         <p class='pv-la-lead'>
-            Kleine Übungs-Apps, die du (oft mit Hilfe einer KI) baust und die unter einer eigenen Adresse laufen.
-            Was erlaubt ist und wie du deiner KI die Vorgaben gibst, steht in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.
+            Kleine Übungs-Apps, die du mit Hilfe einer KI baust und die unter einer eigenen Adresse laufen.
         </p>
+        <!-- the way to the first app; open as long as the teacher has none -->
+        <details class='pv-la-guide' id='lernapps_guide'>
+            <summary>So baust du eine Lern-App</summary>
+            <h4 class='pv-la-guide-heading'>Was du bauen kannst</h4>
+            <p>Kleine Apps zum Üben, die im Browser laufen, am Rechner, am Tablet und am Handy. Du beschreibst deiner KI, was deine Schüler:innen üben sollen, und sie baut die App. Zum Beispiel:</p>
+            <ul>
+                <li>Vokabeln oder Fachbegriffe, die schwierigen öfter</li>
+                <li>Kopfrechnen oder Bruchrechnen mit Aufgaben, die mitwachsen</li>
+                <li>Noten lesen, Intervalle hören, Rhythmen (mit Mikrofon oder MIDI-Keyboard)</li>
+                <li>Zuordnen, Sortieren, Lückentexte</li>
+                <li>kleine Simulationen und Experimente zum Ausprobieren</li>
+            </ul>
+            <p>Jede App gehört zu einer Stufe. Sie legt fest, was gespeichert wird und wer es sieht:</p>
+            <ul class='pv-la-guide-levels'>
+                #{LernAppRules::LEVELS.map { |level, info| "<li><strong>Stufe #{level}: #{CGI.escapeHTML(info[:name])}.</strong> #{CGI.escapeHTML(info[:hint])}</li>" }.join("\n")}
+            </ul>
+            <p>Die meisten Übungs-Apps kommen mit Stufe 0 aus. In keiner Stufe geht: persönliche Daten in der App, Inhalte von anderen Servern oder Daten an andere Server (also auch keine KI in der App) und Noten aus der App.</p>
+
+            <h4 class='pv-la-guide-heading'>Was du brauchst</h4>
+            <ul>
+                <li>Ein Konto bei <a href='https://codeberg.org' target='_blank' rel='noopener noreferrer'>Codeberg</a> (gemeinnützig, in der EU), GitHub oder GitLab. Dort liegt der Code deiner App, öffentlich oder privat.</li>
+                <li>Eine KI, die auf deinem Rechner programmiert und mit Git umgeht (einen Programmier-Assistenten). Sie legt das Repository an, baut die App und lädt neue Stände hoch. Ein Chat im Browser reicht dafür nicht.</li>
+                <li>Inhalte, die du verwenden darfst: eigene Texte, Bilder und Klänge oder solche mit freier Lizenz.</li>
+            </ul>
+
+            <h4 class='pv-la-guide-heading'>Was du deiner KI sagst</h4>
+            <p>Gib ihr die Anleitung für Lern-Apps mit den Adressen dieser Schule und beschreib die App. Zum Beispiel so (den letzten Satz ergänzt du):</p>
+            <div class='pv-la-prompt' id='lernapps_prompt'>#{CGI.escapeHTML(lernapps_ai_prompt)}</div>
+            <button type='button' class='btn btn-secondary pv-la-copy-prompt' id='bu_lernapps_copy_prompt'><span class='pv-la-copy-icons'></span>Text kopieren</button>
+            <p>Die KI baut die App zuerst so, dass du sie auf deinem Rechner ausprobieren kannst, auch als Schüler:in und als Lehrkraft. Das geht noch ganz ohne Dashboard.</p>
+
+            <h4 class='pv-la-guide-heading'>Vom Repository zu deiner Klasse</h4>
+            <ol class='pv-la-guide-steps'>
+                <li><strong>Früh anmelden.</strong> Sobald das Repository mit der Datei <code>lernapp.json</code> steht, trägst du die App mit »App anmelden« ein. Ab dann prüft das Dashboard jeden Stand, den deine KI hochlädt, und zeigt ihn dir hier mit einer Vorschau.</li>
+                <li><strong>Ausprobieren.</strong> In der Vorschau siehst du die App so wie deine Schüler:innen. Speichert sie etwas (ab Stufe 1), öffnet »Testen« sie mit deiner Anmeldung: Du spielst Schüler:in und Lehrkraft durch, gespeichert wird nur in Testdaten.</li>
+                <li><strong>Einreichen.</strong> Ist eine Version fertig, setzt deine KI ein Versions-Tag, zum Beispiel <code>v1.0.0</code>. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
+                <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und schaltet die App frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
+                <li><strong>Veröffentlichen.</strong> Bei der geprüften Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Versionen veröffentlichst du ebenso selbst. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, schaut die Administration noch einmal.</li>
+                <li><strong>Freischalten.</strong> Unter »Alle Apps« gibst du die App deinen Kursen, Klassen oder einzelnen Schüler:innen.</li>
+            </ol>
+            <p>Alle Einzelheiten stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.</p>
+        </details>
         <div id='lernapps_list'></div>
     </section>
 </div>
@@ -246,7 +287,6 @@
 
 <script>
 var LA = #{lernapps_page_json(false)};
-var LA_SPEC_URL = '#{LERNAPPS_SPEC_URL}';
 var la_assigning = null;    // {app_id, id (when changing)} in the assign dialog
 var la_editing = null;      // the id of the registration in the form, or null
 var la_shown = null;        // the id in the info dialog
@@ -261,11 +301,7 @@ function la_render() {
     var root = document.getElementById('lernapps_list');
     root.textContent = '';
     if (LA.apps.length === 0) {
-        var p = lernapps.el('p', 'pv-lempty');
-        p.appendChild(document.createTextNode('Du hast noch keine Lern-App angemeldet. Wie du eine baust und was erlaubt ist, steht in der '));
-        p.appendChild(lernapps.link(LA_SPEC_URL, 'Anleitung'));
-        p.appendChild(document.createTextNode('. Mit »App anmelden« trägst du sie ein, sobald das Repository angelegt ist – ab dann prüft das Dashboard jeden Stand und zeigt dir eine Vorschau.'));
-        root.appendChild(p);
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Du hast noch keine Lern-App angemeldet. Mit »App anmelden« trägst du sie ein, sobald das Repository angelegt ist.'));
         return;
     }
     LA.apps.forEach(function (app) {
@@ -286,6 +322,7 @@ function la_render() {
         var facts = [app.subject, lernapps.level_label(app.level, LA.levels)];
         if (app.status !== 'aktiv') facts.unshift(lernapps.address(app, LA.domain));
         if (app.repo_private && !app.deploy_key_added) facts.push('Schlüssel noch nicht eingetragen');
+        if (app.catalog_hidden) facts.push('nur zum Testen');
         var row = pv_list.row({
             title: app.title,
             cls: 'pv-la-row',
@@ -1081,6 +1118,17 @@ function la_delete_state(x) {
 
 // ---------- the page ----------
 
+// »So baust du eine Lern-App«: open until the first registration
+function la_init_guide() {
+    document.getElementById('lernapps_guide').open = LA.apps.length === 0;
+    var button = document.getElementById('bu_lernapps_copy_prompt');
+    if (!window.pv_copy) { button.hidden = true; return; }
+    button.querySelector('.pv-la-copy-icons').appendChild(pv_copy.icons());
+    button.addEventListener('click', function (e) {
+        pv_copy.run(e.currentTarget, document.getElementById('lernapps_prompt').textContent, { what: 'Text' });
+    });
+}
+
 function la_init_teacher() {
     la_level_options();
     la_subject_options();
@@ -1089,6 +1137,7 @@ function la_init_teacher() {
     document.getElementById('lernapps_nav').hidden = false;
     document.getElementById('lernapps_catalog_lead').textContent = 'Alle freigeschalteten Lern-Apps der Schule. Probier eine aus und schalte sie für deine Kurse, Klassen oder einzelne Schüler:innen frei.';
     la_render();
+    la_init_guide();
     la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
     la_render_assignments();
     la_render_states();

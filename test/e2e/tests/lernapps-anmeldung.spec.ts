@@ -237,16 +237,17 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const confirm = dashboardDialog(admin);
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText(appUrl(id));
-  // the address comes by itself; the files stay a step by hand
-  await expect(confirm).toContainText('Dateien der freigegebenen Version');
+  // the address comes by itself; live goes a version the teacher publishes
+  // (lernapps-veroeffentlichen.spec.ts)
   await expect(confirm).toContainText('in wenigen Minuten eingerichtet');
+  await expect(confirm).toContainText('sobald eine Version freigegeben ist und die Lehrkraft sie veröffentlicht');
   await confirm.getByRole('button', { name: 'Freischalten' }).click();
   await expect(reviewRow(admin, 'aktiv', id)).toBeVisible();
   // no word from the host yet: being set up
   const host = reviewRow(admin, 'aktiv', id).locator('[data-testid="la_host_state"]');
   await expect(host).toHaveText('Adresse wird eingerichtet');
   await expect(host).toHaveAttribute('data-state', 'wartet');
-  await expect(admin.locator('#lernapps_checklist')).toContainText('Dateien der freigegebenen Version in den Ordner der App legen');
+  await expect(admin.locator('#lernapps_checklist')).toContainText('die erste Version in der Vorschau ausprobieren');
   const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigeschaltet: ${changed} (${id})`]);
   expect(enabled.Text).toContain(appUrl(id));
   expect(enabled.Text).toContain('In wenigen Minuten ist sie unter dieser Adresse erreichbar');
@@ -329,13 +330,14 @@ test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anme
   expect((await created.json()).ok).toBe(true);
 
   // students: the review page leads back to the start; /lernapps shows them
-  // the apps (lernapps-freischalten.spec.ts), without registering; the API
-  // refuses
+  // their apps once one is activated for them (lernapps-freischalten.spec.ts,
+  // whether Max has one depends on the tests before), never registering; the
+  // API refuses
   await login(page, ACCOUNTS.schueler);
   await page.goto('/lernapps_admin');
   await expect(page).not.toHaveURL(/\/lernapps_admin$/);
   await page.goto('/lernapps');
-  await expect(page.locator('#lernapps_for_you')).toBeVisible();
+  await expect(page.locator('#lernapps_review_list')).toHaveCount(0);
   await expect(page.locator('#bu_new_lernapp')).toHaveCount(0);
   await expect(page.locator('#lernapps_nav')).toBeHidden();
   for (const [path, data] of [

@@ -142,6 +142,9 @@ run_unit() {
 }
 
 run_playwright() {
+    # made here, or docker makes it for the mount (as root) when the stack is
+    # down, and the next »up« can't remove .test-stack
+    mkdir -p .test-stack/internal/lernapp-remotes
     docker run --rm --network host --ipc host \
         --user "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/.npm \
         -e BASE_URL="${E2E_BASE_URL:-$BASE_URL}" -e MAILPIT_URL="$MAILPIT_URL" -e CI=1 -e TZ=Europe/Berlin \

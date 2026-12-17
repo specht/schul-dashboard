@@ -67,7 +67,7 @@
     // every field of a registration; o.admin adds the teacher
     function app_facts(app, data, o) {
         o = o || {};
-        var addr = 'https://' + address(app, data.domain) + '/';
+        var addr = app.url;
         var repo = el('span');
         repo.appendChild(link(app.repo));
         repo.appendChild(document.createTextNode(app.repo_private ? ', privat' : ', öffentlich'));

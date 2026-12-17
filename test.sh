@@ -81,6 +81,19 @@ ensure_lernapp_example() {
     rm -rf .test-stack/internal/lernapps/live/demo-app
     mkdir -p .test-stack/internal/lernapps/live
     cp -r test/lernapps/demo-app .test-stack/internal/lernapps/live/demo-app
+    # the example apps (lernapps/beispiele), as the platform delivers them:
+    # without README.md, AGENTS.md and lernapp-tests/; one more copy under an
+    # id nobody registered, which runs as on another server
+    for app in lernapps/beispiele/*/; do
+        id=$(basename "$app")
+        for target in "$id" "lokal-${id#beispiel-}"; do
+            rm -rf ".test-stack/internal/lernapps/live/$target"
+            cp -r "$app" ".test-stack/internal/lernapps/live/$target"
+            rm -rf ".test-stack/internal/lernapps/live/$target/README.md" \
+                   ".test-stack/internal/lernapps/live/$target/AGENTS.md" \
+                   ".test-stack/internal/lernapps/live/$target/lernapp-tests"
+        done
+    done
 }
 
 stack_up() {
@@ -112,6 +125,13 @@ stack_down() {
 }
 
 run_unit() {
+    # the example apps carry a copy of the interface (lernapp-1.js) – the current one
+    for copy in lernapps/beispiele/*/_lernapp/lernapp-1.js; do
+        if ! cmp -s "$copy" src/static/lernapps/lernapp-1.js; then
+            echo "$copy differs from src/static/lernapps/lernapp-1.js (copy it over)" >&2
+            return 1
+        fi
+    done
     [ -d .test-stack/input ] || prepare_input
     compose build ruby
     compose run --rm --no-deps -T --entrypoint "ruby test/run_unit.rb" ruby

@@ -11,7 +11,8 @@ const MAILPIT = process.env.MAILPIT_URL || 'http://localhost:8126';
 // the maintainer of the example configuration (credentials.template.rb)
 const MAINTAINER = 'mueller@beispielschule.de';
 // src/ruby/test/credentials.rb
-const DOMAIN = 'apps.test.invalid';
+const DOMAIN = 'apps.localhost'; // src/ruby/test/credentials.rb
+const appUrl = (id: string) => `http://${id}.${DOMAIN}:8125/`; // scheme and port of WEB_ROOT
 
 type MailpitMessage = { ID: string; Subject: string };
 
@@ -136,7 +137,7 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   // the mail to the maintainer: every field, an answer goes to the teacher
   const [mail] = await mails(MAINTAINER, [`Lern-App angemeldet: ${title} (${id})`]);
   expect(mail.ReplyTo.map((a: { Address: string }) => a.Address)).toEqual([ACCOUNTS.teacher]);
-  expect(mail.Text).toContain(`Adresse: https://${id}.${DOMAIN}/`);
+  expect(mail.Text).toContain(`Adresse: ${appUrl(id)}`);
   expect(mail.Text).toContain(`Repository: https://codeberg.org/lehrkraft/${id} (öffentlich)`);
   expect(mail.Text).toContain('Fach: Musik');
   expect(mail.Text).toContain('Stufe 1: Privat gespeichert');
@@ -235,7 +236,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await review.locator('#bu_perform_enable_lernapp').click();
   const confirm = dashboardDialog(admin);
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText(`https://${id}.${DOMAIN}/`);
+  await expect(confirm).toContainText(appUrl(id));
   // the address comes by itself; the files stay a step by hand
   await expect(confirm).toContainText('Dateien der freigegebenen Version');
   await expect(confirm).toContainText('in wenigen Minuten eingerichtet');
@@ -247,14 +248,14 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await expect(host).toHaveAttribute('data-state', 'wartet');
   await expect(admin.locator('#lernapps_checklist')).toContainText('Dateien der freigegebenen Version in den Ordner der App legen');
   const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigeschaltet: ${changed} (${id})`]);
-  expect(enabled.Text).toContain(`https://${id}.${DOMAIN}/`);
+  expect(enabled.Text).toContain(appUrl(id));
   expect(enabled.Text).toContain('In wenigen Minuten ist sie unter dieser Adresse erreichbar');
 
   // the teacher: »Freigeschaltet« with the address as a link, read-only
   await page.reload();
   const row = ownRow(page, id);
   await expect(row).toContainText('Freigeschaltet');
-  await expect(row.locator(`a[href="https://${id}.${DOMAIN}/"]`)).toBeVisible();
+  await expect(row.locator(`a[href="${appUrl(id)}"]`)).toBeVisible();
   await expect(row.locator('[data-testid="la_host_state"]')).toHaveText('Adresse wird eingerichtet');
   await openOwn(page, id);
   await expect(page.locator('#bu_edit_lernapp')).toBeHidden();

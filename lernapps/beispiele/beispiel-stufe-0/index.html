@@ -1,0 +1,145 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Autor:innen des Schul-Dashboards
+SPDX-License-Identifier: MIT
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Einmaleins (Beispiel Stufe 0)</title>
+  <script src="_lernapp/lernapp-1.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --grund: #eef3f1; --flaeche: #ffffff; --text: #1d2b27; --leise: #55665f;
+      --linie: #c9d6d1; --akzent: #0f6e5a; --akzent-text: #ffffff; --gut: #0f6e5a; --schlecht: #a33a1f;
+      font-family: system-ui, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --grund: #121917; --flaeche: #1c2523; --text: #e7efec; --leise: #a1b2ab;
+      --linie: #34423e; --akzent: #4cc3a5; --akzent-text: #0b1311; --gut: #6fd8bc; --schlecht: #f0a08a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--grund); color: var(--text); line-height: 1.5; }
+    main { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .flaeche { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 16px; padding: 20px; }
+    h1 { font-size: 1.4rem; margin: 0 0 4px; }
+    .leise { color: var(--leise); margin: 0 0 16px; }
+    .umschalter { display: flex; gap: 8px; margin-bottom: 20px; }
+    .umschalter button { flex: 1; min-height: 44px; border: 1px solid var(--linie); border-radius: 10px;
+                         background: none; color: var(--text); font: inherit; cursor: pointer; }
+    .umschalter button[aria-pressed="true"] { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-text); }
+    #aufgabe { font-size: 2.4rem; font-weight: 700; text-align: center; margin: 8px 0 16px; }
+    .eingabe { display: flex; gap: 8px; }
+    #antwort { flex: 1; min-width: 0; min-height: 48px; font-size: 1.4rem; padding: 0 12px;
+               border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); color: var(--text); }
+    #pruefen { min-height: 48px; padding: 0 20px; border: 0; border-radius: 10px; font: inherit; font-weight: 600;
+               background: var(--akzent); color: var(--akzent-text); cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+    #rueckmeldung { min-height: 1.5em; margin: 12px 0; font-weight: 600; }
+    #rueckmeldung.gut { color: var(--gut); }
+    #rueckmeldung.schlecht { color: var(--schlecht); }
+    .zahlen { display: flex; gap: 24px; color: var(--leise); }
+    .zahlen strong { color: var(--text); }
+    footer { margin: 16px 4px; }
+    footer a { color: var(--akzent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="flaeche">
+      <h1>Einmaleins</h1>
+      <p class="leise">Beispiel für eine Lern-App der Stufe 0: Sie speichert nur in diesem Browser.</p>
+      <div class="umschalter" role="group" aria-label="Aufgaben">
+        <button type="button" id="bu_kleines" aria-pressed="true">Kleines Einmaleins</button>
+        <button type="button" id="bu_quadrate" aria-pressed="false">Quadratzahlen</button>
+      </div>
+      <p id="aufgabe" aria-live="polite"></p>
+      <div class="eingabe">
+        <input id="antwort" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Deine Antwort">
+        <button type="button" id="pruefen">Prüfen</button>
+      </div>
+      <p id="rueckmeldung" aria-live="polite"></p>
+      <div class="zahlen">
+        <span>Serie: <strong id="serie">0</strong></span>
+        <span>Beste Serie: <strong id="beste">0</strong></span>
+      </div>
+    </div>
+    <footer><a href="https://dashboard.gymnasiumsteglitz.de/">Zum Dashboard</a></footer>
+  </main>
+  <script>
+    // Was die App sich merkt, steht im localStorage unter »einmaleins«, mit
+    // einer version: Jede neue Version der App muss ältere Stände lesen können
+    // (Beispiele in lernapp-tests/staende/).
+    function leseStand() {
+      try {
+        var s = JSON.parse(localStorage.getItem('einmaleins'));
+        if (s && s.version === 1 && typeof s.beste === 'number') return s;
+      } catch (e) { /* kein oder kaputter Stand: neu anfangen */ }
+      return { version: 1, beste: 0 };
+    }
+    function schreibeStand(stand) {
+      try { localStorage.setItem('einmaleins', JSON.stringify(stand)); } catch (e) { /* Speicher aus */ }
+    }
+
+    LernApp.ready().then(function (info) {
+      var bis = Math.min(20, Math.max(5, Math.round(Number(info.settings.bis)) || 10));
+      var art = info.start === 'quadrate' ? 'quadrate' : 'kleines';
+      var stand = leseStand();
+      var serie = 0, a = 0, b = 0;
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      function neueAufgabe() {
+        a = 1 + Math.floor(Math.random() * bis);
+        b = art === 'quadrate' ? a : 1 + Math.floor(Math.random() * bis);
+        $('aufgabe').textContent = a + ' × ' + b;
+        $('antwort').value = '';
+      }
+      function zeigeZahlen() {
+        $('serie').textContent = serie;
+        $('beste').textContent = stand.beste;
+      }
+      function waehle(neu) {
+        art = neu;
+        $('bu_kleines').setAttribute('aria-pressed', String(art === 'kleines'));
+        $('bu_quadrate').setAttribute('aria-pressed', String(art === 'quadrate'));
+        $('rueckmeldung').textContent = '';
+        neueAufgabe();
+      }
+      function pruefe() {
+        var eingabe = $('antwort').value.trim();
+        if (eingabe === '') return;
+        var r = $('rueckmeldung');
+        if (Number(eingabe) === a * b) {
+          serie += 1;
+          if (serie > stand.beste) {
+            stand.beste = serie;
+            schreibeStand(stand);
+          }
+          r.textContent = 'Richtig!';
+          r.className = 'gut';
+        } else {
+          serie = 0;
+          r.textContent = 'Nicht ganz: ' + a + ' × ' + b + ' = ' + (a * b);
+          r.className = 'schlecht';
+        }
+        zeigeZahlen();
+        neueAufgabe();
+        $('antwort').focus();
+      }
+
+      $('bu_kleines').addEventListener('click', function () { waehle('kleines'); });
+      $('bu_quadrate').addEventListener('click', function () { waehle('quadrate'); });
+      $('pruefen').addEventListener('click', pruefe);
+      $('antwort').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') pruefe();
+      });
+      waehle(art);
+      zeigeZahlen();
+    });
+  </script>
+</body>
+</html>

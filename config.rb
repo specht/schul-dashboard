@@ -232,6 +232,16 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             location = /_lernapp/lernapp-1.js {
                 alias /usr/share/nginx/html/lernapps/lernapp-1.js;
             }
+            # what the script needs to know about the app, from the dashboard
+            location = /_lernapp/app.json {
+                limit_except GET {
+                    deny all;
+                }
+                rewrite ^ /api/lernapp/v1/app/$lernapp break;
+                proxy_set_header Cookie "";
+                proxy_set_header Authorization "";
+                proxy_pass http://#{PROJECT_NAME}_ruby_1:3000;
+            }
             location ^~ /_lernapp/ {
                 return 404;
             }

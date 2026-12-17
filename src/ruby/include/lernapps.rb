@@ -39,13 +39,22 @@
 # app); deleting an app deletes them.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
-# setting in credentials.rb)
+# setting in credentials.rb; scheme and port as in WEB_ROOT)
 LERNAPPS_DOMAIN = 'apps.gymnasiumsteglitz.de' unless defined?(LERNAPPS_DOMAIN)
 LERNAPPS_SPEC_URL = 'https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md'
 
 class Main < Sinatra::Base
+    def lernapp_origin(id)
+        LernAppOrigin.of(id, LERNAPPS_DOMAIN, WEB_ROOT)
+    end
+
     def lernapp_url(id)
-        "https://#{id}.#{LERNAPPS_DOMAIN}/"
+        "#{lernapp_origin(id)}/"
+    end
+
+    # the folder an active app is served from (the app hosts' nginx: /lernapps/live/<id>)
+    def lernapp_live_dir(id)
+        File.join(LernAppHosts.dir, 'live', id)
     end
 
     def lernapp_reviewer_logged_in?
@@ -626,6 +635,37 @@ class Main < Sinatra::Base
         LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
         lernapp_write_hosts
         respond(:ok => true, :apps => lernapps_all)
+    end
+
+    # ---------- the interface of the apps (lernapp-1.js) ----------
+
+    # /_lernapp/app.json on the app's own address (the app hosts' nginx
+    # passes it on): what the script needs to know about an active app. Its
+    # answer tells the script it runs on the platform – without it (another
+    # server, local), the script runs on its own. Public: nothing in it is
+    # about people.
+    get '/api/lernapp/v1/app/:id' do
+        id = params[:id].to_s
+        halt 404 unless id =~ /\A[a-z0-9-]{3,40}\z/
+        row = neo4j_query(<<~END_OF_QUERY, :id => id).first
+            MATCH (a:LernApp {id: $id, status: 'aktiv'})
+            RETURN a;
+        END_OF_QUERY
+        halt 404 if row.nil?
+        a = row['a']
+        level = a[:level].to_i
+        manifest = LernAppManifest.read(File.join(lernapp_live_dir(id), 'lernapp.json'))
+        content_type 'application/json'
+        respond(
+            :id => id,
+            :title => a[:title],
+            :level => level,
+            :open_without_login => level == 0 && a[:open_without_login] == true,
+            :purpose => level >= 1 ? a[:purpose] : nil,
+            :capabilities => a[:capabilities] || [],
+            :dashboard => WEB_ROOT,
+            :manifest => LernAppManifest.public_part(manifest, level),
+        )
     end
 
     # ---------- giving an app to a group ----------

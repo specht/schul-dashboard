@@ -5,6 +5,7 @@
 require 'date'
 require 'fileutils'
 require 'json'
+require 'uri'
 
 module LernAppRules
     ID_MIN = 3
@@ -272,5 +273,122 @@ module LernAppTargets
         return "Die Notiz hat höchstens #{NOTE_MAX} Zeichen." if note.size > NOTE_MAX
         return 'Die Notiz passt in eine Zeile.' if note =~ /[[:cntrl:]]/
         nil
+    end
+end
+
+# The address of an app: <id>.<app domain>, with the scheme and port of the
+# dashboard's own address (https in production; the test stack serves the
+# apps at http://<id>.apps.localhost:8125).
+module LernAppOrigin
+    def self.of(id, domain, web_root)
+        uri = URI.parse(web_root)
+        port = uri.port && uri.port != uri.default_port ? ":#{uri.port}" : ''
+        "#{uri.scheme}://#{id}.#{domain}#{port}"
+    end
+end
+
+# What the script lernapp-1.js needs from an app's lernapp.json (doc/Lern-Apps.md,
+# »lernapp.json«): the starts, the teacher's settings and the values teachers
+# see. Read from the app's folder, checked, and passed on in /_lernapp/app.json;
+# anything not understood is left out.
+module LernAppManifest
+    MAX_BYTES = 64 * 1024
+    KEY = /\A[a-z][a-z0-9_]{0,39}\z/
+    START = /\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
+    LABEL_MAX = 100
+    VALUES_MAX = 5
+    STARTS_MAX = 40
+    SETTINGS_MAX = 20
+    GRID_ROWS_MAX = 40
+    GRID_VALUES_MAX = 4
+    SETTING_TYPES = %w(number choice text lines).freeze
+
+    # the parsed file or nil (missing, too big, not an object)
+    def self.read(path)
+        return nil unless File.file?(path) && File.size(path) <= MAX_BYTES
+        data = JSON.parse(File.read(path))
+        data.is_a?(Hash) ? data : nil
+    rescue StandardError
+        nil
+    end
+
+    def self.label(x)
+        x.is_a?(String) && !x.strip.empty? && x.size <= LABEL_MAX && x !~ /[[:cntrl:]]/ ? x.strip : nil
+    end
+
+    def self.keyed(list, pattern, max)
+        return [] unless list.is_a?(Array)
+        seen = {}
+        list.select do |x|
+            ok = x.is_a?(Hash) && x['key'].is_a?(String) && x['key'] =~ pattern && !seen[x['key']]
+            seen[x['key']] = true if ok
+            ok
+        end.first(max)
+    end
+
+    def self.starts(list)
+        return [] unless list.is_a?(Array)
+        list.select { |s| s.is_a?(Hash) && s['id'].is_a?(String) && s['id'] =~ START && label(s['label']) }
+            .uniq { |s| s['id'] }.first(STARTS_MAX).map { |s| {'id' => s['id'], 'label' => label(s['label'])} }
+    end
+
+    def self.number(x)
+        x.is_a?(Numeric) && x.finite? ? x : nil
+    end
+
+    def self.settings(list)
+        keyed(list, KEY, SETTINGS_MAX).map do |s|
+            next nil unless SETTING_TYPES.include?(s['type']) && label(s['label'])
+            out = {'key' => s['key'], 'label' => label(s['label']), 'type' => s['type']}
+            case s['type']
+            when 'number'
+                out['min'] = number(s['min'])
+                out['max'] = number(s['max'])
+                out['default'] = number(s['default'])
+            when 'choice'
+                options = (s['options'].is_a?(Array) ? s['options'] : []).select do |o|
+                    o.is_a?(Hash) && o['value'].is_a?(String) && o['value'].size <= LABEL_MAX && label(o['label'])
+                end.first(SETTINGS_MAX).map { |o| {'value' => o['value'], 'label' => label(o['label'])} }
+                next nil if options.empty?
+                out['options'] = options
+                out['default'] = options.any? { |o| o['value'] == s['default'] } ? s['default'] : options.first['value']
+            when 'text'
+                out['max_length'] = number(s['max_length'])
+                out['default'] = s['default'].is_a?(String) ? s['default'] : ''
+            when 'lines'
+                out['max_items'] = number(s['max_items'])
+                out['max_length'] = number(s['max_length'])
+                out['default'] = s['default'].is_a?(Array) ? s['default'].select { |x| x.is_a?(String) } : []
+            end
+            out.compact
+        end.compact
+    end
+
+    def self.values(list)
+        keyed(list, KEY, VALUES_MAX).map do |v|
+            next nil unless label(v['label'])
+            out = {'key' => v['key'], 'label' => label(v['label'])}
+            out['class_total'] = true if v['class_total'] == true
+            if v['type'] == 'grid'
+                rows = keyed(v['rows'], KEY, GRID_ROWS_MAX).select { |r| label(r['label']) }
+                values = keyed(v['values'], KEY, GRID_VALUES_MAX).select { |r| label(r['label']) }
+                next nil if rows.empty? || values.empty?
+                out['type'] = 'grid'
+                out['rows'] = rows.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+                out['values'] = values.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+            end
+            out
+        end.compact
+    end
+
+    # the part for /_lernapp/app.json; values only at level 2
+    def self.public_part(m, level)
+        m = {} unless m.is_a?(Hash)
+        {
+            'starts' => starts(m['starts']),
+            'settings' => settings(m['settings']),
+            'teacher_view' => level == 2 ? values(m['teacher_view']) : [],
+            'results' => level == 2 ? values(m['results']) : [],
+        }
     end
 end

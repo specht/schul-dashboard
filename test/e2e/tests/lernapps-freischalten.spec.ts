@@ -10,7 +10,8 @@ import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from 
 //
 // Example data: Fachraum (Fr) teaches Naturwissenschaften in 5a (Max, Elli,
 // Mallory); Alice is in 11 and in none of her courses.
-const DOMAIN = 'apps.test.invalid'; // src/ruby/test/credentials.rb
+const DOMAIN = 'apps.localhost'; // src/ruby/test/credentials.rb
+const appUrl = (id: string) => `http://${id}.${DOMAIN}:8125/`; // scheme and port of WEB_ROOT
 const FR = 'fachraum@beispielschule.de';
 const ELLI = ROLE_ACCOUNTS.sv;
 const COURSE = 'Nawi_5a';
@@ -36,7 +37,7 @@ async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: s
   const admin = await playwrightRequest.newContext({ baseURL });
   await apiLogin(admin, ACCOUNTS.admin);
   if (o.enable !== false) expect((await admin.post('/api/lernapp_enable', { data: { id } })).status()).toBe(200);
-  return { id, title, url: `https://${id}.${DOMAIN}/`, admin };
+  return { id, title, url: appUrl(id), admin };
 }
 
 async function removeApp(app: { id: string; admin: APIRequestContext }) {

@@ -286,3 +286,92 @@ class LernAppTargetsTest < Minitest::Test
         assert_match(/Zeile/, LernAppTargets.note_error("a\nb"))
     end
 end
+
+# the app's address takes scheme and port from the dashboard's own
+class LernAppOriginTest < Minitest::Test
+    def test_production
+        assert_equal 'https://noten.apps.example.org', LernAppOrigin.of('noten', 'apps.example.org', 'https://dashboard.example.org')
+    end
+
+    def test_test_stack
+        assert_equal 'http://noten.apps.localhost:8125', LernAppOrigin.of('noten', 'apps.localhost', 'http://localhost:8125')
+    end
+end
+
+# what lernapp-1.js gets from lernapp.json: checked, the rest left out
+class LernAppManifestTest < Minitest::Test
+    def test_read
+        Dir.mktmpdir do |dir|
+            path = File.join(dir, 'lernapp.json')
+            assert_nil LernAppManifest.read(path)
+            File.write(path, '{"level": 1}')
+            assert_equal({'level' => 1}, LernAppManifest.read(path))
+            File.write(path, '[1]')
+            assert_nil LernAppManifest.read(path)
+            File.write(path, '{"x": ')
+            assert_nil LernAppManifest.read(path)
+            File.write(path, '{"x": "' + 'a' * LernAppManifest::MAX_BYTES + '"}')
+            assert_nil LernAppManifest.read(path)
+        end
+    end
+
+    def test_starts
+        part = LernAppManifest.public_part({'starts' => [
+            {'id' => 'terzen', 'label' => 'Nur Terzen'},
+            {'id' => 'terzen', 'label' => 'doppelt'},
+            {'id' => 'Gross', 'label' => 'Großbuchstaben'},
+            {'id' => 'ohne-name'},
+            {'id' => 'quinten', 'label' => "zwei\nZeilen"},
+            'quarten',
+        ]}, 0)
+        assert_equal [{'id' => 'terzen', 'label' => 'Nur Terzen'}], part['starts']
+    end
+
+    def test_settings
+        part = LernAppManifest.public_part({'settings' => [
+            {'key' => 'ziel', 'label' => 'Minuten am Tag', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => 15},
+            {'key' => 'stufe', 'label' => 'Ab Stufe', 'type' => 'choice',
+             'options' => [{'value' => '1', 'label' => 'Grundreihe'}, {'value' => 2, 'label' => 'keine Zeichenkette'}], 'default' => '9'},
+            {'key' => 'woerter', 'label' => 'Eigene Wörter', 'type' => 'lines', 'max_items' => 200, 'max_length' => 60,
+             'default' => ['a', 3]},
+            {'key' => 'farbe', 'label' => 'Farbe', 'type' => 'color'},
+            {'key' => 'leer', 'label' => 'Ohne Auswahl', 'type' => 'choice', 'options' => []},
+            {'key' => 'ziel', 'label' => 'doppelt', 'type' => 'text'},
+        ]}, 0)
+        assert_equal [
+            {'key' => 'ziel', 'label' => 'Minuten am Tag', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => 15},
+            {'key' => 'stufe', 'label' => 'Ab Stufe', 'type' => 'choice', 'options' => [{'value' => '1', 'label' => 'Grundreihe'}], 'default' => '1'},
+            {'key' => 'woerter', 'label' => 'Eigene Wörter', 'type' => 'lines', 'max_items' => 200, 'max_length' => 60, 'default' => ['a']},
+        ], part['settings']
+    end
+
+    def test_values_only_at_level_2
+        manifest = {
+            'teacher_view' => [
+                {'key' => 'minuten', 'label' => 'Übungszeit (Minuten)'},
+                {'key' => 'intervalle', 'label' => 'Intervalle', 'type' => 'grid',
+                 'rows' => [{'key' => 'terz', 'label' => 'Terzen'}], 'values' => [{'key' => 'sicher', 'label' => 'sicher'}]},
+                {'key' => 'Fehler', 'label' => 'Großbuchstabe'},
+                {'key' => 'raster', 'label' => 'Raster ohne Zeilen', 'type' => 'grid', 'rows' => [], 'values' => [{'key' => 'a', 'label' => 'a'}]},
+            ],
+            'results' => [{'key' => 'geloest', 'label' => 'Gelöste Aufgaben', 'class_total' => true}],
+        }
+        assert_equal [], LernAppManifest.public_part(manifest, 1)['teacher_view']
+        part = LernAppManifest.public_part(manifest, 2)
+        assert_equal [
+            {'key' => 'minuten', 'label' => 'Übungszeit (Minuten)'},
+            {'key' => 'intervalle', 'label' => 'Intervalle', 'type' => 'grid',
+             'rows' => [{'key' => 'terz', 'label' => 'Terzen'}], 'values' => [{'key' => 'sicher', 'label' => 'sicher'}]},
+        ], part['teacher_view']
+        assert_equal [{'key' => 'geloest', 'label' => 'Gelöste Aufgaben', 'class_total' => true}], part['results']
+    end
+
+    def test_at_most_five_values
+        values = (1..8).map { |i| {'key' => "w#{i}", 'label' => "Wert #{i}"} }
+        assert_equal %w(w1 w2 w3 w4 w5), LernAppManifest.public_part({'teacher_view' => values}, 2)['teacher_view'].map { |v| v['key'] }
+    end
+
+    def test_nothing_usable
+        assert_equal({'starts' => [], 'settings' => [], 'teacher_view' => [], 'results' => []}, LernAppManifest.public_part(nil, 2))
+    end
+end

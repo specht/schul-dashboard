@@ -112,9 +112,11 @@ class Main < Sinatra::Base
             values = {
                 :id => id, :commit => commit, :tag => first[:name], :kind => first[:kind],
                 :refs => rs.map { |r| r[:name] }.to_json, :committed_at => first[:time], :now => now,
-                :check => nil, :messages => nil, :values => nil, :version => nil,
+                :check => nil, :messages => nil, :values => nil, :version => nil, :rules => LernAppCheck::RULES,
             }
-            unless known[commit]
+            # new, or failed under older rules: check (again)
+            old = known[commit]
+            if old.nil? || (old[:check] != 'ok' && old[:rules].to_i < LernAppCheck::RULES)
                 messages, manifest = lernapp_check_commit(id, commit)
                 manifest_values = manifest ? LernAppCheck.approval_values(manifest) : nil
                 version = manifest.is_a?(Hash) && manifest['version'].is_a?(String) ? manifest['version'] : nil
@@ -124,9 +126,11 @@ class Main < Sinatra::Base
             $neo4j.neo4j_query_expect_one(<<~END_OF_QUERY, values)
                 MATCH (a:LernApp {id: $id})
                 MERGE (v:LernAppVersion {app: $id, commit: $commit})-[:OF]->(a)
-                ON CREATE SET v.created = $now, v.check = $check, v.messages = $messages, v.values = $values,
-                              v.version = $version, v.checked_at = $now
+                ON CREATE SET v.created = $now
                 SET v.tag = $tag, v.kind = $kind, v.refs = $refs, v.committed_at = $committed_at
+                FOREACH (_ IN CASE WHEN $check IS NULL THEN [] ELSE [1] END |
+                    SET v.check = $check, v.messages = $messages, v.values = $values, v.version = $version,
+                        v.checked_at = $now, v.rules = $rules)
                 RETURN v.commit;
             END_OF_QUERY
         end

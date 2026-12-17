@@ -259,6 +259,9 @@ module LernAppCheck
     MAX_TEXT_BYTES = 2 * 1024 * 1024
     EMBEDDED_HINT = 100 * 1024
     MAX_MESSAGES = 50
+    # raised when a rule gets milder: versions that failed under older
+    # rules are checked again (include/lernapp_publish.rb)
+    RULES = 2
     # doc/Lern-Apps.md, »Lizenzangaben«: OSI licences for code, OFL for
     # fonts, CC for content, public domain with a source
     LICENSES = %w(
@@ -435,7 +438,9 @@ module LernAppCheck
             return result
         end
         result[:manifest] = m
-        messages << message('fehler', "»id« ist »#{m['id']}«, angemeldet ist die App als »#{id}«.", 'lernapp.json') unless m['id'] == id
+        # the dashboard goes by the registered address; the id only counts
+        # where the app runs on its own (lernapp-1.js)
+        messages << message('hinweis', "»id« ist »#{m['id']}«, angemeldet ist die App als »#{id}«. Im Dashboard gilt »#{id}«; trag es auch in lernapp.json ein, damit die App überall dieselbe id hat.", 'lernapp.json') unless m['id'] == id
         # »version« is free (shown with the version, no rule for it)
         messages << message('fehler', '»version« ist ein Text, höchstens 40 Zeichen lang.', 'lernapp.json') unless m['version'].nil? || (m['version'].is_a?(String) && m['version'].size <= 40)
         messages << message('fehler', '»level« ist 0, 1 oder 2.', 'lernapp.json') unless [0, 1, 2].include?(m['level'])

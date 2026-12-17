@@ -129,6 +129,7 @@
                     <input id='ti_lernapp_id' class='form-control' type='text' maxlength='40' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='z. B. intervalle-hoeren' />
                     <div class='pv-la-address'><i class='ti ti-world' aria-hidden='true'></i><span id='lernapp_address'></span></div>
                     <p class='pv-la-hint' id='lernapp_id_status' aria-live='polite'>3 bis 40 Zeichen: Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Die Adresse bleibt danach gleich.</p>
+                    <p class='pv-la-hint'>Am besten dieselbe wie »id« in lernapp.json.</p>
                 </div>
 
                 <p class='pv-la-hint' id='lernapp_from_manifest'>Name, Fach, Stufe, Zweck und Berechtigungen stehen in lernapp.json im Repository. Das Dashboard liest sie bei jeder Prüfung von dort; die <code>id</code> darin ist die Adresse.</p>
@@ -615,8 +616,9 @@ function la_submit() {
         la_render();
         var app = la_find(result.id);
         $('#lernappModal').one('hidden.bs.modal', function () {
-            // a private repository: straight to its key
-            if (app && app.repo_private && !app.deploy_key_added) la_show(app.id);
+            // straight to the app: what the check found, what comes next
+            // (a private repository: its key first)
+            if (app) la_show(app.id);
         });
         $('#lernappModal').modal('hide');
     });
@@ -1206,8 +1208,10 @@ function la_ai_text(app, status_key) {
         '',
         'id in lernapp.json: ' + app.id,
         'Repository: ' + app.repo,
-        'Stufe: ' + app.level + (app.level >= 1 ? ' (purpose: »' + (app.purpose || '') + '«)' : ''),
-        'capabilities: ' + (app.capabilities.length ? app.capabilities.join(', ') : 'keine'),
+        app.level === null || app.level === undefined
+            ? 'Stufe, purpose, capabilities: wie in lernapp.json (noch nicht geprüft)'
+            : 'Stufe: ' + app.level + (app.level >= 1 ? ' (purpose: »' + (app.purpose || '') + '«)' : '') +
+              '\ncapabilities: ' + (app.capabilities.length ? app.capabilities.join(', ') : 'keine'),
         'Adresse der App: ' + app.url,
         '',
         'Prüfung sofort anstoßen: curl -X POST ' + LA.web_root + '/api/lernapp/' + app.id + '/fetch',

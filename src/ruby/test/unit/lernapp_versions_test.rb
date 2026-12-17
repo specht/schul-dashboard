@@ -158,7 +158,10 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/lernapp.json fehlt/, errors(fetch_and_check(new_app.tap { |w| FileUtils.rm(File.join(w, 'lernapp.json')); commit(w, 'x') })).first['text'])
         result = fetch_and_check(new_app('id' => 'andere-app', 'version' => 7, 'level' => 1))
         texts = errors(result).map { |m| m['text'] }.join("\n")
-        assert_match(/angemeldet ist die App als »test-app«/, texts)
+        # another id: only a hint, the dashboard goes by the registered address
+        refute_match(/angemeldet ist die App als/, texts)
+        hints = result[:messages].select { |m| m['art'] == 'hinweis' }.map { |m| m['text'] }.join("\n")
+        assert_match(/angemeldet ist die App als »test-app«. Im Dashboard gilt »test-app«/, hints)
         assert_match(/»version«/, texts)
         assert_match(/»purpose« fehlt/, texts)
         result = fetch_and_check(new_app('capabilities' => ['internet'], 'entry' => 'start.html', 'dir' => '../x'))

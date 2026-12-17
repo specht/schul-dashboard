@@ -389,8 +389,14 @@ welcher Lizenz sie steht.
   Beispiel `MIT`, `BSD-3-Clause`, `Apache-2.0`, `MPL-2.0`, `EUPL-1.2`,
   `LGPL-3.0-or-later`, `GPL-3.0-or-later`), für Schriften `OFL-1.1`, für
   Inhalte `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` (auch 3.0), für
-  Gemeinfreies `LicenseRef-PublicDomain` mit Quelle. Alles andere lehnt die
+  Gemeinfreies `LicenseRef-PublicDomain` mit Quelle, für das Logo der
+  Schule `LicenseRef-Schullogo` (siehe unten). Alles andere lehnt die
   Prüfung ab.
+- **Das Logo der Schule** darf jede App zeigen. Die Datei bekommt als
+  Urheber den Namen der Schule und die Kennung `LicenseRef-Schullogo`;
+  dazu gehört `LICENSES/LicenseRef-Schullogo.txt` mit einem Satz, zum
+  Beispiel „Logo der Schule, für Lern-Apps der Schule freigegeben.“ Die
+  Kennung gilt nur für Bilddateien.
 - Prüfen kannst du lokal mit dem Werkzeug `reuse lint`. Die Plattform
   prüft dieselben Angaben (Kopfzeilen, `.license`-Dateien, `REUSE.toml`)
   und dazu, dass nur erlaubte Kennungen vorkommen.
@@ -535,7 +541,7 @@ bauen, sag es der Lehrkraft.
   die App aussieht, entscheidest du. Sie darf ganz eigen gestaltet sein
   oder so, als gehöre sie zum Dashboard: Farben eines Farbschemas, Muster
   und Hintergründe, Flächen und Karten, Symbole (etwa Tabler Icons, MIT)
-  und das Logo der Schule sind erlaubt. Wer die App sieht, darf aber nie
+  und das Logo der Schule (Lizenzangabe unter „Lizenzangaben (REUSE)“) sind erlaubt. Wer die App sieht, darf aber nie
   glauben, im Dashboard zu sein und dessen Menü vor sich zu haben.
   - **So navigiert das Dashboard:** Am Rechner und am Tablet hat es links
     eine helle Leiste über die volle Höhe, oben das Logo und der Name der

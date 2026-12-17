@@ -223,6 +223,11 @@ class LernAppCheckTest < Minitest::Test
         write(work, 'unfrei.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: LicenseRef-Proprietaer\n")
         write(work, 'klang.mp3', 'ID3')
         write(work, 'klang.mp3.license', "SPDX-FileCopyrightText: 2026 Test\nSPDX-License-Identifier: CC-BY-4.0\n")
+        # the school's logo: allowed, but only for an image
+        write(work, 'logo.png', 'PNG')
+        write(work, 'logo.png.license', "SPDX-FileCopyrightText: Beispielschule\nSPDX-License-Identifier: LicenseRef-Schullogo\n")
+        write(work, 'logo.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: LicenseRef-Schullogo\n")
+        write(work, 'LICENSES/LicenseRef-Schullogo.txt', "Das Logo der Schule.\n")
         FileUtils.rm(File.join(work, 'LICENSE'))
         commit(work, 'Lizenzen')
         result = fetch_and_check(work)
@@ -232,6 +237,8 @@ class LernAppCheckTest < Minitest::Test
         assert texts.any? { |d, t| d == 'unfrei.js' && t =~ /nicht erlaubt/ }
         assert texts.any? { |d, t| d == 'klang.mp3' && t == 'Der Lizenztext fehlt: LICENSES/CC-BY-4.0.txt' }
         assert texts.any? { |d, _| d == 'LICENSE' }
+        refute texts.any? { |d, _| d == 'logo.png' }
+        assert_includes texts, ['logo.js', '»LicenseRef-Schullogo« gilt nur für das Logo der Schule, als Bilddatei.']
         refute_includes result[:files], 'klang.mp3.license'
     end
 

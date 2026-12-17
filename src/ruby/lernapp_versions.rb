@@ -246,7 +246,12 @@ module LernAppCheck
         LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later GPL-2.0-only GPL-2.0-or-later
         GPL-3.0-only GPL-3.0-or-later AGPL-3.0-only AGPL-3.0-or-later
         OFL-1.1 CC0-1.0 CC-BY-3.0 CC-BY-4.0 CC-BY-SA-3.0 CC-BY-SA-4.0 LicenseRef-PublicDomain
+        LicenseRef-Schullogo
     ).freeze
+    # the school's logo (the dashboard shows it too): allowed in apps, as an
+    # image only
+    SCHOOL_LOGO = 'LicenseRef-Schullogo'
+    IMAGES = %w(png jpg jpeg webp gif svg ico).freeze
 
     # what loads from or sends to another server, by file type; each with
     # what the message says (doc/Lern-Apps.md, »So prüft die Plattform« 1)
@@ -375,7 +380,11 @@ module LernAppCheck
                 missing << path
                 next
             end
-            license_ids(license).each { |l| (used[l] ||= []) << path }
+            ids = license_ids(license)
+            if ids.include?(SCHOOL_LOGO) && !IMAGES.include?(ext(path))
+                messages << message('fehler', "»#{SCHOOL_LOGO}« gilt nur für das Logo der Schule, als Bilddatei.", path)
+            end
+            ids.each { |l| (used[l] ||= []) << path }
         end
         unless missing.empty?
             missing.first(10).each { |p| messages << message('fehler', 'Lizenzangabe fehlt (SPDX-License-Identifier und SPDX-FileCopyrightText im Kopf der Datei oder in REUSE.toml).', p) }

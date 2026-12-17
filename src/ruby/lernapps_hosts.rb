@@ -124,7 +124,7 @@ module LernappsHosts
         sites_dir = options[:sites_dir]
         enabled_dir = options[:enabled_dir] || File.join(File.dirname(sites_dir), 'sites-enabled')
         ids, rejected = read_ids(options[:list])
-        rejected.each { |line| STDERR.puts "ignored invalid id: #{line.inspect}" }
+        rejected.each { |line| warn "ignored invalid id: #{line.inspect}" }
         now = options[:now] || Time.now
         previous = read_status(options[:status])
         status = {}

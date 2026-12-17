@@ -36,28 +36,16 @@ async function mails(to: string, parts: string[], count = 1) {
 }
 
 type Form = {
-  id?: string; title: string; repo: string; level: 0 | 1 | 2; private?: boolean;
-  open?: boolean; purpose?: string; caps?: string[]; note?: string;
+  id?: string; repo: string; private?: boolean; open?: boolean; note?: string;
 };
 
 async function fillForm(page: Page, o: Form) {
   const m = page.locator('#lernappModal');
   await expect(m).toBeVisible();
-  if (o.id !== undefined) await m.locator('#ti_lernapp_id').fill(o.id);
-  await m.locator('#ti_lernapp_title').fill(o.title);
-  await m.locator('#ti_lernapp_subject').selectOption('Musik');
   await m.locator('#ti_lernapp_repo').fill(o.repo);
   await m.locator(o.private ? '#ti_lernapp_repo_private' : '#ti_lernapp_repo_public').check();
-  await m.locator(`#ti_lernapp_level_${o.level}`).check();
-  if (o.level === 0) {
-    if (o.open) await m.locator('#ti_lernapp_open').check(); else await m.locator('#ti_lernapp_open').uncheck();
-  } else {
-    await m.locator('#ti_lernapp_purpose').fill(o.purpose || 'Die App merkt sich, was du schon kannst.');
-  }
-  for (const c of ['microphone', 'camera', 'midi']) {
-    const box = m.locator(`#ti_lernapp_cap_${c}`);
-    if ((o.caps || []).includes(c)) await box.check(); else await box.uncheck();
-  }
+  if (o.id !== undefined) await m.locator('#ti_lernapp_id').fill(o.id);
+  if (o.open) await m.locator('#ti_lernapp_open').check(); else await m.locator('#ti_lernapp_open').uncheck();
   await m.locator('#ti_lernapp_note').fill(o.note || '');
   await m.locator('#ti_lernapp_rights').check();
 }
@@ -89,13 +77,21 @@ async function teacherPage(page: Page) {
 
 test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung bekommt eine Mail, Zurückziehen', async ({ page }, testInfo) => {
   const id = appId(testInfo, 'intervalle');
-  const title = `Intervalle ${id}`;
+  // the name comes from lernapp.json; until the first check, the address
+  const title = id;
   await teacherPage(page);
 
   await openForm(page);
   const form = page.locator('#lernappModal');
   const status = form.locator('#lernapp_id_status');
   const idField = form.locator('#ti_lernapp_id');
+  // the repository first: the address follows from its name
+  await expect(form.locator('#ti_lernapp_title')).toHaveCount(0);
+  await expect(form.locator('#ti_lernapp_subject')).toHaveCount(0);
+  await expect(form.locator('input[name=ti_lernapp_level]')).toHaveCount(0);
+  await expect(form.locator('#lernapp_from_manifest')).toContainText('lernapp.json');
+  await form.locator('#ti_lernapp_repo').fill('https://codeberg.org/lehrkraft/Noten_Lesen.git');
+  await expect(idField).toHaveValue('noten-lesen');
   // the address while typing: lower case, checked by the server
   await idField.fill('ab');
   await expect(status).toContainText('mindestens 3 Zeichen');
@@ -113,7 +109,7 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   await expect(form.locator('#lernapp_address')).toHaveText(`${id}.${DOMAIN}`);
 
   // a repository elsewhere, or without https: refused with a message
-  await fillForm(page, { title, repo: 'https://example.com/lehrkraft/app', level: 1, caps: ['microphone'], note: 'Bitte bis Montag.' });
+  await fillForm(page, { repo: 'https://example.com/lehrkraft/app', note: 'Bitte bis Montag.' });
   await form.locator('#bu_save_lernapp').click();
   await expect(form.locator('#lernapp_form_error')).toContainText('Codeberg, GitHub oder GitLab');
   await form.locator('#ti_lernapp_repo').fill('http://codeberg.org/lehrkraft/app');
@@ -145,19 +141,16 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   expect(mail.ReplyTo.map((a: { Address: string }) => a.Address)).toEqual([ACCOUNTS.teacher]);
   expect(mail.Text).toContain(`Adresse: ${appUrl(id)}`);
   expect(mail.Text).toContain(`Repository: https://codeberg.org/lehrkraft/${id} (öffentlich)`);
-  expect(mail.Text).toContain('Fach: Musik');
-  expect(mail.Text).toContain('Stufe 1: Lernstand im Dashboard');
-  expect(mail.Text).toContain('Wozu gespeichert wird: Die App merkt sich, was du schon kannst.');
-  expect(mail.Text).toContain('Berechtigungen: Mikrofon');
+  expect(mail.Text).toContain('Name, Fach, Stufe, Zweck und Berechtigungen: aus lernapp.json');
   expect(mail.Text).toContain('Notiz: Bitte bis Montag.');
   expect(mail.Text).toContain(`/lernapps_admin#${id}`);
-  expect(mail.Text).not.toContain('Auch ohne Anmeldung offen');
+  expect(mail.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): nein');
 
   // the address is taken now: while typing and when sent
   await openForm(page);
   await idField.fill(id);
   await expect(status).toContainText('schon vergeben');
-  await fillForm(page, { title: 'Noch einmal', repo: 'https://github.com/lehrkraft/app', level: 0 });
+  await fillForm(page, { repo: 'https://github.com/lehrkraft/app' });
   await form.locator('#bu_save_lernapp').click();
   await expect(form.locator('#lernapp_form_error')).toContainText('schon vergeben');
   // closed: »Abbrechen« on larger screens, the sheet on phones (Escape for both)
@@ -178,14 +171,14 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
 
 test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und freigeschaltet', async ({ page, newUserPage }, testInfo) => {
   const id = appId(testInfo, 'kopfrechnen');
-  const title = `Kopfrechnen ${id}`;
+  const title = id; // (no lernapp.json read yet)
   await teacherPage(page);
   await openForm(page);
-  await fillForm(page, { id, title, repo: `https://github.com/lehrkraft/${id}`, level: 0, open: true });
+  await fillForm(page, { id, repo: `https://github.com/lehrkraft/${id}`, open: true });
   await page.locator('#bu_save_lernapp').click();
   await expect(ownRow(page, id)).toHaveAttribute('data-status', 'angemeldet');
   const [registered] = await mails(MAINTAINER, [`Lern-App angemeldet: ${title} (${id})`]);
-  expect(registered.Text).toContain('Auch ohne Anmeldung offen: ja');
+  expect(registered.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): ja');
 
   // the review: open ones first, everything in the dialog
   const admin = await newUserPage();
@@ -222,18 +215,18 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const form = page.locator('#lernappModal');
   await expect(form).toBeVisible();
   await expect(form.locator('#ti_lernapp_id')).toBeDisabled();
-  await expect(form.locator('#ti_lernapp_title')).toHaveValue(title);
+  await expect(form.locator('#ti_lernapp_repo')).toHaveValue(`https://github.com/lehrkraft/${id}`);
   await expect(form.locator('#ti_lernapp_open')).toBeChecked();
-  const changed = `${title} neu`;
-  await fillForm(page, { title: changed, repo: `https://github.com/lehrkraft/${id}`, level: 0, open: false, caps: ['midi'] });
+  const changed = title;
+  await fillForm(page, { repo: `https://github.com/lehrkraft/${id}-neu`, open: false });
   await expect(form.locator('#bu_save_lernapp')).toHaveText('Wieder einreichen');
   await form.locator('#bu_save_lernapp').click();
   await expect(form).toBeHidden();
   await expect(ownRow(page, id)).toHaveAttribute('data-status', 'angemeldet');
   await expect(ownRow(page, id)).toContainText(changed);
   const [resent] = await mails(MAINTAINER, [`Lern-App geändert: ${changed} (${id})`]);
-  expect(resent.Text).toContain('Berechtigungen: MIDI');
-  expect(resent.Text).toContain('Auch ohne Anmeldung offen: nein');
+  expect(resent.Text).toContain(`Repository: https://github.com/lehrkraft/${id}-neu`);
+  expect(resent.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): nein');
 
   // enabled, after a confirmation that names the address
   await admin.reload();
@@ -281,10 +274,10 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
 
 test('Lern-App mit privatem Repository: Schlüssel mit Anleitung, »eingetragen« auf der Prüfseite', async ({ page, newUserPage }, testInfo) => {
   const id = appId(testInfo, 'privat');
-  const title = `Privat ${id}`;
+  const title = id;
   await teacherPage(page);
   await openForm(page);
-  await fillForm(page, { id, title, repo: `https://github.com/lehrkraft/${id}`, level: 0, private: true });
+  await fillForm(page, { id, repo: `https://github.com/lehrkraft/${id}`, private: true });
   await page.locator('#bu_save_lernapp').click();
   await expect(page.locator('#lernappModal')).toBeHidden();
   // straight to the key: to copy, with where it goes on GitHub
@@ -331,17 +324,15 @@ test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anme
   const id = appId(testInfo, 'fremd');
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
-  const form = {
-    id, title: `Fremd ${id}`, subject: 'Musik', repo: `https://codeberg.org/lehrkraft/${id}`, repo_private: false,
-    level: 0, capabilities: [], rights_confirmed: true,
-  };
-  // the name goes into mail subjects: one line only
-  const twoLines = await teacher.post('/api/lernapp_register', { data: { ...form, title: 'Zwei\nZeilen' } });
-  expect(await twoLines.json()).toMatchObject({ ok: false, field: 'title' });
-
-  const created = await teacher.post('/api/lernapp_register', { data: form });
+  const form = { id, repo: `https://codeberg.org/lehrkraft/${id}`, repo_private: false, rights_confirmed: true };
+  // without the rights confirmed: refused
+  expect(await (await teacher.post('/api/lernapp_register', { data: { ...form, rights_confirmed: false } })).json()).toMatchObject({ ok: false, field: 'rights' });
+  // name, level and permissions from an older page are ignored: they come
+  // from lernapp.json (the name goes into mail subjects, so not from here)
+  const created = await teacher.post('/api/lernapp_register', { data: { ...form, title: 'Zwei\nZeilen', level: 2, capabilities: ['camera'] } });
   expect(created.status()).toBe(200);
-  expect((await created.json()).ok).toBe(true);
+  const mine = (await created.json()).apps.find((a: any) => a.id === id);
+  expect(mine).toMatchObject({ title: id, level: null, capabilities: [] });
 
   // students: the review page leads back to the start; /lernapps shows them
   // their apps once one is activated for them (lernapps-freischalten.spec.ts,

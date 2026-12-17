@@ -110,23 +110,6 @@
                 <p class='pv-la-hint' id='lernapp_form_lead'>Melde die App früh an, sobald das Repository mit lernapp.json angelegt ist: Ab dann prüft das Dashboard jeden Branch und jedes Tag und zeigt dir eine Vorschau. Ist ein Stand fertig, gibst du ihn zur Freigabe; die Administration gibt die Anmeldung zusammen mit ihm frei, und du bekommst eine Mail.</p>
 
                 <div class='form-group'>
-                    <label for='ti_lernapp_id'>Adresse</label>
-                    <input id='ti_lernapp_id' class='form-control' type='text' maxlength='40' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='z. B. intervalle-hoeren' />
-                    <div class='pv-la-address'><i class='ti ti-world' aria-hidden='true'></i><span id='lernapp_address'></span></div>
-                    <p class='pv-la-hint' id='lernapp_id_status' aria-live='polite'>3 bis 40 Zeichen: Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Die Adresse bleibt danach gleich.</p>
-                </div>
-
-                <div class='form-group'>
-                    <label for='ti_lernapp_title'>Name</label>
-                    <input id='ti_lernapp_title' class='form-control' type='text' maxlength='60' placeholder='z. B. Intervalle hören' />
-                </div>
-
-                <div class='form-group'>
-                    <label for='ti_lernapp_subject'>Fach</label>
-                    <select id='ti_lernapp_subject' class='form-control'></select>
-                </div>
-
-                <div class='form-group'>
                     <label for='ti_lernapp_repo'>Repository</label>
                     <input id='ti_lernapp_repo' class='form-control' type='url' maxlength='300' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='https://codeberg.org/name/meine-app' />
                     <p class='pv-la-hint'>Bei Codeberg, GitHub oder GitLab.</p>
@@ -141,42 +124,22 @@
                     <p class='pv-la-hint'>Für ein privates Repository bekommst du nach dem Anmelden einen Schlüssel, den du dort zum Lesen einträgst.</p>
                 </div>
 
-                <fieldset class='form-group'>
-                    <legend class='pv-la-legend'>Stufe</legend>
-                    <div id='lernapp_levels'></div>
-                </fieldset>
+                <div class='form-group'>
+                    <label for='ti_lernapp_id'>Adresse</label>
+                    <input id='ti_lernapp_id' class='form-control' type='text' maxlength='40' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='z. B. intervalle-hoeren' />
+                    <div class='pv-la-address'><i class='ti ti-world' aria-hidden='true'></i><span id='lernapp_address'></span></div>
+                    <p class='pv-la-hint' id='lernapp_id_status' aria-live='polite'>3 bis 40 Zeichen: Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Die Adresse bleibt danach gleich.</p>
+                </div>
 
-                <!-- »Auch ohne Anmeldung offen«: only at level 0, on its own (may change) -->
+                <p class='pv-la-hint' id='lernapp_from_manifest'>Name, Fach, Stufe, Zweck und Berechtigungen stehen in lernapp.json im Repository. Das Dashboard liest sie bei jeder Prüfung von dort; die <code>id</code> darin ist die Adresse.</p>
+
                 <div class='form-group' id='lernapp_open_block'>
                     <div class='form-check'>
                         <input class='form-check-input' type='checkbox' id='ti_lernapp_open' />
                         <label class='form-check-label' for='ti_lernapp_open'>Auch ohne Anmeldung offen</label>
                     </div>
-                    <p class='pv-la-hint'>Dann öffnet sich die App auch für alle, die nicht im Dashboard angemeldet sind.</p>
+                    <p class='pv-la-hint pv-la-check-hint'>Nur für Apps der Stufe 0: Dann öffnet sich die App auch für alle, die nicht im Dashboard angemeldet sind.</p>
                 </div>
-
-                <div class='form-group' id='lernapp_purpose_block' hidden>
-                    <label for='ti_lernapp_purpose'>Wozu wird gespeichert?</label>
-                    <textarea id='ti_lernapp_purpose' class='form-control' rows='2' maxlength='300' placeholder='z. B. Die App merkt sich, welche Intervalle du schon sicher erkennst, damit sie die anderen öfter übt.'></textarea>
-                    <p class='pv-la-hint'>Ein Satz für die Schüler:innen, sie lesen ihn an der App.</p>
-                </div>
-
-                <fieldset class='form-group'>
-                    <legend class='pv-la-legend'>Berechtigungen</legend>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_cap_microphone' value='microphone' />
-                        <label class='form-check-label' for='ti_lernapp_cap_microphone'><i class='ti ti-microphone' aria-hidden='true'></i> Mikrofon</label>
-                    </div>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_cap_camera' value='camera' />
-                        <label class='form-check-label' for='ti_lernapp_cap_camera'><i class='ti ti-camera' aria-hidden='true'></i> Kamera</label>
-                    </div>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_cap_midi' value='midi' />
-                        <label class='form-check-label' for='ti_lernapp_cap_midi'><i class='ti ti-music' aria-hidden='true'></i> MIDI</label>
-                    </div>
-                    <p class='pv-la-hint'>Kreuz nur an, was die App wirklich braucht.</p>
-                </fieldset>
 
                 <div class='form-group'>
                     <div class='form-check'>
@@ -518,47 +481,18 @@ function la_key_section(app) {
 
 // ---------- the form ----------
 
-function la_level_options() {
-    var root = document.getElementById('lernapp_levels');
-    [0, 1, 2].forEach(function (level) {
-        var info = LA.levels[level] || LA.levels[String(level)];
-        var check = lernapps.el('div', 'form-check pv-la-level');
-        var input = lernapps.el('input', 'form-check-input');
-        input.type = 'radio';
-        input.name = 'ti_lernapp_level';
-        input.id = 'ti_lernapp_level_' + level;
-        input.value = String(level);
-        var label = lernapps.el('label', 'form-check-label');
-        label.setAttribute('for', input.id);
-        label.appendChild(lernapps.el('span', 'pv-la-level-name', 'Stufe ' + level + ': ' + info.name));
-        label.appendChild(lernapps.el('span', 'pv-la-level-hint', info.hint));
-        check.appendChild(input);
-        check.appendChild(label);
-        root.appendChild(check);
-        input.addEventListener('change', la_level_changed);
-    });
-}
-
-function la_level() {
-    var checked = document.querySelector('input[name=ti_lernapp_level]:checked');
-    return checked ? parseInt(checked.value, 10) : null;
-}
-
-function la_level_changed() {
-    var level = la_level();
-    document.getElementById('lernapp_open_block').hidden = level !== 0;
-    document.getElementById('lernapp_purpose_block').hidden = !(level >= 1);
-}
-
-function la_subject_options() {
-    var select = document.getElementById('ti_lernapp_subject');
-    select.appendChild(lernapps.el('option', null, 'Bitte wählen'));
-    select.firstChild.value = '';
-    LA.subjects.forEach(function (s) {
-        var o = lernapps.el('option', null, s);
-        o.value = s;
-        select.appendChild(o);
-    });
+// the address from the repository's name, until the teacher types one
+var la_id_typed = false;
+function la_repo_input(e) {
+    if (la_editing || la_id_typed) return;
+    var name = (e.currentTarget.value.trim().replace(/\.git$/, '').replace(/\/+$/, '').split('/').pop() || '').toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    var input = document.getElementById('ti_lernapp_id');
+    if (input.value === name) return;
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+    la_id_typed = false;
 }
 
 function la_show_address() {
@@ -577,6 +511,7 @@ function la_id_status(text, state) {
 // address is free
 function la_id_input(e) {
     var input = e.currentTarget;
+    if (e.isTrusted) la_id_typed = input.value !== '';
     var lower = input.value.toLowerCase();
     if (lower !== input.value) input.value = lower;
     la_show_address();
@@ -602,8 +537,7 @@ function la_form_error(text, field) {
     p.hidden = !text;
     if (text) {
         var target = {
-            id: 'ti_lernapp_id', title: 'ti_lernapp_title', subject: 'ti_lernapp_subject', repo: 'ti_lernapp_repo',
-            repo_private: 'ti_lernapp_repo_public', level: 'ti_lernapp_level_0', purpose: 'ti_lernapp_purpose',
+            id: 'ti_lernapp_id', repo: 'ti_lernapp_repo', repo_private: 'ti_lernapp_repo_public',
             rights: 'ti_lernapp_rights', note: 'ti_lernapp_note',
         }[field];
         if (field === 'id') la_id_status(text, 'bad');
@@ -617,19 +551,12 @@ function la_open_form(app) {
     var set = function (id, value) { document.getElementById(id).value = value || ''; };
     set('ti_lernapp_id', app ? app.id : '');
     document.getElementById('ti_lernapp_id').disabled = !!app;
-    set('ti_lernapp_title', app ? app.title : '');
-    set('ti_lernapp_subject', app ? app.subject : '');
+    la_id_typed = false;
     set('ti_lernapp_repo', app ? app.repo : '');
     document.getElementById(app && app.repo_private ? 'ti_lernapp_repo_private' : 'ti_lernapp_repo_public').checked = true;
-    document.querySelectorAll('input[name=ti_lernapp_level]').forEach(function (r) { r.checked = !!app && parseInt(r.value, 10) === app.level; });
     document.getElementById('ti_lernapp_open').checked = !!(app && app.open_without_login);
-    set('ti_lernapp_purpose', app ? app.purpose : '');
-    ['microphone', 'camera', 'midi'].forEach(function (c) {
-        document.getElementById('ti_lernapp_cap_' + c).checked = !!app && app.capabilities.indexOf(c) >= 0;
-    });
     document.getElementById('ti_lernapp_rights').checked = false;
     set('ti_lernapp_note', app ? app.note : '');
-    la_level_changed();
     la_show_address();
     la_id_status(app ? 'Die Adresse bleibt gleich. Für eine andere ziehst du die Anmeldung zurück und meldest die App neu an.'
         : '3 bis 40 Zeichen: Kleinbuchstaben ohne Umlaute, Ziffern und Bindestriche. Die Adresse bleibt danach gleich.', null);
@@ -640,21 +567,14 @@ function la_open_form(app) {
 }
 
 function la_submit() {
-    var level = la_level();
-    if (level === null) { la_form_error('Bitte wähle eine Stufe.', 'level'); return; }
     var data = {
         id: document.getElementById('ti_lernapp_id').value.trim(),
-        title: document.getElementById('ti_lernapp_title').value.trim(),
-        subject: document.getElementById('ti_lernapp_subject').value,
         repo: document.getElementById('ti_lernapp_repo').value.trim(),
         repo_private: document.getElementById('ti_lernapp_repo_private').checked,
-        level: level,
-        capabilities: ['microphone', 'camera', 'midi'].filter(function (c) { return document.getElementById('ti_lernapp_cap_' + c).checked; }),
+        open_without_login: document.getElementById('ti_lernapp_open').checked,
         rights_confirmed: document.getElementById('ti_lernapp_rights').checked,
         note: document.getElementById('ti_lernapp_note').value.trim(),
     };
-    if (level === 0) data.open_without_login = document.getElementById('ti_lernapp_open').checked;
-    if (level >= 1) data.purpose = document.getElementById('ti_lernapp_purpose').value.trim();
     var button = document.getElementById('bu_save_lernapp');
     button.disabled = true;
     api_call(la_editing ? '/api/lernapp_update' : '/api/lernapp_register', data, function (result) {
@@ -1295,8 +1215,6 @@ function la_ai_section(app) {
 }
 
 function la_init_teacher() {
-    la_level_options();
-    la_subject_options();
     la_assign_options();
     if (window.pv_list) pv_list.page(document.querySelector('#main_container > .container'), { main: document.getElementById('bu_new_lernapp'), short: 'Anmelden' });
     document.getElementById('lernapps_nav').hidden = false;
@@ -1314,6 +1232,7 @@ function la_init_teacher() {
     });
     document.getElementById('bu_new_lernapp').addEventListener('click', function () { la_tab('meine'); la_open_form(null); });
     document.getElementById('ti_lernapp_id').addEventListener('input', la_id_input);
+    document.getElementById('ti_lernapp_repo').addEventListener('input', la_repo_input);
     document.getElementById('bu_save_lernapp').addEventListener('click', la_submit);
     document.getElementById('bu_save_lernapp_assign').addEventListener('click', la_assign_submit);
     document.getElementById('ti_lernapp_student_filter').addEventListener('input', la_student_filter);

@@ -150,10 +150,35 @@ class Main < Sinatra::Base
         END_OF_QUERY
         files = lernapp_versions_of(id).select { |v| v[:check] == 'ok' || v[:commit] == live }.map { |v| v[:commit] }
         LernAppStore.prune(id, files + [live].compact)
+        lernapp_take_manifest(id, head)
         $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :head => head, :branch => LernAppGit.default_branch(id), :now => now)
             MATCH (a:LernApp {id: $id})
             SET a.latest_commit = $head, a.default_branch = $branch, a.fetch_error = null, a.fetched_at = $now;
         END_OF_QUERY
+    end
+
+    # name, subject, level, purpose and permissions come from lernapp.json:
+    # until the first publishing from the newest version that passed (the
+    # main branch's if it did), then from what is published
+    # (lernapp_publish!)
+    def self.lernapp_take_manifest(id, head)
+        return if LernAppStore.published?(id)
+        ok = lernapp_versions_of(id).select { |v| v[:check] == 'ok' && v[:values] }
+        v = ok.find { |x| x[:commit] == head } || ok.max_by { |x| x[:committed_at].to_i }
+        return unless v
+        values = lernapp_json(v[:values], {})
+        $neo4j.neo4j_query(<<~END_OF_QUERY, lernapp_manifest_params(id, values))
+            MATCH (a:LernApp {id: $id})
+            SET a.title = coalesce($title, a.title), a.subject = $subject, a.level = $level,
+                a.capabilities = $capabilities, a.purpose = $purpose;
+        END_OF_QUERY
+    end
+
+    def self.lernapp_manifest_params(id, values)
+        {
+            :id => id, :title => values['title'], :subject => values['subject'], :level => values['level'].to_i,
+            :capabilities => values['capabilities'] || [], :purpose => values['purpose'],
+        }
     end
 
     # every registered app, one after the other
@@ -228,10 +253,7 @@ class Main < Sinatra::Base
         return [nil, []] unless v[:check] == 'ok'
         values = Main.lernapp_json(v[:values], {})
         reasons = LernAppCheck.approval_reasons(values, approved)
-        if approved.nil?
-            # what the registration said, for the review
-            reasons << "Angemeldet als Stufe #{app[:level]}, lernapp.json sagt Stufe #{values['level']}." if values['level'] != app[:level].to_i
-        elsif app[:review_every_version] == true
+        if !approved.nil? && app[:review_every_version] == true
             reasons << 'Die Administration gibt jede Version dieser App selbst frei.'
         end
         return ['wartet auf Freigabe', reasons] if v[:review] == 'wartet'
@@ -331,7 +353,7 @@ class Main < Sinatra::Base
             MATCH (a:LernApp {id: $id})
             SET a.status_key = coalesce(a.status_key, $key);
         END_OF_QUERY
-        neo4j_query("MATCH (a:LernApp {id: $id}) RETURN a.status_key AS key;", :id => app[:id]).first['key']
+        neo4j_query("MATCH (a:LernApp {id: $id}) RETURN a.status_key AS key;", :id => app[:id]).first&.dig('key')
     end
 
     # for the app's AI: what the platform found (public; for a private
@@ -375,8 +397,11 @@ class Main < Sinatra::Base
         found
     end
 
+    # nil if the app is gone (withdrawn or deleted at the same moment)
     def lernapp_versions_answer(app)
-        app = neo4j_query("MATCH (a:LernApp {id: $id}) RETURN a;", :id => app[:id]).first['a']
+        row = neo4j_query("MATCH (a:LernApp {id: $id}) RETURN a;", :id => app[:id]).first
+        return nil unless row
+        app = row['a']
         h = lernapp_versions_hash(app)
         h[:status_key] = lernapp_status_key(app)
         h[:review_every_version] = app[:review_every_version] == true
@@ -390,13 +415,16 @@ class Main < Sinatra::Base
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
         # withdrawn or deleted while a page still shows it (and looks again
-        # while a check runs): no versions, the page stops asking
+        # while a check runs), also in the same moment: no versions, the
+        # page stops asking
+        gone = {:ok => false, :message => 'Diese App ist nicht mehr angemeldet.'}
         unless lernapp_with_owner(data[:id])
-            respond(:ok => false, :message => 'Diese App ist nicht mehr angemeldet.')
+            respond(gone)
             return
         end
         app, = require_lernapp_owner_or_reviewer!(data[:id])
-        respond(:ok => true, :versions => lernapp_versions_answer(app))
+        answer = lernapp_versions_answer(app)
+        respond(answer ? {:ok => true, :versions => answer} : gone)
     end
 
     post '/api/lernapp_fetch_now' do
@@ -421,11 +449,12 @@ class Main < Sinatra::Base
     def lernapp_publish!(app, v)
         values = Main.lernapp_json(v[:values], {})
         LernAppStore.publish(app[:id], v[:commit])
-        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => v[:commit], :tag => v[:tag], :now => Time.now.to_i, :level => values['level'].to_i, :capabilities => values['capabilities'] || [], :purpose => values['purpose'])
+        neo4j_query_expect_one(<<~END_OF_QUERY, Main.lernapp_manifest_params(app[:id], values).merge(:commit => v[:commit], :tag => v[:tag], :now => Time.now.to_i))
             MATCH (a:LernApp {id: $id})
             MATCH (v:LernAppVersion {app: $id, commit: $commit})
             SET a.live_commit = $commit, a.live_tag = $tag, a.level = $level, a.capabilities = $capabilities,
-                a.purpose = $purpose, a.updated = $now,
+                a.purpose = $purpose, a.title = coalesce($title, a.title),
+                a.subject = CASE WHEN $title IS NULL THEN a.subject ELSE $subject END, a.updated = $now,
                 v.published_at = $now
             RETURN a.id;
         END_OF_QUERY
@@ -447,7 +476,7 @@ class Main < Sinatra::Base
         lernapp_publish!(app, v)
         answer = lernapp_versions_answer(app)
         # »Alle Apps« on the same page lists it from now on
-        answer[:catalog] = lernapps_catalog
+        answer[:catalog] = lernapps_catalog if answer
         respond(:ok => true, :versions => answer)
     end
 

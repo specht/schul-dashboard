@@ -29,7 +29,7 @@ async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: s
   const id = appId(testInfo, tag);
   const title = `Terzen ${id}`;
   const r = newRepo(id);
-  setVersion(r.work, '1.0.0', { capabilities: ['microphone'] });
+  setVersion(r.work, '1.0.0', { capabilities: ['microphone'], title });
   release(r, '1.0.0', 'v1.0.0');
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
@@ -106,7 +106,7 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     const row = page.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`);
     await expect(row).toBeVisible();
     const group = page.locator('#lernapps_catalog .pv-la-subject', { has: page.locator(`.pv-la-row[data-id="${app.id}"]`) });
-    await expect(group.locator('.pv-lgroup-head')).toHaveText('Musik');
+    await expect(group.locator('.pv-lgroup-head')).toHaveText('Mathematik'); // »subject« in lernapp.json
     await expect(row).toContainText(app.title);
     await expect(row.locator('.pv-lrow-facts')).toContainText('Nur auf dem Gerät');
     await expect(row.locator('.pv-lrow-facts')).toHaveText('Nur auf dem Gerät, Herr Torsten');

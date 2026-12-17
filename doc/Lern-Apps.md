@@ -201,12 +201,13 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    dazu ein „Text für deine KI“ mit allem, was sie zu deiner App wissen
    muss (`id`, Repository, Stufe, die Adressen für die Prüfung). Live geht
    dabei nichts: Was veröffentlicht wird, entscheidest du (Schritt 8). Beim
-   Anmelden gibst du an:
-   ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
-   Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
-   den Schlüssel, den du dort einträgst), die Stufe (ab Stufe 1 mit einem Satz, wozu
-   gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
-   darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
+   Anmelden gibst du nur das Repository an (bei einem privaten zeigt dir
+   das Dashboard danach den Schlüssel, den du dort einträgst), die
+   Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`; das Dashboard
+   schlägt sie aus dem Namen des Repositorys vor) und bei Stufe 0, ob die
+   App auch ohne Anmeldung offen sein darf. Name, Fach, Stufe, Zweck und
+   Berechtigungen liest das Dashboard aus `lernapp.json`. Dabei bestätigst
+   du, dass du alle Inhalte
    (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
    bekommt eine Nachricht, prüft die App und gibt sie frei oder gibt sie
    dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
@@ -483,7 +484,7 @@ welcher Lizenz sie steht.
 |---|---|
 | `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Name ihrer Adresse (`https://<id>.<app-domain>/`) |
 | `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
-| `subject` | Fach, ausgeschrieben |
+| `subject` | freiwillig: Fach, ausgeschrieben; ohne steht die App unter „Ohne Fach“ |
 | `version` | freiwillig, frei wählbar (höchstens 40 Zeichen), zum Beispiel `1.2.0`; das Dashboard zeigt sie bei der Version an |
 | `level` | `0`, `1` oder `2` (siehe oben) |
 | `entry` | die HTML-Datei, mit der die App startet, relativ zu `dir` |

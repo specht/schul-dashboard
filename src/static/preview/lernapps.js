@@ -41,6 +41,7 @@
     }
 
     function level_label(level, levels) {
+        if (level === null || level === undefined) return 'aus lernapp.json, sobald geprüft';
         var info = levels[level] || levels[String(level)];
         return 'Stufe ' + level + (info ? ': ' + info.name : '');
     }
@@ -78,9 +79,9 @@
         ];
         if (app.repo_private) rows.push(['Deploy-Schlüssel eingetragen', app.deploy_key_added ? 'ja' : 'nein', 'la_fact_key_added']);
         rows.push(['Stufe', level_label(app.level, data.levels), 'la_fact_level']);
-        if (app.level === 0) rows.push(['Ohne Anmeldung offen', app.open_without_login ? 'ja' : 'nein', 'la_fact_open']);
+        if (app.level === 0 || app.level === null || app.level === undefined) rows.push(['Ohne Anmeldung offen', app.open_without_login ? 'ja' : 'nein', 'la_fact_open']);
         if (app.level >= 1) rows.push(['Wozu gespeichert wird', app.purpose, 'la_fact_purpose']);
-        rows.push(['Berechtigungen', capabilities_label(app.capabilities, data.capabilities), 'la_fact_capabilities']);
+        rows.push(['Berechtigungen', app.level === null || app.level === undefined ? 'aus lernapp.json, sobald geprüft' : capabilities_label(app.capabilities, data.capabilities), 'la_fact_capabilities']);
         if (o.admin) {
             var who = el('span');
             who.appendChild(document.createTextNode(app.teacher + ', '));
@@ -146,8 +147,8 @@
         var groups = [];
         apps.forEach(function (app) {
             var last = groups[groups.length - 1];
-            if (last && last[0] === app.subject) last[1].push(app);
-            else groups.push([app.subject, [app]]);
+            if (last && last[0] === (app.subject || 'Ohne Fach')) last[1].push(app);
+            else groups.push([app.subject || 'Ohne Fach', [app]]);
         });
         return groups;
     }

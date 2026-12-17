@@ -79,7 +79,8 @@ class Main < Sinatra::Base
             :repo_private => node[:repo_private] == true,
             :deploy_key_public => node[:repo_private] == true ? node[:deploy_key_public] : nil,
             :deploy_key_added => node[:deploy_key_added] == true,
-            :level => node[:level].to_i,
+            # nil until the first check read lernapp.json
+            :level => node[:level].nil? ? nil : node[:level].to_i,
             :open_without_login => node[:open_without_login] == true,
             :purpose => node[:purpose],
             :capabilities => node[:capabilities] || [],
@@ -387,36 +388,14 @@ class Main < Sinatra::Base
 
     # »Auch ohne Anmeldung offen«: only at level 0 (kept on its own – how
     # apps open without a login may still change)
-    def lernapp_open_without_login(data, level)
-        level == 0 && data[:open_without_login] == true
-    end
-
-    # the fields of the form, checked; [fields, nil] or [nil, {field, message}]
+    # the fields of the form, checked; [fields, nil] or [nil, {field,
+    # message}]. Name, subject, level, purpose and permissions come from
+    # lernapp.json (lernapp_take_manifest, include/lernapp_publish.rb)
     def lernapp_fields_from(data)
-        title = data[:title].to_s.strip
-        return [nil, {:field => 'title', :message => 'Bitte gib der App einen Namen.'}] if title.empty?
-        return [nil, {:field => 'title', :message => "Der Name hat höchstens #{LernAppRules::TITLE_MAX} Zeichen."}] if title.size > LernAppRules::TITLE_MAX
-        # one line: the name goes into mail subjects
-        return [nil, {:field => 'title', :message => 'Der Name passt in eine Zeile.'}] if title =~ /[[:cntrl:]]/
-        subject = data[:subject].to_s.strip
-        return [nil, {:field => 'subject', :message => 'Bitte wähle ein Fach.'}] unless lernapps_subjects.include?(subject)
         repo, repo_error = LernAppRules.normalize_repo(data[:repo])
         return [nil, {:field => 'repo', :message => repo_error}] if repo_error
         unless [true, false].include?(data[:repo_private])
             return [nil, {:field => 'repo_private', :message => 'Ist das Repository öffentlich oder privat?'}]
-        end
-        level = data[:level]
-        return [nil, {:field => 'level', :message => 'Bitte wähle eine Stufe.'}] unless LernAppRules::LEVELS.include?(level)
-        purpose = nil
-        if level >= 1
-            purpose = data[:purpose].to_s.strip
-            return [nil, {:field => 'purpose', :message => 'Bitte schreib in einem Satz, wozu die App speichert.'}] if purpose.empty?
-            return [nil, {:field => 'purpose', :message => "Der Zweck hat höchstens #{LernAppRules::PURPOSE_MAX} Zeichen."}] if purpose.size > LernAppRules::PURPOSE_MAX
-            return [nil, {:field => 'purpose', :message => 'Der Zweck passt in eine Zeile.'}] if purpose =~ /[[:cntrl:]]/
-        end
-        capabilities = data[:capabilities]
-        unless capabilities.all? { |c| LernAppRules::CAPABILITIES.include?(c) }
-            return [nil, {:field => 'capabilities', :message => 'Unbekannte Berechtigung.'}]
         end
         unless data[:rights_confirmed] == true
             return [nil, {:field => 'rights', :message => 'Bitte bestätige, dass du alle Inhalte verwenden darfst.'}]
@@ -424,22 +403,21 @@ class Main < Sinatra::Base
         note = data[:note].to_s.strip
         return [nil, {:field => 'note', :message => "Die Notiz hat höchstens #{LernAppRules::NOTE_MAX} Zeichen."}] if note.size > LernAppRules::NOTE_MAX
         [{
-            :title => title,
-            :subject => subject,
             :repo => repo,
             :repo_private => data[:repo_private],
-            :level => level,
-            :open_without_login => lernapp_open_without_login(data, level),
-            :purpose => purpose,
-            :capabilities => LernAppRules::CAPABILITIES.keys.select { |c| capabilities.include?(c) },
+            # only for level 0 (lernapp_hash)
+            :open_without_login => data[:open_without_login] == true,
             :note => note.empty? ? nil : note,
         }, nil]
     end
 
     LERNAPP_FORM_KEYS = {
-        :required_keys => [:title, :subject, :repo, :repo_private, :level, :capabilities, :rights_confirmed],
-        :types => {:level => Integer, :capabilities => Array, :rights_confirmed => Object, :open_without_login => Object,
-                   :repo_private => Object},
+        :required_keys => [:repo, :repo_private, :rights_confirmed],
+        # (title, subject, level, purpose, capabilities: from lernapp.json;
+        # still accepted from older pages, and ignored)
+        :optional_keys => [:open_without_login, :note, :title, :subject, :level, :purpose, :capabilities],
+        :types => {:rights_confirmed => Object, :open_without_login => Object, :repo_private => Object,
+                   :level => Object, :capabilities => Array},
         :max_body_length => 8 * 1024,
         :max_value_lengths => {:id => 100, :title => 200, :subject => 100, :repo => 400,
                                :purpose => 1000, :note => 4000},
@@ -447,7 +425,7 @@ class Main < Sinatra::Base
 
     def parse_lernapp_form
         parse_request_data(:required_keys => [:id] + LERNAPP_FORM_KEYS[:required_keys],
-                           :optional_keys => [:purpose, :open_without_login, :note],
+                           :optional_keys => LERNAPP_FORM_KEYS[:optional_keys],
                            :types => LERNAPP_FORM_KEYS[:types],
                            :max_body_length => LERNAPP_FORM_KEYS[:max_body_length],
                            :max_value_lengths => LERNAPP_FORM_KEYS[:max_value_lengths])
@@ -457,16 +435,12 @@ class Main < Sinatra::Base
     def lernapp_mail_fields(id, f)
         lines = []
         lines << "Adresse: #{lernapp_url(id)}"
-        lines << "Name: #{f[:title]}"
-        lines << "Fach: #{f[:subject]}"
         lines << "Repository: #{f[:repo]} (#{f[:repo_private] ? 'privat' : 'öffentlich'})"
         if f[:repo_private]
             lines << "Deploy-Schlüssel eingetragen: #{f[:deploy_key_added] ? 'ja' : 'nein'}"
         end
-        lines << LernAppRules.level_label(f[:level])
-        lines << "Auch ohne Anmeldung offen: #{f[:open_without_login] ? 'ja' : 'nein'}" if f[:level].to_i == 0
-        lines << "Wozu gespeichert wird: #{f[:purpose]}" if f[:level].to_i >= 1
-        lines << "Berechtigungen: #{LernAppRules.capabilities_label(f[:capabilities])}"
+        lines << "Auch ohne Anmeldung offen (Stufe 0): #{f[:open_without_login] ? 'ja' : 'nein'}"
+        lines << 'Name, Fach, Stufe, Zweck und Berechtigungen: aus lernapp.json (siehe Prüfseite)'
         lines << 'Rechte an allen Inhalten: bestätigt'
         lines << ''
         lines << "Notiz: #{f[:note]}" if f[:note]
@@ -551,10 +525,10 @@ class Main < Sinatra::Base
             neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => id, :email => @session_user[:email], :ts => ts, :key => key))
                 MATCH (u:User {email: $email})
                 CREATE (a:LernApp {id: $id})
-                SET a.title = $title, a.subject = $subject, a.repo = $repo, a.repo_private = $repo_private,
-                    a.deploy_key_public = $key, a.deploy_key_added = false, a.level = $level,
-                    a.open_without_login = $open_without_login, a.purpose = $purpose,
-                    a.capabilities = $capabilities, a.note = $note, a.rights_confirmed = true,
+                SET a.title = $id, a.repo = $repo, a.repo_private = $repo_private,
+                    a.deploy_key_public = $key, a.deploy_key_added = false,
+                    a.open_without_login = $open_without_login, a.capabilities = [],
+                    a.note = $note, a.rights_confirmed = true,
                     a.status = 'angemeldet', a.created = $ts, a.updated = $ts
                 CREATE (a)-[:REGISTERED_BY]->(u)
                 RETURN a.id;
@@ -563,7 +537,7 @@ class Main < Sinatra::Base
             LernAppKeys.remove(id) if key
             raise
         end
-        lernapp_mail_registered(id, f.merge(:deploy_key_added => false), false)
+        lernapp_mail_registered(id, f.merge(:deploy_key_added => false, :title => id), false)
         # its test address
         lernapp_write_hosts
         # the first check right away, not only in the next round
@@ -607,14 +581,14 @@ class Main < Sinatra::Base
         added = app[:deploy_key_added] == true && app[:repo] == f[:repo]
         neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => id, :email => @session_user[:email], :ts => Time.now.to_i, :key => key, :added => added))
             MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
-            SET a.title = $title, a.subject = $subject, a.repo = $repo, a.repo_private = $repo_private,
-                a.deploy_key_public = $key, a.deploy_key_added = $added, a.level = $level,
-                a.open_without_login = $open_without_login, a.purpose = $purpose,
-                a.capabilities = $capabilities, a.note = $note, a.rights_confirmed = true,
+            SET a.repo = $repo, a.repo_private = $repo_private,
+                a.deploy_key_public = $key, a.deploy_key_added = $added,
+                a.open_without_login = $open_without_login,
+                a.note = $note, a.rights_confirmed = true,
                 a.status = 'angemeldet', a.updated = $ts
             RETURN a.id;
         END_OF_QUERY
-        lernapp_mail_registered(id, f.merge(:deploy_key_added => added), true)
+        lernapp_mail_registered(id, f.merge(:deploy_key_added => added, :title => app[:title]), true)
         # the test address' permissions
         lernapp_write_hosts
         lernapp_request_fetch(id) if app[:repo] != f[:repo]

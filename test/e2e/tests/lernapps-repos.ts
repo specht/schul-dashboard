@@ -20,6 +20,8 @@ export function newRepo(id: string, example = 'beispiel-stufe-0') {
   fs.cpSync(`/lernapps/${example}`, work, { recursive: true });
   const manifest = JSON.parse(fs.readFileSync(path.join(work, 'lernapp.json'), 'utf-8'));
   manifest.id = id;
+  // the name the dashboard shows (from lernapp.json)
+  manifest.title = `Einmaleins ${id}`;
   fs.writeFileSync(path.join(work, 'lernapp.json'), JSON.stringify(manifest, null, 2));
   git(work, 'init', '-q');
   const bare = `/remotes/codeberg.org/lehrkraft/${id}`;

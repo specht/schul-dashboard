@@ -439,7 +439,8 @@ module LernAppCheck
         # »version« is free (shown with the version, no rule for it)
         messages << message('fehler', '»version« ist ein Text, höchstens 40 Zeichen lang.', 'lernapp.json') unless m['version'].nil? || (m['version'].is_a?(String) && m['version'].size <= 40)
         messages << message('fehler', '»level« ist 0, 1 oder 2.', 'lernapp.json') unless [0, 1, 2].include?(m['level'])
-        %w(title description subject).each do |k|
+        # (»subject« is optional)
+        %w(title description).each do |k|
             messages << message('fehler', "»#{k}« fehlt.", 'lernapp.json') unless m[k].is_a?(String) && !m[k].strip.empty?
         end
         if [1, 2].include?(m['level'])
@@ -529,6 +530,9 @@ module LernAppCheck
             'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
             'teacher_view' => values['teacher_view'],
             'results' => values['results'],
+            # what the dashboard shows (not part of the approval)
+            'title' => m['title'].is_a?(String) ? m['title'].strip[0, LernAppRules::TITLE_MAX] : nil,
+            'subject' => m['subject'].is_a?(String) && !m['subject'].strip.empty? ? m['subject'].strip[0, 100] : nil,
         }
     end
 

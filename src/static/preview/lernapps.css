@@ -1,0 +1,223 @@
+/* Lern-Apps (lernapps.html, lernapps_admin.html): a list with actions; each
+   registration opens a dialog with its facts as labelled lines; the form in
+   a dialog (a sheet on phones). Only tokens, light and dark alike. */
+
+.ui-preview .pv-lernapps .pv-la-lead {
+    color: var(--pv-muted);
+    margin: 0 0 1.2em 0;
+}
+
+.ui-preview .pv-lernapps .pv-la-heading {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 1.4em 0 0.4em 0;
+}
+
+.ui-preview .pv-lernapps .pv-la-note,
+.ui-preview .pv-lernapps .pv-la-live {
+    margin-top: 4px;
+    font-size: 0.9rem;
+    color: var(--pv-ink);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ui-preview .pv-la-note-label {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-checklist {
+    margin: 0 0 1em 0;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-checklist summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-checklist ol {
+    list-style: decimal;
+    padding-left: 1.5em;
+    margin: 0.6em 0 0 0;
+}
+
+.ui-preview .pv-la-checklist li {
+    margin-bottom: 0.3em;
+}
+
+/* the dialogs */
+@media (min-width: 768px) {
+    .ui-preview .pv-la-dialog {
+        max-width: 620px;
+    }
+}
+
+.ui-preview .pv-la-head {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.ui-preview .pv-la-sub {
+    color: var(--pv-muted);
+    font-size: 0.9rem;
+}
+
+.ui-preview .pv-la-hint {
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+    margin: 0.35em 0 0 0;
+}
+
+.ui-preview .pv-la-hint.pv-la-ok {
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-hint.pv-la-bad,
+.ui-preview .pv-la-error {
+    color: #b42318;
+}
+
+body.dark.ui-preview .pv-la-hint.pv-la-bad,
+body.dark.ui-preview .pv-la-error {
+    color: #ff8f8f;
+}
+
+.ui-preview .pv-la-error {
+    margin: 0.6em 0 0 0;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px;
+    font-family: var(--pv-mono, monospace);
+    color: var(--pv-ink);
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-address .ti {
+    color: var(--pv-muted);
+    margin-top: 2px;
+}
+
+.ui-preview .pv-la-legend {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.3em;
+}
+
+.ui-preview .pv-la-optional {
+    color: var(--pv-muted);
+    font-weight: normal;
+}
+
+.ui-preview .pv-la-level {
+    margin-bottom: 0.4em;
+}
+
+.ui-preview .pv-la-level-name {
+    display: block;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-level-hint {
+    display: block;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.35em 1em;
+    margin: 0.8em 0 0 0;
+}
+
+.ui-preview .pv-la-facts dt {
+    font-weight: normal;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ui-preview .pv-la-returned {
+    margin: 0 0 0.8em 0;
+    padding: 0.6em 0 0.6em 12px;
+    border-left: 3px solid var(--acc);
+}
+
+.ui-preview .pv-la-returned-label {
+    font-weight: 600;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-returned-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-key {
+    margin: 0.6em 0 1em 0;
+    padding-bottom: 0.8em;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-key-title {
+    font-weight: 700;
+    margin: 0 0 0.3em 0;
+}
+
+.ui-preview .pv-la-key .pv-copy {
+    margin: 0.6em 0;
+    max-width: 100%;
+}
+
+.ui-preview .pv-la-key-steps {
+    margin: 0 0 0.5em 0;
+}
+
+/* »Zurückziehen«, »Löschen«: calm red text, the confirmation is red */
+.ui-preview .modal-footer .pv-la-danger {
+    background: transparent;
+    border-color: transparent;
+    color: #b42318;
+    font-weight: 600;
+    margin-right: auto;
+}
+
+body.dark.ui-preview .modal-footer .pv-la-danger {
+    color: #ff8f8f;
+}
+
+.ui-preview .modal-footer .pv-la-danger:hover {
+    background: var(--pv-hover);
+}
+
+@media (max-width: 575px) {
+    .ui-preview .pv-la-facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.1em;
+    }
+
+    .ui-preview .pv-la-facts dd {
+        margin-bottom: 0.4em;
+    }
+}
+
+.ui-preview #lernapp_form_lead {
+    margin: 0 0 1em 0;
+}
+
+.ui-preview .pv-la-review {
+    margin-top: 1.2em;
+}

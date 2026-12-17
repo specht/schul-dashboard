@@ -547,15 +547,15 @@
     // Schule: what comes with being a teacher or a student; Verwaltung: what
     // only an extra role unlocks (menu plan, 2026-11-22). Unterricht and
     // Lerngruppen stay as they are.
-    var SCHULE = /^\/(tests|events|terminfinder|polls|mailing_lists|zufallsgruppen|kurslisten|bibliothek|projekttage|pk5|lab8|lab9|mittagessen|klassenmemory_assign|salzh|angebote|groups|schuelerliste|techpost)(\/|_|$)|^https:\/\/sv\./;
-    var VERWALTUNG = /^\/(manage_news|manage_calendar|upload_images|upload_files|manage_monitor|admin|bookings|techpostadmin|development|tablets|school_wifi|show_all_login_codes|postfaecher|email_accounts|inactive_sus|stats|anmeldungen|aula_light|aula_progress|aula_sound|lehrbuchverein|gev|up|agr_app|datenpflege)(\/|_|$)/;
+    var SCHULE = /^\/(tests|events|terminfinder|polls|mailing_lists|zufallsgruppen|kurslisten|bibliothek|projekttage|pk5|lab8|lab9|mittagessen|klassenmemory_assign|salzh|angebote|groups|schuelerliste|techpost)(\/|_|$)|^\/lernapps\/?$|^https:\/\/sv\./;
+    var VERWALTUNG = /^\/(manage_news|manage_calendar|upload_images|upload_files|manage_monitor|admin|bookings|techpostadmin|development|tablets|school_wifi|show_all_login_codes|postfaecher|email_accounts|inactive_sus|stats|anmeldungen|aula_light|aula_progress|aula_sound|lehrbuchverein|gev|up|agr_app|datenpflege|lernapps_admin)(\/|_|$)/;
     // the thing as a noun, short: the menu says the rest
     var LABELS = {
         '/manage_news': 'News', '/manage_calendar': 'Schulkalender', '/upload_images': 'Bilder',
         '/upload_files': 'Dateien', '/manage_monitor': 'Monitore', '/bookings': 'Tablet-Buchungen',
         '/techpostadmin': 'Technik', '/techpost': 'Technik melden', '/show_all_login_codes': 'Anmeldecodes',
         '/inactive_sus': 'Inaktive Schüler:innen', '/aula_light': 'Aula: Licht', '/aula_progress': 'Aula: Ablauf',
-        '/aula_sound': 'Aula: Ton',
+        '/aula_sound': 'Aula: Ton', '/lernapps_admin': 'Lern-Apps prüfen',
     };
     var SECTION_ICONS = { unterricht: 'ti-school', schule: 'ti-building', verwaltung: 'ti-settings' };
 
@@ -742,11 +742,11 @@
             schule: [
                 ['Termine & Umfragen', /^\/(tests|events|terminfinder|polls)(\/|_|$)/],
                 ['Gruppen & Verteiler', /^\/(mailing_lists|zufallsgruppen|klassenmemory_assign|kurslisten|groups|angebote|schuelerliste|directory)(\/|_|$)/],
-                ['Dienste', /^\/(bibliothek|techpost|mittagessen|salzh)(\/|_|$)|^https:\/\/sv\./],
+                ['Dienste', /^\/(bibliothek|techpost|mittagessen|salzh)(\/|_|$)|^\/lernapps\/?$|^https:\/\/sv\./],
                 ['Projekte', /^\/(projekttage|pk5|lab8|lab9)(\/|_|$)/],
             ],
             verwaltung: [
-                ['Inhalte', /^\/(agr_app|upload_images|upload_files|manage_monitor|manage_news|manage_calendar)(\/|_|$)/],
+                ['Inhalte', /^\/(agr_app|lernapps_admin|upload_images|upload_files|manage_monitor|manage_news|manage_calendar)(\/|_|$)/],
                 ['Geräte & Räume', /^\/(aula_|school_wifi|bookings|tablets|techpostadmin)/],
                 ['Schulleben', /^\/(gev|lehrbuchverein|up)(\/|_|$)/],
                 ['Konten', /^\/(show_all_login_codes|email_accounts|inactive_sus|postfaecher|anmeldungen)(\/|_|$)/],

@@ -157,11 +157,16 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite und beschreibe
    die App. Sie legt das Repository an und baut die App nach den Vorgaben.
 3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet.
-4. **Einmal anmelden:** Unter „Lern-Apps“ im Dashboard trägst du die App
-   ein: Name (`id`), Adresse des Repositorys und bei Stufe 0, ob sie auch
-   ohne Anmeldung offen sein darf. Dabei bestätigst du, dass du alle Inhalte
-   (Noten, Bilder, Texte, Klänge) verwenden darfst, und wählst eine offene
-   Lizenz (siehe „Was bleibt, wenn …“).
+4. **Einmal anmelden:** Sobald die erste Version mit einem Versions-Tag im
+   Repository liegt, trägst du die App unter „Lern-Apps“ im Dashboard ein:
+   ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
+   Fach, das Repository, die Stufe (ab Stufe 1 mit einem Satz, wozu
+   gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
+   darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
+   (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
+   bekommt eine Nachricht, prüft die App, richtet die Adresse ein und
+   schaltet sie frei oder gibt sie dir mit einer Anmerkung zurück. Du
+   bekommst jeweils eine Mail.
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und

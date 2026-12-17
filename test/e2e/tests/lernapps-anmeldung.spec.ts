@@ -382,6 +382,7 @@ test('Lern-Apps: »So baust du eine Lern-App« für Lehrkräfte ohne App, mit de
   const headings = guide.locator('.pv-la-guide-heading');
   await expect(headings).toHaveText(['Was du bauen kannst', 'Was du brauchst', 'Was du deiner KI sagst', 'Vom Repository zu deiner Klasse']);
   await expect(guide.locator('.pv-la-guide-levels li')).toHaveCount(3);
+  await expect(guide.locator('.pv-la-guide-not')).toContainText('ein eigener Server, eine eigene Datenbank oder eine eigene Anmeldung');
   await expect(guide.locator('.pv-la-guide-steps li')).toHaveCount(6);
   await expect(guide.locator('.pv-la-guide-steps')).toContainText('Testen');
   await expect(guide.locator('.pv-la-guide-steps')).toContainText('Veröffentlichen');

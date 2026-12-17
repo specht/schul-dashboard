@@ -82,13 +82,27 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 
 ### Was nicht geht
 
+- Ein eigener Server: kein Backend, keine eigene Datenbank, keine
+  Programme, die auf einem Server laufen (PHP, Node.js, Python), und auch
+  keine fertigen Dienste dafür (Firebase, Supabase und ähnliche). Eine App
+  besteht nur aus Dateien, die der Browser lädt; gespeichert wird im
+  Browser oder über das Dashboard (ab Stufe 1).
+- Eine eigene Benutzerverwaltung: keine Konten, Passwörter, Rollen oder
+  Gruppen in der App. Wer jemand ist und ob Schüler:in oder Lehrkraft,
+  sagt das Dashboard (ab Stufe 1); wer eine App bekommt, legst du im
+  Dashboard beim Freischalten fest.
+- Mehrere Geräte zusammen: kein Spielen gegeneinander, kein gemeinsames
+  Arbeiten in Echtzeit, keine Nachrichten zwischen Schüler:innen, keine
+  Daten, die sich Apps untereinander teilen.
+- Mails, Push-Nachrichten oder Erinnerungen verschicken. Das Datum, bis
+  wann etwas geübt werden soll, zeigt das Dashboard auf der Startseite.
 - Inhalte von anderen Servern laden: keine CDNs, keine Google Fonts, keine
   Bilder oder Videos von anderen Seiten (Links zu anderen Seiten sind in
   Ordnung).
 - Daten irgendwohin schicken, Statistik- oder Werbedienste einbinden.
 - KI-Dienste aus der App heraus aufrufen.
-- Eine eigene Anmeldung bauen oder nach Namen, E-Mail-Adressen oder
-  Klassen fragen, auch nicht für eine Bestenliste auf dem Gerät. Ist
+- Nach Namen, E-Mail-Adressen oder Klassen fragen, auch nicht für eine
+  Bestenliste auf dem Gerät. Ist
   jemand angemeldet, gibt das Dashboard der App den Vornamen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
 - Bestenlisten und alles, worin Schüler:innen Inhalte oder Ergebnisse
@@ -341,6 +355,22 @@ README.md             optional
   nie `/…` und kein `<base>`. Im Betrieb liegt die App an der Wurzel ihrer
   Adresse, die Vorschau vor der Freigabe aber in einem Unterordner, ebenso
   auf GitHub Pages: Sie muss unter jedem Pfad laufen.
+- **Eigene Dateien statt einer großen HTML-Datei.** Code, Stile,
+  Klänge, Schriften und Bilder liegen jeweils in eigenen Dateien
+  (`index.html`, `app.js`, `style.css`, `klaenge/…`, `fonts/…`), nicht
+  als Base64 oder `data:`-Adresse eingebettet. So hat jede Datei ihre
+  eigene Lizenzangabe, die Prüfung sieht alles, Änderungen bleiben im
+  Repository lesbar, und der Browser lädt bei einem Update nur, was sich
+  geändert hat. Klänge lädst du mit `fetch('klaenge/…')`, am besten erst,
+  wenn sie gebraucht werden. Eine Textdatei (HTML, CSS, JavaScript, JSON)
+  ist höchstens 2 MB groß, sonst lehnt die Prüfung sie ab; kleine Symbole
+  als SVG oder `data:` sind in Ordnung. Die App muss sich nicht durch
+  Doppelklick als Datei öffnen lassen: Getestet wird über einen Webserver
+  (siehe „Lokal testen“).
+  - **Liegt eine App schon als eine einzige Datei vor:** Teile sie zuerst
+    auf, in einem eigenen Commit und ohne sonst etwas zu ändern. Prüfe
+    danach, dass alle Klänge und Bilder genau wie vorher sind und jede
+    Übung läuft, und erst dann passe sie an diese Vorgaben an.
 - Bibliotheken (zum Beispiel für Notensatz oder Klang), Schriften, Bilder,
   Klänge und Noten gehören als Datei ins Repository, nie per CDN oder als
   Verweis auf eine andere Seite, jeweils mit Lizenzangabe (siehe unten).
@@ -462,6 +492,14 @@ das und speichert dann im Browser (siehe „Lokal testen“). Daraus folgt:
   App überall ohne Änderung läuft.
 
 ### Technische Rahmenbedingungen
+
+Die App besteht nur aus statischen Dateien, die der Browser lädt. Es gibt
+keinen eigenen Server, keine eigene Datenbank und keine eigene
+Benutzerverwaltung, auch nicht über fertige Dienste (Firebase, Supabase
+und ähnliche): Speichern, Anmeldung und Rollen kommen allein über
+`lernapp-1.js` vom Dashboard. Wünscht sich die Lehrkraft etwas, das das
+braucht (Spielen gegeneinander, gemeinsames Arbeiten, Konten), sag ihr,
+dass es mit Lern-Apps nicht geht, statt es nachzubauen.
 
 Die App läuft unter ihrer eigenen Adresse `https://<id>.<app-domain>/`,
 getrennt vom Dashboard und von anderen Apps: Ihr Speicher im Browser
@@ -964,11 +1002,15 @@ Ausprobieren.
 ```markdown
 # Lern-App für das Schul-Dashboard
 
-Diese App folgt den Vorgaben unter https://<dashboard>/lernapps/anleitung.md.
-Lies sie vor jeder Änderung. Kurz:
+Diese App folgt der Anleitung für Lern-Apps: <Link, den die Lehrkraft dir
+gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
+- Kein eigener Server, keine eigene Datenbank, keine eigene Anmeldung oder
+  Benutzerverwaltung (auch nicht über Firebase, Supabase o. Ä.).
 - Alles mitliefern, jede Datei mit Lizenz nach REUSE; `reuse lint` muss passen.
+- Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, nichts als
+  Base64 eingebettet; Textdateien höchstens 2 MB.
 - Nur relative Pfade; läuft auch in einem Unterordner.
 - _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
 - Keine Cookies, keine Service Worker.
@@ -994,6 +1036,8 @@ Lies sie vor jeder Änderung. Kurz:
 - [ ] keine Adressen anderer Server in HTML, CSS oder JavaScript (außer
       in Links `<a href>`)
 - [ ] nur relative Pfade; läuft in einem Unterordner
+- [ ] Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, keine
+      Textdatei über 2 MB
 - [ ] keine Cookies, keine Service Worker
 - [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
 - [ ] ab Stufe 1: Stand mit `version`, kein Protokoll von Versuchen mit

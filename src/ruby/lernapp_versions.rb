@@ -237,6 +237,10 @@ module LernAppCheck
     EXTENSIONS = %w(html css js mjs json svg png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest).freeze
     TEXT = %w(html css js mjs json svg txt md webmanifest).freeze
     MAX_BYTES = 20 * 1024 * 1024
+    # a text file at most (doc/Lern-Apps.md, »Repository«: own files instead
+    # of one big HTML file); embedded data from this size on gets a hint
+    MAX_TEXT_BYTES = 2 * 1024 * 1024
+    EMBEDDED_HINT = 100 * 1024
     MAX_MESSAGES = 50
     VERSION = /\A\d{1,4}\.\d{1,4}\.\d{1,4}\z/
     # doc/Lern-Apps.md, »Lizenzangaben«: OSI licences for code, OFL for
@@ -362,7 +366,7 @@ module LernAppCheck
             license = nil
             copyright = nil
             full = File.join(root, path)
-            if TEXT.include?(ext(path)) && File.size(full) <= 2 * 1024 * 1024
+            if TEXT.include?(ext(path)) && File.size(full) <= MAX_TEXT_BYTES
                 license, copyright = header(File.read(full, :encoding => 'UTF-8').scrub)
             end
             if license.nil? && files_repo.include?("#{path}.license")
@@ -457,8 +461,13 @@ module LernAppCheck
                 messages << message('fehler', 'Symbolische Links sind nicht erlaubt.', path)
             elsif e[:mode] == '160000'
                 messages << message('fehler', 'Submodule sind nicht erlaubt; lege die Dateien selbst ins Repository.', path)
+            elsif ext(rel).empty?
+                messages << message('fehler', 'Dateien ohne Endung sind nicht erlaubt (Lizenztexte gehören nach LICENSES/).', path)
             elsif !EXTENSIONS.include?(ext(rel))
                 messages << message('fehler', "Dateityp ».#{ext(rel)}« ist nicht erlaubt.", path)
+            elsif TEXT.include?(ext(rel)) && e[:size] > MAX_TEXT_BYTES
+                messages << message('fehler', "Die Datei ist größer als 2 MB (#{(e[:size] / 1024.0 / 1024).round(1)} MB). Lege eingebettete Klänge, Schriften und Bilder als eigene Dateien ab und teile den Code auf.", path)
+                total += e[:size]
             else
                 total += e[:size]
             end
@@ -466,9 +475,14 @@ module LernAppCheck
         messages << message('fehler', "Der ausgelieferte Ordner ist größer als 20 MB (#{(total / 1024.0 / 1024).round(1)} MB).") if total > MAX_BYTES
         files = served.select { |_, e| e[:mode] !~ /\A(120000|160000)\z/ && EXTENSIONS.include?(ext(e[:path])) }
         files.each do |rel, e|
-            next unless TEXT.include?(ext(rel)) && e[:size] <= 2 * 1024 * 1024
+            next unless TEXT.include?(ext(rel)) && e[:size] <= MAX_TEXT_BYTES
             content = File.read(File.join(root, e[:path]), :encoding => 'UTF-8').scrub
             scan_foreign(rel, content).each { |line, text| messages << message('fehler', text, e[:path], line) }
+            # runs of Base64 of 4 KB and more (no code has those)
+            embedded = content.scan(/[A-Za-z0-9+\/]{4096,}/).sum(&:size)
+            if embedded >= EMBEDDED_HINT
+                messages << message('hinweis', "Die Datei enthält eingebettete Daten (#{(embedded / 1024.0).round} KB Base64). Lege Klänge, Schriften und Bilder als eigene Dateien ab.", e[:path])
+            end
         end
         unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
             messages << message('hinweis', 'Die Kopie der Schnittstelle fehlt (_lernapp/lernapp-1.js); ohne sie läuft die App nur im Dashboard.', "#{prefix}_lernapp/lernapp-1.js")

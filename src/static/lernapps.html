@@ -51,7 +51,14 @@
             <ul class='pv-la-guide-levels'>
                 #{LernAppRules::LEVELS.map { |level, info| "<li><strong>Stufe #{level}: #{CGI.escapeHTML(info[:name])}.</strong> #{CGI.escapeHTML(info[:hint])}</li>" }.join("\n")}
             </ul>
-            <p>Die meisten Übungs-Apps kommen mit Stufe 0 aus. In keiner Stufe geht: persönliche Daten in der App, Inhalte von anderen Servern oder Daten an andere Server (also auch keine KI in der App) und Noten aus der App.</p>
+            <p>Die meisten Übungs-Apps kommen mit Stufe 0 aus.</p>
+            <p>Nicht möglich sind:</p>
+            <ul class='pv-la-guide-not'>
+                <li>ein eigener Server, eine eigene Datenbank oder eine eigene Anmeldung mit Konten: Speichern und Anmelden übernimmt das Dashboard</li>
+                <li>Spielen gegeneinander oder gemeinsames Arbeiten auf mehreren Geräten</li>
+                <li>persönliche Daten in der App und Inhalte von anderen Servern oder Daten an andere Server (also auch keine KI in der App)</li>
+                <li>Noten aus der App</li>
+            </ul>
 
             <h4 class='pv-la-guide-heading'>Was du brauchst</h4>
             <ul>

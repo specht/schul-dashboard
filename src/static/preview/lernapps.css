@@ -405,3 +405,121 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
     border: 1px solid var(--pv-line);
     border-radius: 8px;
 }
+
+/* level 2: what the teacher of an assignment sees (a table per part, the
+   grids as chips: lowest value outlined, highest filled, between soft; the
+   row's name always in the chip, colour is never the only sign) */
+.ui-preview .pv-la-feedback-part + .pv-la-feedback-part {
+    margin-top: 1.25rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-feedback-head {
+    font-family: var(--pv-display);
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem 0;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-week {
+    max-width: 18rem;
+    margin-bottom: 0.75rem;
+}
+
+.ui-preview .pv-la-table-wrap {
+    overflow-x: auto;
+    margin-bottom: 0.75rem;
+}
+
+.ui-preview .pv-la-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-table th {
+    font-weight: 600;
+    color: var(--pv-muted);
+    text-align: left;
+    vertical-align: bottom;
+    padding: 4px 8px 6px 0;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-table td {
+    padding: 6px 8px 6px 0;
+    vertical-align: top;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-table tfoot td {
+    color: var(--pv-muted);
+    border-bottom: 0;
+}
+
+.ui-preview .pv-la-table tfoot tr:first-child td {
+    border-top: 1px solid var(--pv-ink);
+}
+
+.ui-preview .pv-la-table .pv-la-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-preview .pv-la-table td.pv-la-num {
+    white-space: nowrap;
+}
+
+.ui-preview .pv-la-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 9rem;
+}
+
+.ui-preview .pv-la-chip {
+    display: inline-block;
+    min-width: 2.4em;
+    padding: 1px 5px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.ui-preview .pv-la-chip[data-level="none"] {
+    color: var(--pv-muted);
+    border-color: var(--pv-line);
+}
+
+.ui-preview .pv-la-chip[data-level="low"] {
+    color: var(--pv-ink);
+    border: 1px dashed var(--pv-muted);
+}
+
+.ui-preview .pv-la-chip[data-level="mid"] {
+    color: var(--acc-text);
+    background: var(--acc-soft);
+}
+
+.ui-preview .pv-la-chip[data-level="high"] {
+    color: var(--acc-ink);
+    background: var(--acc);
+}
+
+.ui-preview .pv-la-feedback-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 0.5rem;
+}
+
+.ui-preview .pv-la-feedback-legend .pv-la-grid {
+    min-width: 0;
+}

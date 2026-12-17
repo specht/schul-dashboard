@@ -29,6 +29,7 @@
     </section>
     <section class='pv-la-part' id='lernapps_tab_freigeschaltet' data-tab='freigeschaltet' hidden>
         <p class='pv-la-lead'>Was du deinen Kursen, Klassen und einzelnen Schüler:innen freigeschaltet hast. Sie finden es unter »Lern-Apps« und bis zum Datum auch auf ihrer Startseite.</p>
+        #{lernapps_for_students? ? '' : "<p class='pv-la-hint' id='lernapps_students_later'>Noch sehen Schüler:innen Lern-Apps nicht im Dashboard. Was du freischaltest, erscheint bei ihnen, sobald es so weit ist; bis dahin gib ihnen die Adresse der App.</p>"}
         <div id='lernapps_assignments'></div>
     </section>
     <section class='pv-la-part' id='lernapps_tab_meine' data-tab='meine' hidden>
@@ -135,6 +136,22 @@
             <div class='modal-footer'>
                 <button type='button' class='btn btn-secondary' id='bu_close_lernapp' data-dismiss='modal'>Abbrechen</button>
                 <button type='button' class='btn btn-primary' id='bu_save_lernapp'>Anmelden</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- level 2: what the teacher of an assignment sees; students see their own line -->
+<div class='modal' id='lernappFeedbackModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_feedback_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered modal-lg pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_feedback_title'></h5>
+                <div class='pv-la-sub' id='lernapp_feedback_sub'></div>
+            </div>
+            <div class='modal-body' id='lernapp_feedback_body'></div>
+            <div class='modal-footer'>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_feedback' data-dismiss='modal'>Schließen</button>
             </div>
         </div>
     </div>
@@ -596,16 +613,22 @@ function la_render_assignments() {
             extra.appendChild(lernapps.el('span', 'pv-la-note-label', 'Notiz: '));
             extra.appendChild(document.createTextNode(x.note));
         }
+        // level 2: what the students' app reported
+        var feedback = { label: 'Rückmeldungen', visible: true, run: function () {
+            api_call('/api/lernapp_feedback', { id: x.id }, function (data) {
+                if (data.success) la_show_feedback(x.app_title, x.target, data.feedback, false);
+            });
+        } };
         var row = pv_list.row({
             title: x.app_title,
             cls: 'pv-la-row pv-la-assignment-row',
             facts: [x.target, la_due(x.due)],
             extra: extra,
             open: function () { la_assign_open(la_catalog_app(x.app_id), x); },
-            actions: [
+            actions: (x.level === 2 ? [feedback] : []).concat([
                 { label: 'Ändern', visible: true, run: function () { la_assign_open(la_catalog_app(x.app_id), x); } },
                 { label: 'Entfernen', danger: true, run: function () { la_assign_remove(x); } },
-            ],
+            ]),
         });
         row.setAttribute('data-id', x.id);
         row.setAttribute('data-app', x.app_id);
@@ -770,6 +793,13 @@ function la_render_assigned() {
         if (x.note) extra.appendChild(lernapps.el('div', 'pv-la-assigned-note', x.note));
         var buttons = lernapps.el('div', 'pv-la-row-buttons');
         buttons.appendChild(lernapps.link_button(x.url, 'Öffnen', 'la_open'));
+        if (x.level === 2) {
+            buttons.appendChild(la_feedback_button('Was deine Lehrkraft sieht', function () {
+                api_call('/api/lernapp_feedback_mine', { id: x.id, app_id: x.app_id }, function (data) {
+                    if (data.success) la_show_feedback(x.title, 'So sieht ' + (x.teacher || 'deine Lehrkraft') + ' deine Zeile.', data.feedback, true);
+                });
+            }));
+        }
         extra.appendChild(buttons);
         var row = pv_list.row({
             title: x.title,
@@ -781,6 +811,196 @@ function la_render_assigned() {
         row.setAttribute('data-app', x.app_id);
         root.appendChild(row);
     });
+}
+
+// ---------- what a level 2 app tells the teacher ----------
+
+function la_feedback_button(label, run) {
+    var b = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', label);
+    b.type = 'button';
+    b.setAttribute('data-testid', 'la_feedback');
+    b.addEventListener('click', run);
+    return b;
+}
+
+var LA_STATUS = { offen: 'nicht begonnen', begonnen: 'begonnen', erledigt: 'erledigt' };
+
+// »12«, »3,5«
+function la_number(x) {
+    return (Math.round(x * 10) / 10).toLocaleString('de-DE');
+}
+
+// a grid value as chips, one per row: the lowest value outlined, the
+// highest filled, the ones between soft; the row's name in each chip
+function la_grid_chips(d, value) {
+    var box = lernapps.el('div', 'pv-la-grid');
+    var last = d.values.length - 1;
+    d.rows.forEach(function (row) {
+        var v = value ? value[row.key] : undefined;
+        var i = d.values.findIndex(function (x) { return x.key === v; });
+        var chip = lernapps.el('span', 'pv-la-chip', row.label);
+        chip.setAttribute('data-level', i < 0 ? 'none' : (i === 0 ? 'low' : (i === last ? 'high' : 'mid')));
+        var label = i < 0 ? 'keine Angabe' : d.values[i].label;
+        chip.title = row.label + ': ' + label;
+        chip.setAttribute('aria-label', row.label + ': ' + label);
+        box.appendChild(chip);
+    });
+    return box;
+}
+
+function la_grid_legend(d) {
+    var box = lernapps.el('div', 'pv-la-grid pv-la-grid-legend');
+    var last = d.values.length - 1;
+    d.values.forEach(function (v, i) {
+        var chip = lernapps.el('span', 'pv-la-chip', v.label);
+        chip.setAttribute('data-level', i === 0 ? 'low' : (i === last ? 'high' : 'mid'));
+        box.appendChild(chip);
+    });
+    return box;
+}
+
+// a table of students and values; columns: [{label, cell(i) -> node|text, number(i) -> number|null}]
+function la_feedback_table(names, columns, totals, testid) {
+    var wrap = lernapps.el('div', 'pv-la-table-wrap');
+    var table = lernapps.el('table', 'pv-la-table');
+    table.setAttribute('data-testid', testid);
+    var head = table.createTHead().insertRow();
+    var th = document.createElement('th');
+    th.textContent = 'Name';
+    head.appendChild(th);
+    columns.forEach(function (c) {
+        var h = document.createElement('th');
+        h.textContent = c.label;
+        if (c.numeric) h.className = 'pv-la-num';
+        head.appendChild(h);
+    });
+    var body = table.createTBody();
+    names.forEach(function (name, i) {
+        var tr = body.insertRow();
+        tr.insertCell().textContent = name;
+        columns.forEach(function (c) {
+            var td = tr.insertCell();
+            if (c.numeric) td.className = 'pv-la-num';
+            var v = c.cell(i);
+            if (v instanceof Node) td.appendChild(v); else td.textContent = v;
+        });
+    });
+    // the course: sums and means of the numbers
+    if (totals && names.length > 1) {
+        var foot = table.createTFoot();
+        [['Summe', function (xs) { return xs.reduce(function (a, b) { return a + b; }, 0); }],
+         ['Mittelwert', function (xs) { return xs.reduce(function (a, b) { return a + b; }, 0) / xs.length; }]].forEach(function (agg) {
+            var tr = foot.insertRow();
+            tr.insertCell().textContent = agg[0];
+            columns.forEach(function (c) {
+                var td = tr.insertCell();
+                if (!c.numeric) return;
+                td.className = 'pv-la-num';
+                var xs = names.map(function (_, i) { return c.number(i); }).filter(function (x) { return typeof x === 'number'; });
+                td.textContent = xs.length ? la_number(agg[1](xs)) : '–';
+            });
+        });
+    }
+    wrap.appendChild(table);
+    return wrap;
+}
+
+// per grid row of the course: how many students gave which value
+function la_grid_counts(d, values) {
+    var columns = d.values.map(function (v, j) {
+        return { label: v.label, numeric: true, cell: function (i) {
+            var row = d.rows[i].key;
+            return String(values.filter(function (x) { return x && x[d.key] && x[d.key][row] === v.key; }).length);
+        } };
+    });
+    var wrap = la_feedback_table(d.rows.map(function (r) { return r.label; }), columns, false, 'la_grid_counts');
+    wrap.querySelector('th').textContent = d.label;
+    return wrap;
+}
+
+function la_values_columns(declared, values) {
+    return declared.map(function (d) {
+        if (d.type === 'grid') {
+            return { label: d.label, cell: function (i) { return values[i] && values[i][d.key] ? la_grid_chips(d, values[i][d.key]) : '–'; } };
+        }
+        return {
+            label: d.label, numeric: true,
+            number: function (i) { var v = values[i] && values[i][d.key]; return typeof v === 'number' ? v : null; },
+            cell: function (i) { var v = values[i] && values[i][d.key]; return typeof v === 'number' ? la_number(v) : '–'; },
+        };
+    });
+}
+
+function la_show_feedback(title, sub, f, mine) {
+    document.getElementById('lernapp_feedback_title').textContent = title;
+    document.getElementById('lernapp_feedback_sub').textContent = sub;
+    var body = document.getElementById('lernapp_feedback_body');
+    body.textContent = '';
+    var names = f.students.map(function (st) { return mine ? st.name : st.name + (st.klasse ? ' (' + st.klasse + ')' : ''); });
+    var grids = f.teacher_view.concat(f.results).filter(function (d) { return d.type === 'grid'; });
+
+    // the assignment: status and the declared numbers
+    var part = lernapps.el('section', 'pv-la-feedback-part');
+    part.setAttribute('data-testid', 'la_feedback_results');
+    part.appendChild(lernapps.el('h6', 'pv-la-feedback-head', mine ? 'Deine Aufgabe' : 'Diese Freischaltung'));
+    if (!mine) {
+        var count = { offen: 0, begonnen: 0, erledigt: 0 };
+        f.students.forEach(function (st) { count[st.status] += 1; });
+        part.appendChild(lernapps.el('p', 'pv-la-hint', count.erledigt + ' erledigt, ' + count.begonnen + ' begonnen, ' + count.offen + ' nicht begonnen'));
+    }
+    if (f.students.length === 0) {
+        part.appendChild(lernapps.el('p', 'pv-lempty', 'Diese Freischaltung erreicht gerade niemanden.'));
+    } else {
+        var results = f.students.map(function (st) { return st.ergebnis; });
+        var columns = [{ label: 'Stand', cell: function (i) { return LA_STATUS[f.students[i].status]; } }].concat(la_values_columns(f.results, results));
+        part.appendChild(la_feedback_table(names, columns, !mine, 'la_feedback_results_table'));
+    }
+    body.appendChild(part);
+
+    // each week: the declared numbers
+    if (f.teacher_view.length > 0 && f.weeks.length > 0) {
+        var weekly = lernapps.el('section', 'pv-la-feedback-part');
+        weekly.setAttribute('data-testid', 'la_feedback_weeks');
+        weekly.appendChild(lernapps.el('h6', 'pv-la-feedback-head', 'Je Woche'));
+        var select = document.createElement('select');
+        select.className = 'form-control pv-la-week';
+        select.id = 'ti_lernapp_feedback_week';
+        select.setAttribute('aria-label', 'Woche');
+        f.weeks.forEach(function (w, i) {
+            var o = document.createElement('option');
+            o.value = String(i);
+            o.textContent = (i === 0 ? 'Diese Woche' : 'Woche') + ' ab ' + lernapps.day(w.monday);
+            select.appendChild(o);
+        });
+        weekly.appendChild(select);
+        var table = lernapps.el('div');
+        weekly.appendChild(table);
+        var render = function () {
+            var w = f.weeks[parseInt(select.value, 10)];
+            table.textContent = '';
+            if (w.werte.every(function (x) { return !x; })) {
+                table.appendChild(lernapps.el('p', 'pv-lempty', mine ? 'In dieser Woche hast du nicht geübt.' : 'In dieser Woche hat niemand geübt.'));
+                return;
+            }
+            table.appendChild(la_feedback_table(names, la_values_columns(f.teacher_view, w.werte), !mine, 'la_feedback_week_table'));
+            if (!mine) {
+                f.teacher_view.filter(function (d) { return d.type === 'grid'; }).forEach(function (d) {
+                    table.appendChild(la_grid_counts(d, w.werte));
+                });
+            }
+        };
+        select.addEventListener('change', render);
+        render();
+        weekly.appendChild(lernapps.el('p', 'pv-la-hint', 'Es zählt, was die App zuletzt in der Woche gemeldet hat. Die Werte rechnet die App aus; sie sind eine Hilfe zum Fördern, keine Note.'));
+        body.appendChild(weekly);
+    }
+    grids.forEach(function (d) {
+        var legend = lernapps.el('div', 'pv-la-feedback-legend');
+        legend.appendChild(lernapps.el('span', 'pv-la-hint', d.label + ': '));
+        legend.appendChild(la_grid_legend(d));
+        body.appendChild(legend);
+    });
+    $('#lernappFeedbackModal').modal('show');
 }
 
 // ---------- what apps keep for the person ----------

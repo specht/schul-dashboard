@@ -1,0 +1,35 @@
+{
+  "id": "beispiel-stufe-2",
+  "title": "Einmaleins (Beispiel Stufe 2)",
+  "description": "Rechne Aufgaben aus dem Einmaleins. Deine Lehrkraft sieht, wie viele du in der Woche gelöst hast und welche Reihen du schon kannst.",
+  "subject": "Mathematik",
+  "version": "1.0.0",
+  "level": 2,
+  "entry": "index.html",
+  "dir": ".",
+  "purpose": "Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt. Deine Lehrkraft sieht die Zahlen unten, damit sie dir beim Üben helfen kann.",
+  "starts": [
+    { "id": "kleines", "label": "Kleines Einmaleins" },
+    { "id": "quadrate", "label": "Nur Quadratzahlen" }
+  ],
+  "capabilities": [],
+  "settings": [],
+  "teacher_view": [
+    { "key": "richtig", "label": "Richtige Antworten in der Woche" },
+    { "key": "reihen", "label": "Reihen", "type": "grid",
+      "rows": [
+        { "key": "r1", "label": "1er" }, { "key": "r2", "label": "2er" }, { "key": "r3", "label": "3er" },
+        { "key": "r4", "label": "4er" }, { "key": "r5", "label": "5er" }, { "key": "r6", "label": "6er" },
+        { "key": "r7", "label": "7er" }, { "key": "r8", "label": "8er" }, { "key": "r9", "label": "9er" },
+        { "key": "r10", "label": "10er" }
+      ],
+      "values": [
+        { "key": "neu", "label": "noch nicht geübt" },
+        { "key": "unsicher", "label": "unsicher" },
+        { "key": "sicher", "label": "sicher" }
+      ] }
+  ],
+  "results": [
+    { "key": "geloest", "label": "Richtige Antworten", "class_total": true }
+  ]
+}

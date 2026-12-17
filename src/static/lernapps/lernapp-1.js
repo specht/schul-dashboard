@@ -228,7 +228,7 @@
             role: ['guest', 'student', 'teacher'].indexOf(role) >= 0 ? role : 'guest',
             first_name: null,
             theme: debugTheme || systemTheme(),
-            assignment: withAssignment ? { start: null, class_totals: null } : null
+            assignment: withAssignment ? { id: 'lokal', start: null, class_totals: null } : null
         });
     }
 

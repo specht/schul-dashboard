@@ -41,6 +41,7 @@ BIB_HOST = 'https://bibliothek.test.invalid'
 # Lern-Apps: each app at http://<id>.<LERNAPPS_DOMAIN>:8125/ (scheme and port of
 # WEB_ROOT; nginx serves them, env.test.rb)
 LERNAPPS_DOMAIN = 'apps.localhost'
+LERNAPPS_FOR_STUDENTS = true
 UNTIS_VERTRETUNGSPLAN_BASE_URL = 'https://vertretungsplan.test.invalid'
 
 # The rooms used in the example timetable (the template declares others,

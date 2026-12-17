@@ -239,6 +239,17 @@ module LernAppTargets
         end
     end
 
+    # the students an assignment reaches (their emails)
+    #   d: :schueler_for_lesson, :schueler_for_klasse
+    def self.reached(assignment, d)
+        list = case assignment[:kind]
+               when 'course' then d[:schueler_for_lesson][assignment[:lesson_key]]
+               when 'class' then d[:schueler_for_klasse][assignment[:klasse]]
+               when 'students' then assignment[:emails]
+               end
+        (list || []).to_a.uniq
+    end
+
     # a due date is past once its day is over
     def self.current?(assignment, today)
         assignment[:due].nil? || assignment[:due].to_s.empty? || assignment[:due].to_s >= today
@@ -409,5 +420,72 @@ module LernAppManifest
             'teacher_view' => level == 2 ? values(m['teacher_view']) : [],
             'results' => level == 2 ? values(m['results']) : [],
         }
+    end
+end
+
+# What a level 2 app tells teachers (doc/Lern-Apps.md, »Was die Lehrkraft
+# sieht«): report() each week, result() each assignment. Only declared keys,
+# numbers or grids with declared rows and values – the same checks as in
+# lernapp-1.js, made again on the server.
+module LernAppReports
+    CLASS_TOTAL_MIN = 5
+    NUMBER_MAX = 1_000_000_000
+
+    # nil if the values fit the declaration (LernAppManifest.values), else
+    # what is wrong; extra: keys checked elsewhere (erledigt)
+    def self.error(values, declared, extra = [])
+        return 'erwartet ein Objekt' unless values.is_a?(Hash)
+        by_key = declared.to_h { |d| [d['key'], d] }
+        keys = values.keys.map(&:to_s) - extra
+        return "höchstens #{LernAppManifest::VALUES_MAX} Werte" if keys.size > LernAppManifest::VALUES_MAX
+        keys.each do |key|
+            d = by_key[key]
+            return "»#{key}« ist nicht deklariert" unless d
+            v = values[key] || values[key.to_sym]
+            if d['type'] == 'grid'
+                return "»#{key}« ist ein Raster" unless v.is_a?(Hash)
+                rows = d['rows'].map { |r| r['key'] }
+                allowed = d['values'].map { |r| r['key'] }
+                v.each do |row, value|
+                    return "Raster »#{key}«: unbekannte Zeile »#{row}«" unless rows.include?(row.to_s)
+                    return "Raster »#{key}«: unbekannter Wert in »#{row}«" unless allowed.include?(value)
+                end
+            else
+                return "»#{key}« ist keine Zahl" unless v.is_a?(Numeric) && v.finite? && v.abs <= NUMBER_MAX
+            end
+        end
+        nil
+    end
+
+    # only the declared keys, as given (after error() said nil)
+    def self.clean(values, declared)
+        keys = declared.map { |d| d['key'] }
+        values.to_h { |k, v| [k.to_s, v] }.select { |k, _| keys.include?(k) }
+    end
+
+    # the ISO week of a date, »2026-W51«
+    def self.week(date)
+        date.strftime('%G-W%V')
+    end
+
+    # the weeks from the one of `from` to the one of `to`, newest first
+    def self.weeks(from, to, max)
+        out = []
+        day = to - to.cwday + 1
+        first = from - from.cwday + 1
+        while day >= first && out.size < max
+            out << week(day)
+            day -= 7
+        end
+        out
+    end
+
+    # the sums of the numbers declared with class_total over everyone's
+    # values (a list of hashes); grids don't add up
+    def self.class_totals(declared, values_list)
+        declared.select { |d| d['class_total'] && d['type'] != 'grid' }.to_h do |d|
+            sum = values_list.sum { |v| x = v[d['key']]; x.is_a?(Numeric) ? x : 0 }
+            [d['key'], sum]
+        end
     end
 end

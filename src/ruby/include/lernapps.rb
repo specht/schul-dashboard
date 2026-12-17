@@ -41,6 +41,10 @@
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb; scheme and port as in WEB_ROOT)
 LERNAPPS_DOMAIN = 'apps.gymnasiumsteglitz.de' unless defined?(LERNAPPS_DOMAIN)
+# students see Lern-Apps (menu, /lernapps, start page) only once this is
+# set (optional setting in credentials.rb); until then only teachers do –
+# the apps themselves still open from their address
+LERNAPPS_FOR_STUDENTS = false unless defined?(LERNAPPS_FOR_STUDENTS)
 LERNAPPS_SPEC_URL = 'https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md'
 
 class Main < Sinatra::Base
@@ -178,8 +182,12 @@ class Main < Sinatra::Base
 
     # /lernapps: teachers (their apps, all apps, what they gave) and students
     # (what was given to them, all apps); parents nothing
+    def lernapps_for_students?
+        LERNAPPS_FOR_STUDENTS == true
+    end
+
     def this_is_a_page_for_lernapps
-        redirect "#{WEB_ROOT}/", 303 unless teacher_logged_in? || schueler_logged_in?
+        redirect "#{WEB_ROOT}/", 303 unless teacher_logged_in? || (schueler_logged_in? && lernapps_for_students?)
     end
 
     # ---------- the active apps, and who may use them ----------
@@ -250,6 +258,7 @@ class Main < Sinatra::Base
             :id => x[:id], :kind => x[:kind], :lesson_key => x[:lesson_key], :klasse => x[:klasse],
             :emails => x[:emails] || [], :due => x[:due], :note => x[:note], :created => x[:created],
             :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
+            :level => a[:level].to_i,
         }
     end
 
@@ -280,7 +289,9 @@ class Main < Sinatra::Base
             x, a = row['x'], row['a']
             info = @@user_info[row['teacher']] || {}
             {
-                :id => x[:id], :app_id => a[:id], :title => a[:title], :subject => a[:subject], :url => lernapp_url(a[:id]),
+                :id => x[:id], :app_id => a[:id], :title => a[:title], :subject => a[:subject], :level => a[:level].to_i,
+                # level 2: opened through the assignment, the app reports its result to it
+                :url => a[:level].to_i == 2 ? "#{lernapp_url(a[:id])}?freischaltung=#{x[:id]}" : lernapp_url(a[:id]),
                 :teacher => info[:display_name_official] || info[:display_name] || '',
                 :note => x[:note], :due => x[:due], :created => x[:created],
             }
@@ -290,7 +301,7 @@ class Main < Sinatra::Base
 
     # the start page: what was given with a due date that hasn't passed
     def lernapp_start_page_items
-        return [] unless schueler_logged_in?
+        return [] unless schueler_logged_in? && lernapps_for_students?
         today = Date.today.strftime('%Y-%m-%d')
         lernapps_assigned_to_me.select { |x| LernAppTargets.on_start_page?(x, today) }.map do |x|
             item = {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher],
@@ -643,6 +654,10 @@ class Main < Sinatra::Base
             MATCH (t:LernAppToken {app: $id})
             DETACH DELETE t;
         END_OF_QUERY
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult) AND r.app = $id
+            DETACH DELETE r;
+        END_OF_QUERY
         LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
         lernapp_write_hosts
         respond(:ok => true, :apps => lernapps_all)
@@ -840,13 +855,18 @@ class Main < Sinatra::Base
     get '/api/lernapp/v1/session' do
         t = lernapp_token!
         mode = Main.dark_mode_of(t[:user_node])
+        assignment = nil
+        if t[:app][:level].to_i == 2 && !t[:user][:teacher]
+            x = lernapp_assignment_for_student(params['freischaltung'], t[:app][:id], t[:email])
+            assignment = {:id => x[:id], :start => nil, :class_totals => lernapp_class_totals(x, t[:app][:id])} if x
+        end
         content_type 'application/json'
         respond(
             :role => t[:user][:teacher] ? 'teacher' : 'student',
             :first_name => t[:user][:first_name],
             :theme => %w(light dark).include?(mode) ? mode : nil,
             :settings => nil,
-            :assignment => nil,
+            :assignment => assignment,
         )
     end
 
@@ -887,6 +907,180 @@ class Main < Sinatra::Base
         END_OF_QUERY
         content_type 'application/json'
         respond(:ok => true)
+    end
+
+    # ---------- what the teacher sees (level 2; doc/Lern-Apps.md, »Was die Lehrkraft sieht«) ----------
+    #
+    #   (:LernAppReport {app, week, json, updated, school_year})-[:OF]->(:User)
+    #   (:LernAppResult {app, assignment, json, erledigt, updated, school_year})-[:OF]->(:User)
+    #
+    # report(): one per app, student and ISO week, the last one counts;
+    # result(): one per assignment and student. The declared keys come from
+    # the app's lernapp.json in its folder (what the review approved). Both
+    # go with the school year like states; a result goes with its
+    # assignment, both with the app. Teachers see reports of the students
+    # their assignment reaches, from the week it was made on; results of
+    # their own assignment only. Students see their own line.
+
+    LERNAPP_REPORT_WEEKS = 8
+
+    def lernapp_values_declared(app_id)
+        manifest = LernAppManifest.read(File.join(lernapp_live_dir(app_id), 'lernapp.json'))
+        LernAppManifest.public_part(manifest, 2)
+    end
+
+    def lernapp_reached(x)
+        LernAppTargets.reached(x, {:schueler_for_lesson => @@schueler_for_lesson, :schueler_for_klasse => @@schueler_for_klasse})
+    end
+
+    # the assignment of this app that reaches the student, or nil
+    def lernapp_assignment_for_student(id, app_id, email)
+        return nil unless id.is_a?(String) && id =~ /\A[0-9A-Za-z]{8,64}\z/
+        row = neo4j_query(<<~END_OF_QUERY, :id => id, :app => app_id).first
+            MATCH (x:LernAppAssignment {id: $id})-[:FOR_APP]->(a:LernApp {id: $app, status: 'aktiv'})
+            RETURN x;
+        END_OF_QUERY
+        return nil if row.nil?
+        x = row['x']
+        info = @@user_info[email] || {}
+        keys = (@@lessons_for_user[email] || []).to_a
+        LernAppTargets.applies?(x, email, info[:klasse], keys) ? x : nil
+    end
+
+    def lernapp_drop_old_reports(app_id)
+        neo4j_query(<<~END_OF_QUERY, :app => app_id, :school_year => lernapp_school_year)
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult) AND r.app = $app
+              AND coalesce(r.school_year, '') <> $school_year
+            DETACH DELETE r;
+        END_OF_QUERY
+    end
+
+    # {email => values} of these students: results of an assignment, or
+    # reports of a week
+    def lernapp_results_of(x_id, app_id)
+        lernapp_drop_old_reports(app_id)
+        neo4j_query(<<~END_OF_QUERY, :id => x_id).to_h { |row| [row['email'], {:erledigt => row['erledigt'], :werte => (JSON.parse(row['json']) rescue {})}] }
+            MATCH (r:LernAppResult {assignment: $id})-[:OF]->(u:User)
+            RETURN u.email AS email, r.erledigt AS erledigt, r.json AS json;
+        END_OF_QUERY
+    end
+
+    def lernapp_reports_of(app_id, emails, weeks)
+        lernapp_drop_old_reports(app_id)
+        rows = neo4j_query(<<~END_OF_QUERY, :app => app_id, :emails => emails, :weeks => weeks)
+            MATCH (r:LernAppReport {app: $app})-[:OF]->(u:User)
+            WHERE u.email IN $emails AND r.week IN $weeks
+            RETURN u.email AS email, r.week AS week, r.json AS json;
+        END_OF_QUERY
+        out = {}
+        rows.each { |row| (out[row['week']] ||= {})[row['email']] = (JSON.parse(row['json']) rescue {}) }
+        out
+    end
+
+    # the sums for a common goal, only from CLASS_TOTAL_MIN students on
+    def lernapp_class_totals(x, app_id)
+        reached = lernapp_reached(x)
+        return nil if reached.size < LernAppReports::CLASS_TOTAL_MIN
+        declared = lernapp_values_declared(app_id)
+        week = LernAppReports.week(Date.today)
+        totals = LernAppReports.class_totals(declared['results'], lernapp_results_of(x[:id], app_id).select { |e, _| reached.include?(e) }.values.map { |r| r[:werte] })
+        totals.merge(LernAppReports.class_totals(declared['teacher_view'], (lernapp_reports_of(app_id, reached, [week])[week] || {}).values))
+    end
+
+    def lernapp_report_student!(t)
+        require_lernapp_level!(t, 2)
+        halt 403 if t[:user][:teacher]
+    end
+
+    put '/api/lernapp/v1/report' do
+        t = lernapp_token!
+        lernapp_report_student!(t)
+        data = parse_request_data(:required_keys => [:werte], :types => {:werte => Hash}, :max_body_length => 16 * 1024)
+        declared = lernapp_values_declared(t[:app][:id])['teacher_view']
+        error = LernAppReports.error(data[:werte], declared)
+        halt 422, error if error
+        values = {:email => t[:email], :app => t[:app][:id], :week => LernAppReports.week(Date.today),
+                  :json => LernAppReports.clean(data[:werte], declared).to_json, :ts => Time.now.to_i,
+                  :school_year => lernapp_school_year}
+        neo4j_query_expect_one(<<~END_OF_QUERY, values)
+            MATCH (u:User {email: $email})
+            MERGE (r:LernAppReport {app: $app, week: $week})-[:OF]->(u)
+            SET r.json = $json, r.updated = $ts, r.school_year = $school_year
+            RETURN r.app;
+        END_OF_QUERY
+        content_type 'application/json'
+        respond(:ok => true)
+    end
+
+    put '/api/lernapp/v1/result' do
+        t = lernapp_token!
+        lernapp_report_student!(t)
+        data = parse_request_data(:required_keys => [:freischaltung, :ergebnis], :types => {:ergebnis => Hash},
+                                  :max_body_length => 16 * 1024, :max_value_lengths => {:freischaltung => 64})
+        x = lernapp_assignment_for_student(data[:freischaltung], t[:app][:id], t[:email])
+        halt 403 if x.nil?
+        declared = lernapp_values_declared(t[:app][:id])['results']
+        erledigt = data[:ergebnis]['erledigt']
+        halt 422, 'erledigt' unless erledigt == true || erledigt == false
+        error = LernAppReports.error(data[:ergebnis], declared, ['erledigt'])
+        halt 422, error if error
+        values = {:email => t[:email], :app => t[:app][:id], :id => x[:id], :erledigt => erledigt,
+                  :json => LernAppReports.clean(data[:ergebnis], declared).to_json, :ts => Time.now.to_i,
+                  :school_year => lernapp_school_year}
+        neo4j_query_expect_one(<<~END_OF_QUERY, values)
+            MATCH (u:User {email: $email})
+            MERGE (r:LernAppResult {assignment: $id})-[:OF]->(u)
+            SET r.app = $app, r.json = $json, r.erledigt = $erledigt, r.updated = $ts, r.school_year = $school_year
+            RETURN r.app;
+        END_OF_QUERY
+        content_type 'application/json'
+        respond(:ok => true)
+    end
+
+    # what the teacher of an assignment sees, or (only: email) the line of
+    # one student
+    def lernapp_feedback(x, a, only = nil)
+        declared = lernapp_values_declared(a[:id])
+        emails = only ? [only] : lernapp_reached(x).sort_by do |e|
+            [@@klassen_order.index((@@user_info[e] || {})[:klasse]) || 999, LernAppRules.sort_key(lernapp_student_name(e))]
+        end
+        results = lernapp_results_of(x[:id], a[:id])
+        weeks = LernAppReports.weeks(Time.at(x[:created].to_i).to_date, Date.today, LERNAPP_REPORT_WEEKS)
+        reports = lernapp_reports_of(a[:id], emails, weeks)
+        students = emails.map do |email|
+            r = results[email]
+            {
+                :name => only ? 'Du' : lernapp_student_name(email),
+                :klasse => tr_klasse(((@@user_info[email] || {})[:klasse]).to_s),
+                :status => r.nil? ? 'offen' : (r[:erledigt] ? 'erledigt' : 'begonnen'),
+                :ergebnis => r ? r[:werte] : {},
+            }
+        end
+        weeks_out = weeks.map do |week|
+            year, number = week.split('-W').map(&:to_i)
+            {:week => week, :monday => Date.commercial(year, number, 1).strftime('%Y-%m-%d'),
+             :werte => emails.map { |e| (reports[week] || {})[e] }}
+        end
+        {:results => declared['results'], :teacher_view => declared['teacher_view'],
+         :students => students, :weeks => weeks_out}
+    end
+
+    post '/api/lernapp_feedback' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        row = require_own_lernapp_assignment!(data[:id])
+        assert(row['a'][:level].to_i == 2, 'not a level 2 app')
+        respond(:ok => true, :feedback => lernapp_feedback(row['x'], row['a']))
+    end
+
+    post '/api/lernapp_feedback_mine' do
+        assert(schueler_logged_in?, 'students only')
+        data = parse_request_data(:required_keys => [:id, :app_id], :max_value_lengths => {:id => 100, :app_id => 100})
+        x = lernapp_assignment_for_student(data[:id], data[:app_id], @session_user[:email])
+        assert(x, 'not your assignment')
+        a = lernapp_with_owner(data[:app_id])[0]
+        assert(a[:level].to_i == 2, 'not a level 2 app')
+        respond(:ok => true, :feedback => lernapp_feedback(x, a, @session_user[:email]))
     end
 
     # ---------- giving an app to a group ----------
@@ -994,6 +1188,11 @@ class Main < Sinatra::Base
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
             MATCH (x:LernAppAssignment {id: $id})
             DETACH DELETE x;
+        END_OF_QUERY
+        # what students reported for it
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (r:LernAppResult {assignment: $id})
+            DETACH DELETE r;
         END_OF_QUERY
         respond(:ok => true, :assignments => lernapp_assignments_mine)
     end

@@ -602,9 +602,12 @@ const info = await LernApp.ready();
   normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
   den Wechsel zu anderen Übungen zu.
 - `assignment`: nur Stufe 2, wenn die App über eine Freischaltung mit
-  Rückmeldung geöffnet wurde: `{ start: 'terzen' }` (der Einstieg der
-  Freischaltung oder `null`), sonst `null`. Dann meldet die App ihr Ergebnis
-  mit `LernApp.result()`.
+  Rückmeldung geöffnet wurde: `{ id: 'k3x9…', start: 'terzen' }`, sonst
+  `null`. `id` kennzeichnet die Freischaltung; damit merkt sich die App im
+  Stand, wie weit die Schüler:in mit dieser Aufgabe ist (lokal mit
+  `?lernapp-debug` ist sie `'lokal'`). `start` ist der Einstieg der
+  Freischaltung oder `null`. Die App meldet dann ihr Ergebnis mit
+  `LernApp.result()`.
 - `settings`: die Einstellungen der Lehrkraft aus `settings` in
   `lernapp.json`, sonst deren `default`-Werte (siehe unten).
 - `first_name`: der Vorname der angemeldeten Person, sonst `null` (Gast,
@@ -774,7 +777,7 @@ oder Namen:
 
 ```js
 const info = await LernApp.ready();
-// info.assignment = { start: null, class_totals: { geloest: 512 } }
+// info.assignment = { id: 'k3x9…', start: null, class_totals: { geloest: 512 } }
 ```
 
 - `class_totals` gibt es nur, wenn die App über eine Freischaltung

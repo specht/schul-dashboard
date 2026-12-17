@@ -1,0 +1,6 @@
+version = 1
+
+[[annotations]]
+path = ["lernapp.json", "lernapp-tests/**", "README.md", "AGENTS.md"]
+SPDX-FileCopyrightText = "2026 Autor:innen des Schul-Dashboards"
+SPDX-License-Identifier = "MIT"

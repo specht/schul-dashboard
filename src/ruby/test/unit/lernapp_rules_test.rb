@@ -396,3 +396,60 @@ class LernAppManifestTest < Minitest::Test
         assert_equal({'starts' => [], 'settings' => [], 'teacher_view' => [], 'results' => []}, LernAppManifest.public_part(nil, 2))
     end
 end
+
+# Level 2: what apps report to teachers
+class LernAppReportsTest < Minitest::Test
+    DECLARED = LernAppManifest.values([
+        {'key' => 'minuten', 'label' => 'Übungszeit', 'class_total' => true},
+        {'key' => 'stufe', 'label' => 'Stufe'},
+        {'key' => 'reihen', 'label' => 'Reihen', 'type' => 'grid',
+         'rows' => [{'key' => 'r2', 'label' => '2er'}, {'key' => 'r3', 'label' => '3er'}],
+         'values' => [{'key' => 'neu', 'label' => 'neu'}, {'key' => 'sicher', 'label' => 'sicher'}]},
+    ])
+
+    def test_declared_numbers_and_grids
+        assert_nil LernAppReports.error({'minuten' => 23, 'stufe' => 2.5}, DECLARED)
+        assert_nil LernAppReports.error({'reihen' => {'r2' => 'sicher', 'r3' => 'neu'}}, DECLARED)
+        assert_nil LernAppReports.error({}, DECLARED)
+    end
+
+    def test_refused
+        assert_match(/nicht deklariert/, LernAppReports.error({'name' => 1}, DECLARED))
+        assert_match(/keine Zahl/, LernAppReports.error({'minuten' => '23'}, DECLARED))
+        assert_match(/keine Zahl/, LernAppReports.error({'minuten' => 10**12}, DECLARED))
+        assert_match(/Raster/, LernAppReports.error({'reihen' => 3}, DECLARED))
+        assert_match(/unbekannte Zeile/, LernAppReports.error({'reihen' => {'r9' => 'neu'}}, DECLARED))
+        assert_match(/unbekannter Wert/, LernAppReports.error({'reihen' => {'r2' => 'super'}}, DECLARED))
+        assert_match(/Objekt/, LernAppReports.error([1], DECLARED))
+        assert_match(/höchstens 5/, LernAppReports.error((1..6).to_h { |i| ["k#{i}", i] }, DECLARED))
+    end
+
+    def test_extra_keys
+        assert_nil LernAppReports.error({'erledigt' => true, 'stufe' => 1}, DECLARED, ['erledigt'])
+        assert_match(/nicht deklariert/, LernAppReports.error({'erledigt' => true}, DECLARED))
+        assert_equal({'stufe' => 1}, LernAppReports.clean({'erledigt' => true, 'stufe' => 1}, DECLARED))
+    end
+
+    def test_weeks
+        assert_equal '2026-W51', LernAppReports.week(Date.new(2026, 12, 17))
+        assert_equal '2026-W53', LernAppReports.week(Date.new(2027, 1, 1))
+        assert_equal %w(2026-W51 2026-W50 2026-W49), LernAppReports.weeks(Date.new(2026, 12, 4), Date.new(2026, 12, 17), 8)
+        assert_equal %w(2026-W51), LernAppReports.weeks(Date.new(2026, 12, 14), Date.new(2026, 12, 20), 8)
+        assert_equal %w(2026-W51 2026-W50), LernAppReports.weeks(Date.new(2026, 1, 1), Date.new(2026, 12, 17), 2)
+    end
+
+    def test_class_totals
+        values = [{'minuten' => 20, 'stufe' => 3}, {'minuten' => 5}, {}]
+        assert_equal({'minuten' => 25}, LernAppReports.class_totals(DECLARED, values))
+    end
+end
+
+class LernAppReachedTest < Minitest::Test
+    def test_reached
+        d = {:schueler_for_lesson => {'k' => ['a', 'b']}, :schueler_for_klasse => {'7a' => ['c']}}
+        assert_equal %w(a b), LernAppTargets.reached({:kind => 'course', :lesson_key => 'k'}, d)
+        assert_equal %w(c), LernAppTargets.reached({:kind => 'class', :klasse => '7a'}, d)
+        assert_equal %w(d), LernAppTargets.reached({:kind => 'students', :emails => ['d', 'd']}, d)
+        assert_equal [], LernAppTargets.reached({:kind => 'course', :lesson_key => 'x'}, d)
+    end
+end

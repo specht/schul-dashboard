@@ -389,6 +389,12 @@ class Main < Sinatra::Base
     post '/api/lernapp_versions' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        # withdrawn or deleted while a page still shows it (and looks again
+        # while a check runs): no versions, the page stops asking
+        unless lernapp_with_owner(data[:id])
+            respond(:ok => false, :message => 'Diese App ist nicht mehr angemeldet.')
+            return
+        end
         app, = require_lernapp_owner_or_reviewer!(data[:id])
         respond(:ok => true, :versions => lernapp_versions_answer(app))
     end

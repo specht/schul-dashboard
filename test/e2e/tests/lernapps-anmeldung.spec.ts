@@ -319,6 +319,11 @@ test('Lern-App mit privatem Repository: Schlüssel mit Anleitung, »eingetragen�
   // withdrawn by the teacher (the key goes with it)
   const withdrawn = await page.request.post('/api/lernapp_withdraw', { data: { id } });
   expect(withdrawn.status()).toBe(200);
+  // her dialog may still look for its versions (while a check runs): no
+  // server error, just no versions
+  const gone = await page.request.post('/api/lernapp_versions', { data: { id } });
+  expect(gone.status()).toBe(200);
+  expect(await gone.json()).toMatchObject({ ok: false });
 });
 
 test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anmeldungen bleiben fremd', async ({ page, baseURL }, testInfo) => {

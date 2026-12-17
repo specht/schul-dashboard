@@ -32,6 +32,20 @@
     var params = new URLSearchParams(location.search);
     var debug = params.has('lernapp-debug');
 
+    // the page's last errors: technical details of a report (»Fehler melden«)
+    var pageErrors = [];
+    function noteError(text) {
+        pageErrors.push(String(text).slice(0, 300));
+        if (pageErrors.length > 5) pageErrors.shift();
+    }
+    window.addEventListener('error', function (e) {
+        noteError((e.message || 'Fehler') + (e.filename ? ' (' + e.filename.replace(/^.*\//, '') + ':' + e.lineno + ')' : ''));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        noteError('Promise: ' + (r && r.message ? r.message : String(r)));
+    });
+
     // ---------- small helpers ----------
 
     function storageGet(store, key) {
@@ -74,8 +88,9 @@
 
     // the parts of lernapp.json the script needs, checked
     function cleanManifest(m) {
-        var out = { starts: [], settings: [], teacher_view: [], results: [] };
+        var out = { feedback: 'anonym', starts: [], settings: [], teacher_view: [], results: [] };
         if (!isPlainObject(m)) return out;
+        if (['anonym', 'mit_namen'].indexOf(m.feedback) >= 0) out.feedback = m.feedback;
         if (Array.isArray(m.starts)) {
             out.starts = m.starts.filter(function (s) {
                 return isPlainObject(s) && typeof s.id === 'string' && START_PATTERN.test(s.id);
@@ -145,10 +160,12 @@
     var problem = null;      // a message for the info panel
     var reported = { report: null, result: null };
 
-    function loginUrl() {
+    // feedback: a level 0 app open without a login gets one to send a report
+    function loginUrl(feedback) {
         var path = location.pathname + location.search;
         return app.dashboard + '/lernapp/login?app=' + encodeURIComponent(app.id) +
             (app.test ? '&test=' + encodeURIComponent(app.test.commit) : '') +
+            (feedback ? '&melden=1' : '') +
             '&path=' + encodeURIComponent(path);
     }
 
@@ -195,11 +212,11 @@
 
     function startOnline() {
         var needsLogin = level >= 1 || !app.open_without_login;
-        if (!needsLogin) {
-            return Promise.resolve({ role: 'guest', first_name: null, theme: systemTheme() });
-        }
+        var guest = { role: 'guest', first_name: null, theme: systemTheme() };
         var fresh = takeTokenFromFragment();
         token = storageGet('sessionStorage', prefix + 'token');
+        // open without a login: logged in only to send a report
+        if (!needsLogin && !token) return Promise.resolve(guest);
         if (!token) {
             if (goLogin()) return new Promise(function () {});
             return Promise.resolve(null);
@@ -213,6 +230,7 @@
             if (error.status === 401) {
                 storageSet('sessionStorage', prefix + 'token', null);
                 token = null;
+                if (!needsLogin) return guest;
                 if (!fresh && goLogin()) return new Promise(function () {});
                 problem = problem || 'Die Anmeldung über das Dashboard hat nicht geklappt.';
                 return null;
@@ -275,6 +293,13 @@
             addInfoButton();
             if (debug && !app) addDebugBar();
             if (app && app.test) addTestBar(session.test || {});
+            // back from the login a report needed: the form again, as it was
+            var draft = storageGet('sessionStorage', prefix + 'feedback');
+            if (draft) {
+                storageSet('sessionStorage', prefix + 'feedback', null);
+                try { draft = JSON.parse(draft); } catch (e) { draft = null; }
+                if (isPlainObject(draft)) openFeedback({ text: draft.text, view: draft.view, details: draft.details, afterLogin: true });
+            }
         });
         return JSON.parse(JSON.stringify(info));
     });
@@ -469,6 +494,12 @@
         '.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }',
         '.knoepfe button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--fg); font: inherit; cursor: pointer; }',
         '.hinweis { background: var(--soft); border-radius: 8px; padding: 8px 10px; }',
+        '.knoepfe button:disabled { opacity: .5; cursor: default; }',
+        '.feld { display: block; font-weight: 600; margin: 12px 0 4px; }',
+        'textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }',
+        '.wahl { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; }',
+        '.wahl input { margin: 4px 0 0; width: 18px; height: 18px; flex: none; }',
+        '.angaben { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--soft); border-radius: 8px; padding: 8px; max-height: 160px; overflow: auto; margin: 6px 0 0; }',
         '.debug { position: fixed; left: 8px; top: 8px; z-index: 2147483000; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px); background: var(--bg); color: var(--fg); border: 1px dashed var(--muted); border-radius: 8px; padding: 6px 8px; font-size: 13px; }',
         '.debug select, .debug button { font: inherit; min-height: 32px; }',
         '.debug pre { flex-basis: 100%; max-height: 40vh; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; }',
@@ -529,6 +560,7 @@
 
         var lv = level === null ? 0 : level;
         panel.appendChild(el('p', { 'class': 'stufe', 'data-testid': 'lernapp_stufe' }, LEVEL_NAMES[lv]));
+        if (versionName()) panel.appendChild(el('p', { 'class': 'leise', 'data-testid': 'lernapp_version' }, 'Version ' + versionName()));
         if (lv === 0) {
             panel.appendChild(el('p', {}, 'Die App speichert nichts im Dashboard. Was sie sich merkt, bleibt in diesem Browser.'));
         } else {
@@ -633,6 +665,163 @@
         made.shadow.appendChild(knopf);
         made.shadow.appendChild(panel);
         if (problem) knopf.setAttribute('data-problem', '1');
+    }
+
+    // ---------- reports to the app's teacher (all levels) ----------
+
+    // the live version's branch or tag, or the tested one
+    function versionName() {
+        if (!app) return null;
+        return (app.test && app.test.tag) || app.version || null;
+    }
+
+    // view: given by the app (always sent); technical: the platform's
+    function feedbackDetails(view, technical) {
+        var lines = [];
+        if (view) lines.push('Ansicht: ' + view);
+        if (!technical) return lines.join('\n');
+        lines.push('Version: ' + (versionName() || (app ? '–' : 'lokal')));
+        lines.push('Seite: ' + location.pathname);
+        lines.push('Browser: ' + navigator.userAgent);
+        lines.push('Fenster: ' + window.innerWidth + ' × ' + window.innerHeight + ', ' + (info.theme === 'dark' ? 'dunkel' : 'hell'));
+        if (pageErrors.length > 0) lines.push('Fehler auf der Seite:\n' + pageErrors.map(function (e) { return '- ' + e; }).join('\n'));
+        return lines.join('\n');
+    }
+
+    // sends a report: true once it arrived; without a login (level 0 open
+    // without it, or the token ran out) first the login, and the platform's
+    // form comes back with the report as it was
+    function sendFeedback(text, view, technical) {
+        var payload = { text: text };
+        var details = feedbackDetails(view, technical);
+        if (details) payload.details = details;
+        if (!app) {
+            console.info('LernApp.feedback', payload);
+            return Promise.resolve(true);
+        }
+        function viaLogin() {
+            storageSet('sessionStorage', prefix + 'feedback', JSON.stringify({ text: text, view: view || '', details: !!technical }));
+            location.replace(loginUrl(true));
+            return new Promise(function () {});
+        }
+        if (!token) return viaLogin();
+        return api('PUT', 'feedback', payload).then(function () { return true; }, function (error) {
+            if (error.status === 401) {
+                storageSet('sessionStorage', prefix + 'token', null);
+                token = null;
+                return viaLogin();
+            }
+            throw new Error(error.status === 429
+                ? 'Du hast heute schon viele Meldungen zu dieser App geschickt. Versuch es morgen wieder.'
+                : 'Das hat nicht geklappt. Versuch es gleich noch einmal.');
+        });
+    }
+
+    var feedbackOpen = null;
+
+    // the form: what is sent, shown as it is sent; resolves true once sent
+    function openFeedback(o) {
+        if (feedbackOpen) feedbackOpen(false);
+        return new Promise(function (resolve) {
+            var made = makeHost(document.body);
+            var panel = el('div', { 'class': 'panel', role: 'dialog', 'aria-labelledby': 'lernapp-melden-titel', 'data-testid': 'lernapp_melden' });
+            var opener = document.activeElement;
+            function close(sent) {
+                if (feedbackOpen !== close) return;
+                feedbackOpen = null;
+                made.host.remove();
+                if (opener && opener.focus) opener.focus({ preventScroll: true });
+                resolve(sent);
+            }
+            feedbackOpen = close;
+            panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(false); });
+
+            var kopf = el('div', { 'class': 'kopf' });
+            kopf.appendChild(el('h2', { id: 'lernapp-melden-titel' }, 'Fehler melden'));
+            var zu = el('button', { 'class': 'zu', type: 'button', 'aria-label': 'Schließen' });
+            zu.innerHTML = ICON_X;
+            zu.addEventListener('click', function () { close(false); });
+            kopf.appendChild(zu);
+            panel.appendChild(kopf);
+            if (o.afterLogin) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Du bist jetzt angemeldet. Schau die Meldung noch einmal an und sende sie.'));
+            var named = manifest.feedback === 'mit_namen';
+            panel.appendChild(el('p', { 'data-testid': 'lernapp_melden_wer' },
+                'Die Meldung geht an die Lehrkraft, die die App gemacht hat' +
+                (named ? ', mit deinem Namen. ' : '. Wer sie geschickt hat, sieht sie nicht. ') +
+                'Auch Ideen und Wünsche sind willkommen.'));
+            if (!app) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Lokaler Test: Gesendet wird nichts, die Meldung steht in der Konsole.'));
+            panel.appendChild(el('label', { 'class': 'feld', 'for': 'lernapp-melden-text' }, 'Was ist passiert?'));
+            var text = el('textarea', { id: 'lernapp-melden-text', maxlength: '2000', rows: '4', 'data-testid': 'lernapp_melden_text' });
+            text.value = typeof o.text === 'string' ? o.text : '';
+            panel.appendChild(text);
+            if (!named) panel.appendChild(el('p', { 'class': 'leise' }, 'Bitte ohne Namen oder andere persönliche Angaben.'));
+            var wahl = el('label', { 'class': 'wahl' });
+            var box = el('input', { type: 'checkbox', 'data-testid': 'lernapp_melden_angaben' });
+            box.checked = o.details !== false;
+            wahl.appendChild(box);
+            wahl.appendChild(el('span', {}, 'Technische Angaben mitschicken (hilft beim Finden des Fehlers)'));
+            panel.appendChild(wahl);
+            // exactly what goes along
+            var pre = el('pre', { 'class': 'angaben', 'data-testid': 'lernapp_melden_details' });
+            function showDetails() {
+                pre.textContent = feedbackDetails(o.view, box.checked);
+                pre.hidden = pre.textContent === '';
+            }
+            box.addEventListener('change', showDetails);
+            showDetails();
+            panel.appendChild(pre);
+            var status = el('p', { 'class': 'hinweis', role: 'status', 'data-testid': 'lernapp_melden_status', hidden: '' });
+            panel.appendChild(status);
+            var knoepfe = el('div', { 'class': 'knoepfe' });
+            var cancel = el('button', { type: 'button' }, 'Abbrechen');
+            cancel.addEventListener('click', function () { close(false); });
+            var send = el('button', { type: 'button', 'data-testid': 'lernapp_melden_senden' }, 'Senden');
+            function update() { send.disabled = text.value.trim() === ''; }
+            text.addEventListener('input', update);
+            update();
+            function say(message) {
+                status.textContent = message;
+                status.hidden = false;
+            }
+            function thanks() {
+                panel.textContent = '';
+                var k = el('div', { 'class': 'kopf' });
+                k.appendChild(el('h2', { id: 'lernapp-melden-titel' }, 'Danke!'));
+                panel.appendChild(k);
+                panel.appendChild(el('p', { 'data-testid': 'lernapp_melden_danke' }, app ? 'Deine Meldung ist angekommen.' : 'Lokaler Test: Die Meldung steht in der Konsole.'));
+                var ok = el('button', { type: 'button' }, 'Schließen');
+                ok.addEventListener('click', function () { close(true); });
+                var kk = el('div', { 'class': 'knoepfe' });
+                kk.appendChild(ok);
+                panel.appendChild(kk);
+                ok.focus();
+            }
+            send.addEventListener('click', function () {
+                send.disabled = true;
+                if (app && !token) say('Zum Senden meldest du dich kurz im Dashboard an …');
+                sendFeedback(text.value.trim(), o.view, box.checked).then(thanks, function (error) {
+                    say(error.message);
+                    send.disabled = false;
+                });
+            });
+            knoepfe.appendChild(cancel);
+            knoepfe.appendChild(send);
+            panel.appendChild(knoepfe);
+            made.shadow.appendChild(panel);
+            text.focus();
+        });
+    }
+
+    // with text: the app's own form sends it (and shows what is sent);
+    // without: the platform's form
+    function feedback(o) {
+        return readyPromise.then(function () {
+            o = isPlainObject(o) ? o : {};
+            var text = typeof o.text === 'string' ? o.text.trim().slice(0, 2000) : '';
+            var view = typeof o.view === 'string' ? o.view.slice(0, 200) : '';
+            if (text) return sendFeedback(text, view, o.details === true);
+            return openFeedback({ view: view });
+        });
     }
 
     // ---------- ?lernapp-debug (local only) ----------
@@ -756,6 +945,7 @@
         save: save,
         reset: reset,
         report: report,
-        result: result
+        result: result,
+        feedback: feedback
     });
 })();

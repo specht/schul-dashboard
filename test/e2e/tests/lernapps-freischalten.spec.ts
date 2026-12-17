@@ -390,7 +390,7 @@ test('Lern-Apps: die Lehrkraft entscheidet, ob andere Lehrkräfte ihre App in »
     await login(admin, ACCOUNTS.admin);
     await admin.goto(`/lernapps_admin#${app.id}`);
     await expect(admin.locator('#lernappReviewModal [data-testid="la_fact_shared"]')).toContainText('nein, nur für die Lehrkraft');
-    await expect(admin.locator('#lernappReviewModal input[type="checkbox"]')).toHaveCount(0);
+    await expect(admin.locator('#lernappReviewModal #ti_lernapp_catalog_hidden')).toHaveCount(0);
     await expect(admin.locator(`#lernapps_review_list .pv-la-row[data-id="${app.id}"]`)).toContainText('nur für die Lehrkraft');
 
     // nobody else may change it, not the review either

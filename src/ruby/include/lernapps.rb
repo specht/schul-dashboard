@@ -146,11 +146,15 @@ class Main < Sinatra::Base
 
     # the session user's own registrations, newest first
     def lernapps_mine
-        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).map { |row| lernapp_hash(row['a'], @session_user[:email], false) }
+        feedback = lernapp_feedback_counts(@session_user[:email])
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).map do |row|
             MATCH (a:LernApp)-[:REGISTERED_BY]->(u:User {email: $email})
             RETURN a
             ORDER BY a.created DESC, a.id;
         END_OF_QUERY
+            # open reports (include/lernapp_feedback.rb)
+            lernapp_hash(row['a'], @session_user[:email], false).merge(:feedback_open => feedback[row['a'][:id]] || 0)
+        end
     end
 
     # every registration for the review: open ones first (the oldest on top),
@@ -738,7 +742,7 @@ class Main < Sinatra::Base
             DETACH DELETE t;
         END_OF_QUERY
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
-            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion) AND r.app = $id
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion OR r:LernAppFeedback) AND r.app = $id
             DETACH DELETE r;
         END_OF_QUERY
         lernapp_test_delete(data[:id])
@@ -788,6 +792,8 @@ class Main < Sinatra::Base
             :purpose => level >= 1 ? a[:purpose] : nil,
             :capabilities => a[:capabilities] || [],
             :dashboard => WEB_ROOT,
+            # the live version's branch or tag (info button, reports)
+            :version => a[:live_tag],
             :manifest => LernAppManifest.public_part(manifest, level),
         )
     end
@@ -808,8 +814,9 @@ class Main < Sinatra::Base
     LERNAPP_TOKEN_SECONDS = 12 * 3600
     LERNAPP_STATE_MAX = 100 * 1024
 
-    # an active app that needs the dashboard's login, or nil
-    def lernapp_needing_login(id)
+    # an active app that needs the dashboard's login, or nil; feedback: a
+    # level 0 app open without it gets one only to send a report
+    def lernapp_needing_login(id, feedback = false)
         return nil unless id.is_a?(String) && id =~ /\A[a-z0-9-]{3,40}\z/
         row = neo4j_query(<<~END_OF_QUERY, :id => id).first
             MATCH (a:LernApp {id: $id, status: 'aktiv'})
@@ -817,7 +824,7 @@ class Main < Sinatra::Base
         END_OF_QUERY
         return nil if row.nil?
         app = row['a']
-        return nil if app[:level].to_i == 0 && app[:open_without_login] == true
+        return nil if app[:level].to_i == 0 && app[:open_without_login] == true && !feedback
         app
     end
 
@@ -846,11 +853,12 @@ class Main < Sinatra::Base
             lernapp_test_login(params['app'], params['test'].to_s, params['path'])
             return
         end
-        app = lernapp_needing_login(params['app'])
+        feedback = params['melden'] == '1'
+        app = lernapp_needing_login(params['app'], feedback)
         halt 404, 'Diese Lern-App gibt es nicht.' if app.nil?
         path = LernAppOrigin.return_path(params['path'])
         unless user_logged_in?
-            here = "#{WEB_ROOT}/lernapp/login?app=#{CGI.escape(app[:id])}&path=#{CGI.escape(path)}"
+            here = "#{WEB_ROOT}/lernapp/login?app=#{CGI.escape(app[:id])}&path=#{CGI.escape(path)}#{feedback ? '&melden=1' : ''}"
             redirect "#{WEB_ROOT}/login?return_to=#{CGI.escape(here)}", 303
         end
         unless teacher_logged_in? || schueler_logged_in?

@@ -290,6 +290,21 @@ fest, was du siehst: Bei Stufe 2 siehst du die Rückmeldungen nur der
 Schüler:innen, denen du die App zugewiesen hast, und erst ab der
 Zuweisung. Sie sehen genau dasselbe, mit deinem Namen.
 
+### Meldungen aus der App
+
+Soll deine App Fehler und Ideen sammeln, bitte deine KI um einen Knopf
+„Fehler melden“ (mit `LernApp.feedback()`, siehe „Für die KI“). Ob die
+App dafür ein eigenes Formular hat oder das der Plattform nimmt,
+entscheidest du. Die Meldungen findest du bei deiner App unter „Meine
+Apps“, jede mit Version und auf Wunsch technischen Angaben. „Für deine
+KI kopieren“ gibt deiner KI alle offenen auf einmal, ohne Namen; was
+behoben ist, markierst du als erledigt. Zur ersten neuen Meldung bekommst
+du eine Mail, zu weiteren erst wieder, wenn du alle erledigt hast.
+
+Wer eine Meldung geschickt hat, siehst du nicht, außer du stellst in
+`lernapp.json` `"feedback": "mit_namen"` ein (die Administration genehmigt
+das einmal). Meldungen werden mit dem Schuljahr gelöscht.
+
 ### Was bleibt, wenn …
 
 Das Dashboard bietet einen sicheren Ort für Lern-Apps, aber es soll sie
@@ -497,6 +512,7 @@ welcher Lizenz sie steht.
 | `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen (siehe unten) |
 | `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
 | `results` | nur Stufe 2: die Zahlen je zugewiesener Aufgabe, die Lehrkräfte sehen (siehe unten) |
+| `feedback` | optional, alle Stufen: `"anonym"` (Standard) oder `"mit_namen"`; ob du bei Meldungen aus der App (`LernApp.feedback()`, siehe unten) siehst, wer sie geschickt hat; `"mit_namen"` wird einmal bei der Freigabe genehmigt |
 
 Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen, einzelne
 Stunden), legen Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
@@ -671,7 +687,7 @@ zurück.
 #### Info-Knopf
 
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
-die Einstellungen der Lehrkraft,
+die Version, die Einstellungen der Lehrkraft,
 bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
 (wenn jemand angemeldet ist), „Stand herunterladen“ und „Stand laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
 Stelle stehen, lege dort ein leeres Element an:
@@ -886,6 +902,47 @@ const info = await LernApp.ready();
 - Zeige die Summe als gemeinsames Ziel, nie als Vergleich zwischen
   Schüler:innen.
 
+#### `LernApp.feedback()`: Fehler und Ideen melden (alle Stufen)
+
+Über die Plattform schicken Schüler:innen und Lehrkräfte der Lehrkraft,
+die die App angemeldet hat, einen Fehler oder eine Idee. Die Meldungen
+sammelt das Dashboard bei der App unter „Lern-Apps“ → „Meine Apps“. Die
+App braucht dafür keinen eigenen Server und schickt nichts anderswohin.
+
+Ein eigenes Formular, etwa ein Knopf „Fehler melden“ mit einem Dialog in
+der Gestaltung der App, schickt den Text selbst:
+
+```js
+await LernApp.feedback({ text: 'Bei Terzen kommt kein Ton.', view: 'Intervalle hören, Runde 3', details: true });
+```
+
+- `text`: was passiert ist, höchstens 2000 Zeichen. Das Formular zeigt
+  vor dem Senden, was gesendet wird.
+- `view`: freiwillig, wo in der App die Person gerade ist (höchstens 200
+  Zeichen), ohne Namen und ohne Antworten.
+- `details: true`: Die Plattform hängt technische Angaben an: Version,
+  Seite, Browser, Fenstergröße und die letzten Fehlermeldungen der Seite.
+  Das Formular nennt sie, am besten mit einem Kästchen, das die Person
+  abwählen kann.
+- Das Promise ist erfüllt, sobald die Meldung angekommen ist. Sonst wird
+  es mit einem `Error` abgelehnt, dessen Text die App der Person zeigen
+  kann (etwa nach zehn Meldungen am Tag zu einer App).
+- Ohne `text` zeigt die Plattform ihr eigenes Formular, mit genau dem,
+  was gesendet wird. Das ist der einfachste Weg: ein Knopf in der App,
+  der `LernApp.feedback()` aufruft, auf Wunsch mit `{ view: … }`.
+- Bei Stufe 0 ohne Anmeldung meldet sich die Person zum Senden kurz im
+  Dashboard an. Danach zeigt die Plattform ihr Formular mit der Meldung
+  noch einmal, die App lädt dabei neu.
+- Ohne Dashboard (lokal) wird nichts gesendet; die Meldung steht in der
+  Konsole.
+- Wer eine Meldung geschickt hat, sieht die Lehrkraft nur bei
+  `"feedback": "mit_namen"` in `lernapp.json`. Dann sagt das eigene
+  Formular das vor dem Senden („Deine Lehrkraft sieht deinen Namen“);
+  das Formular der Plattform tut es selbst. Sonst bittet das Formular
+  darum, keine Namen in den Text zu schreiben.
+- Ruft die App `LernApp.feedback()` nirgends auf, bekommt sie keine
+  Meldungen.
+
 ### Geplante Funktionen der Plattform
 
 Diese Funktionen gibt es noch nicht. Sie kommen, wenn eine App sie
@@ -1073,6 +1130,8 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 - Keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
+- Fehler melden nur über LernApp.feedback() (eigenes Formular oder das der
+  Plattform), nie per Mail, Formulardienst oder eigenem Server.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Tests unter tests/ (node --test, Playwright) vor jedem Push laufen lassen;
   jeder behobene Fehler bekommt einen Test.

@@ -54,6 +54,8 @@ test('Lern-Apps Schnittstelle: app.json sagt dem Skript, was es über die App wi
     id: 'beispiel-stufe-0', title: 'Einmaleins (Beispiel Stufe 0)', level: 0, open_without_login: true,
     purpose: null, capabilities: [], dashboard: DASHBOARD,
   });
+  // reports without the sender's name (»feedback« in lernapp.json, the default)
+  expect(app.manifest.feedback).toBe('anonym');
   expect(app.manifest.starts.map((s: any) => s.id)).toEqual(['kleines', 'quadrate']);
   expect(app.manifest.settings).toEqual([
     { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 },

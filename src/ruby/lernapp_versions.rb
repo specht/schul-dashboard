@@ -453,6 +453,9 @@ module LernAppCheck
                 messages << message('fehler', "»purpose« fehlt (ab Stufe 1 Pflicht, höchstens #{LernAppRules::PURPOSE_MAX} Zeichen).", 'lernapp.json')
             end
         end
+        unless m['feedback'].nil? || LernAppManifest::FEEDBACK.include?(m['feedback'])
+            messages << message('fehler', '»feedback« ist "anonym" oder "mit_namen".', 'lernapp.json')
+        end
         caps = m['capabilities'].nil? ? [] : m['capabilities']
         unless caps.is_a?(Array) && caps.all? { |c| LernAppRules::CAPABILITIES.key?(c) }
             messages << message('fehler', '»capabilities« enthält nur "microphone", "camera" oder "midi".', 'lernapp.json')
@@ -535,6 +538,7 @@ module LernAppCheck
             'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
             'teacher_view' => values['teacher_view'],
             'results' => values['results'],
+            'feedback' => values['feedback'],
             # what the dashboard shows (not part of the approval)
             'title' => m['title'].is_a?(String) ? m['title'].strip[0, LernAppRules::TITLE_MAX] : nil,
             'subject' => m['subject'].is_a?(String) && !m['subject'].strip.empty? ? m['subject'].strip[0, 100] : nil,
@@ -555,6 +559,9 @@ module LernAppCheck
         reasons << 'Der Zweck (»purpose«) ändert sich.' if values['purpose'].to_s != approved['purpose'].to_s
         if values['teacher_view'] != approved['teacher_view'] || values['results'] != approved['results']
             reasons << 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'
+        end
+        if values['feedback'] == 'mit_namen' && approved['feedback'] != 'mit_namen'
+            reasons << 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'
         end
         reasons
     end

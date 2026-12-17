@@ -374,6 +374,7 @@ function la_render() {
         if (!app.published) facts.unshift(lernapps.address(app, LA.domain));
         if (app.live_tag) facts.push('live: ' + app.live_tag);
         if (app.catalog_hidden) facts.push('nur für dich');
+        if (app.feedback_open) facts.push(app.feedback_open === 1 ? '1 Meldung' : app.feedback_open + ' Meldungen');
         var row = pv_list.row({
             title: app.title,
             cls: 'pv-la-row',
@@ -426,6 +427,7 @@ function la_show(id) {
         body.appendChild(note);
     }
     body.appendChild(la_next_box(app));
+    if (app.feedback_open) body.appendChild(la_feedback_section(app));
     if (app.repo_private) body.appendChild(la_key_section(app));
     body.appendChild(lernapps.versions_section(app, {
         test_feedback: la_show_test_feedback,
@@ -439,6 +441,94 @@ function la_show(id) {
     // while it waits: »Zurückziehen«; once it is active: »Löschen«
     document.getElementById('bu_delete_lernapp').textContent = open ? 'Zurückziehen' : 'Löschen';
     $('#lernappInfoModal').modal('show');
+}
+
+// reports sent from the app (LernApp.feedback()): newest first, each with
+// »Erledigt«; all open ones as one text for the AI (without names)
+function la_feedback_section(app) {
+    var sec = lernapps.el('section', 'pv-la-feedback');
+    sec.setAttribute('data-testid', 'la_feedback');
+    var head = lernapps.el('div', 'pv-la-feedback-head', 'Meldungen');
+    sec.appendChild(head);
+    sec.appendChild(lernapps.el('p', 'pv-la-hint', 'Fehler und Ideen, die aus der App geschickt wurden. Gib sie deiner KI und markiere sie als erledigt, wenn sie behoben sind.'));
+    var list = lernapps.el('div', 'pv-la-feedback-list');
+    sec.appendChild(list);
+    var items = [];
+    var copy = null;
+    if (window.pv_copy) {
+        copy = lernapps.el('button', 'btn btn-secondary pv-la-copy-prompt');
+        copy.type = 'button';
+        copy.setAttribute('data-testid', 'la_feedback_copy');
+        var icons = lernapps.el('span', 'pv-la-copy-icons');
+        icons.appendChild(pv_copy.icons());
+        copy.appendChild(icons);
+        copy.appendChild(document.createTextNode('Für deine KI kopieren'));
+        copy.addEventListener('click', function (e) {
+            pv_copy.run(e.currentTarget, la_feedback_text(app, items), { what: 'Meldungen' });
+        });
+        sec.appendChild(copy);
+    }
+    function who(f) {
+        return f.name || (f.role === 'teacher' ? 'Lehrkraft' : 'Schüler:in');
+    }
+    function render() {
+        list.textContent = '';
+        head.textContent = items.length ? 'Meldungen (' + items.length + ')' : 'Meldungen';
+        if (copy) copy.hidden = items.length === 0;
+        if (!items.length) list.appendChild(lernapps.el('p', 'pv-la-hint', 'Keine offenen Meldungen.'));
+        items.forEach(function (f) {
+            var item = lernapps.el('div', 'pv-la-feedback-item');
+            item.setAttribute('data-testid', 'la_feedback_item');
+            var meta = [la_datetime(f.created), who(f)];
+            if (f.tag) meta.push('Version ' + f.tag);
+            if (f.test) meta.push('Test');
+            item.appendChild(lernapps.el('div', 'pv-la-feedback-meta', meta.join(', ')));
+            item.appendChild(lernapps.el('div', 'pv-la-feedback-text', f.text));
+            if (f.details) {
+                var d = lernapps.el('details', 'pv-la-feedback-details');
+                d.appendChild(lernapps.el('summary', null, 'Angaben dazu'));
+                d.appendChild(lernapps.el('pre', null, f.details));
+                item.appendChild(d);
+            }
+            var done = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Erledigt');
+            done.type = 'button';
+            done.setAttribute('data-testid', 'la_feedback_done');
+            done.addEventListener('click', function (e) {
+                e.currentTarget.disabled = true;
+                api_call('/api/lernapp_feedback_done', { id: app.id, feedback_id: f.id }, function (data) {
+                    if (!data.success) { done.disabled = false; return; }
+                    items = data.feedback;
+                    LA.apps = data.apps;
+                    la_render();
+                    render();
+                });
+            });
+            item.appendChild(done);
+            list.appendChild(item);
+        });
+    }
+    api_call('/api/lernapp_feedback', { id: app.id }, function (data) {
+        if (!data.success) return;
+        items = data.feedback;
+        render();
+    });
+    return sec;
+}
+
+// »18.12.2026, 9:05 Uhr«
+function la_datetime(ts) {
+    var d = new Date(ts * 1000);
+    return lernapps.date(ts) + ', ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' Uhr';
+}
+
+// the open reports as one text for the teacher's AI: no names
+function la_feedback_text(app, items) {
+    var parts = ['Meldungen aus der Lern-App »' + app.title + '« (' + app.url + '), neueste zuerst. Prüf jede, behebe, was ein Fehler ist, und sag mir, was du geändert hast.'];
+    items.forEach(function (f, i) {
+        var head = 'Meldung ' + (i + 1) + ' vom ' + la_datetime(f.created) + (f.tag ? ', Version ' + f.tag + ' (Commit ' + String(f.commit || '').slice(0, 7) + ')' : '') + ', von ' + (f.role === 'teacher' ? 'einer Lehrkraft' : 'einer Schüler:in');
+        parts.push(head + ':\n' + f.text + (f.details ? '\n\nAngaben:\n' + f.details : ''));
+    });
+    return parts.join('\n\n---\n\n');
 }
 
 // whether other teachers see the app in »Alle Apps«: her decision (new apps

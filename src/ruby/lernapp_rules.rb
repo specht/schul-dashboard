@@ -433,9 +433,18 @@ module LernAppManifest
     end
 
     # the part for /_lernapp/app.json; values only at level 2
+    # »feedback«: reports to the app's teacher (LernApp.feedback()) without
+    # the sender's name (default) or with it
+    FEEDBACK = %w(anonym mit_namen).freeze
+
+    def self.feedback(x)
+        FEEDBACK.include?(x) ? x : 'anonym'
+    end
+
     def self.public_part(m, level)
         m = {} unless m.is_a?(Hash)
         {
+            'feedback' => feedback(m['feedback']),
             'starts' => starts(m['starts']),
             'settings' => settings(m['settings']),
             'teacher_view' => level == 2 ? values(m['teacher_view']) : [],

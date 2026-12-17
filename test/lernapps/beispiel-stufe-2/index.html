@@ -58,8 +58,9 @@ SPDX-License-Identifier: MIT
     #aufgabe_lk .leise { margin: 4px 0 0; }
     .balken { height: 8px; border-radius: 4px; background: var(--grund); margin-top: 8px; overflow: hidden; }
     .balken span { display: block; height: 100%; width: 0; background: var(--akzent); }
-    footer { margin: 16px 4px; }
-    footer a { color: var(--akzent); }
+    footer { margin: 16px 4px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
+    footer a, footer button { color: var(--akzent); }
+    footer button { font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -100,7 +101,11 @@ SPDX-License-Identifier: MIT
         </div>
       </div>
     </div>
-    <footer><a href="https://dashboard.gymnasiumsteglitz.de/">Zum Dashboard</a></footer>
+    <footer>
+      <a href="https://dashboard.gymnasiumsteglitz.de/">Zum Dashboard</a>
+      <!-- reports go to the app's teacher in the dashboard (the platform's form) -->
+      <button type="button" id="bu_melden">Fehler melden</button>
+    </footer>
   </main>
   <script>
     // Der Lernstand: { version: 1, beste: <Zahl>, reihen: { "<Reihe>": { richtig, falsch } },
@@ -265,6 +270,9 @@ SPDX-License-Identifier: MIT
       $('bu_kleines').addEventListener('click', function () { waehle('kleines'); });
       $('bu_quadrate').addEventListener('click', function () { waehle('quadrate'); });
       $('pruefen').addEventListener('click', pruefe);
+      $('bu_melden').addEventListener('click', function () {
+        LernApp.feedback({ view: art === 'quadrate' ? 'Quadratzahlen' : 'Kleines Einmaleins' });
+      });
       $('antwort').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') pruefe();
       });

@@ -158,6 +158,27 @@ class LernappsHostsTest < Minitest::Test
         end
     end
 
+    # the preview is needed before the first app is enabled: with an empty
+    # list, --also still sets it up, and it is never switched off
+    def test_also_sets_up_the_preview_with_an_empty_list
+        with_host do |options, dirs|
+            File.write(options[:list], "")
+            options[:also] = ['vorschau']
+            runner = FakeRunner.new(dirs)
+            status = LernappsHosts.sync(options, runner)
+            assert_equal 'ok', status['vorschau']['state']
+            assert_includes runner.commands, ['/opt/acme.sh', '--issue', '-d', 'vorschau.apps.example.org', '--stateless']
+            assert_includes runner.commands, ['a2ensite', '-q', 'dashboard-lernapp-vorschau']
+            File.write(options[:list], "musikwerkstatt\n")
+            LernappsHosts.sync(options, FakeRunner.new(dirs))
+            File.write(options[:list], "")
+            runner = FakeRunner.new(dirs)
+            LernappsHosts.sync(options, runner)
+            assert_includes runner.commands, ['a2dissite', '-q', 'dashboard-lernapp-musikwerkstatt']
+            refute_includes runner.commands, ['a2dissite', '-q', 'dashboard-lernapp-vorschau']
+        end
+    end
+
     def test_options_are_checked
         base = %w(--domain apps.example.org --list l --status s --acme a --stateless --cert-dir c --listen 192.0.2.1 --backend http://localhost:8020/)
         assert_equal 'apps.example.org', LernappsHosts.parse_options(base.dup)[:domain]
@@ -168,5 +189,7 @@ class LernappsHostsTest < Minitest::Test
         assert_raises(ArgumentError) { LernappsHosts.parse_options(bad_domain) }
         bad_backend = base.dup.tap { |b| b[-1] = 'http://localhost:8020/ x' }
         assert_raises(ArgumentError) { LernappsHosts.parse_options(bad_backend) }
+        assert_equal %w(vorschau), LernappsHosts.parse_options(base + %w(--also vorschau))[:also]
+        assert_raises(ArgumentError) { LernappsHosts.parse_options(base + ['--also', 'x;y']) }
     end
 end

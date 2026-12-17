@@ -26,7 +26,11 @@
 #       (--stateless | --webroot /var/www/letsencrypt) --cert-dir /etc/ssl/dashboard-lernapps \
 #       --listen 192.0.2.1 --backend http://localhost:8020/ \
 #       [--ssl-include /etc/apache2/ssl.include] [--sites-dir /etc/apache2/sites-available]
-#       [--template site.conf] [--dry-run]
+#       [--template site.conf] [--also vorschau] [--dry-run]
+#
+# --also (repeatable) names an address that is set up in any case, whatever
+# the list says: the platform's preview (vorschau.<domain>), which the review
+# needs before the first app is enabled.
 
 require 'json'
 require 'optparse'
@@ -128,6 +132,7 @@ module LernappsHosts
         enabled_dir = options[:enabled_dir] || File.join(File.dirname(sites_dir), 'sites-enabled')
         ids, rejected = read_ids(options[:list])
         rejected.each { |line| warn "ignored invalid id: #{line.inspect}" }
+        ids = (ids + (options[:also] || [])).uniq.sort
         now = options[:now] || Time.now
         previous = read_status(options[:status])
         status = {}
@@ -220,11 +225,13 @@ module LernappsHosts
             o.on('--sites-dir PATH') { |v| options[:sites_dir] = v }
             o.on('--backend URL') { |v| options[:backend] = v }
             o.on('--template PATH') { |v| options[:template] = v }
+            o.on('--also ID') { |v| (options[:also] ||= []) << v }
             o.on('--dry-run') { options[:dry_run] = true }
         end.parse!(argv)
         %i(domain list status acme cert_dir listen backend).each do |k|
             raise ArgumentError, "missing --#{k.to_s.tr('_', '-')}" unless options[k]
         end
+        (options[:also] || []).each { |id| raise ArgumentError, "bad --also #{id.inspect}" unless valid_id?(id) }
         raise ArgumentError, 'either --stateless or --webroot' unless !!options[:stateless] ^ !!options[:webroot]
         raise ArgumentError, 'bad --listen' unless options[:listen] =~ /\A(\*|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])\z/
         raise ArgumentError, 'bad --domain' unless options[:domain] =~ /\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/

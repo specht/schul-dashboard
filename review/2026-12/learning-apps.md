@@ -177,8 +177,32 @@ The spec page states this for teachers in plain words (»Was bleibt, wenn
   `<id>.apps.gymnasiumsteglitz.de` (decided 2026-12-17). The app hosts and
   the dashboard keep their cookies apart: the dashboard's session cookies
   are host-only (`__Host-` prefix, cookie change of 2026-12-17).
-- One certificate per app (Let's Encrypt, HTTP-01, issued at approval), a
-  wildcard DNS record, no wildcard certificate.
+- One certificate per app (Let's Encrypt, HTTP-01), a wildcard DNS record,
+  no wildcard certificate (decided 2026-12-17). On the production host a
+  web server outside Docker terminates TLS and already answers ACME
+  challenges for its sites; the apps fit into that instead of a second
+  TLS front:
+  - **Once:** the wildcard DNS record `*.apps.…`; one port-80 site for
+    `*.apps.…` that answers ACME challenges and redirects to https.
+  - **Per app, automatic:** a small script on the host (in the repository,
+    installed by the maintainer, run by a timer) reads the list of enabled
+    app ids that the dashboard writes into `internal/lernapps/`, checks
+    each id against the id pattern again, and for a new one issues the
+    certificate over HTTP-01, writes the TLS site from a fixed template
+    (proxy to the dashboard's nginx, host header kept), tests the
+    configuration and reloads. Ids that disappear: their site is switched
+    off. It reports back per id, so the review page can show »Adresse
+    eingerichtet«. Ids never reach a shell string.
+  - The container never controls the host's web server or ACME client: at
+    most the dashboard can cause »a certificate and a site for a valid
+    name under apps.«.
+  - Inside Docker one generic nginx server block for all `<id>.apps.…`
+    (optional `config.rb` setting, output byte-identical without it).
+  - So »Freischalten« is the maintainer's only manual step per app.
+  - Alternative not taken: a wildcard certificate over DNS-01 (one
+    certificate, one site, no per-app step) would need a DNS API key on
+    the server.
+  - Host specifics (paths, tools) are kept locally, not here.
 - Files: `internal/lernapps/<id>/<sha>/` (not in the repository, not in
   `data/`). nginx serves the approved commit only; earlier approved commits
   stay for a rollback. A preview of a checked, not yet approved commit at

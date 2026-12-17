@@ -3,7 +3,7 @@
     <h2>Lern-Apps prüfen</h2>
     <div class='api_messages' style='display: none;'></div>
     <p class='pv-la-lead'>
-        Lehrkräfte melden ihre Lern-Apps unter »Lern-Apps« an. Hier prüfst du eine Anmeldung und gibst sie mit einer Anmerkung zurück oder schaltest sie frei, sobald ihre Adresse eingerichtet ist.
+        Lehrkräfte melden ihre Lern-Apps unter »Lern-Apps« an. Hier prüfst du eine Anmeldung und gibst sie mit einer Anmerkung zurück oder schaltest sie frei. Die Adresse der App richtet sich nach dem Freischalten in wenigen Minuten von selbst ein.
         Die Regeln für Apps stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.
     </p>
     <details class='pv-la-checklist' id='lernapps_checklist'>
@@ -11,11 +11,9 @@
         <ol>
             <li>Das Repository ansehen: Version mit Tag, Inhalte und Lizenzangaben, Stufe, Zweck und Berechtigungen.</li>
             <li>Bei einem privaten Repository: Die Lehrkraft hat den Deploy-Schlüssel eingetragen; mit ihm holen.</li>
-            <li>Die Adresse einrichten: Namenseintrag für <code>&lt;id&gt;.#{CGI.escapeHTML(LERNAPPS_DOMAIN)}</code>.</li>
-            <li>Ein Zertifikat für die Adresse ausstellen.</li>
-            <li>Den Webserver für die Adresse einrichten, mit den festen Sicherheitsregeln für Apps.</li>
-            <li>Die Dateien der Version mit dem Tag ablegen und die App unter ihrer Adresse ausprobieren, am Handy und am Rechner.</li>
-            <li>Erst dann »Freischalten«: Die Lehrkraft bekommt eine Mail mit der Adresse.</li>
+            <li>Dateien der freigegebenen Version in den Ordner der App legen.</li>
+            <li>»Freischalten«: Die Adresse <code>&lt;id&gt;.#{CGI.escapeHTML(LERNAPPS_DOMAIN)}</code> wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.</li>
+            <li>Sobald hier »Adresse eingerichtet« steht: die App unter ihrer Adresse ausprobieren, am Handy und am Rechner.</li>
         </ol>
     </details>
     <div id='lernapps_review_list'></div>
@@ -75,6 +73,7 @@ function la_render() {
                 title: app.title,
                 cls: 'pv-la-row',
                 facts: facts,
+                extra: lernapps.host_note(app, { admin: true }),
                 open: function () { la_show(app.id); },
             });
             row.setAttribute('data-id', app.id);
@@ -139,14 +138,14 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('bu_perform_enable_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('Ist ' + app.url + ' eingerichtet (Namenseintrag, Zertifikat, Webserver, die Dateien der Version mit dem Tag)? Erst dann freischalten: Die Lehrkraft bekommt eine Mail mit der Adresse.', function () {
+        dashboardConfirm('»' + app.title + '« freischalten? Liegen die Dateien der freigegebenen Version schon im Ordner der App? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.', function () {
             api_call('/api/lernapp_enable', { id: app.id }, la_after);
         }, { title: 'Freischalten', confirm: 'Freischalten' });
     });
     document.getElementById('bu_delete_lernapp_review').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('Die Anmeldung von »' + app.title + '« löschen? Eine eingerichtete Adresse nimmst du selbst vom Netz.', function () {
+        dashboardConfirm('Die Anmeldung von »' + app.title + '« löschen? Ihre Adresse wird in wenigen Minuten abgeschaltet, und was Lehrkräfte von ihr freigeschaltet haben, fällt weg.', function () {
             api_call('/api/lernapp_delete', { id: app.id }, la_after);
         }, { title: 'Löschen', confirm: 'Löschen', danger: true });
     });

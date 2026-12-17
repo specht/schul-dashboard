@@ -379,8 +379,9 @@ class SetupDatabase
         'KnownEmailAddress/email',
         'Lab8Projekt/nr',
         'Lab9Projekt/nr',
-        'Lesson/key',
         'LernApp/id',
+        'LernAppAssignment/id',
+        'Lesson/key',
         'LessonMailTemplate/reason',
         'LoginAttempt/id',
         'LoginCode/tag',
@@ -3050,6 +3051,7 @@ class Main < Sinatra::Base
                         if @session_user[:klasse].to_i < 11
                             io.puts "<a class='dropdown-item nav-icon' href='/directory/#{@session_user[:klasse]}'><div class='icon'><i class='ti ti-users'></i></div><span class='label'>Meine Klasse</span></a>"
                         end
+                        io.puts "<a class='dropdown-item nav-icon' href='/lernapps'><div class='icon'><i class='ti ti-puzzle'></i></div><span class='label'>Lern-Apps</span></a>"
                         io.puts "<a class='dropdown-item nav-icon' href='https://sv.gymnasiumsteglitz.de'><div class='icon'><i class='ti ti-messages'></i></div><span class='label'>Schülervertretung</span></a>"
                     end
                     if user_with_role_logged_in?(:unterstufenparty)

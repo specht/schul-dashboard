@@ -2,7 +2,9 @@
 # database – the app's id (also the name of its address, <id>.<app domain>),
 # the repository's address, tiers, capabilities and the subject list. Used by
 # include/lernapps.rb and tested on their own (test/unit/lernapp_rules_test.rb).
+require 'date'
 require 'fileutils'
+require 'json'
 
 module LernAppRules
     ID_MIN = 3
@@ -92,7 +94,12 @@ module LernAppRules
         names.map { |n| n.to_s.strip.sub(/\s+(LK|GK)\z/, '') }
             .reject { |n| n.empty? || n =~ NOT_SUBJECTS }
             .uniq
-            .sort_by { |n| n.downcase.tr('äöüß', 'aous') }
+            .sort_by { |n| sort_key(n) }
+    end
+
+    # alphabetical order with umlauts where they belong
+    def self.sort_key(text)
+        text.to_s.downcase.tr('äöüß', 'aous')
     end
 
     def self.capabilities_label(list)
@@ -146,5 +153,108 @@ module LernAppKeys
     def self.remove(id)
         p = path(id)
         [p, "#{p}.pub"].each { |f| File.delete(f) if File.exist?(f) }
+    end
+end
+
+# The hosts of the enabled apps: the dashboard writes their ids into
+# DIR/hosts.txt (one per line, sorted) whenever the set of active apps
+# changes; lernapps_hosts.rb on the host reads it, sets up each address and
+# writes DIR/hosts-status.json ({id => {state: ok | fehler, message,
+# checked_at}}), which the review page shows.
+module LernAppHosts
+    @dir = '/internal/lernapps'
+    class << self
+        # tests point this at a temporary directory
+        attr_accessor :dir
+    end
+
+    def self.list_path
+        File.join(dir, 'hosts.txt')
+    end
+
+    def self.status_path
+        File.join(dir, 'hosts-status.json')
+    end
+
+    # apps: [{:id, :status}] – the active ones go into the list; written to a
+    # temporary file first and renamed, so the host script never reads half
+    # a list
+    def self.write(apps)
+        ids = apps.select { |a| a[:status] == 'aktiv' }.map { |a| a[:id].to_s }
+                  .select { |id| LernAppRules.id_error(id).nil? }.uniq.sort
+        FileUtils.mkdir_p(dir)
+        tmp = "#{list_path}.#{Process.pid}.#{Thread.current.object_id}.tmp"
+        File.open(tmp, 'w') { |f| f.write(ids.map { |id| "#{id}\n" }.join) }
+        File.rename(tmp, list_path)
+        ids
+    ensure
+        File.delete(tmp) if tmp && File.exist?(tmp)
+    end
+
+    # {id => {'state', 'message'}}; a missing or broken file is no status
+    def self.read_status
+        data = JSON.parse(File.read(status_path))
+        return {} unless data.is_a?(Hash)
+        data.select { |id, s| id.is_a?(String) && s.is_a?(Hash) && %w(ok fehler).include?(s['state']) }
+    rescue StandardError
+        {}
+    end
+end
+
+# Who a teacher may give an app to (doc/Lern-Apps.md, »Apps freischalten«)
+# and whom an assignment reaches. Assignments name a course, a class or
+# students; who that is, is worked out when it is read, so changes of
+# courses and classes count at once.
+module LernAppTargets
+    KINDS = %w(course class students).freeze
+    NOTE_MAX = 200
+    STUDENTS_MAX = 200
+
+    # what the teacher with this shorthand may choose from:
+    # {:courses => [lesson_key], :klassen => [klasse], :students => [email]}
+    #   d: :lessons_for_shorthand, :lesson_keys, :schueler_for_lesson,
+    #      :klassen_for_shorthand, :klassenleiter, :klassen_order
+    def self.allowed(shorthand, d)
+        courses = (d[:lessons_for_shorthand][shorthand] || []).select do |key|
+            d[:lesson_keys][key] && !(d[:schueler_for_lesson][key] || []).empty?
+        end
+        led = d[:klassenleiter].select { |_klasse, shorthands| (shorthands || []).include?(shorthand) }.keys
+        # as in the class directory: in the upper school (11, 12) the course
+        # is the group, the whole year only for those who lead it
+        taught = (d[:klassen_for_shorthand][shorthand] || []).to_a.reject { |k| k.to_s.to_i >= 11 }
+        klassen = (taught + led).uniq
+        klassen = klassen.select { |k| d[:klassen_order].include?(k) }.sort_by { |k| d[:klassen_order].index(k) }
+        students = courses.flat_map { |key| d[:schueler_for_lesson][key] || [] }.uniq
+        {:courses => courses, :klassen => klassen, :students => students}
+    end
+
+    # does the assignment reach this student (their class, their courses)?
+    def self.applies?(assignment, email, klasse, lesson_keys)
+        case assignment[:kind]
+        when 'course' then lesson_keys.include?(assignment[:lesson_key])
+        when 'class' then !klasse.nil? && klasse == assignment[:klasse]
+        when 'students' then (assignment[:emails] || []).include?(email)
+        else false
+        end
+    end
+
+    # a due date is past once its day is over
+    def self.current?(assignment, today)
+        assignment[:due].nil? || assignment[:due].to_s.empty? || assignment[:due].to_s >= today
+    end
+
+    # nil or the problem with a due date ('' = none; else YYYY-MM-DD, not
+    # before today)
+    def self.due_error(due, today)
+        return nil if due.nil? || due.empty?
+        return 'Das Datum ist ungültig.' unless due =~ /\A\d{4}-\d{2}-\d{2}\z/ && (Date.parse(due) rescue nil)
+        return 'Das Datum liegt in der Vergangenheit.' if due < today
+        nil
+    end
+
+    def self.note_error(note)
+        return "Die Notiz hat höchstens #{NOTE_MAX} Zeichen." if note.size > NOTE_MAX
+        return 'Die Notiz passt in eine Zeile.' if note =~ /[[:cntrl:]]/
+        nil
     end
 end

@@ -4,8 +4,9 @@ import { request as playwrightRequest, Page, TestInfo } from '@playwright/test';
 // Lern-Apps, phase 1 (include/lernapps.rb, doc/Lern-Apps.md »Ablauf«, step 4):
 // a teacher registers an app once (/lernapps), the review (/lernapps_admin,
 // role can_approve_lernapps – admins have it) returns it with a note or
-// enables it once the address is set up by hand; mails go to the maintainer
-// and back to the teacher. A private repository gets a deploy key.
+// enables it, after which its address is set up by the host (hosts.txt);
+// mails go to the maintainer and back to the teacher. A private repository
+// gets a deploy key.
 const MAILPIT = process.env.MAILPIT_URL || 'http://localhost:8126';
 // the maintainer of the example configuration (credentials.template.rb)
 const MAINTAINER = 'mueller@beispielschule.de';
@@ -80,8 +81,9 @@ function reviewRow(page: Page, status: string, id: string) {
 
 async function teacherPage(page: Page) {
   await login(page, ACCOUNTS.teacher);
-  await page.goto('/lernapps');
-  await expect(page.locator('#lernapps_list')).toBeVisible();
+  // »Meine Apps«: the registrations
+  await page.goto('/lernapps#meine');
+  await expect(page.locator('#bu_lernapps_tab_meine')).toHaveAttribute('aria-current', 'page');
 }
 
 test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung bekommt eine Mail, Zurückziehen', async ({ page }, testInfo) => {
@@ -234,16 +236,26 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const confirm = dashboardDialog(admin);
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText(`https://${id}.${DOMAIN}/`);
+  // the address comes by itself; the files stay a step by hand
+  await expect(confirm).toContainText('Dateien der freigegebenen Version');
+  await expect(confirm).toContainText('in wenigen Minuten eingerichtet');
   await confirm.getByRole('button', { name: 'Freischalten' }).click();
   await expect(reviewRow(admin, 'aktiv', id)).toBeVisible();
+  // no word from the host yet: being set up
+  const host = reviewRow(admin, 'aktiv', id).locator('[data-testid="la_host_state"]');
+  await expect(host).toHaveText('Adresse wird eingerichtet');
+  await expect(host).toHaveAttribute('data-state', 'wartet');
+  await expect(admin.locator('#lernapps_checklist')).toContainText('Dateien der freigegebenen Version in den Ordner der App legen');
   const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigeschaltet: ${changed} (${id})`]);
   expect(enabled.Text).toContain(`https://${id}.${DOMAIN}/`);
+  expect(enabled.Text).toContain('In wenigen Minuten ist sie unter dieser Adresse erreichbar');
 
   // the teacher: »Freigeschaltet« with the address as a link, read-only
   await page.reload();
   const row = ownRow(page, id);
   await expect(row).toContainText('Freigeschaltet');
   await expect(row.locator(`a[href="https://${id}.${DOMAIN}/"]`)).toBeVisible();
+  await expect(row.locator('[data-testid="la_host_state"]')).toHaveText('Adresse wird eingerichtet');
   await openOwn(page, id);
   await expect(page.locator('#bu_edit_lernapp')).toBeHidden();
   await expect(page.locator('#bu_delete_lernapp')).toBeHidden();
@@ -298,7 +310,7 @@ test('Lern-App mit privatem Repository: Schlüssel mit Anleitung, »eingetragen�
   expect(withdrawn.status()).toBe(200);
 });
 
-test('Lern-Apps: Schüler:innen bekommen weder Seite noch API, fremde Anmeldungen bleiben fremd', async ({ page, baseURL }, testInfo) => {
+test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anmeldungen bleiben fremd', async ({ page, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
   const id = appId(testInfo, 'fremd');
   const teacher = await playwrightRequest.newContext({ baseURL });
@@ -315,12 +327,16 @@ test('Lern-Apps: Schüler:innen bekommen weder Seite noch API, fremde Anmeldunge
   expect(created.status()).toBe(200);
   expect((await created.json()).ok).toBe(true);
 
-  // students: the pages lead back to the start, the API refuses
+  // students: the review page leads back to the start; /lernapps shows them
+  // the apps (lernapps-freischalten.spec.ts), without registering; the API
+  // refuses
   await login(page, ACCOUNTS.schueler);
-  for (const path of ['/lernapps', '/lernapps_admin']) {
-    await page.goto(path);
-    await expect(page).not.toHaveURL(new RegExp(`${path}$`));
-  }
+  await page.goto('/lernapps_admin');
+  await expect(page).not.toHaveURL(/\/lernapps_admin$/);
+  await page.goto('/lernapps');
+  await expect(page.locator('#lernapps_for_you')).toBeVisible();
+  await expect(page.locator('#bu_new_lernapp')).toHaveCount(0);
+  await expect(page.locator('#lernapps_nav')).toBeHidden();
   for (const [path, data] of [
     ['/api/lernapp_check_id', { id: 'abcdef' }],
     ['/api/lernapp_register', { ...form, id: `${id}-s` }],

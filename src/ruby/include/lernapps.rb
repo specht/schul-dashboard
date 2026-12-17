@@ -1,10 +1,15 @@
 # Lern-Apps, phase 1 (doc/Lern-Apps.md, »Ablauf«, step 4; plan in
-# review/2026-12/learning-apps.md): a teacher registers an app once (/lernapps)
-# – its address <id>.<LERNAPPS_DOMAIN>, the repository, the tier – and the
-# administration reviews it (/lernapps_admin, role can_approve_lernapps):
-# »Zurückgeben« with a note, or »Freischalten« once the address is set up by
-# hand. Nothing is fetched from git yet. The rules without a database are in
-# lernapp_rules.rb.
+# review/2026-12/learning-apps.md): a teacher registers an app once (/lernapps,
+# »Meine Apps«) – its address <id>.<LERNAPPS_DOMAIN>, the repository, the tier –
+# and the administration reviews it (/lernapps_admin, role
+# can_approve_lernapps): »Zurückgeben« with a note, or »Freischalten«. Nothing
+# is fetched from git yet: the files of the released version are put into the
+# app's folder by hand. The rules without a database are in lernapp_rules.rb.
+#
+# Addresses: whenever the set of active apps changes (enabling, deleting),
+# the dashboard writes their ids to /internal/lernapps/hosts.txt
+# (LernAppHosts); lernapps_hosts.rb on the host sets up each address within a
+# few minutes and answers in hosts-status.json, which the pages show.
 #
 #   (:LernApp {id, title, subject, repo, repo_private, deploy_key_public,
 #              deploy_key_added, level, open_without_login, purpose,
@@ -17,6 +22,20 @@
 # lernapp_rules.rb): the private key in /internal/lernapps/keys/<id>, only the
 # public key on the node. The teacher enters it in the repository and says so
 # (deploy_key_added); nothing checks the access yet.
+#
+# Teachers give an active app to a group (»Freischalten« in »Alle Apps«):
+#
+#   (:LernAppAssignment {id, kind, lesson_key, klasse, emails, due, note,
+#                        created, updated})-[:FOR_APP]->(:LernApp)
+#   (:LernAppAssignment)-[:BY]->(:User)
+#
+# kind: course (lesson_key: a course the teacher teaches) | class (klasse: a
+# class the teacher teaches or leads; 11 and 12 only to those who lead them)
+# | students (emails: students of the teacher's courses). Checked on the
+# server (LernAppTargets.allowed); who it reaches is worked out when it is
+# read, so changes to courses and classes count at once. due: YYYY-MM-DD or
+# nil, note: one line or nil. Students see their assignments on /lernapps and
+# on the start page (until the due date); deleting an app deletes them.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb)
@@ -62,11 +81,30 @@ class Main < Sinatra::Base
             :enabled_at => node[:enabled_at],
             :url => lernapp_url(node[:id]),
         }
+        if node[:status] == 'aktiv'
+            # the address, as the host script reports it (none yet: being set up)
+            host = lernapp_host_status[node[:id]] || {}
+            h[:host_state] = host['state'] || 'wartet'
+            h[:host_message] = host['message'].to_s[0, 300] if with_teacher && host['state'] == 'fehler'
+        end
         if with_teacher
             h[:teacher_email] = email
             h[:teacher] = (@@user_info[email] || {})[:display_name] || email
         end
         h
+    end
+
+    # hosts-status.json, once per request
+    def lernapp_host_status
+        @lernapp_host_status ||= LernAppHosts.read_status
+    end
+
+    # hosts.txt: the ids of all active apps, after every change of that set
+    def lernapp_write_hosts
+        LernAppHosts.write(neo4j_query(<<~END_OF_QUERY).map { |row| {:id => row['id'], :status => 'aktiv'} })
+            MATCH (a:LernApp {status: 'aktiv'})
+            RETURN a.id AS id;
+        END_OF_QUERY
     end
 
     # one registration with the email of the teacher who registered it, or nil
@@ -100,16 +138,153 @@ class Main < Sinatra::Base
         end
     end
 
-    # what the pages need from the server, as JSON for a <script>
+    # what the pages need from the server, as JSON for a <script>: the review
+    # page (admin), the teachers' and the students' /lernapps
     def lernapps_page_json(admin)
         data = {
             :domain => LERNAPPS_DOMAIN,
-            :apps => admin ? lernapps_all : lernapps_mine,
             :levels => LernAppRules::LEVELS,
             :capabilities => LernAppRules::CAPABILITIES,
         }
-        data[:subjects] = lernapps_subjects unless admin
+        if admin
+            data[:apps] = lernapps_all
+        elsif teacher_logged_in?
+            data[:role] = 'teacher'
+            data[:apps] = lernapps_mine
+            data[:subjects] = lernapps_subjects
+            data[:catalog] = lernapps_catalog
+            data[:assignments] = lernapp_assignments_mine
+            data[:targets] = lernapp_target_choices
+            data[:note_max] = LernAppTargets::NOTE_MAX
+        else
+            data[:role] = 'schueler'
+            data[:catalog] = lernapps_catalog
+            data[:assigned] = lernapps_assigned_to_me
+        end
         data.to_json.gsub('</', '<\\/')
+    end
+
+    # /lernapps: teachers (their apps, all apps, what they gave) and students
+    # (what was given to them, all apps); parents nothing
+    def this_is_a_page_for_lernapps
+        redirect "#{WEB_ROOT}/", 303 unless teacher_logged_in? || schueler_logged_in?
+    end
+
+    # ---------- the active apps, and who may use them ----------
+
+    # every active app, by subject and name: what the list shows
+    def lernapps_catalog
+        neo4j_query(<<~END_OF_QUERY).map do |row|
+            MATCH (a:LernApp {status: 'aktiv'})-[:REGISTERED_BY]->(u:User)
+            RETURN a, u.email AS email;
+        END_OF_QUERY
+            a = row['a']
+            info = @@user_info[row['email']] || {}
+            {
+                :id => a[:id], :title => a[:title], :subject => a[:subject], :level => a[:level].to_i,
+                :capabilities => a[:capabilities] || [], :url => lernapp_url(a[:id]),
+                :teacher => info[:display_name_official] || info[:display_name] || '',
+            }
+        end.sort_by { |a| [LernAppRules.sort_key(a[:subject]), LernAppRules.sort_key(a[:title]), a[:id]] }
+    end
+
+    def lernapp_target_data
+        {
+            :lessons_for_shorthand => @@lessons_for_shorthand, :lesson_keys => @@lessons[:lesson_keys],
+            :schueler_for_lesson => @@schueler_for_lesson, :klassen_for_shorthand => @@klassen_for_shorthand,
+            :klassenleiter => @@klassenleiter, :klassen_order => @@klassen_order,
+        }
+    end
+
+    # the session teacher's courses, classes and students
+    def lernapp_allowed_targets
+        @lernapp_allowed_targets ||= LernAppTargets.allowed(@session_user[:shorthand], lernapp_target_data)
+    end
+
+    def lernapp_course_label(key)
+        ((@@lessons[:lesson_keys][key] || {})[:pretty_folder_name] || key).to_s
+    end
+
+    def lernapp_student_name(email)
+        (@@user_info[email] || {})[:display_name] || email
+    end
+
+    # the choices of the dialog
+    def lernapp_target_choices
+        allowed = lernapp_allowed_targets
+        {
+            :courses => allowed[:courses].map { |key| {:key => key, :label => lernapp_course_label(key)} },
+            :klassen => allowed[:klassen].map { |k| {:klasse => k, :label => "Klasse #{tr_klasse(k)}"} },
+            :students => allowed[:students].map do |email|
+                info = @@user_info[email] || {}
+                {:email => email, :name => lernapp_student_name(email), :klasse => tr_klasse(info[:klasse].to_s)}
+            end.sort_by { |x| [@@klassen_order.index((@@user_info[x[:email]] || {})[:klasse]) || 999, LernAppRules.sort_key(x[:name])] },
+        }
+    end
+
+    # whom an assignment names, in words
+    def lernapp_target_label(x)
+        case x[:kind]
+        when 'course' then lernapp_course_label(x[:lesson_key])
+        when 'class' then "Klasse #{tr_klasse(x[:klasse].to_s)}"
+        else
+            names = (x[:emails] || []).map { |e| lernapp_student_name(e) }
+            names.size <= 3 ? names.join(', ') : "#{names.size} Schüler:innen"
+        end
+    end
+
+    def lernapp_assignment_hash(x, a)
+        {
+            :id => x[:id], :kind => x[:kind], :lesson_key => x[:lesson_key], :klasse => x[:klasse],
+            :emails => x[:emails] || [], :due => x[:due], :note => x[:note], :created => x[:created],
+            :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
+        }
+    end
+
+    # what the session teacher gave (active apps only), newest first
+    def lernapp_assignments_mine
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).map { |row| lernapp_assignment_hash(row['x'], row['a']) }
+            MATCH (u:User {email: $email})<-[:BY]-(x:LernAppAssignment)-[:FOR_APP]->(a:LernApp {status: 'aktiv'})
+            RETURN x, a
+            ORDER BY x.created DESC, x.id;
+        END_OF_QUERY
+    end
+
+    # what was given to the session student (active apps only): those with a
+    # due date first (the nearest on top), then the newest
+    def lernapps_assigned_to_me
+        email = @session_user[:email]
+        klasse = (@@user_info[email] || {})[:klasse]
+        keys = (@@lessons_for_user[email] || []).to_a
+        rows = neo4j_query(<<~END_OF_QUERY, :email => email, :klasse => klasse.to_s, :keys => keys)
+            MATCH (u:User)<-[:BY]-(x:LernAppAssignment)-[:FOR_APP]->(a:LernApp {status: 'aktiv'})
+            WHERE (x.kind = 'course' AND x.lesson_key IN $keys)
+               OR (x.kind = 'class' AND x.klasse = $klasse)
+               OR (x.kind = 'students' AND $email IN x.emails)
+            RETURN x, a, u.email AS teacher;
+        END_OF_QUERY
+        rows = rows.select { |row| LernAppTargets.applies?(row['x'], email, klasse, keys) }
+        rows.map do |row|
+            x, a = row['x'], row['a']
+            info = @@user_info[row['teacher']] || {}
+            {
+                :id => x[:id], :app_id => a[:id], :title => a[:title], :subject => a[:subject], :url => lernapp_url(a[:id]),
+                :teacher => info[:display_name_official] || info[:display_name] || '',
+                :note => x[:note], :due => x[:due], :created => x[:created],
+            }
+        end.sort_by { |x| [x[:due] ? 0 : 1, x[:due].to_s, -x[:created].to_i] }
+    end
+
+    # the start page: what was given and isn't past its due date
+    def lernapp_start_page_items
+        return [] unless schueler_logged_in?
+        today = Date.today.strftime('%Y-%m-%d')
+        lernapps_assigned_to_me.select { |x| LernAppTargets.current?(x, today) }.map do |x|
+            item = {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher],
+                    :note => x[:note], :due => x[:due], :url => x[:url]}
+            item[:end] = "#{x[:due]}T23:59:59" if x[:due]
+            item
+        end
     end
 
     # is the id free (no registration has it)?
@@ -424,8 +599,9 @@ class Main < Sinatra::Base
             SET a.status = 'aktiv', a.enabled_at = $ts, a.updated = $ts
             RETURN a.id;
         END_OF_QUERY
+        lernapp_write_hosts
         lernapp_mail_to_teacher(teacher_email, "Lern-App freigeschaltet: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
-            deine Lern-App »#{app[:title]}« ist freigeschaltet. Sie ist jetzt unter dieser Adresse erreichbar:
+            deine Lern-App »#{app[:title]}« ist freigeschaltet. In wenigen Minuten ist sie unter dieser Adresse erreichbar:
 
             #{lernapp_url(app[:id])}
 
@@ -435,16 +611,127 @@ class Main < Sinatra::Base
         respond(:ok => true, :apps => lernapps_all)
     end
 
-    # a registration removed by the review (any status); an address that was
-    # set up is taken down by hand
+    # a registration removed by the review (any status), with what teachers
+    # gave of it; the host script takes its address down
     post '/api/lernapp_delete' do
         require_lernapp_reviewer!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
             MATCH (a:LernApp {id: $id})
-            DETACH DELETE a;
+            OPTIONAL MATCH (x:LernAppAssignment)-[:FOR_APP]->(a)
+            DETACH DELETE x, a;
         END_OF_QUERY
         LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
+        lernapp_write_hosts
         respond(:ok => true, :apps => lernapps_all)
+    end
+
+    # ---------- giving an app to a group ----------
+
+    LERNAPP_ASSIGNMENT_KEYS = {
+        :optional_keys => [:lesson_key, :klasse, :emails],
+        :types => {:emails => Array},
+        :max_body_length => 16 * 1024,
+        :max_value_lengths => {:id => 100, :app_id => 100, :kind => 20, :lesson_key => 200, :klasse => 20,
+                               :due => 20, :note => 1000},
+    }
+
+    def parse_lernapp_assignment(first_key)
+        parse_request_data({:required_keys => [first_key, :kind, :due, :note]}.merge(LERNAPP_ASSIGNMENT_KEYS))
+    end
+
+    # the fields of the dialog: [fields, nil] or [nil, {field, message}]; a
+    # group the teacher doesn't teach is refused outright (the page never
+    # offers one)
+    def lernapp_assignment_fields(data)
+        allowed = lernapp_allowed_targets
+        f = {:kind => data[:kind], :lesson_key => nil, :klasse => nil, :emails => nil}
+        case data[:kind]
+        when 'course'
+            assert(allowed[:courses].include?(data[:lesson_key]), 'not your course')
+            f[:lesson_key] = data[:lesson_key]
+        when 'class'
+            assert(allowed[:klassen].include?(data[:klasse]), 'not your class')
+            f[:klasse] = data[:klasse]
+        when 'students'
+            emails = data[:emails] || []
+            assert(emails.all? { |e| e.is_a?(String) && allowed[:students].include?(e) }, 'not your students')
+            emails = emails.uniq
+            return [nil, {:field => 'emails', :message => 'Bitte wähle mindestens eine Person.'}] if emails.empty?
+            return [nil, {:field => 'emails', :message => "Höchstens #{LernAppTargets::STUDENTS_MAX} Personen."}] if emails.size > LernAppTargets::STUDENTS_MAX
+            f[:emails] = emails
+        else
+            assert(false, 'unknown kind')
+        end
+        due = data[:due].strip
+        message = LernAppTargets.due_error(due, Date.today.strftime('%Y-%m-%d'))
+        return [nil, {:field => 'due', :message => message}] if message
+        note = data[:note].strip
+        message = LernAppTargets.note_error(note)
+        return [nil, {:field => 'note', :message => message}] if message
+        [f.merge(:due => due.empty? ? nil : due, :note => note.empty? ? nil : note), nil]
+    end
+
+    # the session teacher's assignment
+    def require_own_lernapp_assignment!(id)
+        row = neo4j_query(<<~END_OF_QUERY, :id => id, :email => @session_user[:email]).first
+            MATCH (u:User {email: $email})<-[:BY]-(x:LernAppAssignment {id: $id})-[:FOR_APP]->(a:LernApp)
+            RETURN x, a;
+        END_OF_QUERY
+        assert(row, 'not your assignment')
+        row
+    end
+
+    post '/api/lernapp_assign' do
+        require_teacher!
+        data = parse_lernapp_assignment(:app_id)
+        app = lernapp_with_owner(data[:app_id])
+        assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
+        f, error = lernapp_assignment_fields(data)
+        if error
+            respond(error.merge(:ok => false))
+            return
+        end
+        ts = Time.now.to_i
+        neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => RandomTag.generate(12), :app_id => data[:app_id], :email => @session_user[:email], :ts => ts))
+            MATCH (u:User {email: $email}), (a:LernApp {id: $app_id})
+            CREATE (x:LernAppAssignment {id: $id})
+            SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
+                x.due = $due, x.note = $note, x.created = $ts, x.updated = $ts
+            CREATE (x)-[:FOR_APP]->(a)
+            CREATE (x)-[:BY]->(u)
+            RETURN x.id;
+        END_OF_QUERY
+        respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    post '/api/lernapp_assignment_update' do
+        require_teacher!
+        data = parse_lernapp_assignment(:id)
+        row = require_own_lernapp_assignment!(data[:id])
+        assert(row['a'][:status] == 'aktiv', 'Lern-App is not active')
+        f, error = lernapp_assignment_fields(data)
+        if error
+            respond(error.merge(:ok => false))
+            return
+        end
+        neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => data[:id], :ts => Time.now.to_i))
+            MATCH (x:LernAppAssignment {id: $id})
+            SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
+                x.due = $due, x.note = $note, x.updated = $ts
+            RETURN x.id;
+        END_OF_QUERY
+        respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    post '/api/lernapp_assignment_delete' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        require_own_lernapp_assignment!(data[:id])
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (x:LernAppAssignment {id: $id})
+            DETACH DELETE x;
+        END_OF_QUERY
+        respond(:ok => true, :assignments => lernapp_assignments_mine)
     end
 end

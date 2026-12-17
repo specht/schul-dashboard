@@ -121,3 +121,143 @@ class LernAppKeysTest < Minitest::Test
         assert_raises(ArgumentError) { LernAppKeys.path('') }
     end
 end
+
+# The list of active apps for the host script (hosts.txt) and its answer
+# (hosts-status.json).
+class LernAppHostsTest < Minitest::Test
+    def setup
+        @old_dir = LernAppHosts.dir
+        @dir = Dir.mktmpdir('lernapp-hosts')
+        LernAppHosts.dir = File.join(@dir, 'lernapps')
+    end
+
+    def teardown
+        LernAppHosts.dir = @old_dir
+        FileUtils.rm_rf(@dir)
+    end
+
+    def test_writes_only_active_ids_sorted
+        ids = LernAppHosts.write([
+            {:id => 'zahlenstrahl', :status => 'aktiv'},
+            {:id => 'angemeldet-app', :status => 'angemeldet'},
+            {:id => 'intervalle', :status => 'aktiv'},
+            {:id => 'zurueck', :status => 'zurückgegeben'},
+            {:id => 'intervalle', :status => 'aktiv'},
+        ])
+        assert_equal %w(intervalle zahlenstrahl), ids
+        assert_equal "intervalle\nzahlenstrahl\n", File.read(LernAppHosts.list_path)
+    end
+
+    def test_no_active_apps_give_an_empty_list
+        LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
+        LernAppHosts.write([])
+        assert_equal '', File.read(LernAppHosts.list_path)
+    end
+
+    def test_invalid_ids_never_reach_the_list
+        LernAppHosts.write([{:id => "a\nb", :status => 'aktiv'}, {:id => '../x', :status => 'aktiv'}, {:id => 'www', :status => 'aktiv'}])
+        assert_equal '', File.read(LernAppHosts.list_path)
+    end
+
+    # written to a temporary file and renamed: no half list, no leftovers
+    def test_written_atomically
+        LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
+        renamed = []
+        File.singleton_class.alias_method(:orig_rename, :rename)
+        File.define_singleton_method(:rename) { |a, b| renamed << [a, b]; orig_rename(a, b) }
+        begin
+            LernAppHosts.write([{:id => 'def', :status => 'aktiv'}])
+        ensure
+            File.singleton_class.alias_method(:rename, :orig_rename)
+        end
+        assert_equal 1, renamed.size
+        assert_equal LernAppHosts.list_path, renamed[0][1]
+        assert_equal File.dirname(LernAppHosts.list_path), File.dirname(renamed[0][0])
+        assert_equal ['hosts.txt'], Dir.children(LernAppHosts.dir)
+        assert_equal "def\n", File.read(LernAppHosts.list_path)
+    end
+
+    def test_status_missing_or_broken_is_empty
+        assert_equal({}, LernAppHosts.read_status)
+        FileUtils.mkdir_p(LernAppHosts.dir)
+        File.write(LernAppHosts.status_path, '{"abc": {"state": "ok"')
+        assert_equal({}, LernAppHosts.read_status)
+        File.write(LernAppHosts.status_path, '["abc"]')
+        assert_equal({}, LernAppHosts.read_status)
+    end
+
+    def test_status_entries
+        FileUtils.mkdir_p(LernAppHosts.dir)
+        File.write(LernAppHosts.status_path, {
+            'abc' => {'state' => 'ok', 'message' => '', 'checked_at' => '2026-12-17T10:00:00Z'},
+            'def' => {'state' => 'fehler', 'message' => 'Zertifikat fehlt', 'checked_at' => '2026-12-17T10:00:00Z'},
+            'ghi' => {'state' => 'unbekannt'},
+            'jkl' => 'ok',
+        }.to_json)
+        status = LernAppHosts.read_status
+        assert_equal %w(abc def), status.keys.sort
+        assert_equal 'fehler', status['def']['state']
+        assert_equal 'Zertifikat fehlt', status['def']['message']
+    end
+end
+
+# Who a teacher may give an app to, and whom an assignment reaches.
+class LernAppTargetsTest < Minitest::Test
+    DATA = {
+        :lessons_for_shorthand => {'Mül' => ['ma-5a', 'de-11', 'team-5', 'old'], 'Sch' => ['bio-6b']},
+        :lesson_keys => {'ma-5a' => {}, 'de-11' => {}, 'team-5' => {}, 'bio-6b' => {}},
+        :schueler_for_lesson => {'ma-5a' => %w(a@s b@s), 'de-11' => %w(c@s a@s), 'team-5' => [], 'bio-6b' => %w(d@s)},
+        :klassen_for_shorthand => {'Mül' => %w(5a 11), 'Sch' => %w(6b)},
+        :klassenleiter => {'7c' => %w(Mül Kra), '12' => %w(Sch), '6b' => []},
+        :klassen_order => %w(5a 6b 7c 11 12),
+    }
+
+    def test_allowed_targets
+        allowed = LernAppTargets.allowed('Mül', DATA)
+        # a meeting without students and a lesson that no longer exists are no courses
+        assert_equal %w(ma-5a de-11), allowed[:courses]
+        # taught 5a, leads 7c; year 11 only through its course
+        assert_equal %w(5a 7c), allowed[:klassen]
+        assert_equal %w(a@s b@s c@s), allowed[:students]
+    end
+
+    def test_leading_an_upper_school_year
+        assert_equal %w(6b 12), LernAppTargets.allowed('Sch', DATA)[:klassen]
+    end
+
+    def test_nothing_for_unknown_teachers
+        assert_equal({:courses => [], :klassen => [], :students => []}, LernAppTargets.allowed('Xyz', DATA))
+    end
+
+    def test_applies
+        course = {:kind => 'course', :lesson_key => 'ma-5a'}
+        klasse = {:kind => 'class', :klasse => '5a'}
+        students = {:kind => 'students', :emails => %w(b@s)}
+        assert LernAppTargets.applies?(course, 'a@s', '5a', ['ma-5a'])
+        refute LernAppTargets.applies?(course, 'c@s', '11', ['de-11'])
+        assert LernAppTargets.applies?(klasse, 'x@s', '5a', [])
+        refute LernAppTargets.applies?(klasse, 'x@s', '5b', ['ma-5a'])
+        refute LernAppTargets.applies?(klasse, 'x@s', nil, [])
+        assert LernAppTargets.applies?(students, 'b@s', '5a', [])
+        refute LernAppTargets.applies?(students, 'a@s', '5a', ['ma-5a'])
+        refute LernAppTargets.applies?({:kind => 'other'}, 'a@s', '5a', ['ma-5a'])
+    end
+
+    def test_due_dates
+        assert LernAppTargets.current?({:due => nil}, '2026-12-17')
+        assert LernAppTargets.current?({:due => '2026-12-17'}, '2026-12-17')
+        refute LernAppTargets.current?({:due => '2026-12-16'}, '2026-12-17')
+        assert_nil LernAppTargets.due_error('', '2026-12-17')
+        assert_nil LernAppTargets.due_error('2026-12-17', '2026-12-17')
+        assert_match(/Vergangenheit/, LernAppTargets.due_error('2026-12-16', '2026-12-17'))
+        assert_match(/ungültig/, LernAppTargets.due_error('2026-02-30', '2026-12-17'))
+        assert_match(/ungültig/, LernAppTargets.due_error('17.12.2026', '2026-12-17'))
+    end
+
+    def test_notes
+        assert_nil LernAppTargets.note_error('')
+        assert_nil LernAppTargets.note_error('x' * 200)
+        assert_match(/200/, LernAppTargets.note_error('x' * 201))
+        assert_match(/Zeile/, LernAppTargets.note_error("a\nb"))
+    end
+end

@@ -221,3 +221,172 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
 .ui-preview .pv-la-review {
     margin-top: 1.2em;
 }
+
+/* teachers: »Alle Apps«, »Freigeschaltet«, »Meine Apps« as a switch on top
+   of the panel – a quiet track, the current segment raised (as the
+   library's switch, preview/bib.css) */
+.ui-preview .pv-lernapps .pv-la-nav {
+    margin: -4px 0 18px;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs {
+    display: inline-flex;
+    gap: 2px;
+    max-width: 100%;
+    margin: 0;
+    padding: 3px;
+    list-style: none;
+    border-radius: 12px;
+    background: var(--pv-hover);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs > li {
+    display: flex;
+    flex: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 9px;
+    color: var(--pv-muted);
+    font-weight: 600;
+    font-size: 0.92rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab:hover {
+    color: var(--pv-ink);
+    text-decoration: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab[aria-current] {
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.ui-preview.dark #main_container .pv-lernapps a.pv-la-tab[aria-current] {
+    background: var(--pv-line);
+    box-shadow: none;
+}
+
+/* phones: the switch fills the width */
+@media (max-width: 767px) {
+    .ui-preview .pv-lernapps .pv-la-tabs {
+        display: flex;
+    }
+
+    .ui-preview .pv-lernapps .pv-la-tabs > li {
+        flex: 1 0 auto;
+    }
+
+    .ui-preview #main_container .pv-lernapps a.pv-la-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: 7px 6px;
+        font-size: 0.85rem;
+    }
+}
+
+/* the address of an active app: being set up, set up, failed */
+.ui-preview .pv-la-host {
+    font-size: 0.88rem;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-host-ok {
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-host-fehler {
+    color: #b42318;
+}
+
+.ui-preview.dark .pv-la-host-fehler {
+    color: #ff8f8f;
+}
+
+.ui-preview .pv-lernapps .pv-la-row > .pv-lrow-main .pv-la-host {
+    display: block;
+    margin-top: 2px;
+}
+
+.ui-preview .pv-lernapps .pv-la-live .pv-la-host {
+    display: inline;
+}
+
+/* all apps: what an app may use, and its buttons under the facts */
+.ui-preview .pv-la-catalog-extra {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.ui-preview .pv-la-caps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-cap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ui-preview .pv-la-row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ui-preview .pv-la-assigned-note {
+    color: var(--pv-ink);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+/* the assign dialog: the choice under its option, the students as a
+   scrolling list by class */
+.ui-preview .pv-la-kind-detail {
+    margin: 6px 0 12px 1.5rem;
+}
+
+.ui-preview .pv-la-students {
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--pv-line);
+    border-radius: 8px;
+}
+
+.ui-preview .pv-la-students-klasse {
+    margin: 8px 0 2px 0;
+    color: var(--pv-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-students .form-check[hidden] {
+    display: none;
+}

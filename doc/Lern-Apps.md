@@ -173,9 +173,9 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
    darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
    (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
-   bekommt eine Nachricht, prüft die App, richtet die Adresse ein und
-   schaltet sie frei oder gibt sie dir mit einer Anmerkung zurück. Du
-   bekommst jeweils eine Mail.
+   bekommt eine Nachricht, prüft die App und schaltet sie frei oder gibt
+   sie dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
+   dem Freischalten ist die Adresse in wenigen Minuten eingerichtet.
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
@@ -204,8 +204,9 @@ App nutzen, nicht nur die, die sie gebaut hat.
 - **Freischalten:** Unter „Lern-Apps“ im Dashboard schaltest du eine App
   frei, für einen deiner Kurse, eine Klasse, die du unterrichtest oder
   leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
-  zur Förderung). Dazu kannst du einen Einstieg wählen (etwa „Nur
-  Terzen“), ein Datum, bis wann geübt werden soll, und eine kurze Notiz.
+  zur Förderung). Dazu kannst du ein Datum wählen, bis wann geübt werden
+  soll, und eine kurze Notiz; später auch einen Einstieg (etwa „Nur
+  Terzen“).
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
   Freischalten aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
   Wortliste. Schaltest du die App für einzelne Schüler:innen frei, gelten

@@ -114,16 +114,25 @@ test('Lern-Apps Testmodus: die Lehrkraft probiert eine Version vor dem Freischal
     expect(await ready(page)).toMatchObject({ assignment: { class_totals: { geloest: 2 } } });
     expect(await page.evaluate(() => (window as any).LernApp.load())).not.toBeNull();
 
-    // the dashboard: the own test line, as the teacher of an assignment sees it
-    await page.goto('/lernapps#meine');
-    await page.locator(`#lernapps_list .pv-la-row[data-id="${id}"] .pv-lrow-title`).click();
-    await modal.getByTestId('la_test_feedback').click();
+    // the dashboard: the own test line, as the teacher of an assignment
+    // sees it – straight from the test bar (»Rückmeldungen ansehen«)
+    const link = page.getByTestId('lernapp_test_rueckmeldungen');
+    await expect(link).toHaveAttribute('target', '_blank');
+    const href = await link.getAttribute('href');
+    expect(href).toMatch(new RegExp(`/lernapps\\?test_rueckmeldungen=${id}$`));
+    await page.goto(href!);
     const feedback = page.locator('#lernappFeedbackModal');
     await expect(feedback.locator('#lernapp_feedback_title')).toHaveText(`Einmaleins ${id} (Test)`);
     const line = feedback.getByTestId('la_feedback_results').locator('tbody tr', { hasText: 'Du' });
     await expect(line.locator('td')).toHaveText(['Du', 'begonnen', '2']);
     const week = feedback.getByTestId('la_feedback_weeks').getByTestId('la_feedback_week_table').locator('tbody tr', { hasText: 'Du' });
     await expect(week.locator('td').nth(1)).toHaveText('2');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/lernapps#meine$/);
+    // the same from her app's dialog
+    await page.locator(`#lernapps_list .pv-la-row[data-id="${id}"] .pv-lrow-title`).click();
+    await modal.getByTestId('la_test_feedback').click();
+    await expect(feedback.locator('#lernapp_feedback_title')).toHaveText(`Einmaleins ${id} (Test)`);
     await page.keyboard.press('Escape');
     // nothing of it in her real data
     await expect(page.locator('#lernapps_states')).not.toContainText(`Einmaleins ${id}`);
@@ -134,6 +143,7 @@ test('Lern-Apps Testmodus: die Lehrkraft probiert eine Version vor dem Freischal
     await expect.poll(async () => (await ready(page).catch(() => null))?.role, { timeout: 15000 }).toBe('teacher');
     expect(await ready(page)).toMatchObject({ role: 'teacher', assignment: null });
     await expect(page.getByTestId('lernapp_test_rolle')).toHaveValue('lehrkraft');
+    await expect(bar).toContainText('Was die Schüler:innen gemeldet haben, steht im Dashboard');
 
     // »Testdaten löschen«, with a second click
     await page.getByTestId('lernapp_test_loeschen').click();

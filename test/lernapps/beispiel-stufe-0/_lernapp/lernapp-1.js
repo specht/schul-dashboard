@@ -473,7 +473,8 @@
         '.debug select, .debug button { font: inherit; min-height: 32px; }',
         '.debug pre { flex-basis: 100%; max-height: 40vh; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; }',
         '.test { position: fixed; left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); z-index: 2147483000; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: calc(100vw - 16px); box-sizing: border-box; background: var(--bg); color: var(--fg); border: 2px dashed var(--muted); border-radius: 8px; padding: 6px 8px; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }',
-        '.test select, .test button { font: inherit; min-height: 32px; color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; }',
+        '.test select, .test button, .test a { font: inherit; min-height: 32px; color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; }',
+        '.test a { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }',
         '.test .leise { flex-basis: 100%; margin: 0; }',
         '.test .mehr { display: contents; }',
         '.test.klein .mehr { display: none; }'
@@ -729,7 +730,18 @@
                     function () { del.disabled = false; });
             });
             more.appendChild(del);
-            more.appendChild(el('p', { 'class': 'leise' }, 'Gespeichert wird nur in deinen Testdaten (nach 7 Tagen gelöscht).'));
+            // level 2: what the students reported is shown in the dashboard,
+            // not in the app
+            if (level >= 2) {
+                more.appendChild(el('a', { href: app.dashboard + '/lernapps?test_rueckmeldungen=' + encodeURIComponent(app.id),
+                                           target: '_blank', rel: 'noopener', 'data-testid': 'lernapp_test_rueckmeldungen' },
+                                    'Rückmeldungen ansehen'));
+            }
+            var role = test.rolle === 'lehrkraft'
+                ? 'Als Lehrkraft siehst du die App so, wie Lehrkräfte sie selbst ausprobieren, ohne Aufgabe.' +
+                  (level >= 2 ? ' Was die Schüler:innen gemeldet haben, steht im Dashboard (»Rückmeldungen ansehen«).' : '') + ' '
+                : '';
+            more.appendChild(el('p', { 'class': 'leise' }, role + 'Gespeichert wird nur in deinen Testdaten (nach 7 Tagen gelöscht).'));
         } else {
             more.appendChild(el('p', { 'class': 'leise' }, 'Diese Version speichert nichts im Dashboard.'));
         }

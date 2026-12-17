@@ -1033,9 +1033,11 @@ function la_values_columns(declared, values) {
 function la_show_test_feedback(app) {
     api_call('/api/lernapp_test_feedback', { id: app.id }, function (data) {
         if (!data.success) return;
-        $('#lernappInfoModal').one('hidden.bs.modal', function () {
+        var show = function () {
             la_show_feedback(app.title + ' (Test)', 'Deine Testdaten der letzten 7 Tage, so wie die Lehrkraft einer Zuweisung sie sieht.', data.feedback, false);
-        });
+        };
+        if (!document.querySelector('#lernappInfoModal.show')) { show(); return; }
+        $('#lernappInfoModal').one('hidden.bs.modal', show);
         $('#lernappInfoModal').modal('hide');
     });
 }
@@ -1259,6 +1261,14 @@ function la_init_teacher() {
     la_render_assignments();
     la_render_states();
     la_tab((location.hash || '').replace(/^#/, ''));
+    // from the test bar of an app (lernapp-1.js): ?test_rueckmeldungen=<id>
+    // opens the own test data as the teacher of an assignment sees it
+    var tested = new URLSearchParams(location.search).get('test_rueckmeldungen');
+    if (tested) {
+        history.replaceState(null, '', location.pathname + '#meine');
+        la_tab('meine');
+        if (la_find(tested)) la_show_test_feedback(la_find(tested));
+    }
     window.addEventListener('hashchange', function () { la_tab((location.hash || '').replace(/^#/, '')); });
     // also when the address already names the part (after a dialog)
     document.querySelectorAll('#lernapps_nav .pv-la-tab').forEach(function (a) {

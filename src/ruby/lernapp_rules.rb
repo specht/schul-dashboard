@@ -243,6 +243,22 @@ module LernAppTargets
         assignment[:due].nil? || assignment[:due].to_s.empty? || assignment[:due].to_s >= today
     end
 
+    # one entry per app, when several assignments reach the same student
+    # (course and class, two teachers): a current one before a past one, one
+    # with a due date (the nearest) before one without, otherwise the order
+    # given
+    def self.one_per_app(items, today)
+        items.each_with_index.sort_by do |x, i|
+            [current?(x, today) ? 0 : 1, x[:due].to_s.empty? ? 1 : 0, x[:due].to_s, i]
+        end.map(&:first).uniq { |x| x[:app_id] }
+    end
+
+    # the start page lists only what has a due date that hasn't passed: an
+    # app without one is »there to use«, not »to do«
+    def self.on_start_page?(assignment, today)
+        !assignment[:due].to_s.empty? && current?(assignment, today)
+    end
+
     # nil or the problem with a due date ('' = none; else YYYY-MM-DD, not
     # before today)
     def self.due_error(due, today)

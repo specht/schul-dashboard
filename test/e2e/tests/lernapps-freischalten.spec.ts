@@ -146,7 +146,8 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(alice.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
     await expect(alice.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(0);
 
-    // changed: another note, no date – the student sees the change
+    // changed: another note, no date – the student sees the change under
+    // »Lern-Apps«; without a date it leaves her start page
     await given.locator('.pv-lrow-title').click();
     await expect(m).toBeVisible();
     await expect(m.locator('#lernapp_assign_title')).toHaveText('Freischaltung ändern');
@@ -159,7 +160,10 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(m).toBeHidden();
     await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a)');
     let items = (await startItems(max.request)).filter((x) => x.title === app.title);
-    expect(items.map((x) => [x.note, x.due ?? null])).toEqual([[`Jetzt die Quinten (${app.id})`, null]]);
+    expect(items).toEqual([]);
+    await max.goto('/lernapps');
+    await expect(mine.locator('.pv-lrow-facts')).toHaveText(/Fachraum$/);
+    await expect(mine).toContainText(`Jetzt die Quinten (${app.id})`);
 
     // removed, after a confirmation
     await listAction(page, given, 'Entfernen');
@@ -167,8 +171,8 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(confirm).toBeVisible();
     await confirm.getByRole('button', { name: 'Entfernen' }).click();
     await expect(given).toHaveCount(0);
-    items = (await startItems(max.request)).filter((x) => x.title === app.title);
-    expect(items).toEqual([]);
+    await max.goto('/lernapps');
+    await expect(mine).toHaveCount(0);
   } finally {
     await removeApp(app);
   }
@@ -195,8 +199,6 @@ test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse'
     await expect(m).toBeHidden();
     const single = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
     await expect(single.locator('.pv-lrow-facts')).toHaveText('Elli Mustermann');
-    expect((await startItems(elli.request)).map((x) => x.title)).toContain(app.title);
-    expect((await startItems(max.request)).map((x) => x.title)).not.toContain(app.title);
     await max.goto('/lernapps');
     await expect(max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(0);
     await elli.goto('/lernapps');
@@ -211,9 +213,13 @@ test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse'
     await expect(m).toBeHidden();
     await expect(page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`)).toHaveCount(2);
     await expect(page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`, { hasText: 'Klasse 5a' })).toHaveCount(1);
-    expect((await startItems(max.request)).map((x) => x.title)).toContain(app.title);
     await max.goto('/lernapps');
     await expect(max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toBeVisible();
+    // Elli has it twice now (alone and with her class): one entry for her
+    await elli.goto('/lernapps');
+    await expect(elli.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(1);
+    // no date given: on nobody's start page
+    expect((await startItems(elli.request)).map((x) => x.title)).not.toContain(app.title);
   } finally {
     await removeApp(app);
   }
@@ -278,8 +284,10 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
     expect((await max.post('/api/lernapp_assign', { data: { ...base, kind: 'course', lesson_key: COURSE } })).status()).not.toBe(200);
     expect((await max.post('/api/lernapp_assignment_update', { data: { id: x.id, due: '', note: '', kind: 'course', lesson_key: COURSE } })).status()).not.toBe(200);
     expect((await max.post('/api/lernapp_assignment_delete', { data: { id: x.id } })).status()).not.toBe(200);
-    // … but see it (course and class: twice, the single one is Elli's)
-    expect((await startItems(max)).filter((i) => i.title === app.title)).toHaveLength(2);
+    // … but see it: course (due today) and class (no date) are one entry,
+    // the one with the date
+    const seen = (await startItems(max)).filter((i) => i.title === app.title);
+    expect(seen.map((i) => i.due)).toEqual([isoIn(0)]);
 
     // deleting the app takes its assignments along
     await removeApp(app);

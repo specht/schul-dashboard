@@ -35,7 +35,8 @@
 # server (LernAppTargets.allowed); who it reaches is worked out when it is
 # read, so changes to courses and classes count at once. due: YYYY-MM-DD or
 # nil, note: one line or nil. Students see their assignments on /lernapps and
-# on the start page (until the due date); deleting an app deletes them.
+# on the start page when there is a due date (until then, one entry per
+# app); deleting an app deletes them.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb)
@@ -250,8 +251,8 @@ class Main < Sinatra::Base
         END_OF_QUERY
     end
 
-    # what was given to the session student (active apps only): those with a
-    # due date first (the nearest on top), then the newest
+    # what was given to the session student (active apps only), one entry per
+    # app: those with a due date first (the nearest on top), then the newest
     def lernapps_assigned_to_me
         email = @session_user[:email]
         klasse = (@@user_info[email] || {})[:klasse]
@@ -264,7 +265,7 @@ class Main < Sinatra::Base
             RETURN x, a, u.email AS teacher;
         END_OF_QUERY
         rows = rows.select { |row| LernAppTargets.applies?(row['x'], email, klasse, keys) }
-        rows.map do |row|
+        items = rows.map do |row|
             x, a = row['x'], row['a']
             info = @@user_info[row['teacher']] || {}
             {
@@ -272,14 +273,15 @@ class Main < Sinatra::Base
                 :teacher => info[:display_name_official] || info[:display_name] || '',
                 :note => x[:note], :due => x[:due], :created => x[:created],
             }
-        end.sort_by { |x| [x[:due] ? 0 : 1, x[:due].to_s, -x[:created].to_i] }
+        end.sort_by { |x| -x[:created].to_i }
+        LernAppTargets.one_per_app(items, Date.today.strftime('%Y-%m-%d'))
     end
 
-    # the start page: what was given and isn't past its due date
+    # the start page: what was given with a due date that hasn't passed
     def lernapp_start_page_items
         return [] unless schueler_logged_in?
         today = Date.today.strftime('%Y-%m-%d')
-        lernapps_assigned_to_me.select { |x| LernAppTargets.current?(x, today) }.map do |x|
+        lernapps_assigned_to_me.select { |x| LernAppTargets.on_start_page?(x, today) }.map do |x|
             item = {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher],
                     :note => x[:note], :due => x[:due], :url => x[:url]}
             item[:end] = "#{x[:due]}T23:59:59" if x[:due]

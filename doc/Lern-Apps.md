@@ -212,8 +212,9 @@ App nutzen, nicht nur die, die sie gebaut hat.
   Wortliste. Schaltest du die App für einzelne Schüler:innen frei, gelten
   die Einstellungen nur für sie. Was du einträgst, sehen die
   Schüler:innen; trage nichts Persönliches ein.
-- **Für die Schüler:innen** erscheint die App dann auf ihrer Startseite
-  und unter „Lern-Apps“, mit deinem Namen und deiner Notiz. Gehört die
+- **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
+  mit deinem Namen und deiner Notiz. Gibst du ein Datum an, steht sie bis
+  dahin auch auf ihrer Startseite, einmal je App. Gehört die
   Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
   Stundenthema und Hausaufgaben.
 - **Unter „Lern-Apps“** im Dashboard: erst die freigeschalteten Apps, dann

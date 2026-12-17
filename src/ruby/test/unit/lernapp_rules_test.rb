@@ -254,6 +254,31 @@ class LernAppTargetsTest < Minitest::Test
         assert_match(/ungültig/, LernAppTargets.due_error('17.12.2026', '2026-12-17'))
     end
 
+    def test_start_page_only_with_a_due_date
+        today = '2026-12-17'
+        refute LernAppTargets.on_start_page?({:due => nil}, today)
+        refute LernAppTargets.on_start_page?({:due => ''}, today)
+        assert LernAppTargets.on_start_page?({:due => '2026-12-17'}, today)
+        refute LernAppTargets.on_start_page?({:due => '2026-12-16'}, today)
+    end
+
+    def test_one_entry_per_app
+        today = '2026-12-17'
+        items = [
+            {:id => 'kurs-ohne', :app_id => 'terzen', :due => nil},
+            {:id => 'klasse-spaet', :app_id => 'terzen', :due => '2026-12-24'},
+            {:id => 'klasse-bald', :app_id => 'terzen', :due => '2026-12-19'},
+            {:id => 'vorbei', :app_id => 'vokabeln', :due => '2026-12-01'},
+            {:id => 'neu-ohne', :app_id => 'vokabeln', :due => nil},
+            {:id => 'nur-eine', :app_id => 'brueche', :due => nil},
+        ]
+        picked = LernAppTargets.one_per_app(items, today).map { |x| x[:id] }
+        # the nearest current due date; a current one without a date before a
+        # past one; a single assignment as it is
+        assert_equal %w(klasse-bald neu-ohne nur-eine), picked
+        assert_equal [], LernAppTargets.one_per_app([], today)
+    end
+
     def test_notes
         assert_nil LernAppTargets.note_error('')
         assert_nil LernAppTargets.note_error('x' * 200)

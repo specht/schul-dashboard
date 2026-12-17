@@ -523,3 +523,94 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
 .ui-preview .pv-la-feedback-legend .pv-la-grid {
     min-width: 0;
 }
+
+/* versions of an app (include/lernapp_publish.rb): one block per version,
+   its state as quiet text, the check's messages below; red only for errors */
+.ui-preview .pv-la-versions {
+    margin: 1rem 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-versions-live {
+    margin: 0 0 0.25rem 0;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-versions-checked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    margin-bottom: 0.5rem;
+}
+
+.ui-preview .pv-la-versions-checked .pv-la-hint {
+    margin: 0;
+}
+
+.ui-preview .pv-la-version {
+    padding: 8px 0;
+    border-top: 1px solid var(--pv-line);
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-version-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+}
+
+.ui-preview .pv-la-version-tag {
+    font-family: var(--pv-mono);
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-version-state {
+    font-size: 0.85rem;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-version-state[data-state="live"] {
+    color: var(--acc-text);
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-version-state[data-state="fehler"] {
+    color: #b42318;
+}
+
+body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
+    color: #ff8f8f;
+}
+
+.ui-preview .pv-la-version .pv-la-row-buttons {
+    margin-top: 6px;
+}
+
+.ui-preview .pv-la-messages,
+.ui-preview .pv-la-reasons {
+    margin: 4px 0 0 0;
+    padding-left: 1.2em;
+    font-size: 0.88rem;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-message-art {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-version-return {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.ui-preview .pv-la-status-key,
+.ui-preview .pv-la-every {
+    margin-top: 0.75rem;
+}

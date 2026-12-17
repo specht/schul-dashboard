@@ -1,0 +1,654 @@
+# Lern-Apps: fetching an app from its repository, checking a commit and
+# keeping the checked versions (doc/Lern-Apps.md, »Veröffentlichen« and »So
+# prüft die Plattform«, steps 1 and 4) – without a database.
+# include/lernapp_publish.rb keeps the results and offers them to teachers
+# and the review. Tested in test/unit/lernapp_versions_test.rb.
+#
+# On disk (LernAppHosts.dir, /internal/lernapps):
+#   repos/<id>.git                    a mirror of the repository
+#   versions/<id>/<commit>/           the files a checked commit serves
+#   versions/<id>/<commit>.lernapp.json  its lernapp.json (also when "dir"
+#                                     is a subfolder)
+#   live/<id> -> ../versions/<id>/<commit>  what the app's address serves
+#                                     (a link, switched in one step)
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'securerandom'
+require 'rubygems'
+
+# git, always with an argument list (never a shell string), without asking
+# for passwords, with a time limit
+module LernAppGit
+    TIMEOUT = 120
+    # a repository bigger than this is not kept
+    REPO_MAX_BYTES = 200 * 1024 * 1024
+
+    @rewrite = {}
+    class << self
+        # the test stack fetches from local repositories instead:
+        # {'file:///…/' => 'https://codeberg.org/'} (git's url.<to>.insteadOf <from>)
+        attr_accessor :rewrite
+    end
+
+    def self.dir
+        LernAppHosts.dir
+    end
+
+    def self.mirror(id)
+        raise ArgumentError, 'bad Lern-App id' unless id.to_s =~ /\A[a-z0-9-]{1,40}\z/
+        File.join(dir, 'repos', "#{id}.git")
+    end
+
+    # where git fetches from: the https address for a public repository,
+    # ssh with the deploy key for a private one
+    def self.remote(repo, private_repo)
+        return repo unless private_repo
+        m = repo.to_s.match(%r{\Ahttps://([a-z0-9.-]+)/([A-Za-z0-9_.\-/]+)\z})
+        raise ArgumentError, 'bad repository address' unless m
+        "git@#{m[1]}:#{m[2]}.git"
+    end
+
+    def self.env(id, private_repo)
+        env = {
+            'GIT_TERMINAL_PROMPT' => '0', 'GIT_ASKPASS' => '/bin/false', 'SSH_ASKPASS' => '/bin/false',
+            'GIT_CONFIG_NOSYSTEM' => '1', 'LC_ALL' => 'C',
+        }
+        # the key's path is made from the checked id only
+        known = File.join(dir, 'known_hosts')
+        key = private_repo ? LernAppKeys.path(id) : '/dev/null'
+        env['GIT_SSH_COMMAND'] = "ssh -i #{key} -o IdentitiesOnly=yes -o BatchMode=yes " \
+                                 "-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=#{known}"
+        env
+    end
+
+    # [success, stdout, stderr]; out: a file for stdout instead
+    def self.run(env, args, timeout: TIMEOUT, out: nil)
+        options = {:pgroup => true, :in => File::NULL}
+        stdout_r, stdout_w = out ? [nil, nil] : IO.pipe
+        stderr_r, stderr_w = IO.pipe
+        options[:out] = out ? [out, 'w'] : stdout_w
+        options[:err] = stderr_w
+        pid = Process.spawn(env, *args, options)
+        stdout_w&.close
+        stderr_w.close
+        readers = [stdout_r, stderr_r].compact.map { |io| Thread.new { io.read.to_s } }
+        waiter = Process.detach(pid)
+        unless waiter.join(timeout)
+            begin
+                Process.kill('KILL', -pid)
+            rescue StandardError
+                nil
+            end
+            waiter.join
+            readers.each(&:join)
+            return [false, '', 'Zeitüberschreitung']
+        end
+        texts = readers.map(&:value)
+        [waiter.value.success?, out ? '' : texts.first, texts.last]
+    ensure
+        [stdout_r, stderr_r].compact.each { |io| io.close unless io.closed? }
+    end
+
+    def self.git(id, private_repo, *args, **options)
+        config = (rewrite || {}).flat_map { |to, from| ['-c', "url.#{to}.insteadOf=#{from}"] }
+        run(env(id, private_repo), ['git', *config, *args], **options)
+    end
+
+    # the repository's address in a message, without anything secret
+    def self.problem(stderr, private_repo)
+        text = stderr.to_s
+        if text =~ /Zeitüberschreitung/
+            'Das Repository hat nicht rechtzeitig geantwortet.'
+        elsif private_repo && text =~ /Permission denied|publickey|Could not read from remote|not found|does not exist/i
+            'Das Repository ist nicht erreichbar. Ist der Deploy-Schlüssel im Repository eingetragen (nur lesen)?'
+        elsif text =~ /not found|does not exist|not appear to be a git repository|could not read Username|Authentication failed|terminal prompts disabled/i
+            'Das Repository ist nicht erreichbar. Ist es öffentlich, und stimmt die Adresse?'
+        else
+            'Das Repository konnte nicht abgerufen werden.'
+        end
+    end
+
+    # brings the mirror up to date (makes it the first time): nil or a message
+    def self.fetch(id, repo, private_repo)
+        m = mirror(id)
+        url = remote(repo, private_repo)
+        FileUtils.mkdir_p(File.dirname(m))
+        if File.directory?(m)
+            git(id, private_repo, '--git-dir', m, 'remote', 'set-url', 'origin', url)
+            ok, _, err = git(id, private_repo, '--git-dir', m, 'fetch', '--prune', '--quiet', 'origin')
+        else
+            tmp = "#{m}.tmp-#{SecureRandom.hex(4)}"
+            ok, _, err = git(id, private_repo, 'clone', '--mirror', '--quiet', '--no-hardlinks', url, tmp)
+            ok ? File.rename(tmp, m) : FileUtils.rm_rf(tmp)
+        end
+        return problem(err, private_repo) unless ok
+        return 'Das Repository ist größer als 200 MB.' if size(id) > REPO_MAX_BYTES
+        nil
+    end
+
+    def self.size(id)
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'count-objects', '-v')
+        return 0 unless ok
+        out.scan(/^(size|size-pack): (\d+)/).sum { |_, kib| kib.to_i * 1024 }
+    end
+
+    # the newest commit of the main branch, or nil
+    def self.head(id)
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}')
+        ok && out.strip =~ /\A[0-9a-f]{40}\z/ ? out.strip : nil
+    end
+
+    # {tag => commit} of the version tags (v1.2.3)
+    def self.tags(id)
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'for-each-ref', "--format=%(refname:strip=2)\t%(objectname)\t%(*objectname)\t%(objecttype)\t%(*objecttype)", 'refs/tags')
+        return {} unless ok
+        out.lines.each_with_object({}) do |line, h|
+            tag, object, peeled, type, peeled_type = line.chomp.split("\t", -1)
+            next unless tag =~ /\Av\d+\.\d+\.\d+\z/
+            commit = type == 'tag' ? (peeled_type == 'commit' ? peeled : nil) : (type == 'commit' ? object : nil)
+            h[tag] = commit if commit =~ /\A[0-9a-f]{40}\z/
+        end
+    end
+
+    # the files of a commit: [{:path, :mode, :size}] (submodules with :mode '160000')
+    def self.tree(id, commit)
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'ls-tree', '-r', '-l', '-z', '--full-tree', commit)
+        return nil unless ok
+        out.split("\0").map do |entry|
+            meta, path = entry.split("\t", 2)
+            mode, _type, _sha, size = meta.split(' ')
+            {:path => path, :mode => mode, :size => size.to_i}
+        end
+    end
+
+    # the commit's files into the (empty) folder target
+    def self.export(id, commit, target)
+        FileUtils.mkdir_p(target)
+        tar = "#{target}.tar"
+        ok, = git(id, false, '--git-dir', mirror(id), 'archive', '--format=tar', commit, out: tar)
+        ok &&= run({}, ['tar', '-x', '-f', tar, '-C', target])[0]
+        ok
+    ensure
+        File.delete(tar) if tar && File.exist?(tar)
+    end
+end
+
+# The minimal part of TOML that REUSE.toml uses: [[annotations]] with
+# path (a string or a list of strings) and the SPDX keys as strings.
+module LernAppReuseToml
+    def self.string(s)
+        s = s.strip
+        return nil unless s =~ /\A"((?:[^"\\]|\\.)*)"\z/
+        $1.gsub(/\\(["\\nt])/) { { '"' => '"', '\\' => '\\', 'n' => "\n", 't' => "\t" }[$1] }
+    end
+
+    def self.value(s)
+        s = s.strip
+        if s.start_with?('[')
+            return nil unless s.end_with?(']')
+            s[1..-2].scan(/"(?:[^"\\]|\\.)*"/).map { |x| string(x) }
+        else
+            string(s)
+        end
+    end
+
+    # [{'path' => [..], 'SPDX-License-Identifier' => .., 'SPDX-FileCopyrightText' => ..}]
+    def self.parse(text)
+        annotations = []
+        current = nil
+        pending = nil
+        text.each_line do |line|
+            line = line.sub(/\s+#[^"]*\z/, '').strip
+            if pending
+                pending[1] += ' ' + line
+                next unless line.end_with?(']')
+                line = "#{pending[0]} = #{pending[1]}"
+                pending = nil
+            end
+            next if line.empty? || line.start_with?('#')
+            if line == '[[annotations]]'
+                current = {}
+                annotations << current
+            elsif current && line =~ /\A"?([A-Za-z0-9_-]+)"?\s*=\s*(.*)\z/
+                key, raw = $1, $2
+                if raw.start_with?('[') && !raw.end_with?(']')
+                    pending = [key, raw]
+                    next
+                end
+                v = value(raw)
+                current[key] = key == 'path' && v.is_a?(String) ? [v] : v
+            end
+        end
+        annotations
+    end
+
+    # REUSE's globs: * within a folder, ** across folders
+    def self.match?(pattern, path)
+        re = Regexp.escape(pattern).gsub('\*\*', "\0").gsub('\*', '[^/]*').gsub("\0", '.*')
+        path =~ /\A#{re}\z/ ? true : false
+    end
+end
+
+# The checks of a commit before it can be submitted (doc/Lern-Apps.md, »So
+# prüft die Plattform«, step 1). Messages: {art: fehler | hinweis, datei,
+# zeile, text}.
+module LernAppCheck
+    EXTENSIONS = %w(html css js mjs json svg png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest).freeze
+    TEXT = %w(html css js mjs json svg txt md webmanifest).freeze
+    MAX_BYTES = 20 * 1024 * 1024
+    MAX_MESSAGES = 50
+    VERSION = /\A\d{1,4}\.\d{1,4}\.\d{1,4}\z/
+    # doc/Lern-Apps.md, »Lizenzangaben«: OSI licences for code, OFL for
+    # fonts, CC for content, public domain with a source
+    LICENSES = %w(
+        MIT MIT-0 0BSD ISC BSD-2-Clause BSD-3-Clause Apache-2.0 MPL-2.0 EUPL-1.2 Zlib BSL-1.0 Unlicense
+        LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later GPL-2.0-only GPL-2.0-or-later
+        GPL-3.0-only GPL-3.0-or-later AGPL-3.0-only AGPL-3.0-or-later
+        OFL-1.1 CC0-1.0 CC-BY-3.0 CC-BY-4.0 CC-BY-SA-3.0 CC-BY-SA-4.0 LicenseRef-PublicDomain
+    ).freeze
+
+    # what loads from or sends to another server, by file type; each with
+    # what the message says (doc/Lern-Apps.md, »So prüft die Plattform« 1)
+    FOREIGN = '(?:(?:https?|wss?):)?//'
+    QUOTE = %q{["'`]}
+    CSS_RULES = [
+        [/url\(\s*["']?\s*#{FOREIGN}/i, 'url() lädt von einem anderen Server'],
+        [/@import\s+(?:url\()?\s*["']?\s*#{FOREIGN}/i, '@import lädt von einem anderen Server'],
+    ].freeze
+    JS_RULES = [
+        [/\bimport\s*(?:[\w*{}\s,$]+\s+from\s*)?#{QUOTE}#{FOREIGN}/, 'import lädt von einem anderen Server'],
+        [/\bimport\s*\(\s*#{QUOTE}#{FOREIGN}/, 'import() lädt von einem anderen Server'],
+        [/\bfetch\s*\(\s*#{QUOTE}#{FOREIGN}/, 'fetch() an einen anderen Server'],
+        [/\.open\s*\(\s*["'][A-Za-z]+["']\s*,\s*#{QUOTE}#{FOREIGN}/, 'XMLHttpRequest an einen anderen Server'],
+        [/\bnew\s+WebSocket\s*\(/, 'WebSocket (Verbindungen zu anderen Servern sind nicht erlaubt)'],
+        [/\bnew\s+(?:EventSource|Worker|SharedWorker)\s*\(\s*#{QUOTE}#{FOREIGN}/, 'lädt von einem anderen Server'],
+        [/\b(?:importScripts|sendBeacon)\s*\(\s*#{QUOTE}#{FOREIGN}/, 'lädt von einem anderen Server oder schickt dorthin'],
+    ].freeze
+    HTML_RULES = [
+        [/\b(?:src|poster|data|action|formaction|background)\s*=\s*["']?\s*#{FOREIGN}/i, 'lädt von einem anderen Server'],
+        [/\bsrcset\s*=\s*["'][^"']*#{FOREIGN}/i, 'srcset lädt von einem anderen Server'],
+        [/<link\b[^>]*\bhref\s*=\s*["']?\s*#{FOREIGN}/i, '<link> lädt von einem anderen Server'],
+        [/<(?:use|image|feImage|script)\b[^>]*\b(?:xlink:)?href\s*=\s*["']?\s*#{FOREIGN}/i, 'SVG-Verweis auf einen anderen Server'],
+        [/<base\b/i, '<base> ist nicht erlaubt'],
+        [/<meta\b[^>]*http-equiv/i, '<meta http-equiv> ist nicht erlaubt'],
+    ].freeze
+    MANIFEST_RULES = [
+        [/"(?:src|start_url|scope)"\s*:\s*"#{FOREIGN}/, 'verweist auf einen anderen Server'],
+    ].freeze
+
+    def self.message(art, text, datei = nil, zeile = nil)
+        {'art' => art, 'datei' => datei, 'zeile' => zeile, 'text' => text}.compact
+    end
+
+    def self.ext(path)
+        File.extname(path).delete('.').downcase
+    end
+
+    # a relative path inside the repository, or nil
+    def self.clean_dir(dir)
+        return '' if dir.nil? || dir == '.' || dir == './'
+        return nil unless dir.is_a?(String) && dir.size <= 200
+        parts = dir.sub(%r{\A\./}, '').sub(%r{/\z}, '').split('/')
+        return nil if parts.empty? || parts.any? { |p| p.empty? || p == '.' || p == '..' || p.start_with?('.') }
+        parts.join('/')
+    end
+
+    NOT_SERVED = %w(README.md AGENTS.md LICENSE LICENSE.md LICENSE.txt COPYING REUSE.toml).freeze
+
+    # not served: hidden files and folders, README.md, AGENTS.md,
+    # lernapp-tests/ and the licensing (LICENSE, LICENSES/, REUSE.toml,
+    # .license files)
+    def self.served?(rel)
+        parts = rel.split('/')
+        return false if parts.any? { |p| p.start_with?('.') }
+        return false if NOT_SERVED.include?(rel) || %w(lernapp-tests LICENSES).include?(parts.first)
+        return false if rel.end_with?('.license')
+        true
+    end
+
+    # the scans for one text file: [[line, text]]
+    def self.scan_foreign(path, content)
+        rules = case ext(path)
+                when 'html' then HTML_RULES + CSS_RULES + JS_RULES
+                when 'svg' then HTML_RULES + CSS_RULES
+                when 'css' then CSS_RULES
+                when 'js', 'mjs' then JS_RULES
+                when 'webmanifest' then MANIFEST_RULES
+                else []
+                end
+        found = []
+        content.each_line.with_index(1) do |line, number|
+            rules.each do |re, text|
+                found << [number, text] if line =~ re
+            end
+        end
+        found.uniq
+    end
+
+    # the SPDX identifiers of an expression (»MIT OR Apache-2.0«)
+    def self.license_ids(expression)
+        expression.to_s.gsub(/[()]/, ' ').split(/\s+/).reject { |w| w.empty? || %w(AND OR WITH).include?(w) }
+    end
+
+    # the head of a text file: [license, copyright] (either may be nil)
+    def self.header(content)
+        head = content.each_line.first(30).join
+        license = head[/SPDX-License-Identifier:\s*([^\n*]+?)\s*(?:-->|\*\/)?\s*$/, 1]
+        copyright = head =~ /SPDX-FileCopyrightText:\s*\S/ ? true : nil
+        [license, copyright]
+    end
+
+    # licensing per REUSE: each served file named in its head, a .license
+    # file next to it or REUSE.toml, with an allowed licence whose text is in
+    # LICENSES/
+    def self.check_licenses(root, files_repo, paths, messages)
+        messages << message('fehler', 'Es fehlt die Datei LICENSE mit der Lizenz der App.', 'LICENSE') unless files_repo.include?('LICENSE') || files_repo.any? { |p| p =~ /\ALICENSE\.(md|txt)\z/ }
+        license_texts = files_repo.select { |p| p =~ %r{\ALICENSES/[^/]+\.txt\z} }.map { |p| File.basename(p, '.txt') }
+        messages << message('fehler', 'Es fehlt der Ordner LICENSES/ mit den Lizenztexten.', 'LICENSES/') if license_texts.empty?
+        annotations = []
+        if files_repo.include?('REUSE.toml')
+            annotations = LernAppReuseToml.parse(File.read(File.join(root, 'REUSE.toml'))) rescue []
+            messages << message('fehler', 'REUSE.toml ist nicht lesbar.', 'REUSE.toml') if annotations.empty? && File.size(File.join(root, 'REUSE.toml')) > 20
+        end
+        missing = []
+        used = {}
+        paths.each do |path|
+            license = nil
+            copyright = nil
+            full = File.join(root, path)
+            if TEXT.include?(ext(path)) && File.size(full) <= 2 * 1024 * 1024
+                license, copyright = header(File.read(full, :encoding => 'UTF-8').scrub)
+            end
+            if license.nil? && files_repo.include?("#{path}.license")
+                license, copyright = header(File.read("#{full}.license", :encoding => 'UTF-8').scrub)
+            end
+            if license.nil? || copyright.nil?
+                # the last matching annotation wins (REUSE.toml)
+                a = annotations.reverse.find { |x| (x['path'] || []).any? { |pattern| LernAppReuseToml.match?(pattern, path) } }
+                if a
+                    license ||= a['SPDX-License-Identifier']
+                    copyright ||= a['SPDX-FileCopyrightText'] ? true : nil
+                end
+            end
+            if license.nil? || copyright.nil?
+                missing << path
+                next
+            end
+            license_ids(license).each { |l| (used[l] ||= []) << path }
+        end
+        unless missing.empty?
+            missing.first(10).each { |p| messages << message('fehler', 'Lizenzangabe fehlt (SPDX-License-Identifier und SPDX-FileCopyrightText im Kopf der Datei oder in REUSE.toml).', p) }
+            messages << message('fehler', "… und #{missing.size - 10} weitere Dateien ohne Lizenzangabe.") if missing.size > 10
+        end
+        used.each do |l, files|
+            if !LICENSES.include?(l)
+                messages << message('fehler', "Die Lizenz »#{l}« ist nicht erlaubt (erlaubt sind die Kennungen unter »Lizenzangaben«).", files.first)
+            elsif !license_texts.include?(l)
+                messages << message('fehler', "Der Lizenztext fehlt: LICENSES/#{l}.txt", files.first)
+            end
+        end
+    end
+
+    # entries: LernAppGit.tree; root: the exported commit; id: the
+    # registered id. {:manifest, :dir, :files (served, relative to dir), :messages}
+    def self.run(entries, root, id)
+        messages = []
+        result = {:manifest => nil, :dir => nil, :files => [], :messages => messages}
+        by_path = entries.to_h { |e| [e[:path], e] }
+        unless by_path['lernapp.json']
+            messages << message('fehler', 'lernapp.json fehlt (im obersten Ordner des Repositorys).', 'lernapp.json')
+            return result
+        end
+        m = LernAppManifest.read(File.join(root, 'lernapp.json'))
+        unless m
+            messages << message('fehler', 'lernapp.json ist kein gültiges JSON-Objekt (höchstens 64 KB).', 'lernapp.json')
+            return result
+        end
+        result[:manifest] = m
+        messages << message('fehler', "»id« ist »#{m['id']}«, angemeldet ist die App als »#{id}«.", 'lernapp.json') unless m['id'] == id
+        messages << message('fehler', '»version« fehlt oder hat nicht die Form 1.2.3.', 'lernapp.json') unless m['version'].is_a?(String) && m['version'] =~ VERSION
+        messages << message('fehler', '»level« ist 0, 1 oder 2.', 'lernapp.json') unless [0, 1, 2].include?(m['level'])
+        %w(title description subject).each do |k|
+            messages << message('fehler', "»#{k}« fehlt.", 'lernapp.json') unless m[k].is_a?(String) && !m[k].strip.empty?
+        end
+        if [1, 2].include?(m['level'])
+            unless m['purpose'].is_a?(String) && !m['purpose'].strip.empty? && m['purpose'].size <= LernAppRules::PURPOSE_MAX
+                messages << message('fehler', "»purpose« fehlt (ab Stufe 1 Pflicht, höchstens #{LernAppRules::PURPOSE_MAX} Zeichen).", 'lernapp.json')
+            end
+        end
+        caps = m['capabilities'].nil? ? [] : m['capabilities']
+        unless caps.is_a?(Array) && caps.all? { |c| LernAppRules::CAPABILITIES.key?(c) }
+            messages << message('fehler', '»capabilities« enthält nur "microphone", "camera" oder "midi".', 'lernapp.json')
+        end
+        if m['level'] != 2 && ((m['teacher_view'].is_a?(Array) && !m['teacher_view'].empty?) || (m['results'].is_a?(Array) && !m['results'].empty?))
+            messages << message('fehler', '»teacher_view« und »results« gibt es nur auf Stufe 2.', 'lernapp.json')
+        end
+        dir = clean_dir(m['dir'])
+        if dir.nil?
+            messages << message('fehler', '»dir« ist ein Ordner im Repository, relativ, ohne »..«.', 'lernapp.json')
+            return result
+        end
+        result[:dir] = dir
+        prefix = dir.empty? ? '' : "#{dir}/"
+        served = entries.select { |e| e[:path].start_with?(prefix) }.map { |e| [e[:path][prefix.size..], e] }
+                        .select { |rel, _| served?(rel) }
+        if served.empty?
+            messages << message('fehler', "Der Ordner »#{m['dir']}« ist leer oder fehlt.", 'lernapp.json')
+            return result
+        end
+        entry = m['entry'].is_a?(String) ? m['entry'] : 'index.html'
+        unless entry =~ /\A[^\/][^?#]*\.html\z/ && served.any? { |rel, _| rel == entry }
+            messages << message('fehler', "Der Einstieg »#{entry}« fehlt im ausgelieferten Ordner (»entry«).", 'lernapp.json')
+        end
+        total = 0
+        served.each do |rel, e|
+            path = e[:path]
+            if e[:mode] == '120000'
+                messages << message('fehler', 'Symbolische Links sind nicht erlaubt.', path)
+            elsif e[:mode] == '160000'
+                messages << message('fehler', 'Submodule sind nicht erlaubt; lege die Dateien selbst ins Repository.', path)
+            elsif !EXTENSIONS.include?(ext(rel))
+                messages << message('fehler', "Dateityp ».#{ext(rel)}« ist nicht erlaubt.", path)
+            else
+                total += e[:size]
+            end
+        end
+        messages << message('fehler', "Der ausgelieferte Ordner ist größer als 20 MB (#{(total / 1024.0 / 1024).round(1)} MB).") if total > MAX_BYTES
+        files = served.select { |_, e| e[:mode] !~ /\A(120000|160000)\z/ && EXTENSIONS.include?(ext(e[:path])) }
+        files.each do |rel, e|
+            next unless TEXT.include?(ext(rel)) && e[:size] <= 2 * 1024 * 1024
+            content = File.read(File.join(root, e[:path]), :encoding => 'UTF-8').scrub
+            scan_foreign(rel, content).each { |line, text| messages << message('fehler', text, e[:path], line) }
+        end
+        unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
+            messages << message('hinweis', 'Die Kopie der Schnittstelle fehlt (_lernapp/lernapp-1.js); ohne sie läuft die App nur im Dashboard.', "#{prefix}_lernapp/lernapp-1.js")
+        end
+        check_licenses(root, entries.map { |e| e[:path] }, files.map { |_, e| e[:path] }, messages)
+        result[:files] = files.map(&:first)
+        if messages.size > MAX_MESSAGES
+            rest = messages.size - MAX_MESSAGES
+            messages.slice!(MAX_MESSAGES..)
+            messages << message('fehler', "… und #{rest} weitere Meldungen.")
+        end
+        result
+    end
+
+    def self.ok?(messages)
+        messages.none? { |x| x['art'] == 'fehler' }
+    end
+
+    # a tag has the version of its lernapp.json and is higher than every
+    # submitted one before (tags: [version] of the submitted tags)
+    def self.tag_messages(tag, manifest, submitted)
+        version = manifest.is_a?(Hash) ? manifest['version'] : nil
+        return [] unless version.is_a?(String) && version =~ VERSION
+        out = []
+        out << message('fehler', "Das Tag »#{tag}« passt nicht zu »version« #{version} in lernapp.json (erwartet: v#{version}).", 'lernapp.json') unless tag == "v#{version}"
+        higher = submitted.map { |v| Gem::Version.new(v) }.max
+        if higher && Gem::Version.new(version) <= higher
+            out << message('fehler', "Die Version muss höher sein als #{higher} (Tags nicht verschieben, sondern eine neue Version setzen).", 'lernapp.json')
+        end
+        out
+    end
+
+    # what the review approves: stage, capabilities, purpose and what
+    # teachers see
+    def self.approval_values(manifest)
+        m = manifest.is_a?(Hash) ? manifest : {}
+        values = LernAppManifest.public_part(m, m['level'])
+        {
+            'level' => m['level'],
+            'capabilities' => (m['capabilities'].is_a?(Array) ? m['capabilities'] : []).sort,
+            'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
+            'teacher_view' => values['teacher_view'],
+            'results' => values['results'],
+        }
+    end
+
+    # why a version needs the review again: [text]
+    def self.approval_reasons(values, approved)
+        return ['Erste Version der App.'] if approved.nil?
+        reasons = []
+        if values['level'] != approved['level']
+            reasons << "Die Stufe ändert sich (#{approved['level']} → #{values['level']})."
+        end
+        if values['capabilities'] != (approved['capabilities'] || []).sort
+            words = ->(list) { list.empty? ? 'keine' : LernAppRules.capabilities_label(list) }
+            reasons << "Die Berechtigungen ändern sich (#{words.(approved['capabilities'] || [])} → #{words.(values['capabilities'])})."
+        end
+        reasons << 'Der Zweck (»purpose«) ändert sich.' if values['purpose'].to_s != approved['purpose'].to_s
+        if values['teacher_view'] != approved['teacher_view'] || values['results'] != approved['results']
+            reasons << 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'
+        end
+        reasons
+    end
+end
+
+# permissions.map for the app hosts' nginx (config.rb): one line per app
+# whose live version may use a device, with the whole policy.
+module LernAppPermissions
+    FEATURES = %w(camera microphone midi geolocation usb serial hid bluetooth payment).freeze
+
+    def self.path
+        File.join(LernAppHosts.dir, 'permissions.map')
+    end
+
+    def self.policy(capabilities)
+        FEATURES.map { |f| capabilities.include?(f) ? "#{f}=(self)" : "#{f}=()" }.join(', ')
+    end
+
+    # rows: [[id, capabilities]]
+    def self.write(rows)
+        lines = rows.select { |id, _| id.to_s =~ /\A[a-z0-9-]{1,40}\z/ }.sort.map do |id, caps|
+            caps = (caps || []) & LernAppRules::CAPABILITIES.keys
+            "#{id} \"#{policy(caps)}\";\n"
+        end
+        FileUtils.mkdir_p(File.dirname(path))
+        tmp = "#{path}.#{SecureRandom.hex(4)}.tmp"
+        File.write(tmp, lines.join)
+        File.rename(tmp, path)
+    end
+end
+
+# The checked versions on disk and the link the app's address serves.
+module LernAppStore
+    def self.dir
+        LernAppHosts.dir
+    end
+
+    def self.check_id!(id)
+        raise ArgumentError, 'bad Lern-App id' unless id.to_s =~ /\A[a-z0-9-]{1,40}\z/
+    end
+
+    def self.check_commit!(commit)
+        raise ArgumentError, 'bad commit' unless commit.to_s =~ /\A[0-9a-f]{40}\z/
+    end
+
+    def self.versions_dir(id)
+        check_id!(id)
+        File.join(dir, 'versions', id)
+    end
+
+    def self.path(id, commit)
+        check_commit!(commit)
+        File.join(versions_dir(id), commit)
+    end
+
+    def self.manifest_path(id, commit)
+        "#{path(id, commit)}.lernapp.json"
+    end
+
+    def self.live_path(id)
+        check_id!(id)
+        File.join(dir, 'live', id)
+    end
+
+    def self.present?(id, commit)
+        File.directory?(path(id, commit)) && File.exist?(manifest_path(id, commit))
+    end
+
+    # keeps the served files of a checked commit (from the exported root):
+    # files relative to the served folder
+    def self.install(id, commit, root, served_dir, files)
+        return if present?(id, commit)
+        target = path(id, commit)
+        tmp = "#{versions_dir(id)}/.tmp-#{commit}-#{SecureRandom.hex(4)}"
+        FileUtils.mkdir_p(tmp)
+        source = served_dir.empty? ? root : File.join(root, served_dir)
+        files.each do |rel|
+            FileUtils.mkdir_p(File.join(tmp, File.dirname(rel)))
+            FileUtils.cp(File.join(source, rel), File.join(tmp, rel))
+        end
+        FileUtils.cp(File.join(root, 'lernapp.json'), "#{tmp}.lernapp.json")
+        FileUtils.rm_rf(target)
+        File.rename("#{tmp}.lernapp.json", manifest_path(id, commit))
+        File.rename(tmp, target)
+    ensure
+        FileUtils.rm_rf(tmp) if tmp && File.exist?(tmp)
+        File.delete("#{tmp}.lernapp.json") if tmp && File.exist?("#{tmp}.lernapp.json")
+    end
+
+    # what the address serves from now on, in one step
+    def self.publish(id, commit)
+        raise 'version missing' unless present?(id, commit)
+        live = live_path(id)
+        FileUtils.mkdir_p(File.dirname(live))
+        tmp = "#{File.dirname(live)}/.#{id}-#{SecureRandom.hex(4)}"
+        File.symlink("../versions/#{id}/#{commit}", tmp)
+        # an older, hand-made folder goes first
+        FileUtils.rm_rf(live) if File.directory?(live) && !File.symlink?(live)
+        File.rename(tmp, live)
+    ensure
+        File.delete(tmp) if tmp && File.symlink?(tmp)
+    end
+
+    # the commit the address serves, or nil (none, or a hand-made folder)
+    def self.live_commit(id)
+        live = live_path(id)
+        return nil unless File.symlink?(live)
+        commit = File.basename(File.readlink(live))
+        commit =~ /\A[0-9a-f]{40}\z/ ? commit : nil
+    end
+
+    # the lernapp.json the address serves
+    def self.live_manifest_path(id)
+        commit = live_commit(id)
+        commit ? manifest_path(id, commit) : File.join(live_path(id), 'lernapp.json')
+    end
+
+    # versions no longer needed
+    def self.prune(id, keep)
+        Dir.glob(File.join(versions_dir(id), '*')).each do |p|
+            commit = File.basename(p).sub(/\.lernapp\.json\z/, '')
+            next unless commit =~ /\A[0-9a-f]{40}\z/
+            FileUtils.rm_rf(p) unless keep.include?(commit)
+        end
+    end
+
+    def self.remove(id)
+        FileUtils.rm_rf(versions_dir(id))
+        FileUtils.rm_rf(live_path(id))
+        FileUtils.rm_rf(LernAppGit.mirror(id))
+    end
+end

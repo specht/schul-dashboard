@@ -320,9 +320,10 @@ function la_show(id) {
     } else if (app.status === 'angemeldet') {
         body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die Administration prüft die App und schaltet sie frei. Du bekommst dann eine Mail, wenige Minuten später ist die App unter ihrer Adresse erreichbar.'));
     } else if (app.status === 'aktiv') {
-        body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die App ist freigeschaltet. Änderungen an der Anmeldung kommen später über neue Versionen.'));
+        body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die App ist freigeschaltet. Neue Versionen reicht deine KI mit einem Versions-Tag ein; geprüfte veröffentlichst du hier.'));
     }
     if (app.repo_private) body.appendChild(la_key_section(app));
+    body.appendChild(lernapps.versions_section(app, {}));
     body.appendChild(lernapps.app_facts(app, LA));
     var open = app.status !== 'aktiv';
     document.getElementById('bu_edit_lernapp').hidden = !open;

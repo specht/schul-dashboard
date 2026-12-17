@@ -33,6 +33,7 @@ require './monitor_effekte.rb'
 require './tablet_set_sync.rb'
 require './switch_weeks.rb'
 require './lernapp_rules.rb'
+require './lernapp_versions.rb'
 require 'neo4j_bolt'
 require 'net/http'
 require 'net/imap'
@@ -162,6 +163,7 @@ require './include/lab8.rb'
 require './include/lab9.rb'
 require './include/lehrbuchverein.rb'
 require './include/lernapps.rb'
+require './include/lernapp_publish.rb'
 require './include/lesson.rb'
 require './include/login.rb'
 require './include/mail_password_reset.rb'
@@ -2180,6 +2182,7 @@ class Main < Sinatra::Base
             self.determine_lehrmittelverein_state_for_all()
             # STDERR.puts @@color_scheme_info.to_yaml
             self.start_service_watchdog()
+            self.start_lernapp_poller()
         end
 
         if ['puma', 'rackup'].include?(File.basename($0))

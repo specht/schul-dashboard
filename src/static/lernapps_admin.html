@@ -105,6 +105,7 @@ function la_show(id) {
         note.appendChild(lernapps.el('div', 'pv-la-returned-text', app.review_note));
         body.appendChild(note);
     }
+    body.appendChild(lernapps.versions_section(app, { review: true }));
     var waiting = app.status === 'angemeldet';
     document.getElementById('lernapp_review_form').hidden = !waiting;
     document.getElementById('ti_lernapp_review_note').value = '';
@@ -138,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('bu_perform_enable_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('»' + app.title + '« freischalten? Liegen die Dateien der freigegebenen Version schon im Ordner der App? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.', function () {
+        dashboardConfirm('»' + app.title + '« freischalten? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr. Live geht die App, sobald eine Version freigegeben ist und die Lehrkraft sie veröffentlicht.', function () {
             api_call('/api/lernapp_enable', { id: app.id }, la_after);
         }, { title: 'Freischalten', confirm: 'Freischalten' });
     });

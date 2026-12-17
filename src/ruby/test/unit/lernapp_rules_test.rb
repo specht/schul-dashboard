@@ -144,19 +144,20 @@ class LernAppHostsTest < Minitest::Test
             {:id => 'zurueck', :status => 'zurückgegeben'},
             {:id => 'intervalle', :status => 'aktiv'},
         ])
-        assert_equal %w(intervalle zahlenstrahl), ids
-        assert_equal "intervalle\nzahlenstrahl\n", File.read(LernAppHosts.list_path)
+        # the previews' host always, a reserved name
+        assert_equal %w(intervalle vorschau zahlenstrahl), ids
+        assert_equal "intervalle\nvorschau\nzahlenstrahl\n", File.read(LernAppHosts.list_path)
     end
 
-    def test_no_active_apps_give_an_empty_list
+    def test_no_active_apps_give_only_the_previews
         LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
         LernAppHosts.write([])
-        assert_equal '', File.read(LernAppHosts.list_path)
+        assert_equal "vorschau\n", File.read(LernAppHosts.list_path)
     end
 
     def test_invalid_ids_never_reach_the_list
         LernAppHosts.write([{:id => "a\nb", :status => 'aktiv'}, {:id => '../x', :status => 'aktiv'}, {:id => 'www', :status => 'aktiv'}])
-        assert_equal '', File.read(LernAppHosts.list_path)
+        assert_equal "vorschau\n", File.read(LernAppHosts.list_path)
     end
 
     # written to a temporary file and renamed: no half list, no leftovers
@@ -174,7 +175,7 @@ class LernAppHostsTest < Minitest::Test
         assert_equal LernAppHosts.list_path, renamed[0][1]
         assert_equal File.dirname(LernAppHosts.list_path), File.dirname(renamed[0][0])
         assert_equal ['hosts.txt'], Dir.children(LernAppHosts.dir)
-        assert_equal "def\n", File.read(LernAppHosts.list_path)
+        assert_equal "def\nvorschau\n", File.read(LernAppHosts.list_path)
     end
 
     def test_status_missing_or_broken_is_empty
@@ -451,5 +452,26 @@ class LernAppReachedTest < Minitest::Test
         assert_equal %w(c), LernAppTargets.reached({:kind => 'class', :klasse => '7a'}, d)
         assert_equal %w(d), LernAppTargets.reached({:kind => 'students', :emails => ['d', 'd']}, d)
         assert_equal [], LernAppTargets.reached({:kind => 'course', :lesson_key => 'x'}, d)
+    end
+end
+
+class LernAppPermissionsTest < Minitest::Test
+    def setup
+        @old_dir = LernAppHosts.dir
+        @dir = Dir.mktmpdir('lernapp-permissions')
+        LernAppHosts.dir = @dir
+    end
+
+    def teardown
+        LernAppHosts.dir = @old_dir
+        FileUtils.rm_rf(@dir)
+    end
+
+    def test_one_line_per_app_with_the_whole_policy
+        LernAppPermissions.write([['zz-app', ['midi']], ['aa-app', ['microphone', 'internet']], ["x\ny", ['camera']]])
+        lines = File.read(LernAppPermissions.path).lines
+        assert_equal 2, lines.size
+        assert_equal 'aa-app "camera=(), microphone=(self), midi=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), payment=()";', lines[0].chomp
+        assert lines[1].start_with?('zz-app "camera=(), microphone=(), midi=(self),')
     end
 end

@@ -576,7 +576,12 @@ class Main < Sinatra::Base
             MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
             DETACH DELETE a;
         END_OF_QUERY
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (v:LernAppVersion {app: $id})
+            DETACH DELETE v;
+        END_OF_QUERY
         LernAppKeys.remove(data[:id])
+        LernAppStore.remove(data[:id])
         respond(:ok => true, :apps => lernapps_mine)
     end
 
@@ -659,10 +664,13 @@ class Main < Sinatra::Base
             DETACH DELETE t;
         END_OF_QUERY
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
-            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult) AND r.app = $id
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion) AND r.app = $id
             DETACH DELETE r;
         END_OF_QUERY
-        LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
+        if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
+            LernAppKeys.remove(data[:id])
+            LernAppStore.remove(data[:id])
+        end
         lernapp_write_hosts
         respond(:ok => true, :apps => lernapps_all)
     end
@@ -684,7 +692,7 @@ class Main < Sinatra::Base
         halt 404 if row.nil?
         a = row['a']
         level = a[:level].to_i
-        manifest = LernAppManifest.read(File.join(lernapp_live_dir(id), 'lernapp.json'))
+        manifest = LernAppManifest.read(LernAppStore.live_manifest_path(id))
         content_type 'application/json'
         respond(
             :id => id,
@@ -929,7 +937,7 @@ class Main < Sinatra::Base
     LERNAPP_REPORT_WEEKS = 8
 
     def lernapp_values_declared(app_id)
-        manifest = LernAppManifest.read(File.join(lernapp_live_dir(app_id), 'lernapp.json'))
+        manifest = LernAppManifest.read(LernAppStore.live_manifest_path(app_id))
         LernAppManifest.public_part(manifest, 2)
     end
 

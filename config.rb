@@ -200,7 +200,41 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
     # replaces the default, and what it leaves out falls back to the
     # browser's defaults: »<id> "camera=(), microphone=(self), midi=(), …";«)
     lernapps_permissions = 'camera=(), microphone=(), midi=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), payment=()'
+    lernapps_headers = <<~eos.strip
+            add_header Content-Security-Policy "#{lernapps_csp}" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header Cross-Origin-Opener-Policy "same-origin" always;
+            add_header Cache-Control "no-cache" always;
+    eos
     nginx_config += <<~eos
+        # the preview of every checked version, in a subfolder:
+        # vorschau.<domain>/<id>/<commit>/ (a reserved name, never an app's)
+        server {
+            listen 80;
+            server_name vorschau.#{LERNAPPS_DOMAIN};
+            server_tokens off;
+            access_log /var/log/nginx/access.log custom;
+            charset utf-8;
+            root /lernapps/versions;
+            index index.html;
+            #{lernapps_headers.gsub("\n", "\n    ")}
+            add_header Permissions-Policy "#{lernapps_permissions}" always;
+            add_header X-Robots-Tag "noindex" always;
+            location ~ "^/[a-z0-9-]+/[0-9a-f]{40}/" {
+                limit_except GET {
+                    deny all;
+                }
+                location ~ /\\. {
+                    return 404;
+                }
+                try_files $uri $uri/ =404;
+            }
+            location / {
+                return 404;
+            }
+        }
+
         map $lernapp $lernapp_permissions {
             default "#{lernapps_permissions}";
             include /lernapps/permissions.map;
@@ -509,6 +543,7 @@ FileUtils::mkpath(File::join(INTERNAL_PATH, 'aula_light'))
 if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
     # nginx refuses to start without the included map
     FileUtils::mkpath(File::join(LERNAPPS_PATH, 'live'))
+    FileUtils::mkpath(File::join(LERNAPPS_PATH, 'versions'))
     permissions_map = File::join(LERNAPPS_PATH, 'permissions.map')
     FileUtils::touch(permissions_map) unless File.exist?(permissions_map)
 end

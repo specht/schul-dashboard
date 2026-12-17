@@ -317,6 +317,21 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
 
 ## 3. Wartung
 
+- [ ] Lern-Apps, Prüfung (doc/Lern-Apps.md, „So prüft die Plattform“):
+      Schritt 2 (die App in einem Browser ohne Netz öffnen, mit
+      Bildschirmfotos) und Schritt 3 (alte Stände) fehlen noch, beides in
+      einem eigenen Container ohne Netz. Bis dahin prüft die Administration
+      beim Freigeben von Hand.
+- [ ] Lern-Apps: Ändern sich mit einer veröffentlichten Version die
+      Berechtigungen (Kamera, Mikrofon …), schreibt das Dashboard
+      `permissions.map` neu; wirksam wird sie erst, wenn nginx neu lädt
+      (`./config.rb up -d nginx` oder `nginx -s reload`). Automatisch
+      neu laden, ohne dem Ruby-Container den Docker-Socket zu geben.
+- [ ] Lern-Apps: Im Katalog nur Apps zeigen, von denen eine Version
+      veröffentlicht ist (die Tests in `lernapps-freischalten.spec.ts`
+      melden Apps an, ohne zu veröffentlichen – vorher einen Helfer, der
+      über Git veröffentlicht).
+
 - [ ] Kurslisten (wer in welchem Kurs der 11/12 ist) aktuell halten: Sie
       kommen noch aus dem Kurswahl-Export von Untis
       (`/data/kurswahl/untis/*.TXT`, zuletzt vom 14.09.2026), nicht aus dem

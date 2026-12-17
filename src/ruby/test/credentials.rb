@@ -41,6 +41,11 @@ BIB_HOST = 'https://bibliothek.test.invalid'
 # Lern-Apps: each app at http://<id>.<LERNAPPS_DOMAIN>:8125/ (scheme and port of
 # WEB_ROOT; nginx serves them, env.test.rb)
 LERNAPPS_DOMAIN = 'apps.localhost'
+# publishing (include/lernapp_publish.rb): fetched only on request, from
+# local repositories the tests make (test/e2e: /remotes)
+LERNAPPS_FETCH_INTERVAL = 0
+LERNAPPS_GIT_REWRITE = {'file:///internal/lernapp-remotes/codeberg.org/' => 'https://codeberg.org/'}
+LERNAPPS_FETCH_SECONDS = 5
 UNTIS_VERTRETUNGSPLAN_BASE_URL = 'https://vertretungsplan.test.invalid'
 
 # The rooms used in the example timetable (the template declares others,

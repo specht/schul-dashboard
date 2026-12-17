@@ -177,9 +177,11 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    sie dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
    dem Freischalten ist die Adresse in wenigen Minuten eingerichtet.
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
-   hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
-   liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
-   verbessert die App.
+   hoch. Das Dashboard prüft die Version sofort, wenn deine KI die Prüfung
+   anstößt, sonst innerhalb von zehn Minuten (oder mit „Jetzt prüfen“ bei
+   deiner App unter „Meine Apps“). Dort siehst du jede Version mit ihrem
+   Stand, und du bekommst eine Mail. Meldet die Prüfung Fehler, liest deine
+   KI sie selbst (oder du gibst ihr die Meldungen) und verbessert die App.
 6. **Erste Freigabe:** Die erste Version probiert jemand aus der
    Administration in der Vorschau aus und gibt sie frei oder schreibt dir,
    was noch fehlt.
@@ -305,7 +307,8 @@ README.md             optional
 
 - Ausgeliefert wird der Ordner aus `"dir"` in `lernapp.json` (Standard: das
   ganze Repository). Dateien und Ordner, die mit `.` beginnen, sowie
-  `README.md`, `AGENTS.md` und `lernapp-tests/` werden nicht ausgeliefert.
+  `README.md`, `AGENTS.md`, `LICENSE`, `LICENSES/`, `REUSE.toml`,
+  `*.license` und `lernapp-tests/` werden nicht ausgeliefert.
 - Erlaubte Dateitypen im ausgelieferten Ordner: `html css js mjs json svg
   png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest`. Keine
   symbolischen Links. Höchstens 20 MB.
@@ -367,8 +370,9 @@ welcher Lizenz sie steht.
   Inhalte `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` (auch 3.0), für
   Gemeinfreies `LicenseRef-PublicDomain` mit Quelle. Alles andere lehnt die
   Prüfung ab.
-- Prüfen kannst du lokal mit dem Werkzeug `reuse lint` (die Plattform
-  führt es auch aus).
+- Prüfen kannst du lokal mit dem Werkzeug `reuse lint`. Die Plattform
+  prüft dieselben Angaben (Kopfzeilen, `.license`-Dateien, `REUSE.toml`)
+  und dazu, dass nur erlaubte Kennungen vorkommen.
 - Die Plattform erzeugt daraus die Seite mit den Quellen, die der
   Info-Knopf anzeigt. Eine eigene Seite dafür brauchst du nicht.
 
@@ -460,7 +464,7 @@ Jeder Commit wird geprüft, bevor ein Tag als eingereicht gilt. Das Ergebnis
 steht in `status.json` (siehe „Veröffentlichen“).
 
 1. **Dateien:** `lernapp.json`, Dateitypen, Größe, keine symbolischen
-   Links, Lizenzangaben (`reuse lint`, nur erlaubte Kennungen) und keine
+   Links, Lizenzangaben (wie bei `reuse lint`, nur erlaubte Kennungen) und keine
    Adressen anderer Server in `src`, `href` von Stylesheets, `srcset`,
    `url()`, `@import`, `import`, `fetch`, `XMLHttpRequest`, `WebSocket`,
    `EventSource`, `<base>`, `<meta http-equiv>` und SVG-Verweisen.
@@ -496,6 +500,10 @@ steht in `status.json` (siehe „Veröffentlichen“).
 5. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
    Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App,
    und die Administration erfährt davon.
+
+Die Schritte 2 und 3 (Browser ohne Netz, alte Stände) sind noch im
+Aufbau. Bis sie laufen, probiert die Administration das beim Freigeben
+selbst aus; halte dich trotzdem schon jetzt an alle Regeln.
 
 Umgehe keine dieser Prüfungen. Lässt sich etwas ohne andere Server nicht
 bauen, sag es der Lehrkraft.
@@ -825,12 +833,6 @@ dem Server.
 Voraussetzung: Die Lehrkraft hat die App mit derselben `id` und der Adresse
 des Repositorys im Dashboard angemeldet.
 
-> **Solange die automatische Prüfung noch nicht in Betrieb ist**, gibt es
-> `status.json` und den Abruf über `/api/lernapp/<id>/fetch` noch nicht.
-> Dann: Version erhöhen, Tag setzen und pushen (Schritt 3), und der
-> Lehrkraft sagen, dass sie der Dashboard-Administration Bescheid gibt.
-> Die Administration prüft und veröffentlicht von Hand.
-
 1. **Prüfen lassen, ohne einzureichen:** Committe und pushe auf den
    Hauptzweig. Das Dashboard prüft jeden neuen Commit, spätestens nach zehn
    Minuten. Sofort geht es mit:
@@ -859,16 +861,29 @@ des Repositorys im Dashboard angemeldet.
      "tags": [
        { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "bereit",
          "needs_approval": false, "approval_reasons": [],
-         "preview": "https://<id>.<app-domain>/_vorschau/…/" },
-       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "veröffentlicht" }
+         "preview": "https://vorschau.<app-domain>/<id>/3f2a…/", "live": false },
+       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "veröffentlicht",
+         "preview": "https://vorschau.<app-domain>/<id>/9c41…/", "live": true }
      ],
-     "live": "v1.0.0"
+     "live": "v1.0.0",
+     "running": false,
+     "fetch_error": null
    }
    ```
 
-   `check` ist `"ok"`, `"fehler"` oder `"läuft"`. Unter `messages` steht
-   bei Fehlern je Problem eine Meldung mit Datei und, wo möglich, Zeile.
-   Behebe alle und prüfe erneut.
+   `latest` ist der neueste Commit des Hauptzweigs, `tags` sind die
+   Versions-Tags (`v<major>.<minor>.<patch>`), die neueste zuerst. `check`
+   ist `"ok"` oder `"fehler"`. Unter `messages` steht je Problem eine
+   Meldung mit Datei und, wo möglich, Zeile; `"art": "fehler"` muss weg,
+   `"art": "hinweis"` prüfst du. Behebe alle Fehler und prüfe erneut.
+   Solange `running` `true` ist, läuft die Prüfung noch: Lies einige
+   Sekunden später erneut. Konnte das Dashboard das Repository nicht
+   holen, steht der Grund unter `fetch_error` (bei einem privaten
+   Repository meist: Schlüssel nicht eingetragen).
+
+   Nur Versionen, die die Prüfung bestehen, haben eine Vorschau unter
+   `preview`: genau dieser Commit, in einem Unterordner, ohne Dashboard
+   (wie lokal).
 
    `status` eines Tags:
 
@@ -889,7 +904,8 @@ des Repositorys im Dashboard angemeldet.
 
    Ein Tag, das die Prüfung besteht, ist eingereicht. Ein Tag, das sie
    nicht besteht, wird ignoriert: Behebe den Fehler und setze ein neues Tag
-   mit höherer Version (Tags nicht verschieben).
+   mit höherer Version. Tags nicht verschieben: Das Dashboard merkt sich
+   den ersten Commit eines Tags, ein verschobenes Tag zählt nicht.
 
 4. **Veröffentlichen lassen:** Du veröffentlichst nicht selbst.
    - Status `bereit`: Sag der Lehrkraft, dass sie die Version in der

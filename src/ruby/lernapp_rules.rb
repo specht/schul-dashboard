@@ -163,6 +163,7 @@ end
 # writes DIR/hosts-status.json ({id => {state: ok | fehler, message,
 # checked_at}}), which the review page shows.
 module LernAppHosts
+    PREVIEW = 'vorschau'
     @dir = '/internal/lernapps'
     class << self
         # tests point this at a temporary directory
@@ -183,6 +184,8 @@ module LernAppHosts
     def self.write(apps)
         ids = apps.select { |a| a[:status] == 'aktiv' }.map { |a| a[:id].to_s }
                   .select { |id| LernAppRules.id_error(id).nil? }.uniq.sort
+        # the previews of all versions (a reserved name, never an app's)
+        ids = ([PREVIEW] + ids).uniq.sort
         FileUtils.mkdir_p(dir)
         tmp = "#{list_path}.#{Process.pid}.#{Thread.current.object_id}.tmp"
         File.open(tmp, 'w') { |f| f.write(ids.map { |id| "#{id}\n" }.join) }

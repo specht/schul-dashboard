@@ -76,6 +76,9 @@ ensure_werkstatt_example() {
 }
 
 ensure_lernapp_example() {
+    # repositories the publishing tests make and the dashboard fetches
+    # (LERNAPPS_GIT_REWRITE in src/ruby/test/credentials.rb)
+    mkdir -p .test-stack/internal/lernapp-remotes
     # the app hosts (*.apps.localhost) serve internal/lernapps/live/<id> –
     # a demo app for test/e2e/tests/lernapps-hosting.spec.ts
     rm -rf .test-stack/internal/lernapps/live/demo-app
@@ -145,7 +148,8 @@ run_playwright() {
         -e SMOKE_ACCOUNTS -e LOGIN_CODE -e SAVE_PAGES_DIR -e TOUR_MODES -e TOUR_OUT \
         -e STATIC_DIR=/static -e UPDATE_KNOWN_PAGE_ERRORS="${UPDATE_KNOWN_PAGE_ERRORS:-0}" \
         -v "$PWD/test/e2e:/e2e" -v "$PWD/src/static:/static:ro" \
-        -v "$PWD/src/mail-account-bot:/mail-account-bot:ro" -w /e2e \
+        -v "$PWD/src/mail-account-bot:/mail-account-bot:ro" \
+        -v "$PWD/.test-stack/internal/lernapp-remotes:/remotes" -v "$PWD/test/lernapps:/lernapps:ro" -w /e2e \
         "$PLAYWRIGHT_IMAGE" \
         bash -c "npm ci --no-audit --no-fund --loglevel=error && npx playwright test ${E2E_ARGS:---project=desktop --project=mobile --project=smoke}"
 }

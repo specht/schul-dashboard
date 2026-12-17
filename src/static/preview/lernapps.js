@@ -171,7 +171,228 @@
         return 'Trag den Schlüssel im Repository als Deploy-Schlüssel ein, nur mit Lesezugriff.';
     }
 
+    // ---------- versions (include/lernapp_publish.rb) ----------
+
+    var VERSION_STATE = {
+        'bereit': 'Bereit zum Veröffentlichen',
+        'wartet auf Freigabe': 'Wartet auf Freigabe',
+        'zurückgegeben': 'Zurückgegeben',
+    };
+
+    function short(commit) {
+        return (commit || '').slice(0, 7);
+    }
+
+    // the messages of a check: »index.html:12: lädt von einem anderen Server«
+    function messages_list(messages) {
+        var ul = el('ul', 'pv-la-messages');
+        messages.forEach(function (m) {
+            var where = m.datei ? m.datei + (m.zeile ? ':' + m.zeile : '') + ': ' : '';
+            var li = el('li', 'pv-la-message pv-la-message-' + (m.art === 'hinweis' ? 'hinweis' : 'fehler'));
+            if (m.art === 'hinweis') li.appendChild(el('span', 'pv-la-message-art', 'Hinweis: '));
+            li.appendChild(document.createTextNode(where + m.text));
+            ul.appendChild(li);
+        });
+        return ul;
+    }
+
+    function small_button(label, testid, run) {
+        var b = el('button', 'btn btn-secondary btn-sm pv-la-btn', label);
+        b.type = 'button';
+        if (testid) b.setAttribute('data-testid', testid);
+        b.addEventListener('click', run);
+        return b;
+    }
+
+    // what was checked, what can go live, what is live; with »Jetzt prüfen«.
+    // o.review: the review page (approve, return, any approved version live)
+    function versions_section(app, o) {
+        o = o || {};
+        var sec = el('section', 'pv-la-versions');
+        sec.setAttribute('data-testid', 'la_versions');
+        sec.appendChild(el('h6', 'pv-la-key-title', 'Versionen'));
+        var body = el('div', 'pv-la-versions-body');
+        sec.appendChild(body);
+        body.appendChild(el('p', 'pv-la-hint', 'Wird geladen …'));
+        var polls = 0;
+
+        function call(url, payload, then) {
+            api_call(url, payload, function (data) {
+                if (!data.success) return;
+                if (data.versions) render(data.versions);
+                if (then) then(data);
+            });
+        }
+        function refresh() {
+            call('/api/lernapp_versions', { id: app.id });
+        }
+
+        function render(v) {
+            body.textContent = '';
+            var live = v.tags.find(function (t) { return t.live; });
+            var top = el('p', 'pv-la-versions-live');
+            top.setAttribute('data-testid', 'la_versions_live');
+            top.textContent = live ? 'Live: ' + live.tag : 'Noch keine Version veröffentlicht.';
+            body.appendChild(top);
+
+            var checked = el('div', 'pv-la-versions-checked');
+            var text = v.running ? 'Wird gerade geprüft …' : (v.fetched_at ? 'Zuletzt geprüft am ' + date(v.fetched_at) + ', ' + new Date(v.fetched_at * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'Noch nicht geprüft.');
+            var line = el('span', 'pv-la-hint', text);
+            line.setAttribute('data-testid', 'la_versions_checked');
+            checked.appendChild(line);
+            var now = small_button('Jetzt prüfen', 'la_fetch_now', function (e) {
+                e.currentTarget.disabled = true;
+                call('/api/lernapp_fetch_now', { id: app.id }, function (data) {
+                    polls = 0;
+                    if (!data.started) {
+                        var note = el('p', 'pv-la-hint', 'Gerade erst geprüft – in einer Minute geht es wieder.');
+                        body.insertBefore(note, body.children[2] || null);
+                    }
+                    poll();
+                });
+            });
+            now.disabled = !!v.running;
+            checked.appendChild(now);
+            body.appendChild(checked);
+            if (v.fetch_error) {
+                var err = el('p', 'pv-la-error', v.fetch_error);
+                err.setAttribute('data-testid', 'la_fetch_error');
+                body.appendChild(err);
+            }
+
+            // the newest commit of the main branch, when it is no version
+            if (v.latest && !v.tags.some(function (t) { return t.commit === v.latest.commit; })) {
+                var latest = el('div', 'pv-la-version pv-la-version-latest');
+                latest.setAttribute('data-testid', 'la_version_latest');
+                var ok = v.latest.check === 'ok';
+                latest.appendChild(el('div', 'pv-la-version-head', 'Neuester Stand (' + short(v.latest.commit) + '): ' + (ok ? 'Prüfung bestanden, noch ohne Versions-Tag' : 'Prüfung nicht bestanden')));
+                if (v.latest.messages.length) latest.appendChild(messages_list(v.latest.messages));
+                if (v.latest.preview) {
+                    var lb = el('div', 'pv-la-row-buttons');
+                    lb.appendChild(link_button(v.latest.preview, 'Vorschau', 'la_preview'));
+                    latest.appendChild(lb);
+                }
+                body.appendChild(latest);
+            }
+
+            v.tags.forEach(function (t) { body.appendChild(tag_row(t)); });
+            if (v.tags.length === 0 && !v.latest && !v.running) {
+                body.appendChild(el('p', 'pv-la-hint', 'Noch keine Version gefunden. Deine KI setzt ein Tag wie v1.0.0 und lädt es hoch (siehe Anleitung, »Veröffentlichen«).'));
+            }
+
+            if (v.status_key) {
+                var key = el('div', 'pv-la-status-key');
+                key.appendChild(el('p', 'pv-la-hint', 'Statusschlüssel für deine KI (das Repository ist privat): Sie liest das Ergebnis der Prüfung unter /lernapps/' + app.id + '/status.json?schluessel=… Gib ihn ihr, schreib ihn aber nicht ins Repository.'));
+                var field = window.pv_copy ? pv_copy.field(v.status_key, { what: 'Statusschlüssel' }) : el('code', null, v.status_key);
+                field.setAttribute('data-testid', 'la_status_key');
+                key.appendChild(field);
+                body.appendChild(key);
+            }
+
+            if (o.review) {
+                var every = el('div', 'form-check pv-la-every');
+                var box = el('input', 'form-check-input');
+                box.type = 'checkbox';
+                box.id = 'ti_lernapp_review_every_' + app.id;
+                box.checked = !!v.review_every_version;
+                var label = el('label', 'form-check-label', 'Jede neue Version selbst freigeben');
+                label.setAttribute('for', box.id);
+                every.appendChild(box);
+                every.appendChild(label);
+                box.addEventListener('change', function (e) {
+                    call('/api/lernapp_review_every_version', { id: app.id, on: e.currentTarget.checked });
+                });
+                body.appendChild(every);
+            }
+            if (v.running) poll();
+        }
+
+        // while the dashboard checks: look again shortly
+        function poll() {
+            if (polls++ > 40 || !document.body.contains(sec)) return;
+            setTimeout(refresh, 1500);
+        }
+
+        function tag_row(t) {
+            var row = el('div', 'pv-la-version');
+            row.setAttribute('data-testid', 'la_version');
+            row.setAttribute('data-tag', t.tag);
+            var head = el('div', 'pv-la-version-head');
+            head.appendChild(el('span', 'pv-la-version-tag', t.tag));
+            var state = t.check !== 'ok' ? 'Prüfung nicht bestanden' :
+                (t.live ? 'Live' : (t.status === 'veröffentlicht' ? 'War live' : (VERSION_STATE[t.status] || '')));
+            var chip = el('span', 'pv-la-version-state', state);
+            chip.setAttribute('data-state', t.check !== 'ok' ? 'fehler' : (t.live ? 'live' : t.status));
+            chip.setAttribute('data-testid', 'la_version_state');
+            head.appendChild(chip);
+            row.appendChild(head);
+            if (t.check !== 'ok') {
+                row.appendChild(el('p', 'pv-la-hint', 'Nicht eingereicht. Nach dem Beheben braucht es ein neues Tag mit höherer Version.'));
+            }
+            if (t.messages.length) row.appendChild(messages_list(t.messages));
+            if (t.status === 'wartet auf Freigabe' && t.approval_reasons.length) {
+                var why = el('ul', 'pv-la-reasons');
+                why.setAttribute('data-testid', 'la_version_reasons');
+                t.approval_reasons.forEach(function (r) { why.appendChild(el('li', null, r)); });
+                row.appendChild(why);
+            }
+            if (t.note) {
+                var note = el('div', 'pv-la-note');
+                note.appendChild(el('span', 'pv-la-note-label', 'Anmerkung der Administration: '));
+                note.appendChild(document.createTextNode(t.note));
+                row.appendChild(note);
+            }
+            var buttons = el('div', 'pv-la-row-buttons');
+            if (t.preview) buttons.appendChild(link_button(t.preview, 'Vorschau', 'la_preview'));
+            var can_publish = app.status === 'aktiv' && t.check === 'ok' && !t.live &&
+                (t.status === 'bereit' || t.status === 'veröffentlicht');
+            if (can_publish) {
+                var label = t.status === 'bereit' ? 'Veröffentlichen' : 'Wieder einschalten';
+                buttons.appendChild(small_button(label, 'la_publish', function () {
+                    dashboardConfirm(t.tag + ' von »' + app.title + '« veröffentlichen? Die App läuft danach unter ihrer Adresse in dieser Version.', function () {
+                        call('/api/lernapp_publish', { id: app.id, commit: t.commit });
+                    }, { title: 'Veröffentlichen', confirm: label });
+                }));
+            }
+            if (o.review && t.status === 'wartet auf Freigabe') {
+                buttons.appendChild(small_button('Freigeben', 'la_version_approve', function () {
+                    call('/api/lernapp_version_approve', { id: app.id, commit: t.commit });
+                }));
+                buttons.appendChild(small_button('Zurückgeben', 'la_version_return', function () {
+                    if (row.querySelector('.pv-la-version-return')) return;
+                    var form = el('div', 'pv-la-version-return');
+                    var area = el('textarea', 'form-control');
+                    area.rows = 2;
+                    area.maxLength = 2000;
+                    area.setAttribute('aria-label', 'Was fehlt noch?');
+                    area.placeholder = 'Was fehlt noch?';
+                    var error = el('p', 'pv-la-error');
+                    error.hidden = true;
+                    form.appendChild(area);
+                    form.appendChild(error);
+                    var send = small_button('Zurückgeben', 'la_version_return_send', function () {
+                        call('/api/lernapp_version_return', { id: app.id, commit: t.commit, note: area.value }, function (data) {
+                            if (data.ok === false) { error.textContent = data.message; error.hidden = false; }
+                        });
+                    });
+                    form.appendChild(send);
+                    row.appendChild(form);
+                    area.focus();
+                }));
+            }
+            if (!app.status || app.status !== 'aktiv') {
+                if (t.status === 'bereit') row.appendChild(el('p', 'pv-la-hint', 'Veröffentlichen geht, sobald die Anmeldung freigeschaltet ist.'));
+            }
+            if (buttons.children.length) row.appendChild(buttons);
+            return row;
+        }
+
+        refresh();
+        return sec;
+    }
+
     window.lernapps = {
+        versions_section: versions_section,
         STATUS: STATUS, el: el, link: link, date: date, host_of: host_of, address: address,
         level_label: level_label, capabilities_label: capabilities_label,
         facts: facts, app_facts: app_facts, key_steps: key_steps,

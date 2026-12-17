@@ -1,0 +1,325 @@
+require_relative 'test_helper'
+require 'tmpdir'
+require_app 'lernapp_rules'
+require_app 'lernapp_versions'
+
+# Lern-Apps, publishing (lernapp_versions.rb): fetching an app from its
+# repository (here a local one, as in the test stack), checking a commit and
+# keeping the checked versions, with the link the address serves.
+module LernAppRepoHelper
+    GIT_USER = ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', '-c', 'init.defaultBranch=main']
+
+    def git!(dir, *args)
+        out, status = Open3.capture2e('git', *GIT_USER, '-C', dir, *args)
+        raise "git #{args.join(' ')}: #{out}" unless status.success?
+        out
+    end
+
+    def write(dir, path, content)
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), content)
+    end
+
+    MANIFEST = {
+        'id' => 'test-app', 'title' => 'Test', 'description' => 'Eine Test-App.', 'subject' => 'Mathematik',
+        'version' => '1.0.0', 'level' => 0, 'entry' => 'index.html', 'dir' => '.', 'capabilities' => [],
+    }
+
+    # a working app in a new repository: the work tree
+    def new_app(manifest = {})
+        work = File.join(@dir, "work-#{SecureRandom.hex(3)}")
+        FileUtils.mkdir_p(work)
+        git!(work, 'init', '-q')
+        write(work, 'lernapp.json', JSON.pretty_generate(MANIFEST.merge(manifest)))
+        write(work, 'index.html', "<!doctype html>\n<!--\nSPDX-FileCopyrightText: 2026 Test\nSPDX-License-Identifier: MIT\n-->\n<html><body><script src=\"_lernapp/lernapp-1.js\"></script><a href=\"https://example.org/\">Link</a></body></html>\n")
+        write(work, '_lernapp/lernapp-1.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: MIT\nwindow.LernApp = {};\n")
+        write(work, 'bild.png', 'PNG')
+        write(work, 'README.md', "# Test\n")
+        write(work, 'LICENSE', "MIT\n")
+        write(work, 'LICENSES/MIT.txt', "MIT License\n")
+        write(work, 'REUSE.toml', "version = 1\n\n[[annotations]]\npath = [\"lernapp.json\", \"README.md\", \"*.png\"]\nSPDX-FileCopyrightText = \"2026 Test\"\nSPDX-License-Identifier = \"MIT\"\n")
+        commit(work, 'Erste Version')
+        work
+    end
+
+    def commit(work, message)
+        git!(work, 'add', '-A')
+        git!(work, 'commit', '-q', '-m', message)
+        git!(work, 'rev-parse', 'HEAD').strip
+    end
+
+    # a bare repository the »https://codeberg.org/lehrkraft/<name>« address leads to
+    def publish_repo(work, name)
+        bare = File.join(@remotes, 'lehrkraft', name)
+        FileUtils.mkdir_p(File.dirname(bare))
+        FileUtils.rm_rf(bare)
+        Open3.capture2e('git', 'clone', '-q', '--bare', work, bare)
+        "https://codeberg.org/lehrkraft/#{name}"
+    end
+
+    def push(work, name)
+        git!(work, 'push', '-q', '--force', '--tags', File.join(@remotes, 'lehrkraft', name), 'HEAD:main')
+    end
+
+    # fetches, checks the commit, keeps it: the check's result
+    def check(id, commit)
+        root = File.join(@dir, "export-#{SecureRandom.hex(3)}")
+        assert LernAppGit.export(id, commit, root)
+        LernAppCheck.run(LernAppGit.tree(id, commit), root, id)
+    ensure
+        FileUtils.rm_rf(root) if root
+    end
+
+    def setup
+        @old_dir = LernAppHosts.dir
+        @old_rewrite = LernAppGit.rewrite
+        @dir = Dir.mktmpdir('lernapp-versions')
+        LernAppHosts.dir = File.join(@dir, 'lernapps')
+        @remotes = File.join(@dir, 'remotes')
+        LernAppGit.rewrite = {"file://#{@remotes}/" => 'https://codeberg.org/'}
+    end
+
+    def teardown
+        LernAppHosts.dir = @old_dir
+        LernAppGit.rewrite = @old_rewrite
+        FileUtils.rm_rf(@dir)
+    end
+end
+
+class LernAppGitTest < Minitest::Test
+    include LernAppRepoHelper
+
+    def test_fetch_head_and_tags
+        work = new_app
+        git!(work, 'tag', 'v1.0.0')
+        git!(work, 'tag', '-a', 'v1.0.1', '-m', 'annotiert')
+        git!(work, 'tag', 'kein-versions-tag')
+        repo = publish_repo(work, 'test-app')
+        assert_nil LernAppGit.fetch('test-app', repo, false)
+        head = LernAppGit.head('test-app')
+        assert_match(/\A[0-9a-f]{40}\z/, head)
+        assert_equal({'v1.0.0' => head, 'v1.0.1' => head}, LernAppGit.tags('test-app'))
+
+        # a new commit is there after the next fetch
+        write(work, 'index.html', File.read(File.join(work, 'index.html')) + "<!-- neu -->\n")
+        newer = commit(work, 'Änderung')
+        push(work, 'test-app')
+        assert_nil LernAppGit.fetch('test-app', repo, false)
+        assert_equal newer, LernAppGit.head('test-app')
+    end
+
+    def test_unreachable
+        message = LernAppGit.fetch('test-app', 'https://codeberg.org/lehrkraft/gibt-es-nicht', false)
+        assert_match(/nicht erreichbar/, message)
+        refute File.exist?(LernAppGit.mirror('test-app'))
+    end
+
+    def test_private_over_ssh
+        assert_equal 'git@github.com:name/app.git', LernAppGit.remote('https://github.com/name/app', true)
+        assert_equal 'git@gitlab.com:gruppe/unter/app.git', LernAppGit.remote('https://gitlab.com/gruppe/unter/app', true)
+        assert_equal 'https://github.com/name/app', LernAppGit.remote('https://github.com/name/app', false)
+        assert_match(%r{-i /.*/keys/meine-app }, LernAppGit.env('meine-app', true)['GIT_SSH_COMMAND'])
+        assert_equal '0', LernAppGit.env('meine-app', false)['GIT_TERMINAL_PROMPT']
+        assert_raises(ArgumentError) { LernAppGit.mirror('../x') }
+    end
+end
+
+class LernAppCheckTest < Minitest::Test
+    include LernAppRepoHelper
+
+    def fetch_and_check(work, id = 'test-app')
+        repo = publish_repo(work, id)
+        assert_nil LernAppGit.fetch(id, repo, false)
+        check(id, LernAppGit.head(id))
+    end
+
+    def errors(result)
+        result[:messages].select { |m| m['art'] == 'fehler' }
+    end
+
+    def test_a_good_app
+        result = fetch_and_check(new_app)
+        assert_equal [], errors(result), result[:messages].inspect
+        assert_equal '', result[:dir]
+        # served: not README, LICENSE, LICENSES/, REUSE.toml
+        assert_equal %w(_lernapp/lernapp-1.js bild.png index.html lernapp.json), result[:files].sort
+    end
+
+    def test_manifest
+        assert_match(/lernapp.json fehlt/, errors(fetch_and_check(new_app.tap { |w| FileUtils.rm(File.join(w, 'lernapp.json')); commit(w, 'x') })).first['text'])
+        result = fetch_and_check(new_app('id' => 'andere-app', 'version' => '1.0', 'level' => 1))
+        texts = errors(result).map { |m| m['text'] }.join("\n")
+        assert_match(/angemeldet ist die App als »test-app«/, texts)
+        assert_match(/»version«/, texts)
+        assert_match(/»purpose« fehlt/, texts)
+        result = fetch_and_check(new_app('capabilities' => ['internet'], 'entry' => 'start.html', 'dir' => '../x'))
+        texts = errors(result).map { |m| m['text'] }.join("\n")
+        assert_match(/capabilities/, texts)
+        assert_match(/»dir«/, texts)
+        result = fetch_and_check(new_app('entry' => 'start.html'))
+        assert_match(/Einstieg »start.html« fehlt/, errors(result).map { |m| m['text'] }.join)
+        result = fetch_and_check(new_app('teacher_view' => [{'key' => 'x', 'label' => 'X'}]))
+        assert_match(/nur auf Stufe 2/, errors(result).map { |m| m['text'] }.join)
+    end
+
+    def test_served_folder
+        work = new_app('dir' => 'dist')
+        FileUtils.mkdir_p(File.join(work, 'dist'))
+        %w(index.html _lernapp bild.png).each { |f| FileUtils.mv(File.join(work, f), File.join(work, 'dist', f)) }
+        write(work, 'REUSE.toml', File.read(File.join(work, 'REUSE.toml')).sub('"*.png"', '"dist/**"'))
+        write(work, 'src/main.ts', 'export {}')
+        commit(work, 'dist')
+        result = fetch_and_check(work)
+        assert_equal [], errors(result), result[:messages].inspect
+        assert_equal 'dist', result[:dir]
+        assert_equal %w(_lernapp/lernapp-1.js bild.png index.html), result[:files].sort
+    end
+
+    def test_files
+        work = new_app
+        write(work, 'tool.exe', 'MZ')
+        write(work, '.github/workflow.yml', 'x')
+        File.symlink('index.html', File.join(work, 'link.html'))
+        commit(work, 'Dateien')
+        texts = errors(fetch_and_check(work)).map { |m| [m['datei'], m['text']] }
+        assert_includes texts, ['tool.exe', 'Dateityp ».exe« ist nicht erlaubt.']
+        assert_includes texts, ['link.html', 'Symbolische Links sind nicht erlaubt.']
+        refute texts.any? { |d, _| d.to_s.start_with?('.github') }
+    end
+
+    def test_other_servers
+        work = new_app
+        write(work, 'index.html', File.read(File.join(work, 'index.html')) + <<~HTML)
+            <script src="https://cdn.example.org/lib.js"></script>
+            <link rel="stylesheet" href="//fonts.example.org/a.css">
+            <img srcset="a.png 1x, https://x.example.org/b.png 2x">
+            <base href="/">
+            <style>body { background: url('https://x.example.org/b.png'); }</style>
+            <svg xmlns="http://www.w3.org/2000/svg"><use href="#a"/></svg>
+        HTML
+        write(work, 'app.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: MIT\nfetch('https://api.example.org/x');\nfetch('daten.json');\nimport x from 'https://esm.example.org/x.js';\nnew WebSocket(adresse);\n")
+        write(work, 'style.css', "/* SPDX-FileCopyrightText: 2026 Test */\n/* SPDX-License-Identifier: MIT */\n@import url(\"https://fonts.example.org/x.css\");\n.a { background: url(bild.png); }\n")
+        commit(work, 'fremd')
+        found = errors(fetch_and_check(work)).map { |m| [m['datei'], m['zeile']] }
+        assert_includes found, ['index.html', 7]
+        assert_includes found, ['index.html', 8]
+        assert_includes found, ['index.html', 9]
+        assert_includes found, ['index.html', 10]
+        assert_includes found, ['index.html', 11]
+        refute_includes found, ['index.html', 12] # the SVG namespace loads nothing
+        refute_includes found, ['index.html', 6]  # a link to click is fine
+        assert_includes found, ['app.js', 3]
+        refute_includes found, ['app.js', 4]
+        assert_includes found, ['app.js', 5]
+        assert_includes found, ['app.js', 6]
+        assert_includes found, ['style.css', 3]
+        refute_includes found, ['style.css', 4]
+    end
+
+    def test_licenses
+        work = new_app
+        write(work, 'ohne.js', "window.x = 1;\n")
+        write(work, 'gpl.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: GPL-3.0-or-later\n")
+        write(work, 'unfrei.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: LicenseRef-Proprietaer\n")
+        write(work, 'klang.mp3', 'ID3')
+        write(work, 'klang.mp3.license', "SPDX-FileCopyrightText: 2026 Test\nSPDX-License-Identifier: CC-BY-4.0\n")
+        FileUtils.rm(File.join(work, 'LICENSE'))
+        commit(work, 'Lizenzen')
+        result = fetch_and_check(work)
+        texts = errors(result).map { |m| [m['datei'], m['text']] }
+        assert texts.any? { |d, t| d == 'ohne.js' && t =~ /Lizenzangabe fehlt/ }
+        assert texts.any? { |d, t| d == 'gpl.js' && t == 'Der Lizenztext fehlt: LICENSES/GPL-3.0-or-later.txt' }
+        assert texts.any? { |d, t| d == 'unfrei.js' && t =~ /nicht erlaubt/ }
+        assert texts.any? { |d, t| d == 'klang.mp3' && t == 'Der Lizenztext fehlt: LICENSES/CC-BY-4.0.txt' }
+        assert texts.any? { |d, _| d == 'LICENSE' }
+        refute_includes result[:files], 'klang.mp3.license'
+    end
+
+    def test_reuse_toml_globs
+        assert LernAppReuseToml.match?('noten/**', 'noten/a/b.png')
+        refute LernAppReuseToml.match?('noten/*', 'noten/a/b.png')
+        assert LernAppReuseToml.match?('*.png', 'bild.png')
+        refute LernAppReuseToml.match?('*.png', 'bilder/bild.png')
+        parsed = LernAppReuseToml.parse(<<~TOML)
+            version = 1
+            [[annotations]]
+            path = [
+              "a/**",
+              "b.png",
+            ]
+            SPDX-FileCopyrightText = "2026 \\"Test\\""
+            SPDX-License-Identifier = "CC-BY-4.0" # Kommentar
+        TOML
+        assert_equal [{'path' => ['a/**', 'b.png'], 'SPDX-FileCopyrightText' => '2026 "Test"', 'SPDX-License-Identifier' => 'CC-BY-4.0'}], parsed
+    end
+
+    def test_tags
+        m = {'version' => '1.2.0'}
+        assert_equal [], LernAppCheck.tag_messages('v1.2.0', m, ['1.0.0', '1.1.9'])
+        assert_match(/passt nicht/, LernAppCheck.tag_messages('v1.3.0', m, [])[0]['text'])
+        assert_match(/höher sein als 1.2.0/, LernAppCheck.tag_messages('v1.2.0', m, ['1.2.0'])[0]['text'])
+        assert_match(/höher sein als 1.10.0/, LernAppCheck.tag_messages('v1.2.0', m, ['1.10.0'])[0]['text'])
+    end
+
+    def test_approval
+        base = {'level' => 2, 'purpose' => 'Wozu.', 'capabilities' => ['midi'],
+                'teacher_view' => [{'key' => 'minuten', 'label' => 'Minuten'}], 'results' => []}
+        approved = LernAppCheck.approval_values(base)
+        assert_equal ['Erste Version der App.'], LernAppCheck.approval_reasons(approved, nil)
+        assert_equal [], LernAppCheck.approval_reasons(LernAppCheck.approval_values(base.merge('title' => 'Neu')), approved)
+        reasons = LernAppCheck.approval_reasons(LernAppCheck.approval_values(base.merge(
+            'level' => 1, 'capabilities' => ['midi', 'microphone'], 'purpose' => 'Anders.')), approved)
+        assert_equal ['Die Stufe ändert sich (2 → 1).', 'Die Berechtigungen ändern sich (MIDI → Mikrofon, MIDI).',
+                      'Der Zweck (»purpose«) ändert sich.', 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'], reasons
+    end
+end
+
+class LernAppStoreTest < Minitest::Test
+    include LernAppRepoHelper
+
+    def test_install_publish_and_switch_back
+        work = new_app
+        repo = publish_repo(work, 'test-app')
+        assert_nil LernAppGit.fetch('test-app', repo, false)
+        first = LernAppGit.head('test-app')
+        root = File.join(@dir, 'export')
+        LernAppGit.export('test-app', first, root)
+        result = LernAppCheck.run(LernAppGit.tree('test-app', first), root, 'test-app')
+        LernAppStore.install('test-app', first, root, result[:dir], result[:files])
+        assert LernAppStore.present?('test-app', first)
+        refute File.exist?(File.join(LernAppStore.path('test-app', first), 'README.md'))
+        assert_equal 'test-app', JSON.parse(File.read(LernAppStore.manifest_path('test-app', first)))['id']
+
+        # an older folder made by hand goes when the first version is published
+        FileUtils.mkdir_p(File.join(LernAppStore.live_path('test-app'), 'alt'))
+        assert_nil LernAppStore.live_commit('test-app')
+        LernAppStore.publish('test-app', first)
+        assert_equal first, LernAppStore.live_commit('test-app')
+        assert File.exist?(File.join(LernAppStore.live_path('test-app'), 'index.html'))
+        assert_equal LernAppStore.manifest_path('test-app', first), LernAppStore.live_manifest_path('test-app')
+
+        write(work, 'index.html', File.read(File.join(work, 'index.html')) + "<!-- 2 -->\n")
+        second = commit(work, 'zwei')
+        push(work, 'test-app')
+        LernAppGit.fetch('test-app', repo, false)
+        root2 = File.join(@dir, 'export2')
+        LernAppGit.export('test-app', second, root2)
+        result = LernAppCheck.run(LernAppGit.tree('test-app', second), root2, 'test-app')
+        LernAppStore.install('test-app', second, root2, result[:dir], result[:files])
+        LernAppStore.publish('test-app', second)
+        assert_equal second, LernAppStore.live_commit('test-app')
+        LernAppStore.publish('test-app', first)
+        assert_equal first, LernAppStore.live_commit('test-app')
+
+        LernAppStore.prune('test-app', [first])
+        refute LernAppStore.present?('test-app', second)
+        assert LernAppStore.present?('test-app', first)
+        assert_raises(RuntimeError) { LernAppStore.publish('test-app', second) }
+        assert_raises(ArgumentError) { LernAppStore.path('test-app', '../../x') }
+
+        LernAppStore.remove('test-app')
+        refute File.exist?(LernAppStore.live_path('test-app'))
+        refute File.exist?(LernAppStore.versions_dir('test-app'))
+        refute File.exist?(LernAppGit.mirror('test-app'))
+    end
+end

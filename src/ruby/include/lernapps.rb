@@ -131,6 +131,8 @@ class Main < Sinatra::Base
         title = data[:title].to_s.strip
         return [nil, {:field => 'title', :message => 'Bitte gib der App einen Namen.'}] if title.empty?
         return [nil, {:field => 'title', :message => "Der Name hat höchstens #{LernAppRules::TITLE_MAX} Zeichen."}] if title.size > LernAppRules::TITLE_MAX
+        # one line: the name goes into mail subjects
+        return [nil, {:field => 'title', :message => 'Der Name passt in eine Zeile.'}] if title =~ /[[:cntrl:]]/
         subject = data[:subject].to_s.strip
         return [nil, {:field => 'subject', :message => 'Bitte wähle ein Fach.'}] unless lernapps_subjects.include?(subject)
         repo, repo_error = LernAppRules.normalize_repo(data[:repo])
@@ -145,6 +147,7 @@ class Main < Sinatra::Base
             purpose = data[:purpose].to_s.strip
             return [nil, {:field => 'purpose', :message => 'Bitte schreib in einem Satz, wozu die App speichert.'}] if purpose.empty?
             return [nil, {:field => 'purpose', :message => "Der Zweck hat höchstens #{LernAppRules::PURPOSE_MAX} Zeichen."}] if purpose.size > LernAppRules::PURPOSE_MAX
+            return [nil, {:field => 'purpose', :message => 'Der Zweck passt in eine Zeile.'}] if purpose =~ /[[:cntrl:]]/
         end
         capabilities = data[:capabilities]
         unless capabilities.all? { |c| LernAppRules::CAPABILITIES.include?(c) }

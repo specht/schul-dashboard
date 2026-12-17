@@ -307,6 +307,10 @@ test('Lern-Apps: Schüler:innen bekommen weder Seite noch API, fremde Anmeldunge
     id, title: `Fremd ${id}`, subject: 'Musik', repo: `https://codeberg.org/lehrkraft/${id}`, repo_private: false,
     level: 0, capabilities: [], rights_confirmed: true,
   };
+  // the name goes into mail subjects: one line only
+  const twoLines = await teacher.post('/api/lernapp_register', { data: { ...form, title: 'Zwei\nZeilen' } });
+  expect(await twoLines.json()).toMatchObject({ ok: false, field: 'title' });
+
   const created = await teacher.post('/api/lernapp_register', { data: form });
   expect(created.status()).toBe(200);
   expect((await created.json()).ok).toBe(true);

@@ -168,7 +168,8 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 4. **Einmal anmelden:** Sobald die erste Version mit einem Versions-Tag im
    Repository liegt, trägst du die App unter „Lern-Apps“ im Dashboard ein:
    ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
-   Fach, das Repository, die Stufe (ab Stufe 1 mit einem Satz, wozu
+   Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
+   den Schlüssel, den du dort einträgst), die Stufe (ab Stufe 1 mit einem Satz, wozu
    gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
    darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
    (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration

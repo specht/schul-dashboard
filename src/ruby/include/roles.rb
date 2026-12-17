@@ -57,7 +57,7 @@ AVAILABLE_ROLES = {
     :can_manage_data => 'kann Schülerdaten einspielen',
     :can_manage_timetable => 'kann Stundenplandaten einspielen',
     :can_use_typing => 'Tipptrainer',
-    :can_approve_lernapps => 'kann Lern-Apps prüfen und freischalten',
+    :can_approve_lernapps => 'kann Lern-Apps prüfen und freigeben',
 }
 
 ROLE_TRANSITIONS = <<~END_OF_STRING

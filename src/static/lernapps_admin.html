@@ -3,17 +3,18 @@
     <h2>Lern-Apps prüfen</h2>
     <div class='api_messages' style='display: none;'></div>
     <p class='pv-la-lead'>
-        Lehrkräfte melden ihre Lern-Apps unter »Lern-Apps« an. Hier prüfst du eine Anmeldung und gibst sie mit einer Anmerkung zurück oder schaltest sie frei. Die Adresse der App richtet sich nach dem Freischalten in wenigen Minuten von selbst ein.
+        Lehrkräfte melden ihre Lern-Apps unter »Lern-Apps« an. Hier prüfst du eine Anmeldung und gibst sie mit einer Anmerkung zurück oder gibst sie frei. Die Adresse der App richtet sich nach der Freigabe in wenigen Minuten von selbst ein.
         Die Regeln für Apps stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.
     </p>
     <details class='pv-la-checklist' id='lernapps_checklist'>
-        <summary>Vor dem Freischalten</summary>
+        <summary>Vor dem Freigeben</summary>
         <ol>
             <li>Das Repository ansehen: Version mit Tag, Inhalte und Lizenzangaben, Stufe, Zweck und Berechtigungen.</li>
             <li>Bei einem privaten Repository: Die Lehrkraft hat den Deploy-Schlüssel eingetragen (sonst meldet »Versionen« einen Fehler beim Holen).</li>
-            <li>Unter »Versionen« die erste Version in der Vorschau ausprobieren, am Handy und am Rechner, und freigeben oder mit Anmerkung zurückgeben.</li>
-            <li>»Freischalten«: Die Adresse <code>&lt;id&gt;.#{CGI.escapeHTML(LERNAPPS_DOMAIN)}</code> wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.</li>
+            <li>Unter »Versionen« die erste Version ausprobieren (»Vorschau«, ab Stufe 1 auch »Testen«), am Handy und am Rechner.</li>
+            <li>»Freigeben« gibt die Anmeldung und diese Version frei: Die Adresse <code>&lt;id&gt;.#{CGI.escapeHTML(LERNAPPS_DOMAIN)}</code> wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail. Fehlt noch etwas, »Zurückgeben« mit einer Anmerkung.</li>
             <li>Veröffentlichen tut die Lehrkraft. Danach die App unter ihrer Adresse ausprobieren, sobald hier »Adresse eingerichtet« steht.</li>
+            <li>Spätere Versionen veröffentlicht die Lehrkraft selbst. Hierher kommt eine Version nur, wenn sie Stufe, Berechtigungen, Zweck oder die Zahlen für Lehrkräfte ändert, oder wenn bei der App »Jede neue Version erst nach meiner Freigabe« angehakt ist. Du bekommst dann eine Mail.</li>
         </ol>
     </details>
     <div id='lernapps_review_list'></div>
@@ -32,7 +33,7 @@
                         <input class='form-check-input' type='checkbox' id='ti_lernapp_catalog_hidden' />
                         <label class='form-check-label' for='ti_lernapp_catalog_hidden'>Nur zum Testen</label>
                     </div>
-                    <p class='pv-la-hint'>Dann steht die App nicht in »Alle Apps«: Nur die Lehrkraft, die sie angemeldet hat, und die Administration sehen sie dort und können sie freischalten.</p>
+                    <p class='pv-la-hint'>Dann steht die App nicht in »Alle Apps«: Nur die Lehrkraft, die sie angemeldet hat, und die Administration sehen sie dort und können sie zuweisen.</p>
                 </div>
                 <div id='lernapp_review_body'></div>
                 <div class='form-group pv-la-review' id='lernapp_review_form'>
@@ -45,7 +46,7 @@
                 <button type='button' class='btn pv-la-danger' id='bu_delete_lernapp_review'>Löschen</button>
                 <button type='button' class='btn btn-secondary' id='bu_close_lernapp_review' data-dismiss='modal'>Schließen</button>
                 <button type='button' class='btn btn-secondary' id='bu_return_lernapp'>Zurückgeben</button>
-                <button type='button' class='btn btn-primary' id='bu_perform_enable_lernapp'>Freischalten</button>
+                <button type='button' class='btn btn-primary' id='bu_perform_enable_lernapp'>Freigeben</button>
             </div>
         </div>
     </div>
@@ -66,7 +67,7 @@ function la_render() {
         root.appendChild(lernapps.el('p', 'pv-lempty', 'Noch keine Anmeldungen. Sobald eine Lehrkraft eine App anmeldet, steht sie hier und du bekommst eine Mail.'));
         return;
     }
-    [['angemeldet', 'Wartet auf Prüfung'], ['zurückgegeben', 'Zurückgegeben'], ['aktiv', 'Freigeschaltet']].forEach(function (group) {
+    [['angemeldet', 'Wartet auf Prüfung'], ['zurückgegeben', 'Zurückgegeben'], ['aktiv', 'Freigegeben']].forEach(function (group) {
         var apps = LA.apps.filter(function (a) { return a.status === group[0]; });
         if (apps.length === 0) return;
         var section = lernapps.el('section', 'pv-la-group');
@@ -76,7 +77,7 @@ function la_render() {
             var facts = [lernapps.address(app, LA.domain), app.teacher, app.subject, 'Stufe ' + app.level];
             if (app.repo_private) facts.push(app.deploy_key_added ? 'privat, Schlüssel eingetragen' : 'privat, Schlüssel nicht eingetragen');
             if (app.catalog_hidden) facts.push('nur zum Testen');
-            facts.push((app.status === 'aktiv' ? 'freigeschaltet am ' + lernapps.date(app.enabled_at) : 'seit ' + lernapps.date(app.updated)));
+            facts.push((app.status === 'aktiv' ? 'freigegeben am ' + lernapps.date(app.enabled_at) : 'seit ' + lernapps.date(app.updated)));
             var row = pv_list.row({
                 title: app.title,
                 cls: 'pv-la-row',
@@ -148,9 +149,9 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('bu_perform_enable_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('»' + app.title + '« freischalten? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr. Live geht die App, sobald eine Version freigegeben ist und die Lehrkraft sie veröffentlicht.', function () {
+        dashboardConfirm('»' + app.title + '« freigeben? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, eine wartende erste Version wird dabei freigegeben, und die Lehrkraft bekommt eine Mail. Live geht die App, sobald die Lehrkraft eine freigegebene Version veröffentlicht.', function () {
             api_call('/api/lernapp_enable', { id: app.id }, la_after);
-        }, { title: 'Freischalten', confirm: 'Freischalten' });
+        }, { title: 'Freigeben', confirm: 'Freigeben' });
     });
     // stays open: the list behind it shows the change
     document.getElementById('ti_lernapp_catalog_hidden').addEventListener('change', function (e) {
@@ -164,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('bu_delete_lernapp_review').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('Die Anmeldung von »' + app.title + '« löschen? Ihre Adresse wird in wenigen Minuten abgeschaltet, und was Lehrkräfte von ihr freigeschaltet haben, fällt weg.', function () {
+        dashboardConfirm('Die Anmeldung von »' + app.title + '« löschen? Ihre Adresse wird in wenigen Minuten abgeschaltet, und was Lehrkräfte von ihr zugewiesen haben, fällt weg.', function () {
             api_call('/api/lernapp_delete', { id: app.id }, la_after);
         }, { title: 'Löschen', confirm: 'Löschen', danger: true });
     });

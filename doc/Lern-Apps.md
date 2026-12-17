@@ -33,14 +33,23 @@ jeder App im Dashboard, in der App selbst (Info-Knopf) und im öffentlichen
 Verzeichnis aller Apps, damit Schüler:innen, Eltern und Lehrkräfte dasselbe
 lesen.
 
-| | **Stufe 0: Bleibt auf dem Gerät** | **Stufe 1: Privat gespeichert** | **Stufe 2: Mit Rückmeldung an die Lehrkraft** |
+| | **Stufe 0: Nur auf dem Gerät** | **Stufe 1: Lernstand im Dashboard** | **Stufe 2: Lernstand und Zahlen für die Lehrkraft** |
 |---|---|---|---|
-| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder je freigeschalteter Aufgabe (zum Beispiel Übungszeit, gelöste Aufgaben) |
-| Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte, die ihr die App freigeschaltet haben |
+| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder je zugewiesener Aufgabe (zum Beispiel Übungszeit, gelöste Aufgaben) |
+| Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte, die ihr die App zugewiesen haben |
 | Anmeldung | nicht nötig | über das Dashboard | über das Dashboard |
 | Wie lange | solange der Browser es behält | bis zum Ende des Schuljahres | bis zum Ende des Schuljahres |
 | Löschen | im Browser | jederzeit selbst, je App | den Lernstand jederzeit selbst, die Zahlen mit dem Schuljahr |
 | Freigabe | normal | normal, mit einem Satz, wozu gespeichert wird | einzeln, Zweck und Zahlen werden geprüft |
+
+**Was ist der Lernstand?** Das, was sich die App über eine Schüler:in
+merkt, um beim nächsten Mal dort weiterzumachen: welche Aufgaben schon
+sitzen, auf welchem Level sie übt, ihre Einstellungen. Was dazugehört,
+legt die App selbst fest. Auf Stufe 0 bleibt so etwas im Browser des
+Geräts und fehlt auf einem anderen Gerät oder nach dem Löschen der
+Browserdaten. Auf Stufe 1 liegt es im Dashboard, gehört zur Anmeldung der
+Schüler:in und ist auf jedem Gerät da; die App selbst sieht nur den Stand
+der Person, die gerade angemeldet ist.
 
 **In keiner Stufe:** persönliche Daten in der App (einzige Ausnahme: Ab
 Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
@@ -90,12 +99,12 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Eine eigene Benutzerverwaltung: keine Konten, Passwörter, Rollen oder
   Gruppen in der App. Wer jemand ist und ob Schüler:in oder Lehrkraft,
   sagt das Dashboard (ab Stufe 1); wer eine App bekommt, legst du im
-  Dashboard beim Freischalten fest.
+  Dashboard beim Zuweisen fest.
 - Mehrere Geräte zusammen: kein Spielen gegeneinander, kein gemeinsames
   Arbeiten in Echtzeit, keine Nachrichten zwischen Schüler:innen, keine
   Daten, die sich Apps untereinander teilen.
-- Mails, Push-Nachrichten oder Erinnerungen verschicken. Das Datum, bis
-  wann etwas geübt werden soll, zeigt das Dashboard auf der Startseite.
+- Mails, Push-Nachrichten oder Erinnerungen verschicken. Auf die
+  Startseite der Schüler:innen bringt eine App die Lehrkraft beim Zuweisen.
 - Inhalte von anderen Servern laden: keine CDNs, keine Google Fonts, keine
   Bilder oder Videos von anderen Seiten (Links zu anderen Seiten sind in
   Ordnung).
@@ -187,7 +196,10 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    ist, trägst du die App unter „Lern-Apps“ im Dashboard ein – am besten
    lange vor der ersten fertigen Version. Ab dann prüft das Dashboard jeden
    Stand, den deine KI hochlädt, und zeigt dir unter „Meine Apps“ das
-   Ergebnis und eine Vorschau. Eingereicht ist dabei noch nichts: Das
+   Ergebnis und eine Vorschau. Bei jeder App steht dort, was als Nächstes
+   zu tun ist und wer dran ist (du, deine KI oder die Administration),
+   dazu ein „Text für deine KI“ mit allem, was sie zu deiner App wissen
+   muss (`id`, Repository, Stufe, die Adressen für die Prüfung). Eingereicht ist dabei noch nichts: Das
    geschieht erst mit einem Versions-Tag (Schritt 6). Beim Anmelden gibst
    du an:
    ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
@@ -196,9 +208,9 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
    darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
    (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
-   bekommt eine Nachricht, prüft die App und schaltet sie frei oder gibt
-   sie dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
-   dem Freischalten ist die Adresse in wenigen Minuten eingerichtet.
+   bekommt eine Nachricht, prüft die App und gibt sie frei oder gibt sie
+   dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
+   der Freigabe ist die Adresse in wenigen Minuten eingerichtet.
 5. **Im Dashboard ausprobieren:** Jeder geprüfte Stand hat eine Vorschau,
    so wie ihn die Schüler:innen sehen, aber ohne Anmeldung. Speichert die
    App etwas (Stufe 1 und 2), öffnet „Testen“ daneben genau diesen Stand
@@ -208,7 +220,7 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    nur in diesen Testdaten, nach sieben Tagen werden sie gelöscht; die
    Zahlen für Lehrkräfte (Stufe 2) siehst du bei deiner App unter
    „Rückmeldungen (Test)“. Das geht vom Anmelden an, auch bevor die App
-   freigeschaltet ist, und nur für dich und die Administration.
+   freigegeben ist, und nur für dich und die Administration.
 6. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort, wenn deine KI die Prüfung
    anstößt, sonst innerhalb von zehn Minuten (oder mit „Jetzt prüfen“ bei
@@ -216,8 +228,8 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    Stand, und du bekommst eine Mail. Meldet die Prüfung Fehler, liest deine
    KI sie selbst (oder du gibst ihr die Meldungen) und verbessert die App.
 7. **Erste Freigabe:** Die erste Version probiert jemand aus der
-   Administration in der Vorschau aus und gibt sie frei oder schreibt dir,
-   was noch fehlt.
+   Administration in der Vorschau aus und gibt die App mit dieser Version
+   frei oder schreibt dir, was noch fehlt.
 8. **Veröffentlichen:** Du klickst bei der freigegebenen Version auf
    „Veröffentlichen“. Dann ist die App unter `https://<id>.<app-domain>/`
    erreichbar.
@@ -233,39 +245,40 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
      sich stichprobenartig an und kann eine App auf eine frühere Version
      zurückstellen oder wieder jede Version selbst freigeben.
 
-### Apps freischalten
+### Apps zuweisen
 
 Freigegebene Apps gehören der Schule: Jede Lehrkraft kann jede freigegebene
 App nutzen, nicht nur die, die sie gebaut hat.
 
-- **Freischalten:** Unter „Lern-Apps“ im Dashboard schaltest du eine App
-  frei, für einen deiner Kurse, eine Klasse, die du unterrichtest oder
+- **Zuweisen:** Unter „Lern-Apps“ → „Alle Apps“ weist du eine veröffentlichte
+  App zu: einem deiner Kurse, eine Klasse, die du unterrichtest oder
   leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
   zur Förderung). Dazu kannst du ein Datum wählen, bis wann geübt werden
-  soll, und eine kurze Notiz; später auch einen Einstieg (etwa „Nur
-  Terzen“).
+  soll, eine kurze Notiz und ob die App auch auf ihrer Startseite steht;
+  später auch einen Einstieg (etwa „Nur Terzen“).
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
-  Freischalten aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
-  Wortliste. Schaltest du die App für einzelne Schüler:innen frei, gelten
+  Zuweisen aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
+  Wortliste. Weist du die App einzelnen Schüler:innen zu, gelten
   die Einstellungen nur für sie. Was du einträgst, sehen die
   Schüler:innen; trage nichts Persönliches ein.
 - **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
-  mit deinem Namen und deiner Notiz. Gibst du ein Datum an, steht sie bis
-  dahin auch auf ihrer Startseite, einmal je App. Gehört die
-  Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
+  mit deinem Namen, deiner Notiz und dem Datum. Wählst du „Auch auf der
+  Startseite zeigen“, steht sie auch dort, einmal je App: bis zum Datum
+  oder, ohne Datum, bis du es wieder abwählst. Gehört die
+  Zuweisung zu einer Stunde, steht sie auch in der Stundeninfo, neben
   Stundenthema und Hausaufgaben.
-- **Unter „Lern-Apps“** im Dashboard: erst die freigeschalteten Apps, dann
+- **Unter „Lern-Apps“** im Dashboard: erst die zugewiesenen Apps, dann
   alle nach Fach. Schüler:innen sehen den Eintrag „Lern-Apps“ erst, wenn
-  ihnen eine App freigeschaltet ist oder eine App Daten für sie speichert.
+  ihnen eine App zugewiesen ist oder eine App Daten für sie speichert.
 - **Als Link:** Die Adresse der App funktioniert auch so, zum Beispiel im
   Chat, in der Nextcloud oder als QR-Code an der Tafel. Wo eine Anmeldung
   nötig ist, führt der Link über das Dashboard und zurück.
 
-Öffnen kann jede:r eine freigegebene App, auch ohne Freischaltung. Die
-Freischaltung sorgt dafür, dass die Schüler:innen sie finden, und legt
+Öffnen kann jede:r eine veröffentlichte App, auch ohne Zuweisung. Die
+Zuweisung sorgt dafür, dass die Schüler:innen sie finden, und legt
 fest, was du siehst: Bei Stufe 2 siehst du die Rückmeldungen nur der
-Schüler:innen, denen du die App freigeschaltet hast, und erst ab der
-Freischaltung. Sie sehen genau dasselbe, mit deinem Namen.
+Schüler:innen, denen du die App zugewiesen hast, und erst ab der
+Zuweisung. Sie sehen genau dasselbe, mit deinem Namen.
 
 ### Was bleibt, wenn …
 
@@ -471,9 +484,9 @@ welcher Lizenz sie steht.
 | `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
 | `starts` | optional: Einstiege, die Lehrkräfte beim Verlinken wählen können; `id` wie bei `id` oben, `label` kurz und auf Deutsch |
 | `capabilities` | was die App über das Übliche hinaus braucht: `"microphone"`, `"camera"`, `"midi"`; nur, wenn die App es wirklich braucht; wird bei der Freigabe genehmigt und erscheint mit der Stufe als Symbol an der App (siehe unten) |
-| `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Freischalten ausfüllen (siehe unten) |
+| `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen (siehe unten) |
 | `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
-| `results` | nur Stufe 2: die Zahlen je freigeschalteter Aufgabe, die Lehrkräfte sehen (siehe unten) |
+| `results` | nur Stufe 2: die Zahlen je zugewiesener Aufgabe, die Lehrkräfte sehen (siehe unten) |
 
 Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen, einzelne
 Stunden), legen Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
@@ -678,12 +691,12 @@ const info = await LernApp.ready();
   das Dashboard behält den Einstieg bei. Ohne Einstieg zeigt die App ihren
   normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
   den Wechsel zu anderen Übungen zu.
-- `assignment`: nur Stufe 2, wenn die App über eine Freischaltung mit
+- `assignment`: nur Stufe 2, wenn die App über eine Zuweisung mit
   Rückmeldung geöffnet wurde: `{ id: 'k3x9…', start: 'terzen' }`, sonst
-  `null`. `id` kennzeichnet die Freischaltung; damit merkt sich die App im
+  `null`. `id` kennzeichnet die Zuweisung; damit merkt sich die App im
   Stand, wie weit die Schüler:in mit dieser Aufgabe ist (lokal mit
   `?lernapp-debug` ist sie `'lokal'`). `start` ist der Einstieg der
-  Freischaltung oder `null`. Die App meldet dann ihr Ergebnis mit
+  Zuweisung oder `null`. Die App meldet dann ihr Ergebnis mit
   `LernApp.result()`.
 - `settings`: die Einstellungen der Lehrkraft aus `settings` in
   `lernapp.json`, sonst deren `default`-Werte (siehe unten).
@@ -733,7 +746,7 @@ LernApp.save(stand);
 
 #### Einstellungen der Lehrkraft (`settings`, alle Stufen)
 
-Soll eine Lehrkraft die App beim Freischalten anpassen können (Tagesziel,
+Soll eine Lehrkraft die App beim Zuweisen anpassen können (Tagesziel,
 Stufe, eigene Wörter oder Aufgaben), beschreibe die Einstellungen in
 `lernapp.json`. Das Dashboard zeigt daraus das Formular, prüft die
 Eingaben und gibt sie über `ready()` an die App:
@@ -751,10 +764,10 @@ Eingaben und gibt sie über `ready()` an die App:
   (eine Zeile, `max_length`), `lines` (eine Liste, `max_items`,
   `max_length`). Alles zusammen höchstens 20 KB.
 - Die App muss mit den `default`-Werten allein funktionieren (ohne
-  Freischaltung, ohne Dashboard). Prüfe jede Einstellung trotzdem selbst.
-- Wird die App über eine Freischaltung geöffnet, gelten deren
+  Zuweisung, ohne Dashboard). Prüfe jede Einstellung trotzdem selbst.
+- Wird die App über eine Zuweisung geöffnet, gelten deren
   Einstellungen. Wird sie direkt geöffnet, gelten die der neuesten
-  Freischaltung für diese Schüler:in, sonst die `default`-Werte.
+  Zuweisung für diese Schüler:in, sonst die `default`-Werte.
 - Einstellungen sind Material, keine Schülerdaten. Die Schüler:innen sehen
   sie im Info-Knopf.
 
@@ -764,7 +777,7 @@ Die App fasst zusammen, das Dashboard zeigt an:
 
 1. Die App rechnet im Browser der Schüler:in aus deren eigenem Stand die
    deklarierten Werte aus und meldet sie: `report()` je Woche, `result()`
-   je Freischaltung.
+   je Zuweisung.
 2. Das Dashboard baut daraus die Übersicht für die Lehrkraft, mit Namen,
    und rechnet Summen und Mittelwerte für den Kurs aus.
 3. Die Schüler:in sieht ihre eigene Zeile genauso.
@@ -791,7 +804,7 @@ Ein Raster hat höchstens 40 Zeilen und 4 Werte und zählt als ein Wert.
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
-Lehrkräfte, die einer Schüler:in die App freigeschaltet haben, sehen je
+Lehrkräfte, die einer Schüler:in die App zugewiesen haben, sehen je
 Woche nur die Zahlen, die in `lernapp.json` unter `teacher_view` stehen:
 
 ```json
@@ -815,9 +828,9 @@ LernApp.report({ minuten: 23, stufe: 4 });
 
 #### `LernApp.result(ergebnis)` (nur Stufe 2)
 
-Wurde die App über eine Freischaltung geöffnet (`assignment` aus
+Wurde die App über eine Zuweisung geöffnet (`assignment` aus
 `ready()`), meldet sie dazu ein Ergebnis. Die Lehrkraft dieser
-Freischaltung sieht je Schüler:in: nicht begonnen, begonnen oder erledigt,
+Zuweisung sieht je Schüler:in: nicht begonnen, begonnen oder erledigt,
 und die Zahlen, die in `lernapp.json` unter `results` stehen:
 
 ```json
@@ -845,7 +858,7 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 
 Ein Wert aus `teacher_view` oder `results`, der mit `"class_total": true`
 deklariert ist, zählt das Dashboard über alle Schüler:innen der
-Freischaltung zusammen. Die App bekommt nur die Summe, nie einzelne Werte
+Zuweisung zusammen. Die App bekommt nur die Summe, nie einzelne Werte
 oder Namen:
 
 ```json
@@ -857,8 +870,8 @@ const info = await LernApp.ready();
 // info.assignment = { id: 'k3x9…', start: null, class_totals: { geloest: 512 } }
 ```
 
-- `class_totals` gibt es nur, wenn die App über eine Freischaltung
-  geöffnet wurde, und erst ab fünf Schüler:innen in der Freischaltung
+- `class_totals` gibt es nur, wenn die App über eine Zuweisung
+  geöffnet wurde, und erst ab fünf Schüler:innen in der Zuweisung
   (sonst `null`), damit niemand auf einzelne schließen kann.
 - Zeige die Summe als gemeinsames Ziel, nie als Vergleich zwischen
   Schüler:innen.
@@ -872,7 +885,7 @@ Lehrkraft, dass die App darauf wartet.
 
 | Funktion | Wozu | Wie es aussehen soll |
 |---|---|---|
-| Abgabe an die Lehrkraft | Texte, Bilder, Aufnahmen (etwa gesungene Intervalle) | `LernApp.submit(…)` je Freischaltung; nur die Lehrkraft dieser Freischaltung sieht die Abgabe und kann antworten; mit Größengrenze, gelöscht mit dem Schuljahr; eine eigene Stufe „Abgabe an die Lehrkraft“ |
+| Abgabe an die Lehrkraft | Texte, Bilder, Aufnahmen (etwa gesungene Intervalle) | `LernApp.submit(…)` je Zuweisung; nur die Lehrkraft dieser Zuweisung sieht die Abgabe und kann antworten; mit Größengrenze, gelöscht mit dem Schuljahr; eine eigene Stufe „Abgabe an die Lehrkraft“ |
 | Live im Unterricht | Abfragen mit dem Bildschirm der Lehrkraft und den Geräten der Klasse | ein Raum mit Code, Vornamen aus der Anmeldung, Antworten zusammengefasst, nichts gespeichert |
 | KI | Rückmeldung zu Texten, Erklärungen, Hilfen | über das Dashboard bei einem Anbieter mit Vertrag der Schule, ohne Namen, mit Grenzen, je App freigegeben; erst nach einer Entscheidung der Schule |
 | Offline | Üben ohne Verbindung, etwa Vokabeln am Handy | ein Service Worker der Plattform, der die freigegebene Fassung zwischenspeichert |

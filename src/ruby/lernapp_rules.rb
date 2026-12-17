@@ -32,9 +32,9 @@ module LernAppRules
 
     # doc/Lern-Apps.md, »Die drei Stufen«
     LEVELS = {
-        0 => { :name => 'Bleibt auf dem Gerät', :hint => 'Speichert nichts oder nur im Browser des Geräts. Eine Anmeldung ist nicht nötig.' },
-        1 => { :name => 'Privat gespeichert', :hint => 'Speichert den Lernstand im Dashboard. Ihn sieht nur die Schüler:in selbst.' },
-        2 => { :name => 'Mit Rückmeldung an die Lehrkraft', :hint => 'Wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder Aufgabe für die Lehrkräfte, die die App freigeschaltet haben.' },
+        0 => { :name => 'Nur auf dem Gerät', :hint => 'Die App speichert nichts im Dashboard. Was sie sich merkt, etwa Einstellungen oder Punkte, bleibt im Browser des Geräts und fehlt auf einem anderen Gerät. Eine Anmeldung ist nicht nötig.' },
+        1 => { :name => 'Lernstand im Dashboard', :hint => 'Die App speichert den Lernstand der Schüler:in im Dashboard, zum Beispiel welche Aufgaben schon sitzen. So geht es auf jedem Gerät dort weiter, wo sie aufgehört hat. Den Lernstand sieht nur die Schüler:in selbst; sie kann ihn jederzeit löschen, mit dem Schuljahr wird er gelöscht. Dafür meldet sie sich über das Dashboard an.' },
+        2 => { :name => 'Lernstand und Zahlen für die Lehrkraft', :hint => 'Wie Stufe 1. Dazu sieht die Lehrkraft, die die App zugewiesen hat, je Schüler:in höchstens 5 Zahlen je Woche oder je Aufgabe, zum Beispiel Übungszeit oder gelöste Aufgaben. Welche Zahlen das sind, steht an der App.' },
     }.freeze
 
     CAPABILITIES = {
@@ -272,10 +272,16 @@ module LernAppTargets
         end.map(&:first).uniq { |x| x[:app_id] }
     end
 
-    # the start page lists only what has a due date that hasn't passed: an
-    # app without one is »there to use«, not »to do«
+    # the start page: what the teacher put there (»Auf der Startseite
+    # zeigen«), until the due date if there is one; assignments from before
+    # the choice (start_page nil) are there when they have a due date
+    def self.start_page?(assignment)
+        return assignment[:start_page] == true unless assignment[:start_page].nil?
+        !assignment[:due].to_s.empty?
+    end
+
     def self.on_start_page?(assignment, today)
-        !assignment[:due].to_s.empty? && current?(assignment, today)
+        start_page?(assignment) && current?(assignment, today)
     end
 
     # nil or the problem with a due date ('' = none; else YYYY-MM-DD, not

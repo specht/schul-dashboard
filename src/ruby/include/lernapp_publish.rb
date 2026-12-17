@@ -298,6 +298,52 @@ class Main < Sinatra::Base
         }
     end
 
+    # where a registration stands and who acts next (»Meine Apps«):
+    # {stage:, stage_tag:, stage_note:}. stage, by what to do first:
+    #   zurueckgegeben   – the review returned the registration (teacher)
+    #   schluessel       – private, key not entered yet (teacher)
+    #   holen_fehler     – the repository can't be fetched (teacher)
+    #   bereit           – a version is approved, newer than the live one (teacher)
+    #   wartet_freigabe  – the review (registration or a version)
+    #   version_zurueck  – the review returned the newest version (the AI)
+    #   pruefung_fehler  – the newest state fails the check (the AI)
+    #   live             – published, nothing new (teacher: give it to classes)
+    #   kein_stand       – nothing fetched yet (the AI pushes)
+    #   ohne_tag         – checked, no version handed in yet (the AI tags)
+    def lernapp_stage(app)
+        id = app[:id]
+        versions = Main.lernapp_versions_of(id)
+        order = lambda { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
+        tags = versions.select { |v| v[:tag] }.sort_by { |v| order.(v) }.reverse
+        live_commit = LernAppStore.live_commit(id)
+        live_index = tags.index { |v| v[:commit] == live_commit } || tags.size
+        newer = tags[0...live_index]
+        result = lambda { |stage, v = nil| {:stage => stage, :stage_tag => v && v[:tag], :stage_note => v && v[:note]}.compact }
+        return result.('zurueckgegeben') if app[:status] == 'zurückgegeben'
+        # a private repository can't be fetched before its key is entered
+        return result.('schluessel') if app[:repo_private] == true && app[:deploy_key_added] != true
+        return result.('holen_fehler') if app[:fetch_error]
+        if app[:status] == 'aktiv'
+            ready = newer.find { |v| v[:check] == 'ok' && v[:status] == 'bereit' }
+            return result.('bereit', ready) if ready
+            waiting = newer.find { |v| v[:check] == 'ok' && v[:status] == 'wartet auf Freigabe' }
+            return result.('wartet_freigabe', waiting) if waiting
+        else
+            # the review approves the first version and enables the app
+            submitted = tags.find { |v| v[:check] == 'ok' && v[:status] != 'zurückgegeben' }
+            return result.('wartet_freigabe', submitted) if submitted
+        end
+        newest = tags.first
+        return result.('version_zurueck', newest) if newest && newest[:check] == 'ok' && newest[:status] == 'zurückgegeben' && newest[:commit] != live_commit
+        latest = versions.find { |v| v[:commit] == app[:latest_commit] }
+        return result.('pruefung_fehler', newest) if newest && newest[:check] != 'ok' && newest[:commit] != live_commit
+        return result.('pruefung_fehler') if latest && latest[:check] != 'ok'
+        return result.('live', tags[live_index]) if live_commit
+        return result.('live') if LernAppStore.published?(id)
+        return result.('kein_stand') if versions.empty?
+        result.('ohne_tag')
+    end
+
     def lernapp_status_key(app)
         return nil unless app[:repo_private] == true
         return app[:status_key] if app[:status_key]
@@ -356,6 +402,8 @@ class Main < Sinatra::Base
         h[:status_key] = lernapp_status_key(app)
         h[:review_every_version] = app[:review_every_version] == true
         h[:fetch_requested_at] = app[:fetch_requested_at]
+        h.merge!(lernapp_stage(app))
+        h[:published] = LernAppStore.published?(app[:id])
         h
     end
 
@@ -416,7 +464,10 @@ class Main < Sinatra::Base
                 LernAppCheck.approval_reasons(Main.lernapp_json(v[:values], {}), Main.lernapp_json(app[:approved], nil)).empty?), 'needs the review')
         end
         lernapp_publish!(app, v)
-        respond(:ok => true, :versions => lernapp_versions_answer(app))
+        answer = lernapp_versions_answer(app)
+        # »Alle Apps« on the same page lists it from now on
+        answer[:catalog] = lernapps_catalog
+        respond(:ok => true, :versions => answer)
     end
 
     # ---------- the review ----------
@@ -433,14 +484,18 @@ class Main < Sinatra::Base
             SET a.approved = $values, v.status = 'bereit', v.approved_at = $now, v.note = null
             RETURN a.id;
         END_OF_QUERY
-        lernapp_mail_to_teacher(teacher_email, "Lern-App: #{v[:tag]} ist freigegeben (#{app[:id]})", <<~END_OF_TEXT.strip)
-            die Version #{v[:tag]} von »#{app[:title]}« ist freigegeben. Probier sie in der Vorschau aus:
+        # the first version: the review enables the registration as well;
+        # the mail about that one says what to do
+        if app[:status] == 'aktiv'
+            lernapp_mail_to_teacher(teacher_email, "Lern-App: #{v[:tag]} ist freigegeben (#{app[:id]})", <<~END_OF_TEXT.strip)
+                die Version #{v[:tag]} von »#{app[:title]}« ist freigegeben. Probier sie in der Vorschau aus:
 
-            #{Main.lernapp_preview_url(app[:id], v[:commit])}
+                #{Main.lernapp_preview_url(app[:id], v[:commit])}
 
-            Veröffentlichen kannst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«:
-            #{WEB_ROOT}/lernapps#meine
-        END_OF_TEXT
+                Veröffentlichen kannst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«:
+                #{WEB_ROOT}/lernapps#meine
+            END_OF_TEXT
+        end
         respond(:ok => true, :versions => lernapp_versions_answer(app))
     end
 

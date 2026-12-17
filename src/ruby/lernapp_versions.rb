@@ -609,6 +609,11 @@ module LernAppStore
         File.join(dir, 'live', id)
     end
 
+    # something is live under the app's address (a published version)
+    def self.published?(id)
+        File.exist?(live_path(id))
+    end
+
     def self.present?(id, commit)
         File.directory?(path(id, commit)) && File.exist?(manifest_path(id, commit))
     end

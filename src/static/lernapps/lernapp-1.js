@@ -21,9 +21,9 @@
     var KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
     var START_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$|^[a-z0-9]$/;
     var LEVEL_NAMES = {
-        0: 'Stufe 0: Bleibt auf dem Gerät',
-        1: 'Stufe 1: Privat gespeichert',
-        2: 'Stufe 2: Mit Rückmeldung an die Lehrkraft'
+        0: 'Stufe 0: Nur auf dem Gerät',
+        1: 'Stufe 1: Lernstand im Dashboard',
+        2: 'Stufe 2: Lernstand und Zahlen für die Lehrkraft'
     };
 
     var script = document.currentScript;
@@ -390,7 +390,7 @@
         return readyPromise.then(function () {
             var e = levelAtLeast(2, 'result()');
             if (e) return fail(e);
-            if (!info.assignment) return fail('result() nur, wenn die App über eine Freischaltung geöffnet wurde (ready().assignment).');
+            if (!info.assignment) return fail('result() nur, wenn die App über eine Zuweisung geöffnet wurde (ready().assignment).');
             if (!isPlainObject(ergebnis) || typeof ergebnis.erledigt !== 'boolean') return fail('result() braucht »erledigt« (true oder false).');
             var error = checkValues(ergebnis, manifest.results, { erledigt: true });
             if (error) return fail('result(): ' + error + '.');
@@ -670,7 +670,7 @@
         choice('Rolle', 'role', [['guest', 'Gast'], ['student', 'Schüler:in'], ['teacher', 'Lehrkraft']], info.role);
         choice('Farben', 'theme', [['', 'wie System'], ['light', 'hell'], ['dark', 'dunkel']], debugTheme || '');
         if (level === 2 || level === null) {
-            choice('Freischaltung', 'assignment', [['', 'direkt geöffnet'], ['1', 'über Freischaltung']], info.assignment ? '1' : '');
+            choice('Zuweisung', 'assignment', [['', 'direkt geöffnet'], ['1', 'über Zuweisung']], info.assignment ? '1' : '');
         }
         var show = el('button', { type: 'button' }, 'Stand und Meldungen');
         debugOut = el('pre', { hidden: '' });

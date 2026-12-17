@@ -7,7 +7,7 @@
     var STATUS = {
         'angemeldet': 'Wartet auf Prüfung',
         'zurückgegeben': 'Zurückgegeben',
-        'aktiv': 'Freigeschaltet',
+        'aktiv': 'Freigegeben',
     };
 
     function el(tag, cls, text) {
@@ -93,7 +93,7 @@
         rows.push(['Notiz zur Prüfung', app.note, 'la_fact_note']);
         rows.push(['Angemeldet', date(app.created)]);
         if (app.updated && app.updated !== app.created) rows.push(['Zuletzt geändert', date(app.updated)]);
-        if (app.enabled_at) rows.push(['Freigeschaltet', date(app.enabled_at)]);
+        if (app.enabled_at) rows.push(['Freigegeben', date(app.enabled_at)]);
         return facts(rows);
     }
 
@@ -278,7 +278,7 @@
 
             v.tags.forEach(function (t) { body.appendChild(tag_row(t)); });
             if (v.tags.length === 0 && !v.latest && !v.running) {
-                body.appendChild(el('p', 'pv-la-hint', 'Noch keine Version gefunden. Deine KI setzt ein Tag wie v1.0.0 und lädt es hoch (siehe Anleitung, »Veröffentlichen«).'));
+                body.appendChild(el('p', 'pv-la-hint', 'Noch nichts im Repository gefunden.'));
             }
 
             // the test mode (from level 1 on): what the own test data looks like
@@ -315,16 +315,18 @@
                 box.type = 'checkbox';
                 box.id = 'ti_lernapp_review_every_' + app.id;
                 box.checked = !!v.review_every_version;
-                var label = el('label', 'form-check-label', 'Jede neue Version selbst freigeben');
+                var label = el('label', 'form-check-label', 'Jede neue Version erst nach meiner Freigabe');
                 label.setAttribute('for', box.id);
                 every.appendChild(box);
                 every.appendChild(label);
+                every.appendChild(el('p', 'pv-la-hint', 'Sonst veröffentlicht die Lehrkraft neue Versionen selbst, solange sich Stufe, Berechtigungen, Zweck und die Zahlen für Lehrkräfte nicht ändern; dann kommt die Version wieder hierher. Setz den Haken, wenn du jede Version vorher sehen willst.'));
                 box.addEventListener('change', function (e) {
                     call('/api/lernapp_review_every_version', { id: app.id, on: e.currentTarget.checked });
                 });
                 body.appendChild(every);
             }
             if (v.running) poll();
+            if (o.changed) o.changed(v);
         }
 
         // while the dashboard checks: look again shortly
@@ -375,7 +377,11 @@
                     }, { title: 'Veröffentlichen', confirm: label });
                 }));
             }
-            if (o.review && t.status === 'wartet auf Freigabe') {
+            // a waiting registration: »Freigeben« approves its first version as well
+            if (o.review && t.status === 'wartet auf Freigabe' && app.status !== 'aktiv') {
+                row.appendChild(el('p', 'pv-la-hint', 'Wird mit »Freigeben« unten zusammen mit der Anmeldung freigegeben; »Zurückgeben« gibt die Anmeldung zurück.'));
+            }
+            if (o.review && t.status === 'wartet auf Freigabe' && app.status === 'aktiv') {
                 buttons.appendChild(small_button('Freigeben', 'la_version_approve', function () {
                     call('/api/lernapp_version_approve', { id: app.id, commit: t.commit });
                 }));
@@ -402,7 +408,7 @@
                 }));
             }
             if (!app.status || app.status !== 'aktiv') {
-                if (t.status === 'bereit') row.appendChild(el('p', 'pv-la-hint', 'Veröffentlichen geht, sobald die Anmeldung freigeschaltet ist.'));
+                if (t.status === 'bereit') row.appendChild(el('p', 'pv-la-hint', 'Veröffentlichen geht, sobald die Anmeldung freigegeben ist.'));
             }
             if (buttons.children.length) row.appendChild(buttons);
             return row;

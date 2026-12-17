@@ -87,7 +87,7 @@ class LernAppRulesTest < Minitest::Test
     end
 
     def test_labels
-        assert_equal 'Stufe 0: Bleibt auf dem Gerät', LernAppRules.level_label(0)
+        assert_equal 'Stufe 0: Nur auf dem Gerät', LernAppRules.level_label(0)
         assert_equal 'Mikrofon, MIDI', LernAppRules.capabilities_label(%w(microphone midi))
         assert_equal 'keine', LernAppRules.capabilities_label([])
     end
@@ -264,8 +264,15 @@ class LernAppTargetsTest < Minitest::Test
         assert_match(/ungültig/, LernAppTargets.due_error('17.12.2026', '2026-12-17'))
     end
 
-    def test_start_page_only_with_a_due_date
+    def test_start_page_as_chosen
         today = '2026-12-17'
+        # chosen: with or without a date, until the date
+        assert LernAppTargets.on_start_page?({:start_page => true, :due => nil}, today)
+        assert LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-17'}, today)
+        refute LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-16'}, today)
+        refute LernAppTargets.on_start_page?({:start_page => false, :due => '2026-12-24'}, today)
+        refute LernAppTargets.on_start_page?({:start_page => false, :due => nil}, today)
+        # from before the choice: only with a due date
         refute LernAppTargets.on_start_page?({:due => nil}, today)
         refute LernAppTargets.on_start_page?({:due => ''}, today)
         assert LernAppTargets.on_start_page?({:due => '2026-12-17'}, today)

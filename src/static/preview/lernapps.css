@@ -668,7 +668,7 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     color: var(--pv-ink);
 }
 
-.ui-preview .pv-lernapps .pv-la-prompt {
+.ui-preview .pv-la-prompt {
     white-space: pre-wrap;
     word-break: break-word;
     font-size: 0.9rem;
@@ -688,4 +688,80 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     display: inline-block;
     width: 1.2em;
     margin-right: 0.35em;
+}
+
+/* »Als Nächstes« (»Meine Apps«): where an app stands and who acts */
+.ui-preview .pv-la-next {
+    background: var(--acc-soft);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 0 0 1em 0;
+}
+
+.ui-preview .pv-la-next-who {
+    font-weight: 700;
+    color: var(--acc-text);
+    font-size: 0.9rem;
+}
+
+.ui-preview .pv-la-next-text {
+    margin: 0.2em 0 0 0;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-next-short {
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+/* »Text für deine KI« in an app's dialog */
+.ui-preview .pv-la-ai {
+    margin: 0 0 1em 0;
+}
+
+.ui-preview .pv-la-ai summary {
+    font-weight: 600;
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-ai .pv-la-hint {
+    margin: 0.4em 0 0.5em 0;
+}
+
+.ui-preview .pv-la-prompt-kind {
+    margin: 0 0 0.4em 0;
+}
+
+/* radio buttons and checkboxes level with the first line of their label,
+   whatever its size (Bootstrap's fixed margin puts them too low) */
+.ui-preview .pv-la-dialog .form-check,
+.ui-preview .pv-la-prompt-kind .form-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding-left: 0;
+}
+
+.ui-preview .pv-la-dialog .form-check-inline,
+.ui-preview .pv-la-prompt-kind .form-check-inline {
+    display: inline-flex;
+}
+
+.ui-preview .pv-la-dialog .form-check-input,
+.ui-preview .pv-la-prompt-kind .form-check-input {
+    position: static;
+    flex: none;
+    margin: 0;
+}
+
+.ui-preview .pv-la-dialog .form-check-input {
+    margin-top: calc((1.5rem - 1rem) / 2);
+}
+
+.ui-preview .pv-la-prompt-kind .form-check-label {
+    line-height: 1rem;
+}
+
+.ui-preview .pv-la-check-hint {
+    margin-left: 1.5rem;
 }

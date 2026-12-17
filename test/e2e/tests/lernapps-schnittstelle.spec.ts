@@ -85,7 +85,7 @@ test('Lern-Apps Schnittstelle: Stufe 0 auf der Plattform – offen ohne Anmeldun
   await button.click();
   const panel = page.getByRole('dialog', { name: 'Einmaleins (Beispiel Stufe 0)' });
   await expect(panel).toBeVisible();
-  await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 0: Bleibt auf dem Gerät');
+  await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 0: Nur auf dem Gerät');
   await expect(panel).toContainText('Die App speichert nichts im Dashboard.');
   await expect(panel.getByTestId('lernapp_einstellungen')).toHaveText('Größter Faktor: 10');
   await expect(panel).not.toContainText('Lokaler Test');
@@ -213,7 +213,7 @@ test('Lern-Apps Schnittstelle: Stufe 1 – wer nicht angemeldet ist, meldet sich
 
   await page.getByTestId('lernapp_info').click();
   const panel = page.getByRole('dialog');
-  await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 1: Privat gespeichert');
+  await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 1: Lernstand im Dashboard');
   await expect(panel.getByTestId('lernapp_zweck')).toHaveText(
     'Wozu: Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.');
   await expect(panel).toContainText('Die App kennt deinen Vornamen');

@@ -23,10 +23,10 @@
 # public key on the node. The teacher enters it in the repository and says so
 # (deploy_key_added); nothing checks the access yet.
 #
-# Teachers give an active app to a group (»Freischalten« in »Alle Apps«):
+# Teachers give an active app to a group (»Zuweisen« in »Alle Apps«):
 #
 #   (:LernAppAssignment {id, kind, lesson_key, klasse, emails, due, note,
-#                        created, updated})-[:FOR_APP]->(:LernApp)
+#                        start_page, created, updated})-[:FOR_APP]->(:LernApp)
 #   (:LernAppAssignment)-[:BY]->(:User)
 #
 # kind: course (lesson_key: a course the teacher teaches) | class (klasse: a
@@ -34,9 +34,9 @@
 # | students (emails: students of the teacher's courses). Checked on the
 # server (LernAppTargets.allowed); who it reaches is worked out when it is
 # read, so changes to courses and classes count at once. due: YYYY-MM-DD or
-# nil, note: one line or nil. Students see their assignments on /lernapps and
-# on the start page when there is a due date (until then, one entry per
-# app); deleting an app deletes them.
+# nil, note: one line or nil. Students see their assignments on /lernapps
+# (one entry per app) and, when the teacher chose it (start_page), on the
+# start page until the due date; deleting an app deletes them.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb; scheme and port as in WEB_ROOT)
@@ -91,7 +91,11 @@ class Main < Sinatra::Base
             :enabled_at => node[:enabled_at],
             :url => lernapp_url(node[:id]),
             :catalog_hidden => node[:catalog_hidden] == true,
+            :published => LernAppStore.published?(node[:id]),
+            :live_tag => node[:live_tag],
         }
+        # where it stands and who acts next (»Meine Apps«)
+        h.merge!(lernapp_stage(node)) unless with_teacher
         if node[:status] == 'aktiv'
             # the address, as the host script reports it (none yet: being set up)
             host = lernapp_host_status[node[:id]] || {}
@@ -179,6 +183,9 @@ class Main < Sinatra::Base
             data[:assignments] = lernapp_assignments_mine
             data[:targets] = lernapp_target_choices
             data[:note_max] = LernAppTargets::NOTE_MAX
+            # the text for an app's AI (»Text für deine KI«)
+            data[:web_root] = WEB_ROOT
+            data[:spec_url] = LERNAPPS_SPEC_URL
             data[:states] = lernapp_my_states
         else
             data[:role] = 'schueler'
@@ -210,24 +217,44 @@ class Main < Sinatra::Base
     # ---------- the active apps, and who may use them ----------
 
     # what a teacher gives their AI to start (»Meine Apps«): the guide, with
-    # this school's addresses for <dashboard> and <app-domain>
-    def lernapps_ai_prompt
+    # this school's addresses for <dashboard> and <app-domain>; for a new
+    # app or one that exists already
+    def lernapps_ai_prompt(kind = :neu)
         dashboard = WEB_ROOT.sub(%r{\Ahttps?://}, '').chomp('/')
-        <<~END_OF_TEXT.strip
-            Bau mit mir eine Lern-App für das Schul-Dashboard meiner Schule. Halte dich genau an die Vorgaben in dieser Anleitung, vor allem an den Teil »Für die KI«:
-            #{LERNAPPS_SPEC_URL}
+        addresses = "Bei uns ist <dashboard> #{dashboard} und <app-domain> #{LERNAPPS_DOMAIN}."
+        if kind == :vorhanden
+            <<~END_OF_TEXT.strip
+                Ich habe schon eine Lern-App in diesem Repository und möchte sie im Schul-Dashboard meiner Schule veröffentlichen. Pass sie an die Vorgaben dieser Anleitung an, vor allem an den Teil »Für die KI«:
+                #{LERNAPPS_SPEC_URL}
 
-            Bei uns ist <dashboard> #{dashboard} und <app-domain> #{LERNAPPS_DOMAIN}.
+                #{addresses}
 
-            Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jeder neuen Version laufen.
+                Geh so vor:
+                1. Lies die Anleitung und das Repository. Sag mir, was sich ändern muss und welche Stufe passt, bevor du etwas änderst.
+                2. Besteht die App aus einer großen Datei, teile sie zuerst auf, in einem eigenen Commit und ohne sonst etwas zu ändern, und prüfe, dass alles wie vorher funktioniert.
+                3. Ergänze dann lernapp.json, die Lizenzangaben, die Schnittstelle und automatische Tests.
+                4. Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen.
 
-            Die App soll:
-        END_OF_TEXT
+                Ein Versions-Tag setzt du erst, wenn ich die App in der Vorschau ausprobiert habe.
+            END_OF_TEXT
+        else
+            <<~END_OF_TEXT.strip
+                Bau mit mir eine Lern-App für das Schul-Dashboard meiner Schule. Halte dich genau an die Vorgaben in dieser Anleitung, vor allem an den Teil »Für die KI«:
+                #{LERNAPPS_SPEC_URL}
+
+                #{addresses}
+
+                Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jeder neuen Version laufen.
+
+                Die App soll:
+            END_OF_TEXT
+        end
     end
 
-    # every active app, by subject and name: what the list shows. Apps the
-    # review keeps out of the catalog (»Nur zum Testen«) only the teacher who
-    # registered them and the review see
+    # every active app with a published version, by subject and name: what
+    # the list shows (before the first publishing its address shows
+    # nothing). Apps the review keeps out of the catalog (»Nur zum Testen«)
+    # only the teacher who registered them and the review see
     def lernapps_catalog
         neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :all => lernapp_reviewer_logged_in?).map do |row|
             MATCH (a:LernApp {status: 'aktiv'})-[:REGISTERED_BY]->(u:User)
@@ -235,13 +262,14 @@ class Main < Sinatra::Base
             RETURN a, u.email AS email;
         END_OF_QUERY
             a = row['a']
+            next nil unless LernAppStore.published?(a[:id])
             info = @@user_info[row['email']] || {}
             {
                 :id => a[:id], :title => a[:title], :subject => a[:subject], :level => a[:level].to_i,
                 :capabilities => a[:capabilities] || [], :url => lernapp_url(a[:id]),
                 :teacher => info[:display_name_official] || info[:display_name] || '',
             }
-        end.sort_by { |a| [LernAppRules.sort_key(a[:subject]), LernAppRules.sort_key(a[:title]), a[:id]] }
+        end.compact.sort_by { |a| [LernAppRules.sort_key(a[:subject]), LernAppRules.sort_key(a[:title]), a[:id]] }
     end
 
     def lernapp_target_data
@@ -293,6 +321,7 @@ class Main < Sinatra::Base
         {
             :id => x[:id], :kind => x[:kind], :lesson_key => x[:lesson_key], :klasse => x[:klasse],
             :emails => x[:emails] || [], :due => x[:due], :note => x[:note], :created => x[:created],
+            :start_page => LernAppTargets.start_page?(x),
             :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
             :level => a[:level].to_i,
         }
@@ -330,6 +359,7 @@ class Main < Sinatra::Base
                 :url => a[:level].to_i == 2 ? "#{lernapp_url(a[:id])}?freischaltung=#{x[:id]}" : lernapp_url(a[:id]),
                 :teacher => info[:display_name_official] || info[:display_name] || '',
                 :note => x[:note], :due => x[:due], :created => x[:created],
+                :start_page => LernAppTargets.start_page?(x),
             }
         end.sort_by { |x| -x[:created].to_i }
         LernAppTargets.one_per_app(items, Date.today.strftime('%Y-%m-%d'))
@@ -536,6 +566,8 @@ class Main < Sinatra::Base
         lernapp_mail_registered(id, f.merge(:deploy_key_added => false), false)
         # its test address
         lernapp_write_hosts
+        # the first check right away, not only in the next round
+        lernapp_request_fetch(id)
         respond(:ok => true, :id => id, :apps => lernapps_mine)
     end
 
@@ -585,6 +617,7 @@ class Main < Sinatra::Base
         lernapp_mail_registered(id, f.merge(:deploy_key_added => added), true)
         # the test address' permissions
         lernapp_write_hosts
+        lernapp_request_fetch(id) if app[:repo] != f[:repo]
         respond(:ok => true, :id => id, :apps => lernapps_mine)
     end
 
@@ -601,6 +634,8 @@ class Main < Sinatra::Base
             SET a.deploy_key_added = $added
             RETURN a.id;
         END_OF_QUERY
+        # with the key, the dashboard can fetch it now
+        lernapp_request_fetch(app[:id]) if data[:added]
         respond(:ok => true, :apps => lernapps_mine)
     end
 
@@ -670,14 +705,32 @@ class Main < Sinatra::Base
             SET a.status = 'aktiv', a.enabled_at = $ts, a.updated = $ts
             RETURN a.id;
         END_OF_QUERY
+        # one step for the review: enabling approves the waiting version too
+        # (the newest), which the teacher can then publish
+        first = Main.lernapp_versions_of(app[:id]).select { |v| v[:tag] && v[:check] == 'ok' && v[:status] == 'wartet auf Freigabe' }
+                    .max_by { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
+        if first
+            neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => first[:commit], :values => first[:values], :now => ts)
+                MATCH (a:LernApp {id: $id})
+                MATCH (v:LernAppVersion {app: $id, commit: $commit})
+                SET a.approved = $values, v.status = 'bereit', v.approved_at = $now, v.note = null
+                RETURN a.id;
+            END_OF_QUERY
+        end
         lernapp_write_hosts
-        lernapp_mail_to_teacher(teacher_email, "Lern-App freigeschaltet: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
-            deine Lern-App »#{app[:title]}« ist freigeschaltet. In wenigen Minuten ist sie unter dieser Adresse erreichbar:
+        ready = Main.lernapp_versions_of(app[:id]).select { |v| v[:tag] && v[:check] == 'ok' && v[:status] == 'bereit' }
+                    .max_by { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
+        next_step = if ready
+            "Die Version #{ready[:tag]} ist freigegeben. Probier sie in der Vorschau aus und veröffentliche sie im Dashboard unter »Lern-Apps«, »Meine Apps«. Dann ist sie unter dieser Adresse erreichbar:"
+        else
+            "Sobald eine Version freigegeben ist, veröffentlichst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«. Dann ist sie unter dieser Adresse erreichbar:"
+        end
+        lernapp_mail_to_teacher(teacher_email, "Lern-App freigegeben: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
+            deine Lern-App »#{app[:title]}« ist freigegeben. #{next_step}
 
             #{lernapp_url(app[:id])}
 
-            Im Dashboard findest du sie unter »Lern-Apps«:
-            #{WEB_ROOT}/lernapps
+            #{WEB_ROOT}/lernapps#meine
         END_OF_TEXT
         respond(:ok => true, :apps => lernapps_all)
     end
@@ -1194,8 +1247,8 @@ class Main < Sinatra::Base
     # ---------- giving an app to a group ----------
 
     LERNAPP_ASSIGNMENT_KEYS = {
-        :optional_keys => [:lesson_key, :klasse, :emails],
-        :types => {:emails => Array},
+        :optional_keys => [:lesson_key, :klasse, :emails, :start_page],
+        :types => {:emails => Array, :start_page => Object},
         :max_body_length => 16 * 1024,
         :max_value_lengths => {:id => 100, :app_id => 100, :kind => 20, :lesson_key => 200, :klasse => 20,
                                :due => 20, :note => 1000},
@@ -1234,7 +1287,9 @@ class Main < Sinatra::Base
         note = data[:note].strip
         message = LernAppTargets.note_error(note)
         return [nil, {:field => 'note', :message => message}] if message
-        [f.merge(:due => due.empty? ? nil : due, :note => note.empty? ? nil : note), nil]
+        start_page = data.key?(:start_page) ? data[:start_page] : !due.empty?
+        assert([true, false].include?(start_page), 'start_page: true or false')
+        [f.merge(:due => due.empty? ? nil : due, :note => note.empty? ? nil : note, :start_page => start_page), nil]
     end
 
     # the session teacher's assignment
@@ -1253,6 +1308,7 @@ class Main < Sinatra::Base
         app = lernapp_with_owner(data[:app_id])
         assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
         assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
+        assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
         f, error = lernapp_assignment_fields(data)
         if error
             respond(error.merge(:ok => false))
@@ -1263,7 +1319,7 @@ class Main < Sinatra::Base
             MATCH (u:User {email: $email}), (a:LernApp {id: $app_id})
             CREATE (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
-                x.due = $due, x.note = $note, x.created = $ts, x.updated = $ts
+                x.due = $due, x.note = $note, x.start_page = $start_page, x.created = $ts, x.updated = $ts
             CREATE (x)-[:FOR_APP]->(a)
             CREATE (x)-[:BY]->(u)
             RETURN x.id;
@@ -1284,7 +1340,7 @@ class Main < Sinatra::Base
         neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => data[:id], :ts => Time.now.to_i))
             MATCH (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
-                x.due = $due, x.note = $note, x.updated = $ts
+                x.due = $due, x.note = $note, x.start_page = $start_page, x.updated = $ts
             RETURN x.id;
         END_OF_QUERY
         respond(:ok => true, :assignments => lernapp_assignments_mine)

@@ -7,13 +7,13 @@
     <nav class='pv-la-nav' id='lernapps_nav' aria-label='Lern-Apps' hidden>
         <ul class='pv-la-tabs'>
             <li><a class='pv-la-tab' id='bu_lernapps_tab_alle' href='#alle' data-tab='alle'>Alle Apps</a></li>
-            <li><a class='pv-la-tab' id='bu_lernapps_tab_freigeschaltet' href='#freigeschaltet' data-tab='freigeschaltet'>Freigeschaltet</a></li>
+            <li><a class='pv-la-tab' id='bu_lernapps_tab_freigeschaltet' href='#freigeschaltet' data-tab='freigeschaltet'>Zugewiesen</a></li>
             <li><a class='pv-la-tab' id='bu_lernapps_tab_meine' href='#meine' data-tab='meine'>Meine Apps</a></li>
         </ul>
     </nav>
     <!-- students: what teachers gave them, above all apps -->
     <section class='pv-la-part' id='lernapps_for_you' hidden>
-        <h3 class='pv-la-heading'>Für dich freigeschaltet</h3>
+        <h3 class='pv-la-heading'>Dir zugewiesen</h3>
         <div id='lernapps_assigned'></div>
         <h3 class='pv-la-heading'>Alle Apps</h3>
     </section>
@@ -28,7 +28,7 @@
         <div id='lernapps_states'></div>
     </section>
     <section class='pv-la-part' id='lernapps_tab_freigeschaltet' data-tab='freigeschaltet' hidden>
-        <p class='pv-la-lead'>Was du deinen Kursen, Klassen und einzelnen Schüler:innen freigeschaltet hast. Sie finden es unter »Lern-Apps« (den Eintrag im Menü sehen sie, sobald ihnen eine App freigeschaltet ist) und bis zum Datum auch auf ihrer Startseite.</p>
+        <p class='pv-la-lead'>Was du deinen Kursen, Klassen und einzelnen Schüler:innen zugewiesen hast. Sie finden es unter »Lern-Apps« (den Eintrag im Menü sehen sie, sobald ihnen eine App zugewiesen ist) und, wenn du es so eingestellt hast, auch auf ihrer Startseite.</p>
         <div id='lernapps_assignments'></div>
     </section>
     <section class='pv-la-part' id='lernapps_tab_meine' data-tab='meine' hidden>
@@ -68,19 +68,31 @@
             </ul>
 
             <h4 class='pv-la-guide-heading'>Was du deiner KI sagst</h4>
-            <p>Gib ihr die Anleitung für Lern-Apps mit den Adressen dieser Schule und beschreib die App. Zum Beispiel so (den letzten Satz ergänzt du):</p>
-            <div class='pv-la-prompt' id='lernapps_prompt'>#{CGI.escapeHTML(lernapps_ai_prompt)}</div>
+            <p>Gib ihr die Anleitung für Lern-Apps mit den Adressen dieser Schule. Für eine neue App beschreibst du am Ende, was sie können soll; eine vorhandene passt deine KI an die Vorgaben an.</p>
+            <div class='pv-la-prompt-kind' role='radiogroup' aria-label='Welche App?'>
+                <div class='form-check form-check-inline'>
+                    <input class='form-check-input' type='radio' name='ti_lernapps_prompt_kind' id='ti_lernapps_prompt_neu' value='neu' checked />
+                    <label class='form-check-label' for='ti_lernapps_prompt_neu'>Neue App</label>
+                </div>
+                <div class='form-check form-check-inline'>
+                    <input class='form-check-input' type='radio' name='ti_lernapps_prompt_kind' id='ti_lernapps_prompt_vorhanden' value='vorhanden' />
+                    <label class='form-check-label' for='ti_lernapps_prompt_vorhanden'>Vorhandene App</label>
+                </div>
+            </div>
+            <div class='pv-la-prompt' id='lernapps_prompt' data-kind='neu'>#{CGI.escapeHTML(lernapps_ai_prompt(:neu))}</div>
+            <div class='pv-la-prompt' id='lernapps_prompt_vorhanden' data-kind='vorhanden' hidden>#{CGI.escapeHTML(lernapps_ai_prompt(:vorhanden))}</div>
             <button type='button' class='btn btn-secondary pv-la-copy-prompt' id='bu_lernapps_copy_prompt'><span class='pv-la-copy-icons'></span>Text kopieren</button>
             <p>Die KI baut die App zuerst so, dass du sie auf deinem Rechner ausprobieren kannst, auch als Schüler:in und als Lehrkraft. Das geht noch ganz ohne Dashboard.</p>
 
             <h4 class='pv-la-guide-heading'>Vom Repository zu deiner Klasse</h4>
+            <p>Drei Wörter, drei Schritte: Die Administration <strong>gibt</strong> eine App <strong>frei</strong>, du <strong>veröffentlichst</strong> sie unter ihrer Adresse, und du <strong>weist</strong> sie deinen Klassen <strong>zu</strong>.</p>
             <ol class='pv-la-guide-steps'>
-                <li><strong>Früh anmelden.</strong> Sobald das Repository mit der Datei <code>lernapp.json</code> steht, trägst du die App mit »App anmelden« ein. Ab dann prüft das Dashboard jeden Stand, den deine KI hochlädt, und zeigt ihn dir hier mit einer Vorschau.</li>
+                <li><strong>Früh anmelden.</strong> Sobald es das Repository gibt, trägst du die App mit »App anmelden« ein. Ab dann prüft das Dashboard jeden Stand, den deine KI hochlädt, zeigt ihn dir hier mit einer Vorschau und sagt dir bei jeder App, was als Nächstes zu tun ist. Dort steht auch ein Text für deine KI mit allem, was sie zu deiner App wissen muss.</li>
                 <li><strong>Ausprobieren.</strong> In der Vorschau siehst du die App so wie deine Schüler:innen. Speichert sie etwas (ab Stufe 1), öffnet »Testen« sie mit deiner Anmeldung: Du spielst Schüler:in und Lehrkraft durch, gespeichert wird nur in Testdaten.</li>
                 <li><strong>Einreichen.</strong> Ist eine Version fertig, setzt deine KI ein Versions-Tag, zum Beispiel <code>v1.0.0</code>. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
-                <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und schaltet die App frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
+                <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
                 <li><strong>Veröffentlichen.</strong> Bei der geprüften Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Versionen veröffentlichst du ebenso selbst. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, schaut die Administration noch einmal.</li>
-                <li><strong>Freischalten.</strong> Unter »Alle Apps« gibst du die App deinen Kursen, Klassen oder einzelnen Schüler:innen.</li>
+                <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen, Klassen oder einzelnen Schüler:innen zu.</li>
             </ol>
             <p>Alle Einzelheiten stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.</p>
         </details>
@@ -242,11 +254,11 @@
     <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
         <div class='modal-content'>
             <div class='modal-header pv-la-head'>
-                <h5 class='modal-title' id='lernapp_assign_title'>App freischalten</h5>
+                <h5 class='modal-title' id='lernapp_assign_title'>App zuweisen</h5>
                 <div class='pv-la-sub' id='lernapp_assign_app'></div>
             </div>
             <div class='modal-body'>
-                <p class='pv-la-hint' id='lernapp_assign_none' hidden>Du unterrichtest keine Kurse oder Klassen, denen du eine App freischalten kannst.</p>
+                <p class='pv-la-hint' id='lernapp_assign_none' hidden>Du unterrichtest keine Kurse oder Klassen, denen du eine App zuweisen kannst.</p>
                 <fieldset class='form-group' id='lernapp_assign_kinds'>
                     <legend class='pv-la-legend'>Für wen?</legend>
                     <div class='form-check'>
@@ -276,7 +288,14 @@
                 <div class='form-group'>
                     <label for='ti_lernapp_due'>Bis wann? <span class='pv-la-optional'>(freiwillig)</span></label>
                     <input id='ti_lernapp_due' class='form-control' type='date' />
-                    <p class='pv-la-hint'>Bis dahin steht die App auch auf der Startseite, ohne Datum nur unter »Lern-Apps«.</p>
+                    <p class='pv-la-hint'>Das Datum steht bei der App. Danach bleibt sie unter »Lern-Apps« erreichbar.</p>
+                </div>
+                <div class='form-group'>
+                    <div class='form-check'>
+                        <input class='form-check-input' type='checkbox' id='ti_lernapp_start_page' />
+                        <label class='form-check-label' for='ti_lernapp_start_page'>Auch auf der Startseite zeigen</label>
+                    </div>
+                    <p class='pv-la-hint pv-la-check-hint'>Bis zum Datum oder, ohne Datum, bis du es hier wieder abwählst. Sonst finden die Schüler:innen die App unter »Lern-Apps«.</p>
                 </div>
                 <div class='form-group'>
                     <label for='ti_lernapp_assign_note'>Notiz <span class='pv-la-optional'>(freiwillig)</span></label>
@@ -286,7 +305,7 @@
             </div>
             <div class='modal-footer'>
                 <button type='button' class='btn btn-secondary' id='bu_close_lernapp_assign' data-dismiss='modal'>Abbrechen</button>
-                <button type='button' class='btn btn-primary' id='bu_save_lernapp_assign'>Freischalten</button>
+                <button type='button' class='btn btn-primary' id='bu_save_lernapp_assign'>Zuweisen</button>
             </div>
         </div>
     </div>
@@ -304,6 +323,61 @@ function la_find(id) {
     return LA.apps.find(function (a) { return a.id === id; }) || null;
 }
 
+// where an app stands and what comes next (lernapp_stage in
+// include/lernapp_publish.rb): [label, chip state, who, short, long];
+// {tag} and {note} are filled in
+var LA_NEXT = {
+    zurueckgegeben: ['Zurückgegeben', null, 'Du',
+        'Ändere die Anmeldung und reiche sie wieder ein.',
+        'Die Administration hat dir zur Anmeldung eine Anmerkung geschrieben (oben). Ändere die Anmeldung mit »Bearbeiten« und reiche sie wieder ein.'],
+    holen_fehler: ['Repository nicht erreichbar', null, 'Du',
+        'Prüf das Repository, das Dashboard kann es nicht holen.',
+        'Das Dashboard kann das Repository nicht holen (der Grund steht unten). Prüf, ob es unter der angemeldeten Adresse liegt und, wenn es privat ist, ob der Schlüssel eingetragen ist. Dann »Jetzt prüfen«.'],
+    schluessel: ['Schlüssel fehlt', null, 'Du',
+        'Trag den Schlüssel im Repository ein.',
+        'Trag den Schlüssel unten in deinem Repository ein und hak »Schlüssel ist eingetragen« an. Dann holt das Dashboard die App.'],
+    kein_stand: ['In Arbeit', null, 'Deine KI',
+        'Deine KI lädt die App ins Repository hoch.',
+        'Im Repository ist noch nichts zu finden. Sobald deine KI die App hochlädt, prüft das Dashboard sie und zeigt dir hier eine Vorschau.'],
+    ohne_tag: ['In Arbeit', null, 'Du',
+        'Probier die Vorschau aus. Fertig? Dann setzt deine KI ein Versions-Tag.',
+        'Der neueste Stand hat die Prüfung bestanden. Probier ihn in der Vorschau aus (und mit »Testen«, wenn die App etwas speichert). Ist er fertig, lass deine KI ein Versions-Tag setzen, zum Beispiel v1.0.0: Damit reichst du die Version ein.'],
+    pruefung_fehler: ['Prüfung nicht bestanden', null, 'Deine KI',
+        'Gib deiner KI die Meldungen der Prüfung.',
+        'Der neueste Stand hat die Prüfung nicht bestanden. Gib deiner KI die Meldungen unten (sie kann sie auch selbst lesen), sie behebt die Fehler und lädt die App neu hoch.'],
+    version_zurueck: ['Version zurückgegeben', null, 'Deine KI',
+        'Gib deiner KI die Anmerkung zu {tag}.',
+        'Die Administration hat {tag} nicht freigegeben: {note} Gib deiner KI die Anmerkung. Die verbesserte Version bekommt ein neues Versions-Tag.'],
+    wartet_freigabe: ['Wartet auf Freigabe', 'planned', 'Die Administration',
+        'Die Administration probiert {tag} aus.',
+        'Die Administration probiert {tag} aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst eine Mail. Bis dahin kannst du weiter ausprobieren und verbessern.'],
+    bereit: ['Bereit zum Veröffentlichen', 'planned', 'Du',
+        '{tag} ist freigegeben: Veröffentliche sie.',
+        '{tag} ist freigegeben. Probier die Vorschau noch einmal aus und klick dann bei {tag} auf »Veröffentlichen«. Ab dann ist die App unter ihrer Adresse erreichbar.'],
+    live: ['Live', 'running', 'Du',
+        'Weise sie unter »Alle Apps« deinen Klassen zu.',
+        'Die App ist live. Unter »Alle Apps« weist du sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Neue Versionen reicht deine KI mit einem neuen Versions-Tag ein; geprüfte veröffentlichst du hier.'],
+};
+
+function la_next(app) {
+    var n = LA_NEXT[app.stage] || LA_NEXT.kein_stand;
+    var fill = function (text) {
+        return text.replace(/\{tag\}/g, app.stage_tag || 'die Version').replace(/\{note\}/g, app.stage_note || '');
+    };
+    return { label: n[0], state: n[1], who: n[2], short: fill(n[3]), long: fill(n[4]) };
+}
+
+// »Als Nächstes«: who acts, and what to do
+function la_next_box(app) {
+    var n = la_next(app);
+    var box = lernapps.el('div', 'pv-la-next');
+    box.setAttribute('data-testid', 'la_next');
+    box.setAttribute('data-stage', app.stage || '');
+    box.appendChild(lernapps.el('div', 'pv-la-next-who', 'Als Nächstes: ' + n.who));
+    box.appendChild(lernapps.el('p', 'pv-la-next-text', n.long));
+    return box;
+}
+
 function la_render() {
     var root = document.getElementById('lernapps_list');
     root.textContent = '';
@@ -312,36 +386,62 @@ function la_render() {
         return;
     }
     LA.apps.forEach(function (app) {
-        var extra = null;
+        var n = la_next(app);
+        var extra = lernapps.el('div', 'pv-la-row-next');
         if (app.status === 'zurückgegeben' && app.review_note) {
-            extra = lernapps.el('div', 'pv-la-note');
-            extra.appendChild(lernapps.el('span', 'pv-la-note-label', 'Anmerkung: '));
-            extra.appendChild(document.createTextNode(app.review_note));
-        } else if (app.status === 'aktiv') {
-            extra = lernapps.el('div', 'pv-la-live');
-            extra.appendChild(lernapps.link(app.url));
-            // until the host reports the address set up
+            var note = lernapps.el('div', 'pv-la-note');
+            note.appendChild(lernapps.el('span', 'pv-la-note-label', 'Anmerkung: '));
+            note.appendChild(document.createTextNode(app.review_note));
+            extra.appendChild(note);
+        } else if (app.status === 'aktiv' && app.published) {
+            // the address, once something is published there
+            var live = lernapps.el('div', 'pv-la-live');
+            live.appendChild(lernapps.link(app.url));
             if (app.host_state !== 'ok') {
-                extra.appendChild(document.createTextNode(' '));
-                extra.appendChild(lernapps.host_note(app));
+                live.appendChild(document.createTextNode(' '));
+                live.appendChild(lernapps.host_note(app));
             }
+            extra.appendChild(live);
         }
+        var next = lernapps.el('div', 'pv-la-next-short', 'Als Nächstes: ' + n.short);
+        next.setAttribute('data-testid', 'la_next_short');
+        extra.appendChild(next);
         var facts = [app.subject, lernapps.level_label(app.level, LA.levels)];
-        if (app.status !== 'aktiv') facts.unshift(lernapps.address(app, LA.domain));
-        if (app.repo_private && !app.deploy_key_added) facts.push('Schlüssel noch nicht eingetragen');
+        if (!app.published) facts.unshift(lernapps.address(app, LA.domain));
+        if (app.live_tag) facts.push('live: ' + app.live_tag);
         if (app.catalog_hidden) facts.push('nur zum Testen');
         var row = pv_list.row({
             title: app.title,
             cls: 'pv-la-row',
-            chip: { label: lernapps.STATUS[app.status] || app.status, state: app.status === 'aktiv' ? 'running' : (app.status === 'angemeldet' ? 'planned' : null) },
+            chip: { label: n.label, state: n.state },
             facts: facts,
             extra: extra,
             open: function () { la_show(app.id); },
         });
         row.setAttribute('data-id', app.id);
         row.setAttribute('data-status', app.status);
+        row.setAttribute('data-stage', app.stage || '');
         root.appendChild(row);
     });
+}
+
+// the versions answer of the dialog: where the app stands now
+function la_versions_changed(app, v) {
+    ['stage', 'stage_tag', 'stage_note', 'published'].forEach(function (k) { app[k] = v[k]; });
+    app.live_tag = v.live;
+    la_render();
+    // after publishing: »Alle Apps« lists it
+    if (v.catalog) {
+        LA.catalog = v.catalog;
+        la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
+    }
+    var ai = document.querySelector('#lernapp_info_body [data-testid="la_ai_text"]');
+    if (ai && la_shown === app.id) ai.textContent = la_ai_text(app, v.status_key);
+    var box = document.querySelector('#lernapp_info_body [data-testid="la_next"]');
+    if (box && la_shown === app.id) {
+        box.replaceWith(la_next_box(app));
+        document.getElementById('lernapp_info_status').textContent = la_next(app).label;
+    }
 }
 
 // ---------- the dialog of one registration ----------
@@ -351,7 +451,7 @@ function la_show(id) {
     if (!app) return;
     la_shown = id;
     document.getElementById('lernapp_info_title').textContent = app.title;
-    document.getElementById('lernapp_info_status').textContent = lernapps.STATUS[app.status] || app.status;
+    document.getElementById('lernapp_info_status').textContent = la_next(app).label;
     var body = document.getElementById('lernapp_info_body');
     body.textContent = '';
     if (app.status === 'zurückgegeben' && app.review_note) {
@@ -360,14 +460,14 @@ function la_show(id) {
         note.appendChild(lernapps.el('div', 'pv-la-returned-text', app.review_note));
         note.setAttribute('data-testid', 'la_review_note');
         body.appendChild(note);
-        body.appendChild(lernapps.el('p', 'pv-la-hint', 'Ändere die Anmeldung mit »Bearbeiten« und reiche sie wieder ein.'));
-    } else if (app.status === 'angemeldet') {
-        body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die Administration prüft die App und schaltet sie frei. Du bekommst dann eine Mail, wenige Minuten später ist die App unter ihrer Adresse erreichbar.'));
-    } else if (app.status === 'aktiv') {
-        body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die App ist freigeschaltet. Neue Versionen reicht deine KI mit einem Versions-Tag ein; geprüfte veröffentlichst du hier.'));
     }
+    body.appendChild(la_next_box(app));
     if (app.repo_private) body.appendChild(la_key_section(app));
-    body.appendChild(lernapps.versions_section(app, { test_feedback: la_show_test_feedback }));
+    body.appendChild(lernapps.versions_section(app, {
+        test_feedback: la_show_test_feedback,
+        changed: function (v) { la_versions_changed(app, v); },
+    }));
+    body.appendChild(la_ai_section(app));
     body.appendChild(lernapps.app_facts(app, LA));
     var open = app.status !== 'aktiv';
     document.getElementById('bu_edit_lernapp').hidden = !open;
@@ -605,7 +705,7 @@ function la_due(due) {
 function la_render_catalog(root, o) {
     root.textContent = '';
     if (LA.catalog.length === 0) {
-        root.appendChild(lernapps.el('p', 'pv-lempty', 'Noch keine Lern-Apps freigeschaltet. Sobald eine App geprüft ist, steht sie hier.'));
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Noch keine Lern-App veröffentlicht. Sobald eine veröffentlicht ist, steht sie hier.'));
         return;
     }
     lernapps.by_subject(LA.catalog).forEach(function (group) {
@@ -621,7 +721,7 @@ function la_render_catalog(root, o) {
                     var buttons = lernapps.el('div', 'pv-la-row-buttons');
                     buttons.appendChild(lernapps.link_button(app.url, o.assign ? 'Ausprobieren' : 'Öffnen', 'la_try'));
                     if (o.assign) {
-                        var give = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn bu_lernapp_assign', 'Freischalten');
+                        var give = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn bu_lernapp_assign', 'Zuweisen');
                         give.type = 'button';
                         give.addEventListener('click', function () { la_assign_open(app, null); });
                         buttons.appendChild(give);
@@ -647,7 +747,7 @@ function la_render_assignments() {
     var root = document.getElementById('lernapps_assignments');
     root.textContent = '';
     if (LA.assignments.length === 0) {
-        root.appendChild(lernapps.el('p', 'pv-lempty', 'Du hast noch keine App freigeschaltet. Unter »Alle Apps« wählst du eine aus und schaltest sie für einen Kurs, eine Klasse oder einzelne Schüler:innen frei.'));
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Du hast noch keine App zugewiesen. Unter »Alle Apps« wählst du eine aus und weist sie einem Kurs, einer Klasse oder einzelnen Schüler:innen zu.'));
         return;
     }
     LA.assignments.forEach(function (x) {
@@ -666,7 +766,7 @@ function la_render_assignments() {
         var row = pv_list.row({
             title: x.app_title,
             cls: 'pv-la-row pv-la-assignment-row',
-            facts: [x.target, la_due(x.due)],
+            facts: [x.target, la_due(x.due), x.start_page ? 'auf der Startseite' : null],
             extra: extra,
             open: function () { la_assign_open(la_catalog_app(x.app_id), x); },
             actions: (x.level === 2 ? [feedback] : []).concat([
@@ -685,7 +785,7 @@ function la_catalog_app(id) {
 }
 
 function la_assign_remove(x) {
-    dashboardConfirm('»' + x.app_title + '« für ' + x.target + ' nicht mehr freischalten?', function () {
+    dashboardConfirm('»' + x.app_title + '« für ' + x.target + ' nicht mehr zuweisen?', function () {
         api_call('/api/lernapp_assignment_delete', { id: x.id }, function (data) {
             if (!data.success) return;
             LA.assignments = data.assignments;
@@ -765,7 +865,7 @@ function la_assign_error(text) {
 
 function la_assign_open(app, x) {
     la_assigning = { app_id: app.id, id: x ? x.id : null };
-    document.getElementById('lernapp_assign_title').textContent = x ? 'Freischaltung ändern' : 'App freischalten';
+    document.getElementById('lernapp_assign_title').textContent = x ? 'Zuweisung ändern' : 'App zuweisen';
     document.getElementById('lernapp_assign_app').textContent = app.title || (x ? x.app_title : '');
     var none = LA.targets.courses.length + LA.targets.klassen.length + LA.targets.students.length === 0;
     document.getElementById('lernapp_assign_none').hidden = !none;
@@ -789,8 +889,9 @@ function la_assign_open(app, x) {
     la_students_count();
     la_kind_changed();
     document.getElementById('ti_lernapp_due').value = x && x.due ? x.due : '';
+    document.getElementById('ti_lernapp_start_page').checked = x ? x.start_page === true : false;
     document.getElementById('ti_lernapp_assign_note').value = x && x.note ? x.note : '';
-    document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Freischalten';
+    document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Zuweisen';
     la_assign_error(null);
     $('#lernappAssignModal').modal('show');
 }
@@ -801,6 +902,7 @@ function la_assign_submit() {
     var data = {
         kind: kind,
         due: document.getElementById('ti_lernapp_due').value || '',
+        start_page: document.getElementById('ti_lernapp_start_page').checked,
         note: document.getElementById('ti_lernapp_assign_note').value.trim(),
     };
     if (kind === 'course') data.lesson_key = document.getElementById('ti_lernapp_course').value;
@@ -829,7 +931,7 @@ function la_render_assigned() {
     var root = document.getElementById('lernapps_assigned');
     root.textContent = '';
     if (LA.assigned.length === 0) {
-        root.appendChild(lernapps.el('p', 'pv-lempty', 'Gerade hat dir niemand eine App freigeschaltet.'));
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Gerade hat dir niemand eine App zugewiesen.'));
         return;
     }
     LA.assigned.forEach(function (x) {
@@ -980,7 +1082,7 @@ function la_show_test_feedback(app) {
     api_call('/api/lernapp_test_feedback', { id: app.id }, function (data) {
         if (!data.success) return;
         $('#lernappInfoModal').one('hidden.bs.modal', function () {
-            la_show_feedback(app.title + ' (Test)', 'Deine Testdaten der letzten 7 Tage, so wie die Lehrkraft einer Freischaltung sie sieht.', data.feedback, false);
+            la_show_feedback(app.title + ' (Test)', 'Deine Testdaten der letzten 7 Tage, so wie die Lehrkraft einer Zuweisung sie sieht.', data.feedback, false);
         });
         $('#lernappInfoModal').modal('hide');
     });
@@ -997,14 +1099,14 @@ function la_show_feedback(title, sub, f, mine) {
     // the assignment: status and the declared numbers
     var part = lernapps.el('section', 'pv-la-feedback-part');
     part.setAttribute('data-testid', 'la_feedback_results');
-    part.appendChild(lernapps.el('h6', 'pv-la-feedback-head', mine ? 'Deine Aufgabe' : 'Diese Freischaltung'));
+    part.appendChild(lernapps.el('h6', 'pv-la-feedback-head', mine ? 'Deine Aufgabe' : 'Diese Zuweisung'));
     if (!mine) {
         var count = { offen: 0, begonnen: 0, erledigt: 0 };
         f.students.forEach(function (st) { count[st.status] += 1; });
         part.appendChild(lernapps.el('p', 'pv-la-hint', count.erledigt + ' erledigt, ' + count.begonnen + ' begonnen, ' + count.offen + ' nicht begonnen'));
     }
     if (f.students.length === 0) {
-        part.appendChild(lernapps.el('p', 'pv-lempty', 'Diese Freischaltung erreicht gerade niemanden.'));
+        part.appendChild(lernapps.el('p', 'pv-lempty', 'Diese Zuweisung erreicht gerade niemanden.'));
     } else {
         var results = f.students.map(function (st) { return st.ergebnis; });
         var columns = [{ label: 'Stand', cell: function (i) { return LA_STATUS[f.students[i].status]; } }].concat(la_values_columns(f.results, results));
@@ -1132,8 +1234,64 @@ function la_init_guide() {
     if (!window.pv_copy) { button.hidden = true; return; }
     button.querySelector('.pv-la-copy-icons').appendChild(pv_copy.icons());
     button.addEventListener('click', function (e) {
-        pv_copy.run(e.currentTarget, document.getElementById('lernapps_prompt').textContent, { what: 'Text' });
+        var shown = document.querySelector('#lernapps_guide .pv-la-prompt:not([hidden])');
+        pv_copy.run(e.currentTarget, shown.textContent, { what: 'Text' });
     });
+    document.querySelectorAll('input[name="ti_lernapps_prompt_kind"]').forEach(function (radio) {
+        radio.addEventListener('change', function (e) {
+            var kind = e.currentTarget.value;
+            document.querySelectorAll('#lernapps_guide .pv-la-prompt').forEach(function (p) {
+                p.hidden = p.getAttribute('data-kind') !== kind;
+            });
+        });
+    });
+}
+
+// »Text für deine KI« in an app's dialog: what its AI needs to know about
+// this registration (the status key once the versions are loaded)
+function la_ai_text(app, status_key) {
+    var lines = [
+        'Die Lern-App »' + app.title + '« ist im Schul-Dashboard angemeldet.',
+        'Anleitung (vor allem der Teil »Für die KI«): ' + LA.spec_url,
+        '',
+        'id in lernapp.json: ' + app.id,
+        'Repository: ' + app.repo,
+        'Stufe: ' + app.level + (app.level >= 1 ? ' (purpose: »' + (app.purpose || '') + '«)' : ''),
+        'capabilities: ' + (app.capabilities.length ? app.capabilities.join(', ') : 'keine'),
+        'Adresse der App: ' + app.url,
+        '',
+        'Prüfung sofort anstoßen: curl -X POST ' + LA.web_root + '/api/lernapp/' + app.id + '/fetch',
+        'Ergebnis der Prüfung: ' + LA.web_root + '/lernapps/' + app.id + '/status.json' + (status_key ? '?schluessel=' + status_key : ''),
+    ];
+    if (status_key) lines.push('(Den Statusschlüssel nicht ins Repository schreiben.)');
+    lines.push('', 'Ein Versions-Tag reicht eine Version ein; veröffentlichen tue ich sie im Dashboard.');
+    return lines.join('\n');
+}
+
+function la_ai_section(app) {
+    var sec = lernapps.el('details', 'pv-la-ai');
+    sec.setAttribute('data-testid', 'la_ai');
+    // open while the AI still has the most to do
+    sec.open = app.stage === 'kein_stand';
+    sec.appendChild(lernapps.el('summary', null, 'Text für deine KI'));
+    sec.appendChild(lernapps.el('p', 'pv-la-hint', 'Alles, was deine KI zu dieser App wissen muss. Gib ihr den Text, wenn sie die App anlegt oder anpasst.'));
+    var text = lernapps.el('div', 'pv-la-prompt', la_ai_text(app, null));
+    text.setAttribute('data-testid', 'la_ai_text');
+    sec.appendChild(text);
+    if (window.pv_copy) {
+        var button = lernapps.el('button', 'btn btn-secondary pv-la-copy-prompt');
+        button.type = 'button';
+        button.setAttribute('data-testid', 'la_ai_copy');
+        var icons = lernapps.el('span', 'pv-la-copy-icons');
+        icons.appendChild(pv_copy.icons());
+        button.appendChild(icons);
+        button.appendChild(document.createTextNode('Text kopieren'));
+        button.addEventListener('click', function (e) {
+            pv_copy.run(e.currentTarget, text.textContent, { what: 'Text' });
+        });
+        sec.appendChild(button);
+    }
+    return sec;
 }
 
 function la_init_teacher() {
@@ -1142,7 +1300,7 @@ function la_init_teacher() {
     la_assign_options();
     if (window.pv_list) pv_list.page(document.querySelector('#main_container > .container'), { main: document.getElementById('bu_new_lernapp'), short: 'Anmelden' });
     document.getElementById('lernapps_nav').hidden = false;
-    document.getElementById('lernapps_catalog_lead').textContent = 'Alle freigeschalteten Lern-Apps der Schule. Probier eine aus und schalte sie für deine Kurse, Klassen oder einzelne Schüler:innen frei.';
+    document.getElementById('lernapps_catalog_lead').textContent = 'Alle veröffentlichten Lern-Apps der Schule. Probier eine aus und weise sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu.';
     la_render();
     la_init_guide();
     la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });

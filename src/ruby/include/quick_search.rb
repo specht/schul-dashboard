@@ -109,7 +109,7 @@ class Main < Sinatra::Base
         '/terminfinder' => 'Termin finden freie Zeit gemeinsam Besprechung Konferenz Treffen',
         '/polls' => 'Umfrage Abstimmung Fragebogen',
         '/lernapps' => 'Lern-App App Übung üben Repository anmelden',
-        '/lernapps_admin' => 'Lern-App App prüfen freischalten Anmeldung',
+        '/lernapps_admin' => 'Lern-App App prüfen freigeben Anmeldung',
         '/groups' => 'Gruppen Verteiler',
         '/mailing_lists' => 'Verteiler Mail E-Mail Liste',
         '/hilfe' => 'Hilfe Anleitung Fragen Support',

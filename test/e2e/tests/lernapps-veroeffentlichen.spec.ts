@@ -106,8 +106,7 @@ test('Lern-Apps veröffentlichen: geprüft, in der Vorschau, freigegeben, von de
     expect((await preview.request.get(`http://vorschau.apps.localhost:8125/${id}/${v1.commit}/README.md`)).status()).toBe(404);
     expect((await preview.request.get(`http://vorschau.apps.localhost:8125/${id}/`)).status()).toBe(404);
 
-    // the review: registration and first version
-    await enable(c.admin, id);
+    // the review: registration and first version in one step (»Freigeben«)
     const admin = await newUserPage();
     await login(admin, ACCOUNTS.admin);
     await admin.goto('/lernapps_admin');
@@ -117,8 +116,12 @@ test('Lern-Apps veröffentlichen: geprüft, in der Vorschau, freigegeben, von de
     await expect(row.getByTestId('la_version_state')).toHaveText('Wartet auf Freigabe');
     await expect(row.getByTestId('la_version_reasons')).toContainText('Erste Version der App.');
     await expect(row.getByTestId('la_preview')).toHaveAttribute('href', v1.preview);
-    await row.getByTestId('la_version_approve').click();
-    await expect(row.getByTestId('la_version_state')).toHaveText('Bereit zum Veröffentlichen');
+    await expect(row).toContainText('Wird mit »Freigeben« unten zusammen mit der Anmeldung freigegeben');
+    await expect(row.getByTestId('la_version_approve')).toHaveCount(0);
+    await review.locator('#bu_perform_enable_lernapp').click();
+    await dashboardDialog(admin).getByRole('button', { name: 'Freigeben' }).click();
+    await expect(review).toBeHidden();
+    expect((await tagStatus(request, id, 'v1.0.0')).status).toBe('bereit');
 
     // the teacher publishes
     await login(page, ACCOUNTS.teacher);
@@ -179,7 +182,6 @@ test('Lern-Apps veröffentlichen: was die Prüfung ablehnt und was wieder zur Fr
     return tagStatus(request, id, tag);
   };
   try {
-    await enable(c.admin, id);
     const v1 = await check('v1.0.0');
     // only once a minute
     const again = await request.post(`${DASHBOARD}/api/lernapp/${id}/fetch`);
@@ -187,8 +189,11 @@ test('Lern-Apps veröffentlichen: was die Prüfung ablehnt und was wieder zur Fr
     expect((await again.json()).message).toContain('Versuche es gleich noch einmal');
     expect((await request.post(`${DASHBOARD}/api/lernapp/gibt-es-nicht/fetch`)).status()).toBe(404);
     // the teacher can't publish what waits for the review
+    expect(v1.status).toBe('wartet auf Freigabe');
     expect((await c.teacher.post('/api/lernapp_publish', { data: { id, commit: v1.commit } })).status()).not.toBe(200);
-    expect((await c.admin.post('/api/lernapp_version_approve', { data: { id, commit: v1.commit } })).status()).toBe(200);
+    // »Freigeben« gives the registration together with the waiting first version
+    await enable(c.admin, id);
+    expect((await tagStatus(request, id, 'v1.0.0')).status).toBe('bereit');
     expect((await c.teacher.post('/api/lernapp_publish', { data: { id, commit: v1.commit } })).status()).toBe(200);
 
     // a tag that doesn't fit lernapp.json, and a server elsewhere: not submitted

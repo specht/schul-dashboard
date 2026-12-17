@@ -131,7 +131,13 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   await expect(form).toBeHidden();
   const row = ownRow(page, id);
   await expect(row).toContainText(title);
-  await expect(row).toContainText('Wartet auf Prüfung');
+  await expect(row).toHaveAttribute('data-status', 'angemeldet');
+  // checked right away: this made-up repository can't be fetched
+  await expect.poll(async () => {
+    await page.reload();
+    return row.getAttribute('data-stage');
+  }, { timeout: 15000 }).toBe('holen_fehler');
+  await expect(row.getByTestId('la_next_short')).toHaveText('Als Nächstes: Prüf das Repository, das Dashboard kann es nicht holen.');
   await expect(row).toContainText(`${id}.${DOMAIN}`);
 
   // the mail to the maintainer: every field, an answer goes to the teacher
@@ -140,7 +146,7 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   expect(mail.Text).toContain(`Adresse: ${appUrl(id)}`);
   expect(mail.Text).toContain(`Repository: https://codeberg.org/lehrkraft/${id} (öffentlich)`);
   expect(mail.Text).toContain('Fach: Musik');
-  expect(mail.Text).toContain('Stufe 1: Privat gespeichert');
+  expect(mail.Text).toContain('Stufe 1: Lernstand im Dashboard');
   expect(mail.Text).toContain('Wozu gespeichert wird: Die App merkt sich, was du schon kannst.');
   expect(mail.Text).toContain('Berechtigungen: Mikrofon');
   expect(mail.Text).toContain('Notiz: Bitte bis Montag.');
@@ -177,7 +183,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await openForm(page);
   await fillForm(page, { id, title, repo: `https://github.com/lehrkraft/${id}`, level: 0, open: true });
   await page.locator('#bu_save_lernapp').click();
-  await expect(ownRow(page, id)).toContainText('Wartet auf Prüfung');
+  await expect(ownRow(page, id)).toHaveAttribute('data-status', 'angemeldet');
   const [registered] = await mails(MAINTAINER, [`Lern-App angemeldet: ${title} (${id})`]);
   expect(registered.Text).toContain('Auch ohne Anmeldung offen: ja');
 
@@ -223,7 +229,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await expect(form.locator('#bu_save_lernapp')).toHaveText('Wieder einreichen');
   await form.locator('#bu_save_lernapp').click();
   await expect(form).toBeHidden();
-  await expect(ownRow(page, id)).toContainText('Wartet auf Prüfung');
+  await expect(ownRow(page, id)).toHaveAttribute('data-status', 'angemeldet');
   await expect(ownRow(page, id)).toContainText(changed);
   const [resent] = await mails(MAINTAINER, [`Lern-App geändert: ${changed} (${id})`]);
   expect(resent.Text).toContain('Berechtigungen: MIDI');
@@ -240,24 +246,27 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   // the address comes by itself; live goes a version the teacher publishes
   // (lernapps-veroeffentlichen.spec.ts)
   await expect(confirm).toContainText('in wenigen Minuten eingerichtet');
-  await expect(confirm).toContainText('sobald eine Version freigegeben ist und die Lehrkraft sie veröffentlicht');
-  await confirm.getByRole('button', { name: 'Freischalten' }).click();
+  await expect(confirm).toContainText('eine wartende erste Version wird dabei freigegeben');
+  await expect(confirm).toContainText('sobald die Lehrkraft eine freigegebene Version veröffentlicht');
+  await confirm.getByRole('button', { name: 'Freigeben' }).click();
   await expect(reviewRow(admin, 'aktiv', id)).toBeVisible();
   // no word from the host yet: being set up
   const host = reviewRow(admin, 'aktiv', id).locator('[data-testid="la_host_state"]');
   await expect(host).toHaveText('Adresse wird eingerichtet');
   await expect(host).toHaveAttribute('data-state', 'wartet');
-  await expect(admin.locator('#lernapps_checklist')).toContainText('die erste Version in der Vorschau ausprobieren');
-  const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigeschaltet: ${changed} (${id})`]);
+  await expect(admin.locator('#lernapps_checklist')).toContainText('die erste Version ausprobieren');
+  const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigegeben: ${changed} (${id})`]);
   expect(enabled.Text).toContain(appUrl(id));
-  expect(enabled.Text).toContain('In wenigen Minuten ist sie unter dieser Adresse erreichbar');
+  // live only once the teacher publishes a version
+  expect(enabled.Text).toContain('Sobald eine Version freigegeben ist, veröffentlichst du sie');
 
-  // the teacher: »Freigeschaltet« with the address as a link, read-only
+  // the teacher: enabled, read-only; no link to the address while nothing
+  // is published there
   await page.reload();
   const row = ownRow(page, id);
-  await expect(row).toContainText('Freigeschaltet');
-  await expect(row.locator(`a[href="${appUrl(id)}"]`)).toBeVisible();
-  await expect(row.locator('[data-testid="la_host_state"]')).toHaveText('Adresse wird eingerichtet');
+  await expect(row).toHaveAttribute('data-status', 'aktiv');
+  await expect(row).toContainText(`${id}.${DOMAIN}`);
+  await expect(row.locator(`a[href="${appUrl(id)}"]`)).toHaveCount(0);
   await openOwn(page, id);
   await expect(page.locator('#bu_edit_lernapp')).toBeHidden();
   await expect(page.locator('#bu_delete_lernapp')).toBeHidden();

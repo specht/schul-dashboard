@@ -105,7 +105,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     // the info button names the level and what the teacher sees
     await page.getByTestId('lernapp_info').click();
     const panel = page.getByRole('dialog');
-    await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 2: Mit Rückmeldung an die Lehrkraft');
+    await expect(panel.getByTestId('lernapp_stufe')).toHaveText('Stufe 2: Lernstand und Zahlen für die Lehrkraft');
     await expect(panel).toContainText('Richtige Antworten in der Woche');
     await page.keyboard.press('Escape');
 

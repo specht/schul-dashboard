@@ -1,5 +1,6 @@
 import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog } from './fixtures';
 import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from '@playwright/test';
+import { newRepo, release, setVersion } from './lernapps-repos';
 
 // Lern-Apps, »Apps freischalten« (doc/Lern-Apps.md; include/lernapps.rb):
 // teachers find every active app under »Alle Apps«, try it and give it to a
@@ -20,23 +21,40 @@ function appId(testInfo: TestInfo, tag: string) {
   return `t${Date.now().toString(36)}-${testInfo.project.name === 'mobile' ? 'm' : 'd'}-${tag}`;
 }
 
-// an active app: registered and enabled through the API
-async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string, o: { enable?: boolean } = {}) {
+// an active app as teachers find it under »Alle Apps«: a repository with
+// v1.0.0 (tier 0, microphone), registered, checked, the version approved, the
+// app enabled and the version published – all through the API (only
+// registered with enable: false)
+async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string, o: { enable?: boolean; publish?: boolean } = {}) {
   const id = appId(testInfo, tag);
   const title = `Terzen ${id}`;
+  const r = newRepo(id);
+  setVersion(r.work, '1.0.0', { capabilities: ['microphone'] });
+  release(r, '1.0.0', 'v1.0.0');
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
-  const r = await teacher.post('/api/lernapp_register', {
+  const res = await teacher.post('/api/lernapp_register', {
     data: {
-      id, title, subject: 'Musik', repo: `https://codeberg.org/lehrkraft/${id}`, repo_private: false,
+      id, title, subject: 'Musik', repo: r.repo, repo_private: false,
       level: 0, capabilities: ['microphone'], rights_confirmed: true,
     },
   });
-  expect((await r.json()).ok).toBe(true);
-  await teacher.dispose();
+  expect((await res.json()).ok).toBe(true);
   const admin = await playwrightRequest.newContext({ baseURL });
   await apiLogin(admin, ACCOUNTS.admin);
-  if (o.enable !== false) expect((await admin.post('/api/lernapp_enable', { data: { id } })).status()).toBe(200);
+  if (o.enable !== false) {
+    // registering starts the first check
+    let v1: any = null;
+    await expect.poll(async () => {
+      const s = await (await teacher.get(`/lernapps/${id}/status.json`)).json();
+      v1 = s.running ? null : (s.tags || []).find((t: any) => t.tag === 'v1.0.0' && t.check === 'ok') || null;
+      return v1 !== null;
+    }, { timeout: 20000 }).toBe(true);
+    expect((await admin.post('/api/lernapp_version_approve', { data: { id, commit: v1.commit } })).status()).toBe(200);
+    expect((await admin.post('/api/lernapp_enable', { data: { id } })).status()).toBe(200);
+    if (o.publish !== false) expect((await teacher.post('/api/lernapp_publish', { data: { id, commit: v1.commit } })).status()).toBe(200);
+  }
+  await teacher.dispose();
   return { id, title, url: appUrl(id), admin };
 }
 
@@ -89,8 +107,8 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     const group = page.locator('#lernapps_catalog .pv-la-subject', { has: page.locator(`.pv-la-row[data-id="${app.id}"]`) });
     await expect(group.locator('.pv-lgroup-head')).toHaveText('Musik');
     await expect(row).toContainText(app.title);
-    await expect(row.locator('.pv-lrow-facts')).toContainText('Bleibt auf dem Gerät');
-    await expect(row.locator('.pv-lrow-facts')).toHaveText('Bleibt auf dem Gerät, Herr Torsten');
+    await expect(row.locator('.pv-lrow-facts')).toContainText('Nur auf dem Gerät');
+    await expect(row.locator('.pv-lrow-facts')).toHaveText('Nur auf dem Gerät, Herr Torsten');
     await expect(row.locator('.pv-la-cap[data-cap="microphone"]')).toContainText('Mikrofon');
     await expect(row.locator('.pv-la-cap[data-cap="microphone"] i.ti-microphone')).toHaveCount(1);
     // »Ausprobieren« opens the app's address in a new tab
@@ -99,7 +117,7 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(tryIt).toHaveAttribute('href', app.url);
     await expect(tryIt).toHaveAttribute('target', '_blank');
 
-    // »Freischalten« for the course, with a date and a note
+    // »Zuweisen« for the course, with a date, a note and on the start page
     const due = isoIn(7);
     const note = `Übe die Terzen, bis du 8 von 10 schaffst (${app.id})`;
     const m = await assignDialog(page, app.id);
@@ -108,12 +126,14 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await m.locator('#ti_lernapp_course').selectOption(COURSE);
     await m.locator('#ti_lernapp_due').fill(deDate(due));
     await m.locator('#ti_lernapp_assign_note').fill(note);
+    await expect(m.locator('#ti_lernapp_start_page')).not.toBeChecked();
+    await m.locator('#ti_lernapp_start_page').check();
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
     await expect(page.locator('#bu_lernapps_tab_freigeschaltet')).toHaveAttribute('aria-current', 'page');
     const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
     await expect(given).toHaveCount(1);
-    await expect(given.locator('.pv-lrow-facts')).toHaveText(`Naturwissenschaften (5a), ${until(due)}`);
+    await expect(given.locator('.pv-lrow-facts')).toHaveText(`Naturwissenschaften (5a), ${until(due)}, auf der Startseite`);
     await expect(given).toContainText(note);
 
     // a student of the course: on the start page, with teacher, note and date
@@ -127,7 +147,7 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(todo.locator('.pv-todo-facts')).toHaveText(new RegExp(`Fachraum, ${until(due)}$`));
     await expect(todo.locator('.pv-todo-note')).toHaveText(note);
     await expect(todo.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', app.url);
-    // … and on her Lern-Apps page, first »Für dich freigeschaltet«, then all apps
+    // … and on her Lern-Apps page, first »Dir zugewiesen«, then all apps
     await max.goto('/lernapps');
     const mine = max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`);
     await expect(mine).toBeVisible();
@@ -158,19 +178,29 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(alice).toHaveURL(/\/$/);
 
     // changed: another note, no date – the student sees the change under
-    // »Lern-Apps«; without a date it leaves her start page
+    // »Lern-Apps«; on the start page it stays, now without a date
     await given.locator('.pv-lrow-title').click();
     await expect(m).toBeVisible();
-    await expect(m.locator('#lernapp_assign_title')).toHaveText('Freischaltung ändern');
+    await expect(m.locator('#lernapp_assign_title')).toHaveText('Zuweisung ändern');
     await expect(m.locator('#ti_lernapp_course')).toHaveValue(COURSE);
     await expect(m.locator('#ti_lernapp_due')).toHaveValue(deDate(due));
     await expect(m.locator('#ti_lernapp_assign_note')).toHaveValue(note);
+    await expect(m.locator('#ti_lernapp_start_page')).toBeChecked();
     await m.locator('#ti_lernapp_due').fill('');
     await m.locator('#ti_lernapp_assign_note').fill(`Jetzt die Quinten (${app.id})`);
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
-    await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a)');
+    await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a), auf der Startseite');
     let items = (await startItems(max.request)).filter((x) => x.title === app.title);
+    expect(items.map((x) => x.end)).toEqual([undefined]);
+    // taken off the start page: only under »Lern-Apps«
+    await given.locator('.pv-lrow-title').click();
+    await expect(m).toBeVisible();
+    await m.locator('#ti_lernapp_start_page').uncheck();
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m).toBeHidden();
+    await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a)');
+    items = (await startItems(max.request)).filter((x) => x.title === app.title);
     expect(items).toEqual([]);
     await max.goto('/lernapps');
     await expect(mine.locator('.pv-lrow-facts')).toHaveText(/Fachraum$/);
@@ -229,7 +259,7 @@ test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse'
     // Elli has it twice now (alone and with her class): one entry for her
     await elli.goto('/lernapps');
     await expect(elli.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(1);
-    // no date given: on nobody's start page
+    // not put on the start page: on nobody's
     expect((await startItems(elli.request)).map((x) => x.title)).not.toContain(app.title);
   } finally {
     await removeApp(app);
@@ -240,6 +270,8 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
   const app = await activeApp(baseURL, testInfo, 'regeln');
   const waiting = await activeApp(baseURL, testInfo, 'wartet', { enable: false });
+  // enabled, nothing published yet: its address shows nothing, so nobody gets it
+  const unpublished = await activeApp(baseURL, testInfo, 'unveroeff', { publish: false });
   const fr = await playwrightRequest.newContext({ baseURL });
   await apiLogin(fr, FR);
   const base = { app_id: app.id, due: '', note: '' };
@@ -254,7 +286,9 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
       { ...base, kind: 'students', emails: [ACCOUNTS.schueler_oberstufe] },
       { ...base, kind: 'students', emails: [ACCOUNTS.schueler, ACCOUNTS.schueler_oberstufe] },
       { ...base, kind: 'everyone' },
+      { ...base, kind: 'course', lesson_key: COURSE, start_page: 'ja' },
       { ...base, app_id: waiting.id, kind: 'course', lesson_key: COURSE },
+      { ...base, app_id: unpublished.id, kind: 'course', lesson_key: COURSE },
     ]) {
       expect((await fr.post('/api/lernapp_assign', { data })).status(), JSON.stringify(data)).not.toBe(200);
     }
@@ -276,7 +310,8 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
     const ok = await answer({ ...base, kind: 'course', lesson_key: COURSE, due: isoIn(0), note: 'x'.repeat(200) });
     expect(ok.ok).toBe(true);
     const x = ok.assignments.find((a: any) => a.app_id === app.id);
-    expect(x).toMatchObject({ kind: 'course', lesson_key: COURSE, target: 'Naturwissenschaften (5a)', due: isoIn(0) });
+    // (without »start_page«, as before the choice: a date puts it there)
+    expect(x).toMatchObject({ kind: 'course', lesson_key: COURSE, target: 'Naturwissenschaften (5a)', due: isoIn(0), start_page: true });
     expect((await answer({ ...base, kind: 'class', klasse: '5a' })).ok).toBe(true);
     expect((await answer({ ...base, kind: 'students', emails: [ELLI, ELLI] })).assignments.find((a: any) => a.kind === 'students' && a.app_id === app.id).emails).toEqual([ELLI]);
     // changing it to a group she doesn't teach: refused as well
@@ -310,6 +345,7 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
   } finally {
     if (!removed) await removeApp(app);
     await removeApp(waiting);
+    await removeApp(unpublished);
     await fr.dispose();
   }
 });

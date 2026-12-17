@@ -28,6 +28,13 @@ class LernAppRulesTest < Minitest::Test
         refute_nil LernAppRules.id_error('mit leerzeichen')
     end
 
+    # test-<id> is every app's test address
+    def test_test_prefix_is_reserved
+        assert_match(/Testmodus/, LernAppRules.id_error('test-noten'))
+        assert_nil LernAppRules.id_error('testnoten')
+        assert_nil LernAppRules.id_error('noten-test')
+    end
+
     def test_hyphens
         refute_nil LernAppRules.id_error('-abc')
         refute_nil LernAppRules.id_error('abc-')
@@ -136,7 +143,7 @@ class LernAppHostsTest < Minitest::Test
         FileUtils.rm_rf(@dir)
     end
 
-    def test_writes_only_active_ids_sorted
+    def test_writes_active_ids_and_every_test_address_sorted
         ids = LernAppHosts.write([
             {:id => 'zahlenstrahl', :status => 'aktiv'},
             {:id => 'angemeldet-app', :status => 'angemeldet'},
@@ -144,12 +151,14 @@ class LernAppHostsTest < Minitest::Test
             {:id => 'zurueck', :status => 'zurückgegeben'},
             {:id => 'intervalle', :status => 'aktiv'},
         ])
-        # the previews' host always, a reserved name
-        assert_equal %w(intervalle vorschau zahlenstrahl), ids
-        assert_equal "intervalle\nvorschau\nzahlenstrahl\n", File.read(LernAppHosts.list_path)
+        # the previews' host always, a reserved name; the test address of
+        # every registered app, also before it is enabled
+        expected = %w(intervalle test-angemeldet-app test-intervalle test-zahlenstrahl test-zurueck vorschau zahlenstrahl)
+        assert_equal expected, ids
+        assert_equal expected.map { |id| "#{id}\n" }.join, File.read(LernAppHosts.list_path)
     end
 
-    def test_no_active_apps_give_only_the_previews
+    def test_no_apps_give_only_the_previews
         LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
         LernAppHosts.write([])
         assert_equal "vorschau\n", File.read(LernAppHosts.list_path)
@@ -175,7 +184,7 @@ class LernAppHostsTest < Minitest::Test
         assert_equal LernAppHosts.list_path, renamed[0][1]
         assert_equal File.dirname(LernAppHosts.list_path), File.dirname(renamed[0][0])
         assert_equal ['hosts.txt'], Dir.children(LernAppHosts.dir)
-        assert_equal "def\nvorschau\n", File.read(LernAppHosts.list_path)
+        assert_equal "def\ntest-def\nvorschau\n", File.read(LernAppHosts.list_path)
     end
 
     def test_status_missing_or_broken_is_empty
@@ -308,6 +317,9 @@ class LernAppOriginTest < Minitest::Test
         assert_nil LernAppOrigin.id_from('https://dashboard.example.org', 'apps.example.org', web)
         assert_nil LernAppOrigin.id_from(nil, 'apps.example.org', web)
         assert_equal 'noten', LernAppOrigin.id_from('http://noten.apps.localhost:8125', 'apps.localhost', 'http://localhost:8125')
+        # the test address
+        assert_equal 'https://test-noten.apps.example.org', LernAppOrigin.test_of('noten', 'apps.example.org', web)
+        assert_equal 'test-noten', LernAppOrigin.id_from('https://test-noten.apps.example.org', 'apps.example.org', web)
     end
 
     def test_return_path
@@ -471,7 +483,7 @@ class LernAppPermissionsTest < Minitest::Test
         LernAppPermissions.write([['zz-app', ['midi']], ['aa-app', ['microphone', 'internet']], ["x\ny", ['camera']]])
         lines = File.read(LernAppPermissions.path).lines
         assert_equal 2, lines.size
-        assert_equal 'aa-app "camera=(), microphone=(self), midi=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), payment=()";', lines[0].chomp
+        assert_equal 'aa-app "camera=(), microphone=(self), midi=(), geolocation=(), usb=(), serial=(), hid=(), payment=()";', lines[0].chomp
         assert lines[1].start_with?('zz-app "camera=(), microphone=(), midi=(self),')
     end
 end

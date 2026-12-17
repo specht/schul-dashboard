@@ -199,7 +199,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
     # (permissions.map: one line per app with the WHOLE policy – a line
     # replaces the default, and what it leaves out falls back to the
     # browser's defaults: »<id> "camera=(), microphone=(self), midi=(), …";«)
-    lernapps_permissions = 'camera=(), microphone=(), midi=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), payment=()'
+    lernapps_permissions = 'camera=(), microphone=(), midi=(), geolocation=(), usb=(), serial=(), hid=(), payment=()'
     lernapps_headers = <<~eos.strip
             add_header Content-Security-Policy "#{lernapps_csp}" always;
             add_header X-Content-Type-Options "nosniff" always;
@@ -235,14 +235,58 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             }
         }
 
-        map $lernapp $lernapp_permissions {
+        map $lernapp_host $lernapp_permissions {
             default "#{lernapps_permissions}";
             include /lernapps/permissions.map;
         }
 
+        # the test address of every registered app: test-<id>.<domain>/<commit>/
+        # serves a checked version with the platform's interface; its owner
+        # logs in there and saves test data only (include/lernapp_test.rb).
+        # Before the block below, which would take test-<id> for an app id.
         server {
             listen 80;
-            server_name "~^(?<lernapp>[a-z0-9][a-z0-9-]{1,38}[a-z0-9])\\.#{LERNAPPS_DOMAIN.gsub('.', '\\.')}$";
+            server_name "~^(?<lernapp_host>test-(?<lernapp>[a-z0-9][a-z0-9-]{1,38}[a-z0-9]))\\.#{LERNAPPS_DOMAIN.gsub('.', '\\.')}$";
+            server_tokens off;
+            access_log /var/log/nginx/access.log custom;
+            charset utf-8;
+            root /lernapps/versions/$lernapp;
+            index index.html;
+            #{lernapps_headers.gsub("\n", "\n    ")}
+            add_header Permissions-Policy $lernapp_permissions always;
+            add_header X-Robots-Tag "noindex" always;
+            location ~ "^/[0-9a-f]{40}/_lernapp/lernapp-1\\.js$" {
+                alias /usr/share/nginx/html/lernapps/lernapp-1.js;
+            }
+            location ~ "^/(?<lernapp_commit>[0-9a-f]{40})/_lernapp/app\\.json$" {
+                limit_except GET {
+                    deny all;
+                }
+                rewrite ^ /api/lernapp/v1/app/$lernapp?test=$lernapp_commit break;
+                proxy_set_header Cookie "";
+                proxy_set_header Authorization "";
+                proxy_pass http://#{PROJECT_NAME}_ruby_1:3000;
+            }
+            location ~ "^/[0-9a-f]{40}/_lernapp/" {
+                return 404;
+            }
+            location ~ "^/[0-9a-f]{40}/" {
+                limit_except GET {
+                    deny all;
+                }
+                location ~ /\\. {
+                    return 404;
+                }
+                try_files $uri $uri/ =404;
+            }
+            location / {
+                return 404;
+            }
+        }
+
+        server {
+            listen 80;
+            server_name "~^(?<lernapp_host>(?<lernapp>[a-z0-9][a-z0-9-]{1,38}[a-z0-9]))\\.#{LERNAPPS_DOMAIN.gsub('.', '\\.')}$";
             server_tokens off;
             access_log /var/log/nginx/access.log custom;
             charset utf-8;

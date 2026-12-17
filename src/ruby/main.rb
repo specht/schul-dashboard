@@ -164,6 +164,7 @@ require './include/lab9.rb'
 require './include/lehrbuchverein.rb'
 require './include/lernapps.rb'
 require './include/lernapp_publish.rb'
+require './include/lernapp_test.rb'
 require './include/lesson.rb'
 require './include/login.rb'
 require './include/mail_password_reset.rb'
@@ -2183,6 +2184,12 @@ class Main < Sinatra::Base
             # STDERR.puts @@color_scheme_info.to_yaml
             self.start_service_watchdog()
             self.start_lernapp_poller()
+            begin
+                # hosts.txt and permissions.map as the registrations say
+                self.lernapp_write_host_files()
+            rescue StandardError => e
+                STDERR.puts "Lern-Apps host files: #{e.class}: #{e}"
+            end
         end
 
         if ['puma', 'rackup'].include?(File.basename($0))

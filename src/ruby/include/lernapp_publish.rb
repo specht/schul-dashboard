@@ -269,7 +269,12 @@ class Main < Sinatra::Base
                 :commit => v[:commit], :check => v[:check],
                 :messages => Main.lernapp_json(v[:messages], []),
             }
-            h[:preview] = Main.lernapp_preview_url(id, v[:commit]) if v[:check] == 'ok' && LernAppStore.present?(id, v[:commit])
+            if v[:check] == 'ok' && LernAppStore.present?(id, v[:commit])
+                h[:preview] = Main.lernapp_preview_url(id, v[:commit])
+                # from level 1 on: with the login and test data (include/lernapp_test.rb)
+                h[:level] = Main.lernapp_json(v[:values], {})['level'].to_i
+                h[:test] = Main.lernapp_test_url(id, v[:commit]) if h[:level] >= 1
+            end
             h
         end
         latest = versions.find { |v| v[:commit] == app[:latest_commit] }
@@ -479,14 +484,9 @@ class Main < Sinatra::Base
         respond(:ok => true, :versions => lernapp_versions_answer(app))
     end
 
-    # permissions.map for the app hosts' nginx: the device permissions of
-    # each app's live version (takes effect when nginx reloads)
+    # permissions.map for the app hosts' nginx (with hosts.txt,
+    # include/lernapps.rb); takes effect when nginx reloads (the host script)
     def lernapp_write_permissions
-        rows = neo4j_query(<<~END_OF_QUERY)
-            MATCH (a:LernApp {status: 'aktiv'})
-            WHERE size(coalesce(a.capabilities, [])) > 0 AND a.live_commit IS NOT NULL
-            RETURN a.id AS id, a.capabilities AS capabilities;
-        END_OF_QUERY
-        LernAppPermissions.write(rows.map { |row| [row['id'], row['capabilities']] })
+        Main.lernapp_write_host_files
     end
 end

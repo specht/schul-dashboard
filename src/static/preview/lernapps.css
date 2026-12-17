@@ -614,3 +614,12 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
 .ui-preview .pv-la-every {
     margin-top: 0.75rem;
 }
+
+/* the test mode (»Testen«, »Rückmeldungen (Test)«) */
+.ui-preview .pv-la-test {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--pv-line);
+}
+.ui-preview .pv-la-test .pv-la-hint {
+    margin: 0 0 0.5rem 0;
+}

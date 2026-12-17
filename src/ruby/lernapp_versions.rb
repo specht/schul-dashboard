@@ -528,7 +528,8 @@ end
 # permissions.map for the app hosts' nginx (config.rb): one line per app
 # whose live version may use a device, with the whole policy.
 module LernAppPermissions
-    FEATURES = %w(camera microphone midi geolocation usb serial hid bluetooth payment).freeze
+    # (no »bluetooth«: Chrome doesn't know it in Permissions-Policy and warns)
+    FEATURES = %w(camera microphone midi geolocation usb serial hid payment).freeze
 
     def self.path
         File.join(LernAppHosts.dir, 'permissions.map')
@@ -538,9 +539,10 @@ module LernAppPermissions
         FEATURES.map { |f| capabilities.include?(f) ? "#{f}=(self)" : "#{f}=()" }.join(', ')
     end
 
-    # rows: [[id, capabilities]]
+    # rows: [[host, capabilities]] – host: an app's id (its live version) or
+    # test-<id> (its test address)
     def self.write(rows)
-        lines = rows.select { |id, _| id.to_s =~ /\A[a-z0-9-]{1,40}\z/ }.sort.map do |id, caps|
+        lines = rows.select { |id, _| id.to_s =~ /\A[a-z0-9-]{1,45}\z/ }.sort.map do |id, caps|
             caps = (caps || []) & LernAppRules::CAPABILITIES.keys
             "#{id} \"#{policy(caps)}\";\n"
         end

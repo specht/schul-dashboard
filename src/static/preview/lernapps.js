@@ -270,6 +270,7 @@
                 if (v.latest.preview) {
                     var lb = el('div', 'pv-la-row-buttons');
                     lb.appendChild(link_button(v.latest.preview, 'Vorschau', 'la_preview'));
+                    if (v.latest.test) lb.appendChild(link_button(v.latest.test, 'Testen', 'la_test'));
                     latest.appendChild(lb);
                 }
                 body.appendChild(latest);
@@ -278,6 +279,25 @@
             v.tags.forEach(function (t) { body.appendChild(tag_row(t)); });
             if (v.tags.length === 0 && !v.latest && !v.running) {
                 body.appendChild(el('p', 'pv-la-hint', 'Noch keine Version gefunden. Deine KI setzt ein Tag wie v1.0.0 und lädt es hoch (siehe Anleitung, »Veröffentlichen«).'));
+            }
+
+            // the test mode (from level 1 on): what the own test data looks like
+            var tested = v.tags.concat(v.latest ? [v.latest] : []).filter(function (t) { return t.test; });
+            if (tested.length && o.test_feedback) {
+                var tb = el('div', 'pv-la-test');
+                tb.setAttribute('data-testid', 'la_test_data');
+                tb.appendChild(el('p', 'pv-la-hint', '»Testen« öffnet eine Version mit deiner Anmeldung: Du spielst Schüler:in oder Lehrkraft, gespeichert wird nur in deinen Testdaten (nach 7 Tagen gelöscht).'));
+                var tbb = el('div', 'pv-la-row-buttons');
+                if (tested.some(function (t) { return t.level === 2; })) {
+                    tbb.appendChild(small_button('Rückmeldungen (Test)', 'la_test_feedback', function () { o.test_feedback(app); }));
+                }
+                tbb.appendChild(small_button('Testdaten löschen', 'la_test_delete', function () {
+                    dashboardConfirm('Deine Testdaten von »' + app.title + '« löschen?', function () {
+                        api_call('/api/lernapp_test_delete', { id: app.id }, function () {});
+                    }, { title: 'Testdaten löschen', confirm: 'Löschen', danger: true });
+                }));
+                tb.appendChild(tbb);
+                body.appendChild(tb);
             }
 
             if (v.status_key) {
@@ -344,6 +364,7 @@
             }
             var buttons = el('div', 'pv-la-row-buttons');
             if (t.preview) buttons.appendChild(link_button(t.preview, 'Vorschau', 'la_preview'));
+            if (t.test) buttons.appendChild(link_button(t.test, 'Testen', 'la_test'));
             var can_publish = app.status === 'aktiv' && t.check === 'ok' && !t.live &&
                 (t.status === 'bereit' || t.status === 'veröffentlicht');
             if (can_publish) {

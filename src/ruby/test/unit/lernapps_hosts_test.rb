@@ -56,7 +56,7 @@ class LernappsHostsTest < Minitest::Test
 
     def test_id_rules
         %w(abc musik-werkstatt a1b intervalle-hoeren).each { |id| assert LernappsHosts.valid_id?(id), id }
-        ['ab', '-abc', 'abc-', 'a--b', 'ABC', 'a_b', 'a.b', 'a b', 'x' * 41, '../etc', 'abc;rm', "abc\nx"].each do |id|
+        ['ab', '-abc', 'abc-', 'a--b', 'ABC', 'a_b', 'a.b', 'a b', 'x' * 64, '../etc', 'abc;rm', "abc\nx"].each do |id|
             refute LernappsHosts.valid_id?(id), id.inspect
         end
     end
@@ -179,6 +179,33 @@ class LernappsHostsTest < Minitest::Test
         end
     end
 
+    # the test address of an app with a long id is still one valid name
+    def test_test_addresses_of_long_ids
+        assert LernappsHosts.valid_id?("test-#{'a' * 40}")
+        refute LernappsHosts.valid_id?('a' * 64)
+    end
+
+    # permissions.map changed: the dashboard's nginx reloads once
+    def test_nginx_reloads_when_the_permissions_change
+        with_host do |options, dirs|
+            File.write(options[:list], "")
+            options[:permissions] = File.join(dirs[:certs], '..', 'permissions.map')
+            options[:nginx_container] = 'dashboard_nginx_1'
+            File.write(options[:permissions], "test-abc \"microphone=(self)\";\n")
+            reload = ['docker', 'exec', 'dashboard_nginx_1', 'nginx', '-s', 'reload']
+            runner = FakeRunner.new(dirs)
+            LernappsHosts.sync(options, runner)
+            assert_includes runner.commands, reload
+            runner = FakeRunner.new(dirs)
+            LernappsHosts.sync(options, runner)
+            refute_includes runner.commands, reload
+            File.write(options[:permissions], "")
+            runner = FakeRunner.new(dirs)
+            LernappsHosts.sync(options, runner)
+            assert_includes runner.commands, reload
+        end
+    end
+
     def test_options_are_checked
         base = %w(--domain apps.example.org --list l --status s --acme a --stateless --cert-dir c --listen 192.0.2.1 --backend http://localhost:8020/)
         assert_equal 'apps.example.org', LernappsHosts.parse_options(base.dup)[:domain]
@@ -191,5 +218,8 @@ class LernappsHostsTest < Minitest::Test
         assert_raises(ArgumentError) { LernappsHosts.parse_options(bad_backend) }
         assert_equal %w(vorschau), LernappsHosts.parse_options(base + %w(--also vorschau))[:also]
         assert_raises(ArgumentError) { LernappsHosts.parse_options(base + ['--also', 'x;y']) }
+        assert_equal 'gyst_nginx_1', LernappsHosts.parse_options(base + %w(--nginx-reload gyst_nginx_1 --permissions p))[:nginx_container]
+        assert_raises(ArgumentError) { LernappsHosts.parse_options(base + %w(--nginx-reload gyst_nginx_1)) }
+        assert_raises(ArgumentError) { LernappsHosts.parse_options(base + ['--nginx-reload', 'x;y', '--permissions', 'p']) }
     end
 end

@@ -27,6 +27,7 @@
 #       --listen 192.0.2.1 --backend http://localhost:8020/ \
 #       [--ssl-include /etc/apache2/ssl.include] [--sites-dir /etc/apache2/sites-available]
 #       [--template site.conf] [--also vorschau] [--dry-run]
+#       [--nginx-reload <dashboard's nginx container> --permissions …/permissions.map]
 #
 # acme.sh finds its account through HOME: a systemd unit needs
 # Environment=HOME=/root (without it, acme.sh looks in /.acme.sh and fails
@@ -36,6 +37,7 @@
 # the list says: the platform's preview (vorschau.<domain>), which the review
 # needs before the first app is enabled.
 
+require 'digest'
 require 'json'
 require 'optparse'
 require 'fileutils'
@@ -43,7 +45,9 @@ require 'open3'
 require 'time'
 
 module LernappsHosts
-    ID_PATTERN = /\A[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\z/
+    # an app's id, or test-<id> (its test address): one DNS label
+    ID_PATTERN = /\A[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\z/
+    CONTAINER_PATTERN = /\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}\z/
     MARKER = '# managed by lernapps_hosts.rb – changes are overwritten'
     # the Apache sites it writes: dashboard-lernapp-<id>.conf (the host runs
     # other things too; everything of this script carries the dashboard's name)
@@ -209,9 +213,27 @@ module LernappsHosts
             end
         end
 
+        reload_nginx_if_permissions_changed(options, runner)
+
         status.each_value { |s| s['checked_at'] = now.iso8601 }
         runner.write(options[:status], JSON.pretty_generate(status) + "\n")
         status
+    end
+
+    # the dashboard's nginx reads the apps' device permissions from a map
+    # (permissions.map) only when it starts or reloads: after it changed,
+    # reload it (remembered by its digest next to the certificates)
+    def self.reload_nginx_if_permissions_changed(options, runner)
+        return unless options[:nginx_container] && options[:permissions]
+        digest = File.exist?(options[:permissions]) ? Digest::SHA256.file(options[:permissions]).hexdigest : ''
+        mark = File.join(options[:cert_dir], '.permissions.sha256')
+        return if File.exist?(mark) && File.read(mark).strip == digest
+        ok, out = runner.run('docker', 'exec', options[:nginx_container], 'nginx', '-s', 'reload')
+        if ok
+            runner.write(mark, "#{digest}\n")
+        else
+            warn "nginx reload failed: #{short(out)}"
+        end
     end
 
     def self.parse_options(argv)
@@ -230,12 +252,16 @@ module LernappsHosts
             o.on('--backend URL') { |v| options[:backend] = v }
             o.on('--template PATH') { |v| options[:template] = v }
             o.on('--also ID') { |v| (options[:also] ||= []) << v }
+            o.on('--nginx-reload CONTAINER') { |v| options[:nginx_container] = v }
+            o.on('--permissions PATH') { |v| options[:permissions] = v }
             o.on('--dry-run') { options[:dry_run] = true }
         end.parse!(argv)
         %i(domain list status acme cert_dir listen backend).each do |k|
             raise ArgumentError, "missing --#{k.to_s.tr('_', '-')}" unless options[k]
         end
         (options[:also] || []).each { |id| raise ArgumentError, "bad --also #{id.inspect}" unless valid_id?(id) }
+        raise ArgumentError, 'bad --nginx-reload' if options[:nginx_container] && options[:nginx_container] !~ CONTAINER_PATTERN
+        raise ArgumentError, '--nginx-reload and --permissions go together' unless !!options[:nginx_container] == !!options[:permissions]
         raise ArgumentError, 'either --stateless or --webroot' unless !!options[:stateless] ^ !!options[:webroot]
         raise ArgumentError, 'bad --listen' unless options[:listen] =~ /\A(\*|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])\z/
         raise ArgumentError, 'bad --domain' unless options[:domain] =~ /\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/

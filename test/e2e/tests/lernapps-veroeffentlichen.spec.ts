@@ -1,9 +1,6 @@
 import { test, expect, apiLogin, login, dashboardDialog, ACCOUNTS } from './fixtures';
 import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { execFileSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { git, newRepo, edit, setVersion, release } from './lernapps-repos';
 
 // Lern-Apps, publishing (doc/Lern-Apps.md, »Veröffentlichen«;
 // include/lernapp_publish.rb, lernapp_versions.rb): the dashboard fetches a
@@ -25,46 +22,6 @@ const appUrl = (id: string) => `http://${id}.apps.localhost:8125/`;
 
 function appId(testInfo: TestInfo, tag: string) {
   return `v${Date.now().toString(36)}-${testInfo.project.name === 'mobile' ? 'm' : 'd'}-${tag}`;
-}
-
-function git(dir: string, ...args: string[]) {
-  return execFileSync('git', ['-c', 'user.name=Lehrkraft', '-c', 'user.email=lehrkraft@example.org',
-    '-c', 'init.defaultBranch=main', '-C', dir, ...args], { encoding: 'utf-8' });
-}
-
-// the work tree of a new app repository, from the tier-0 example
-function newRepo(id: string) {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), `${id}-`));
-  fs.cpSync('/lernapps/beispiel-stufe-0', work, { recursive: true });
-  const manifest = JSON.parse(fs.readFileSync(path.join(work, 'lernapp.json'), 'utf-8'));
-  manifest.id = id;
-  fs.writeFileSync(path.join(work, 'lernapp.json'), JSON.stringify(manifest, null, 2));
-  git(work, 'init', '-q');
-  const bare = `/remotes/codeberg.org/lehrkraft/${id}`;
-  fs.mkdirSync(path.dirname(bare), { recursive: true });
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
-  return { work, repo: `https://codeberg.org/lehrkraft/${id}`, bare };
-}
-
-function commitAll(work: string, message: string) {
-  git(work, 'add', '-A');
-  git(work, 'commit', '-q', '-m', message);
-}
-
-function edit(work: string, file: string, change: (s: string) => string) {
-  const p = path.join(work, file);
-  fs.writeFileSync(p, change(fs.readFileSync(p, 'utf-8')));
-}
-
-function setVersion(work: string, version: string, extra: object = {}) {
-  edit(work, 'lernapp.json', (s) => JSON.stringify({ ...JSON.parse(s), version, ...extra }, null, 2));
-}
-
-// commit, tag v<version> and push
-function release(r: { work: string; bare: string }, version: string, message: string) {
-  commitAll(r.work, message);
-  git(r.work, 'tag', `v${version}`);
-  git(r.work, 'push', '-q', '--tags', r.bare, 'HEAD:main');
 }
 
 async function register(baseURL: string | undefined, id: string, repo: string, o: { private?: boolean } = {}) {

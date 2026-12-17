@@ -323,7 +323,7 @@ function la_show(id) {
         body.appendChild(lernapps.el('p', 'pv-la-hint', 'Die App ist freigeschaltet. Neue Versionen reicht deine KI mit einem Versions-Tag ein; geprüfte veröffentlichst du hier.'));
     }
     if (app.repo_private) body.appendChild(la_key_section(app));
-    body.appendChild(lernapps.versions_section(app, {}));
+    body.appendChild(lernapps.versions_section(app, { test_feedback: la_show_test_feedback }));
     body.appendChild(lernapps.app_facts(app, LA));
     var open = app.status !== 'aktiv';
     document.getElementById('bu_edit_lernapp').hidden = !open;
@@ -928,6 +928,17 @@ function la_values_columns(declared, values) {
             number: function (i) { var v = values[i] && values[i][d.key]; return typeof v === 'number' ? v : null; },
             cell: function (i) { var v = values[i] && values[i][d.key]; return typeof v === 'number' ? la_number(v) : '–'; },
         };
+    });
+}
+
+// the test mode: the own test data as the teacher of an assignment sees it
+function la_show_test_feedback(app) {
+    api_call('/api/lernapp_test_feedback', { id: app.id }, function (data) {
+        if (!data.success) return;
+        $('#lernappInfoModal').one('hidden.bs.modal', function () {
+            la_show_feedback(app.title + ' (Test)', 'Deine Testdaten der letzten 7 Tage, so wie die Lehrkraft einer Freischaltung sie sieht.', data.feedback, false);
+        });
+        $('#lernappInfoModal').modal('hide');
     });
 }
 

@@ -60,6 +60,8 @@ module LernAppRules
         return 'Die Adresse beginnt und endet mit einem Buchstaben oder einer Ziffer.' if id.start_with?('-') || id.end_with?('-')
         return 'Zwei Bindestriche hintereinander gehen nicht.' if id.include?('--')
         return 'Diese Adresse ist für die Technik reserviert. Bitte wähle eine andere.' if RESERVED_IDS.include?(id)
+        # test-<id> is the test address of every app (LernAppOrigin.test_of)
+        return 'Adressen, die mit »test-« beginnen, sind für den Testmodus reserviert. Bitte wähle eine andere.' if id.start_with?(LernAppOrigin::TEST_PREFIX)
         nil
     end
 
@@ -178,12 +180,14 @@ module LernAppHosts
         File.join(dir, 'hosts-status.json')
     end
 
-    # apps: [{:id, :status}] – the active ones go into the list; written to a
+    # apps: [{:id, :status}] – the active ones go into the list, and the
+    # test address test-<id> of every registered one; written to a
     # temporary file first and renamed, so the host script never reads half
     # a list
     def self.write(apps)
-        ids = apps.select { |a| a[:status] == 'aktiv' }.map { |a| a[:id].to_s }
-                  .select { |id| LernAppRules.id_error(id).nil? }.uniq.sort
+        valid = apps.select { |a| LernAppRules.id_error(a[:id].to_s).nil? }
+        ids = valid.select { |a| a[:status] == 'aktiv' }.map { |a| a[:id].to_s }
+        ids += valid.map { |a| "#{LernAppOrigin::TEST_PREFIX}#{a[:id]}" }
         # the previews of all versions (a reserved name, never an app's)
         ids = ([PREVIEW] + ids).uniq.sort
         FileUtils.mkdir_p(dir)
@@ -295,6 +299,9 @@ end
 # apps at http://<id>.apps.localhost:8125).
 module LernAppOrigin
     ID = /[a-z0-9](?:[a-z0-9-]{1,38})[a-z0-9]/
+    # the test address of an app: test-<id>.<domain>, where its owner tries
+    # a checked version with the dashboard's login and test data only
+    TEST_PREFIX = 'test-'
 
     def self.of(id, domain, web_root)
         uri = URI.parse(web_root)
@@ -302,7 +309,12 @@ module LernAppOrigin
         "#{uri.scheme}://#{id}.#{domain}#{port}"
     end
 
-    # the id of an app from a browser's Origin header, or nil
+    def self.test_of(id, domain, web_root)
+        of("#{TEST_PREFIX}#{id}", domain, web_root)
+    end
+
+    # the id of an app from a browser's Origin header, or nil (for a test
+    # address: test-<id>, which is never an app's id)
     def self.id_from(origin, domain, web_root)
         return nil unless origin.is_a?(String)
         pattern = Regexp.escape(of('ID', domain, web_root)).sub('ID', "(#{ID.source})")

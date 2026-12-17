@@ -9,7 +9,9 @@
 # for this through the usual login (/lernapp/login).
 #
 #   (:LernAppFeedback {id, app, text, details, commit, tag, role, named,
-#                      test, created, school_year})-[:FOR]->(:LernApp)
+#                      test, created, at, school_year})-[:FOR]->(:LernApp)
+#
+# (at: the time to the microsecond, so two in one second keep their order)
 #   (:LernAppFeedback)-[:FROM]->(:User)
 #
 # The teacher sees the text, the technical details the person chose to send,
@@ -70,12 +72,12 @@ class Main < Sinatra::Base
         values = {:email => t[:email], :app => app[:id], :id => RandomTag.generate(16), :text => text,
                   :details => data[:details].to_s.strip, :commit => commit, :tag => tag,
                   :role => t[:as_teacher] ? 'teacher' : 'student', :named => mode == 'mit_namen', :test => t[:test] == true,
-                  :created => now, :school_year => lernapp_school_year}
+                  :created => now, :at => Time.now.to_f, :school_year => lernapp_school_year}
         row = neo4j_query_expect_one(<<~END_OF_QUERY, values)
             MATCH (u:User {email: $email})
             MATCH (a:LernApp {id: $app})-[:REGISTERED_BY]->(owner:User)
             CREATE (f:LernAppFeedback {id: $id, app: $app, text: $text, details: $details, commit: $commit, tag: $tag,
-                                       role: $role, named: $named, test: $test, created: $created, school_year: $school_year})
+                                       role: $role, named: $named, test: $test, created: $created, at: $at, school_year: $school_year})
             CREATE (f)-[:FOR]->(a)
             CREATE (f)-[:FROM]->(u)
             WITH a, owner
@@ -103,7 +105,7 @@ class Main < Sinatra::Base
             MATCH (f:LernAppFeedback {app: $id})
             OPTIONAL MATCH (f)-[:FROM]->(u:User)
             RETURN f, CASE WHEN f.named = true THEN u.email ELSE null END AS email
-            ORDER BY f.created DESC;
+            ORDER BY f.created DESC, f.at DESC;
         END_OF_QUERY
             f = row['f']
             name = row['email'] && ((@@user_info[row['email']] || {})[:display_name] || row['email'])

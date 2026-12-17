@@ -75,12 +75,21 @@ ensure_werkstatt_example() {
     compose run --rm --no-deps -T --entrypoint "ruby test/create_werkstatt_example.rb" ruby
 }
 
+ensure_lernapp_example() {
+    # the app hosts (*.apps.localhost) serve internal/lernapps/live/<id> –
+    # a demo app for test/e2e/tests/lernapps-hosting.spec.ts
+    rm -rf .test-stack/internal/lernapps/live/demo-app
+    mkdir -p .test-stack/internal/lernapps/live
+    cp -r test/lernapps/demo-app .test-stack/internal/lernapps/live/demo-app
+}
+
 stack_up() {
     stack_down
     prepare_input
     prepare
     ensure_sso_keys
     ensure_werkstatt_example
+    ensure_lernapp_example
     compose up -d "${STACK_SERVICES[@]}"
     wait_for "dashboard" "curl -fsS $BASE_URL/api/ping"
     wait_for "timetable service" "compose exec -T ruby curl -fsS http://timetable:8080/api/update/all"

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo-App</title>
+</head>
+<body>
+<!-- A stand-in Lern-App for the hosting tests (test/e2e/tests/lernapps-hosting.spec.ts):
+     it tries to reach another server in several ways; the Content Security Policy
+     of the app hosts must block every one of them. -->
+<h1 id="titel">Demo-App</h1>
+<p id="stand">lädt</p>
+<script>
+window.verstoesse = [];
+document.addEventListener('securitypolicyviolation', (e) => {
+    window.verstoesse.push(e.effectiveDirective + ' ' + e.blockedURI);
+});
+window.versuche = {};
+const notiere = (name) => [() => { window.versuche[name] = 'erreicht'; }, () => { window.versuche[name] = 'blockiert'; }];
+fetch('https://example.org/daten.json').then(...notiere('fetch'));
+const bild = new Image();
+[bild.onload, bild.onerror] = notiere('bild');
+bild.src = 'https://example.org/bild.png';
+const skript = document.createElement('script');
+[skript.onload, skript.onerror] = notiere('skript');
+skript.src = 'https://example.org/skript.js';
+document.head.appendChild(skript);
+fetch('unterordner/aufgaben.json').then((r) => r.json()).then((d) => {
+    document.getElementById('stand').textContent = d.text;
+});
+</script>
+</body>
+</html>

@@ -172,6 +172,86 @@ nginx_config = <<~eos
     }
 
 eos
+
+# Lern-Apps (optional; review/2026-12/learning-apps.md): one server block for
+# every app host <id>.<LERNAPPS_DOMAIN>. Each serves the live version of its
+# app from internal/lernapps/live/<id>, static only, with a fixed Content
+# Security Policy: nothing can be loaded from or sent to another host except
+# the dashboard. Without LERNAPPS_DOMAIN the generated files stay as before.
+LERNAPPS_PATH = File::join(INTERNAL_PATH, 'lernapps')
+if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
+    raise "LERNAPPS_DOMAIN: #{LERNAPPS_DOMAIN.inspect}" unless LERNAPPS_DOMAIN =~ /\A[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+\z/
+    lernapps_dashboard = defined?(LERNAPPS_DASHBOARD_ORIGIN) ? LERNAPPS_DASHBOARD_ORIGIN : "https://#{WEBSITE_HOST}"
+    raise "LERNAPPS_DASHBOARD_ORIGIN: #{lernapps_dashboard.inspect}" unless lernapps_dashboard =~ /\Ahttps?:\/\/[a-z0-9.-]+(:\d+)?\z/
+    lernapps_csp = [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self' #{lernapps_dashboard}",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+    ].join('; ')
+    # no device permissions unless an app's approval grants them
+    # (permissions.map: one line per app with the WHOLE policy – a line
+    # replaces the default, and what it leaves out falls back to the
+    # browser's defaults: »<id> "camera=(), microphone=(self), midi=(), …";«)
+    lernapps_permissions = 'camera=(), microphone=(), midi=(), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), payment=()'
+    nginx_config += <<~eos
+        map $lernapp $lernapp_permissions {
+            default "#{lernapps_permissions}";
+            include /lernapps/permissions.map;
+        }
+
+        server {
+            listen 80;
+            server_name "~^(?<lernapp>[a-z0-9][a-z0-9-]{1,38}[a-z0-9])\\.#{LERNAPPS_DOMAIN.gsub('.', '\\.')}$";
+            server_tokens off;
+            access_log /var/log/nginx/access.log custom;
+            charset utf-8;
+
+            gzip on;
+            gzip_vary on;
+            gzip_min_length 1000;
+            gzip_types text/plain text/css application/json application/javascript text/javascript image/svg+xml;
+
+            root /lernapps/live/$lernapp;
+            index index.html;
+
+            add_header Content-Security-Policy "#{lernapps_csp}" always;
+            add_header Permissions-Policy $lernapp_permissions always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "no-referrer" always;
+            add_header Cross-Origin-Opener-Policy "same-origin" always;
+            add_header Cache-Control "no-cache" always;
+
+            # the platform's interface, never a copy inside the app
+            location = /_lernapp/lernapp-1.js {
+                alias /usr/share/nginx/html/lernapps/lernapp-1.js;
+            }
+            location ^~ /_lernapp/ {
+                return 404;
+            }
+            # hidden files and folders of the repository
+            location ~ /\\. {
+                return 404;
+            }
+            location / {
+                # static only
+                limit_except GET {
+                    deny all;
+                }
+                try_files $uri $uri/ =404;
+            }
+        }
+
+    eos
+    docker_compose[:services][:nginx][:volumes] << "#{LERNAPPS_PATH}:/lernapps:ro"
+end
+
 File::open(NGINX_CONFIG_PATH, 'w') do |f|
     f.write nginx_config
 end
@@ -416,6 +496,12 @@ FileUtils::mkpath(File::join(INTERNAL_PATH, 'poll_uploads/images'))
 FileUtils::mkpath(NEO4J_DATA_PATH)
 FileUtils::mkpath(NEO4J_LOGS_PATH)
 FileUtils::mkpath(File::join(INTERNAL_PATH, 'aula_light'))
+if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
+    # nginx refuses to start without the included map
+    FileUtils::mkpath(File::join(LERNAPPS_PATH, 'live'))
+    permissions_map = File::join(LERNAPPS_PATH, 'permissions.map')
+    FileUtils::touch(permissions_map) unless File.exist?(permissions_map)
+end
 
 if DEVELOPMENT && ARGV == ['up']
     Process.spawn('bash', './tailwind.sh')

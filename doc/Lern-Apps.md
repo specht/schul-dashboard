@@ -964,10 +964,14 @@ Lies sie vor jeder Änderung. Kurz:
 ### Beispiel: kleinste App (Stufe 0)
 
 Vollständige Beispiele mit Lizenzangaben, Beispielständen und
-`AGENTS.md` liegen im Repository des Dashboards unter
-[`lernapps/beispiele/`](https://github.com/specht/schul-dashboard/tree/master/lernapps/beispiele):
-dieselbe kleine App für jede Stufe, damit zu sehen ist, was eine Stufe
-dazubringt. Die kleinste App sieht so aus:
+`AGENTS.md`, je ein Repository: dieselbe kleine App für jede Stufe, damit
+zu sehen ist, was eine Stufe dazubringt. Sie eignen sich auch als Vorlage.
+
+- [Stufe 0](https://github.com/specht/lernapp-beispiel-stufe-0): speichert nur im Browser
+- [Stufe 1](https://github.com/specht/lernapp-beispiel-stufe-1): Lernstand im Dashboard
+- [Stufe 2](https://github.com/specht/lernapp-beispiel-stufe-2): mit Rückmeldung an die Lehrkraft
+
+Die kleinste App sieht so aus:
 
 `lernapp.json`:
 

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 
 // The interface of the Lern-Apps (src/static/lernapps/lernapp-1.js,
 // doc/Lern-Apps.md »Die Schnittstelle«), with the example apps of
-// lernapps/beispiele: test.sh copies them to the app hosts' folder, the seed
+// test/lernapps/beispiel-stufe-*: test.sh copies them to the app hosts' folder, the seed
 // (seed.cypher) registers them as active. On the platform the script learns
 // about the app from /_lernapp/app.json; the copy under an id nobody
 // registered (lokal-…) runs as on another server or locally.

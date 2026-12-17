@@ -1,7 +1,8 @@
 # Einmaleins (Beispiel Stufe 1)
 
-Dieselbe App wie das [Beispiel der Stufe 0](../beispiel-stufe-0/), als
-Lern-App der Stufe 1 nach [doc/Lern-Apps.md](../../../doc/Lern-Apps.md):
+Dieselbe App wie das [Beispiel der Stufe 0](https://github.com/specht/lernapp-beispiel-stufe-0),
+als Lern-App der Stufe 1 nach den
+[Vorgaben für Lern-Apps](https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md):
 Sie speichert den Lernstand im Dashboard, nur die Schüler:in sieht ihn.
 
 Was die Stufe dazubringt:

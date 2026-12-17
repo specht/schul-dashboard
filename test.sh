@@ -81,10 +81,11 @@ ensure_lernapp_example() {
     rm -rf .test-stack/internal/lernapps/live/demo-app
     mkdir -p .test-stack/internal/lernapps/live
     cp -r test/lernapps/demo-app .test-stack/internal/lernapps/live/demo-app
-    # the example apps (lernapps/beispiele), as the platform delivers them:
+    # the example apps (test/lernapps/beispiel-stufe-*, published as the
+    # repositories lernapp-beispiel-stufe-*), as the platform delivers them:
     # without README.md, AGENTS.md and lernapp-tests/; one more copy under an
     # id nobody registered, which runs as on another server
-    for app in lernapps/beispiele/*/; do
+    for app in test/lernapps/beispiel-stufe-*/; do
         id=$(basename "$app")
         for target in "$id" "lokal-${id#beispiel-}"; do
             rm -rf ".test-stack/internal/lernapps/live/$target"
@@ -126,7 +127,7 @@ stack_down() {
 
 run_unit() {
     # the example apps carry a copy of the interface (lernapp-1.js) – the current one
-    for copy in lernapps/beispiele/*/_lernapp/lernapp-1.js; do
+    for copy in test/lernapps/beispiel-stufe-*/_lernapp/lernapp-1.js; do
         if ! cmp -s "$copy" src/static/lernapps/lernapp-1.js; then
             echo "$copy differs from src/static/lernapps/lernapp-1.js (copy it over)" >&2
             return 1

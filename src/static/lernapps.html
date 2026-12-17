@@ -62,7 +62,7 @@
 
             <h4 class='pv-la-guide-heading'>Was du brauchst</h4>
             <ul>
-                <li>Ein Konto bei <a href='https://codeberg.org' target='_blank' rel='noopener noreferrer'>Codeberg</a> (gemeinnützig, in der EU), GitHub oder GitLab. Dort liegt der Code deiner App, öffentlich oder privat.</li>
+                <li>Ein Konto bei <a href='https://codeberg.org' target='_blank' rel='noopener noreferrer'>Codeberg</a> (gemeinnützig, in der EU), <a href='https://github.com' target='_blank' rel='noopener noreferrer'>GitHub</a> oder <a href='https://gitlab.com' target='_blank' rel='noopener noreferrer'>GitLab</a>. Dort liegt der Code deiner App, öffentlich oder privat.</li>
                 <li>Eine KI, die auf deinem Rechner programmiert und mit Git umgeht (einen Programmier-Assistenten). Sie legt das Repository an, baut die App und lädt neue Stände hoch. Ein Chat im Browser reicht dafür nicht.</li>
                 <li>Inhalte, die du verwenden darfst: eigene Texte, Bilder und Klänge oder solche mit freier Lizenz.</li>
             </ul>
@@ -92,7 +92,7 @@
                 <li><strong>Zur Freigabe geben.</strong> Ist ein Stand fertig, klickst du bei ihm auf »Zur Freigabe geben«. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
                 <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
                 <li><strong>Veröffentlichen.</strong> Bei der freigegebenen Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Stände veröffentlichst du ebenso selbst, wann du willst, und du kannst auch zu einer früheren Version zurück. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, gibst du den Stand vorher wieder zur Freigabe.</li>
-                <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen, Klassen oder einzelnen Schüler:innen zu.</li>
+                <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Ob auch andere Lehrkräfte sie dort sehen und zuweisen können, entscheidest du bei deiner App; zuerst ist sie nur für dich.</li>
             </ol>
             <p>Alle Einzelheiten stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.</p>
         </details>
@@ -112,7 +112,7 @@
                 <div class='form-group'>
                     <label for='ti_lernapp_repo'>Repository</label>
                     <input id='ti_lernapp_repo' class='form-control' type='url' maxlength='300' autocomplete='off' autocapitalize='off' spellcheck='false' placeholder='https://codeberg.org/name/meine-app' />
-                    <p class='pv-la-hint'>Bei Codeberg, GitHub oder GitLab.</p>
+                    <p class='pv-la-hint'>Bei <a href='https://codeberg.org' target='_blank' rel='noopener noreferrer'>Codeberg</a>, <a href='https://github.com' target='_blank' rel='noopener noreferrer'>GitHub</a> oder <a href='https://gitlab.com' target='_blank' rel='noopener noreferrer'>GitLab</a>.</p>
                     <div class='form-check form-check-inline'>
                         <input class='form-check-input' type='radio' name='ti_lernapp_repo_access' id='ti_lernapp_repo_public' value='public' checked />
                         <label class='form-check-label' for='ti_lernapp_repo_public'>öffentlich</label>
@@ -372,7 +372,7 @@ function la_render() {
         var facts = [app.subject, lernapps.level_label(app.level, LA.levels)];
         if (!app.published) facts.unshift(lernapps.address(app, LA.domain));
         if (app.live_tag) facts.push('live: ' + app.live_tag);
-        if (app.catalog_hidden) facts.push('nur zum Testen');
+        if (app.catalog_hidden) facts.push('nur für dich');
         var row = pv_list.row({
             title: app.title,
             cls: 'pv-la-row',
@@ -431,11 +431,41 @@ function la_show(id) {
         changed: function (v) { la_versions_changed(app, v); },
     }));
     body.appendChild(la_ai_section(app));
+    body.appendChild(la_shared_section(app));
     body.appendChild(lernapps.app_facts(app, LA));
     var open = app.status !== 'aktiv';
     document.getElementById('bu_edit_lernapp').hidden = !open;
-    document.getElementById('bu_delete_lernapp').hidden = !open;
+    // while it waits: »Zurückziehen«; once it is active: »Löschen«
+    document.getElementById('bu_delete_lernapp').textContent = open ? 'Zurückziehen' : 'Löschen';
     $('#lernappInfoModal').modal('show');
+}
+
+// whether other teachers see the app in »Alle Apps«: her decision (new apps
+// start for her only)
+function la_shared_section(app) {
+    var sec = lernapps.el('div', 'form-group pv-la-shared');
+    var check = lernapps.el('div', 'form-check');
+    var box = lernapps.el('input', 'form-check-input');
+    box.type = 'checkbox';
+    box.id = 'ti_lernapp_shared';
+    box.checked = !app.catalog_hidden;
+    var label = lernapps.el('label', 'form-check-label', 'Für andere Lehrkräfte in »Alle Apps« zeigen');
+    label.setAttribute('for', box.id);
+    check.appendChild(box);
+    check.appendChild(label);
+    sec.appendChild(check);
+    sec.appendChild(lernapps.el('p', 'pv-la-hint pv-la-check-hint', 'Dann können auch andere Lehrkräfte die App ausprobieren und ihren Klassen zuweisen. Sonst siehst nur du sie dort (und die Administration). Das kannst du jederzeit ändern.'));
+    box.addEventListener('change', function (e) {
+        var b = e.currentTarget;
+        api_call('/api/lernapp_catalog_hidden', { id: app.id, hidden: !b.checked }, function (data) {
+            if (!data.success) { b.checked = !b.checked; return; }
+            LA.apps = data.apps;
+            if (data.catalog) LA.catalog = data.catalog;
+            la_render();
+            la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
+        });
+    });
+    return sec;
 }
 
 // a private repository: the public key to enter there, and whether it is
@@ -1244,14 +1274,23 @@ function la_init_teacher() {
     document.getElementById('bu_delete_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);
         if (!app) return;
-        dashboardConfirm('Die Anmeldung von »' + app.title + '« zurückziehen? Die Adresse ' + lernapps.address(app, LA.domain) + ' ist dann wieder frei.', function () {
+        var open = app.status !== 'aktiv';
+        var text = open
+            ? 'Die Anmeldung von »' + app.title + '« zurückziehen? Die Adresse ' + lernapps.address(app, LA.domain) + ' ist dann wieder frei.'
+            : '»' + app.title + '« löschen? Die App ist dann unter ' + lernapps.address(app, LA.domain) + ' nicht mehr erreichbar. Alle Zuweisungen, auch die anderer Lehrkräfte, und alles, was sie für Schüler:innen gespeichert hat (Lernstand, Rückmeldungen), werden gelöscht. Das lässt sich nicht rückgängig machen.';
+        var word = open ? 'Zurückziehen' : 'Löschen';
+        dashboardConfirm(text, function () {
             api_call('/api/lernapp_withdraw', { id: app.id }, function (data) {
                 if (!data.success) return;
                 LA.apps = data.apps;
+                if (data.catalog) LA.catalog = data.catalog;
+                if (data.assignments) LA.assignments = data.assignments;
                 la_render();
+                la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
+                la_render_assignments();
                 $('#lernappInfoModal').modal('hide');
             });
-        }, { title: 'Zurückziehen', confirm: 'Zurückziehen', danger: true });
+        }, { title: word, confirm: word, danger: true });
     });
 }
 

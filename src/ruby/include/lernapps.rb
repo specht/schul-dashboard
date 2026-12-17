@@ -528,6 +528,7 @@ class Main < Sinatra::Base
                 SET a.title = $id, a.repo = $repo, a.repo_private = $repo_private,
                     a.deploy_key_public = $key, a.deploy_key_added = false,
                     a.open_without_login = $open_without_login, a.capabilities = [],
+                    a.catalog_hidden = true,
                     a.note = $note, a.rights_confirmed = true,
                     a.status = 'angemeldet', a.created = $ts, a.updated = $ts
                 CREATE (a)-[:REGISTERED_BY]->(u)
@@ -613,23 +614,20 @@ class Main < Sinatra::Base
         respond(:ok => true, :apps => lernapps_mine)
     end
 
+    # »Zurückziehen« (while it waits or was returned) or »Löschen« (once
+    # it is active): the teacher who registered it, with everything (the
+    # review: /api/lernapp_delete)
     post '/api/lernapp_withdraw' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
-        require_own_open_lernapp!(data[:id])
-        neo4j_query(<<~END_OF_QUERY, :id => data[:id], :email => @session_user[:email])
-            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
-            DETACH DELETE a;
-        END_OF_QUERY
-        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
-            MATCH (v) WHERE (v:LernAppVersion OR v:LernAppToken) AND v.app = $id
-            DETACH DELETE v;
-        END_OF_QUERY
-        lernapp_test_delete(data[:id])
-        LernAppKeys.remove(data[:id])
-        LernAppStore.remove(data[:id])
-        lernapp_write_hosts
-        respond(:ok => true, :apps => lernapps_mine)
+        app = require_own_lernapp!(data[:id])
+        lernapp_delete!(data[:id])
+        if app[:status] == 'aktiv'
+            Main.lernapp_mail(WEBSITE_MAINTAINER_EMAIL, "Lern-App gelöscht: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
+                #{@session_user[:display_name] || @session_user[:email]} hat die Lern-App »#{app[:title]}« gelöscht, mit ihren Zuweisungen und allem, was sie für Schüler:innen gespeichert hat. Die Adresse #{lernapp_url(app[:id])} ist wieder frei.
+            END_OF_TEXT
+        end
+        respond(:ok => true, :apps => lernapps_mine, :catalog => lernapps_catalog, :assignments => lernapp_assignments_mine)
     end
 
     # ---------- review ----------
@@ -699,26 +697,37 @@ class Main < Sinatra::Base
         respond(:ok => true, :apps => lernapps_all)
     end
 
-    # »Nur zum Testen«: the review keeps an app out of the catalog (only the
-    # teacher who registered it and the review see it and can give it)
+    # whether other teachers see the app in »Alle Apps« (and can give it):
+    # the teacher who registered it decides (»Für andere Lehrkräfte«; new
+    # apps start hidden), the review may change it too. Hidden: only she and
+    # the review see it there
     post '/api/lernapp_catalog_hidden' do
-        require_lernapp_reviewer!
+        require_teacher!
         data = parse_request_data(:required_keys => [:id, :hidden], :types => {:hidden => Object},
                                   :max_value_lengths => {:id => 100})
+        found = lernapp_with_owner(data[:id])
+        assert(found, 'no such Lern-App')
+        owner = found[1] == @session_user[:email]
+        assert(owner || lernapp_reviewer_logged_in?, 'not your Lern-App')
         assert([true, false].include?(data[:hidden]))
         neo4j_query_expect_one(<<~END_OF_QUERY, :id => data[:id], :hidden => data[:hidden])
             MATCH (a:LernApp {id: $id})
             SET a.catalog_hidden = $hidden
             RETURN a.id;
         END_OF_QUERY
-        respond(:ok => true, :apps => lernapps_all)
+        if owner
+            respond(:ok => true, :apps => lernapps_mine, :catalog => lernapps_catalog)
+        else
+            respond(:ok => true, :apps => lernapps_all)
+        end
     end
 
     # a registration removed by the review (any status), with what teachers
     # gave of it; the host script takes its address down
-    post '/api/lernapp_delete' do
-        require_lernapp_reviewer!
-        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+    # an app with everything: its assignments, what it kept for people,
+    # their logins to it, its versions, test data, key and files
+    def lernapp_delete!(id)
+        data = {:id => id}
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
             MATCH (a:LernApp {id: $id})
             OPTIONAL MATCH (x:LernAppAssignment)-[:FOR_APP]->(a)
@@ -743,6 +752,12 @@ class Main < Sinatra::Base
             LernAppStore.remove(data[:id])
         end
         lernapp_write_hosts
+    end
+
+    post '/api/lernapp_delete' do
+        require_lernapp_reviewer!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        lernapp_delete!(data[:id])
         respond(:ok => true, :apps => lernapps_all)
     end
 

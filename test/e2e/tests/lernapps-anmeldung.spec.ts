@@ -262,14 +262,22 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await expect(row.locator(`a[href="${appUrl(id)}"]`)).toHaveCount(0);
   await openOwn(page, id);
   await expect(page.locator('#bu_edit_lernapp')).toBeHidden();
-  await expect(page.locator('#bu_delete_lernapp')).toBeHidden();
-  // nor through the API
-  const update = await page.request.post('/api/lernapp_withdraw', { data: { id } });
+  const update = await page.request.post('/api/lernapp_update', { data: { id, repo: `https://github.com/lehrkraft/${id}`, repo_private: false, rights_confirmed: true } });
   expect(update.status()).not.toBe(200);
 
-  // cleaned up by the review
-  const removed = await admin.request.post('/api/lernapp_delete', { data: { id } });
-  expect(removed.status()).toBe(200);
+  // but she can delete it, with everything, after a clear confirmation; the
+  // maintainer hears of it
+  await expect(page.locator('#bu_delete_lernapp')).toHaveText('Löschen');
+  await page.locator('#bu_delete_lernapp').click();
+  const sure = dashboardDialog(page);
+  await expect(sure).toContainText('nicht mehr erreichbar');
+  await expect(sure).toContainText('Alle Zuweisungen');
+  await sure.getByRole('button', { name: 'Löschen' }).click();
+  await expect(ownRow(page, id)).toHaveCount(0);
+  await page.reload();
+  await expect(ownRow(page, id)).toHaveCount(0);
+  await mails(MAINTAINER, [`Lern-App gelöscht: ${changed} (${id})`]);
+  expect((await admin.request.post('/api/lernapp_delete', { data: { id } })).status()).toBe(200);
 });
 
 test('Lern-App mit privatem Repository: Schlüssel mit Anleitung, »eingetragen« auf der Prüfseite', async ({ page, newUserPage }, testInfo) => {
@@ -332,7 +340,8 @@ test('Lern-Apps: Schüler:innen können weder anmelden noch prüfen, fremde Anme
   const created = await teacher.post('/api/lernapp_register', { data: { ...form, title: 'Zwei\nZeilen', level: 2, capabilities: ['camera'] } });
   expect(created.status()).toBe(200);
   const mine = (await created.json()).apps.find((a: any) => a.id === id);
-  expect(mine).toMatchObject({ title: id, level: null, capabilities: [] });
+  // new apps are for their teacher only, until she shows them to others
+  expect(mine).toMatchObject({ title: id, level: null, capabilities: [], catalog_hidden: true });
 
   // students: the review page leads back to the start; /lernapps shows them
   // their apps once one is activated for them (lernapps-freischalten.spec.ts,

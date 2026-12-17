@@ -31,9 +31,9 @@
                 <div class='form-group'>
                     <div class='form-check'>
                         <input class='form-check-input' type='checkbox' id='ti_lernapp_catalog_hidden' />
-                        <label class='form-check-label' for='ti_lernapp_catalog_hidden'>Nur zum Testen</label>
+                        <label class='form-check-label' for='ti_lernapp_catalog_hidden'>Nicht für andere Lehrkräfte</label>
                     </div>
-                    <p class='pv-la-hint'>Dann steht die App nicht in »Alle Apps«: Nur die Lehrkraft, die sie angemeldet hat, und die Administration sehen sie dort und können sie zuweisen.</p>
+                    <p class='pv-la-hint pv-la-check-hint'>Dann steht die App nicht in »Alle Apps« der anderen: Nur die Lehrkraft, die sie angemeldet hat, und die Administration sehen sie dort und können sie zuweisen. Die Lehrkraft entscheidet das bei ihrer App auch selbst; neue Apps sind zuerst nur für sie.</p>
                 </div>
                 <div id='lernapp_review_body'></div>
                 <div class='form-group pv-la-review' id='lernapp_review_form'>
@@ -76,7 +76,7 @@ function la_render() {
         apps.forEach(function (app) {
             var facts = [lernapps.address(app, LA.domain), app.teacher, app.subject, 'Stufe ' + app.level];
             if (app.repo_private) facts.push(app.deploy_key_added ? 'privat, Schlüssel eingetragen' : 'privat, Schlüssel nicht eingetragen');
-            if (app.catalog_hidden) facts.push('nur zum Testen');
+            if (app.catalog_hidden) facts.push('nur für die Lehrkraft');
             facts.push((app.status === 'aktiv' ? 'freigegeben am ' + lernapps.date(app.enabled_at) : 'seit ' + lernapps.date(app.updated)));
             var row = pv_list.row({
                 title: app.title,

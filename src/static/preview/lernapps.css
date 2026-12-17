@@ -765,3 +765,9 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
 .ui-preview .pv-la-check-hint {
     margin-left: 1.5rem;
 }
+
+.ui-preview .pv-la-version-origin {
+    color: var(--pv-muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}

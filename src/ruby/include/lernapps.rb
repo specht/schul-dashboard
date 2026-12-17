@@ -235,7 +235,7 @@ class Main < Sinatra::Base
                 3. Ergänze dann lernapp.json, die Lizenzangaben, die Schnittstelle und automatische Tests.
                 4. Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen.
 
-                Ein Versions-Tag setzt du erst, wenn ich die App in der Vorschau ausprobiert habe.
+                Lade jeden Stand hoch (git push), damit ich ihn in der Vorschau ausprobieren kann. Was live geht, entscheide ich im Dashboard.
             END_OF_TEXT
         else
             <<~END_OF_TEXT.strip
@@ -244,7 +244,7 @@ class Main < Sinatra::Base
 
                 #{addresses}
 
-                Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jeder neuen Version laufen.
+                Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jedem Hochladen laufen.
 
                 Die App soll:
             END_OF_TEXT
@@ -705,23 +705,13 @@ class Main < Sinatra::Base
             SET a.status = 'aktiv', a.enabled_at = $ts, a.updated = $ts
             RETURN a.id;
         END_OF_QUERY
-        # one step for the review: enabling approves the waiting version too
-        # (the newest), which the teacher can then publish
-        first = Main.lernapp_versions_of(app[:id]).select { |v| v[:tag] && v[:check] == 'ok' && v[:status] == 'wartet auf Freigabe' }
-                    .max_by { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
-        if first
-            neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => first[:commit], :values => first[:values], :now => ts)
-                MATCH (a:LernApp {id: $id})
-                MATCH (v:LernAppVersion {app: $id, commit: $commit})
-                SET a.approved = $values, v.status = 'bereit', v.approved_at = $now, v.note = null
-                RETURN a.id;
-            END_OF_QUERY
-        end
+        # one step for the review: enabling approves the version the teacher
+        # handed in too, which the teacher can then publish
+        first = Main.lernapp_versions_of(app[:id]).find { |v| v[:check] == 'ok' && v[:review] == 'wartet' }
+        lernapp_approve_version!(app, first) if first
         lernapp_write_hosts
-        ready = Main.lernapp_versions_of(app[:id]).select { |v| v[:tag] && v[:check] == 'ok' && v[:status] == 'bereit' }
-                    .max_by { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
-        next_step = if ready
-            "Die Version #{ready[:tag]} ist freigegeben. Probier sie in der Vorschau aus und veröffentliche sie im Dashboard unter »Lern-Apps«, »Meine Apps«. Dann ist sie unter dieser Adresse erreichbar:"
+        next_step = if first
+            "Die Version #{first[:tag]} ist freigegeben. Probier sie in der Vorschau aus und veröffentliche sie im Dashboard unter »Lern-Apps«, »Meine Apps«. Dann ist sie unter dieser Adresse erreichbar:"
         else
             "Sobald eine Version freigegeben ist, veröffentlichst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«. Dann ist sie unter dieser Adresse erreichbar:"
         end

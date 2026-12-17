@@ -87,11 +87,11 @@
             <h4 class='pv-la-guide-heading'>Vom Repository zu deiner Klasse</h4>
             <p>Drei Wörter, drei Schritte: Die Administration <strong>gibt</strong> eine App <strong>frei</strong>, du <strong>veröffentlichst</strong> sie unter ihrer Adresse, und du <strong>weist</strong> sie deinen Klassen <strong>zu</strong>.</p>
             <ol class='pv-la-guide-steps'>
-                <li><strong>Früh anmelden.</strong> Sobald es das Repository gibt, trägst du die App mit »App anmelden« ein. Ab dann prüft das Dashboard jeden Stand, den deine KI hochlädt, zeigt ihn dir hier mit einer Vorschau und sagt dir bei jeder App, was als Nächstes zu tun ist. Dort steht auch ein Text für deine KI mit allem, was sie zu deiner App wissen muss.</li>
+                <li><strong>Früh anmelden.</strong> Sobald es das Repository gibt, trägst du die App mit »App anmelden« ein. Ab dann prüft das Dashboard jeden Branch und jedes Tag, das deine KI hochlädt, zeigt sie dir hier mit einer Vorschau und sagt dir bei jeder App, was als Nächstes zu tun ist. Dort steht auch ein Text für deine KI mit allem, was sie zu deiner App wissen muss.</li>
                 <li><strong>Ausprobieren.</strong> In der Vorschau siehst du die App so wie deine Schüler:innen. Speichert sie etwas (ab Stufe 1), öffnet »Testen« sie mit deiner Anmeldung: Du spielst Schüler:in und Lehrkraft durch, gespeichert wird nur in Testdaten.</li>
-                <li><strong>Einreichen.</strong> Ist eine Version fertig, setzt deine KI ein Versions-Tag, zum Beispiel <code>v1.0.0</code>. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
+                <li><strong>Zur Freigabe geben.</strong> Ist ein Stand fertig, klickst du bei ihm auf »Zur Freigabe geben«. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
                 <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
-                <li><strong>Veröffentlichen.</strong> Bei der geprüften Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Versionen veröffentlichst du ebenso selbst. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, schaut die Administration noch einmal.</li>
+                <li><strong>Veröffentlichen.</strong> Bei der freigegebenen Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Stände veröffentlichst du ebenso selbst, wann du willst, und du kannst auch zu einer früheren Version zurück. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, gibst du den Stand vorher wieder zur Freigabe.</li>
                 <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen, Klassen oder einzelnen Schüler:innen zu.</li>
             </ol>
             <p>Alle Einzelheiten stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.</p>
@@ -107,7 +107,7 @@
                 <h5 class='modal-title' id='lernapp_form_title'>App anmelden</h5>
             </div>
             <div class='modal-body'>
-                <p class='pv-la-hint' id='lernapp_form_lead'>Melde die App früh an, sobald das Repository mit lernapp.json angelegt ist: Ab dann prüft das Dashboard jeden Stand und zeigt dir eine Vorschau. Eingereicht ist erst eine Version mit Versions-Tag. Die Administration prüft die Anmeldung und schaltet sie frei; du bekommst dann eine Mail.</p>
+                <p class='pv-la-hint' id='lernapp_form_lead'>Melde die App früh an, sobald das Repository mit lernapp.json angelegt ist: Ab dann prüft das Dashboard jeden Branch und jedes Tag und zeigt dir eine Vorschau. Ist ein Stand fertig, gibst du ihn zur Freigabe; die Administration gibt die Anmeldung zusammen mit ihm frei, und du bekommst eine Mail.</p>
 
                 <div class='form-group'>
                     <label for='ti_lernapp_id'>Adresse</label>
@@ -339,24 +339,24 @@ var LA_NEXT = {
     kein_stand: ['In Arbeit', null, 'Deine KI',
         'Deine KI lädt die App ins Repository hoch.',
         'Im Repository ist noch nichts zu finden. Sobald deine KI die App hochlädt, prüft das Dashboard sie und zeigt dir hier eine Vorschau.'],
-    ohne_tag: ['In Arbeit', null, 'Du',
-        'Probier die Vorschau aus. Fertig? Dann setzt deine KI ein Versions-Tag.',
-        'Der neueste Stand hat die Prüfung bestanden. Probier ihn in der Vorschau aus (und mit »Testen«, wenn die App etwas speichert). Ist er fertig, lass deine KI ein Versions-Tag setzen, zum Beispiel v1.0.0: Damit reichst du die Version ein.'],
+    einreichen: ['Braucht die Freigabe', null, 'Du',
+        'Probier {tag} aus und gib die Version zur Freigabe.',
+        'Probier {tag} in der Vorschau aus (und mit »Testen«, wenn die App etwas speichert). Ist sie fertig, klick bei ihr auf »Zur Freigabe geben«. Die Administration schaut sie sich an, weil es die erste Version ist oder weil sich Stufe, Berechtigungen, Zweck oder die Zahlen für Lehrkräfte ändern.'],
     pruefung_fehler: ['Prüfung nicht bestanden', null, 'Deine KI',
         'Gib deiner KI die Meldungen der Prüfung.',
         'Der neueste Stand hat die Prüfung nicht bestanden. Gib deiner KI die Meldungen unten (sie kann sie auch selbst lesen), sie behebt die Fehler und lädt die App neu hoch.'],
     version_zurueck: ['Version zurückgegeben', null, 'Deine KI',
         'Gib deiner KI die Anmerkung zu {tag}.',
-        'Die Administration hat {tag} nicht freigegeben: {note} Gib deiner KI die Anmerkung. Die verbesserte Version bekommt ein neues Versions-Tag.'],
+        'Die Administration hat {tag} nicht freigegeben: {note} Gib deiner KI die Anmerkung. Den verbesserten Stand gibst du wieder zur Freigabe.'],
     wartet_freigabe: ['Wartet auf Freigabe', 'planned', 'Die Administration',
         'Die Administration probiert {tag} aus.',
         'Die Administration probiert {tag} aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst eine Mail. Bis dahin kannst du weiter ausprobieren und verbessern.'],
     bereit: ['Bereit zum Veröffentlichen', 'planned', 'Du',
-        '{tag} ist freigegeben: Veröffentliche sie.',
-        '{tag} ist freigegeben. Probier die Vorschau noch einmal aus und klick dann bei {tag} auf »Veröffentlichen«. Ab dann ist die App unter ihrer Adresse erreichbar.'],
+        '{tag} kann live gehen: Probier sie aus und veröffentliche sie.',
+        '{tag} kann live gehen. Probier die Vorschau aus und klick dann bei {tag} auf »Veröffentlichen«. Ab dann ist die App in diesem Stand unter ihrer Adresse erreichbar.'],
     live: ['Live', 'running', 'Du',
         'Weise sie unter »Alle Apps« deinen Klassen zu.',
-        'Die App ist live. Unter »Alle Apps« weist du sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Neue Versionen reicht deine KI mit einem neuen Versions-Tag ein; geprüfte veröffentlichst du hier.'],
+        'Die App ist live. Unter »Alle Apps« weist du sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Neue Stände lädt deine KI hoch; was du davon veröffentlichst, entscheidest du hier.'],
 };
 
 function la_next(app) {
@@ -1264,7 +1264,7 @@ function la_ai_text(app, status_key) {
         'Ergebnis der Prüfung: ' + LA.web_root + '/lernapps/' + app.id + '/status.json' + (status_key ? '?schluessel=' + status_key : ''),
     ];
     if (status_key) lines.push('(Den Statusschlüssel nicht ins Repository schreiben.)');
-    lines.push('', 'Ein Versions-Tag reicht eine Version ein; veröffentlichen tue ich sie im Dashboard.');
+    lines.push('', 'Das Dashboard prüft jeden Branch und jedes Tag. Was live geht, entscheide ich im Dashboard.');
     return lines.join('\n');
 }
 

@@ -175,6 +175,7 @@
 
     var VERSION_STATE = {
         'bereit': 'Bereit zum Veröffentlichen',
+        'neu': 'Braucht die Freigabe',
         'wartet auf Freigabe': 'Wartet auf Freigabe',
         'zurückgegeben': 'Zurückgegeben',
     };
@@ -204,8 +205,8 @@
         return b;
     }
 
-    // what was checked, what can go live, what is live; with »Jetzt prüfen«.
-    // o.review: the review page (approve, return, any approved version live)
+    // every branch and tag with its check, what can go live, what is live;
+    // with »Jetzt prüfen«. o.review: the review page (approve, return)
     function versions_section(app, o) {
         o = o || {};
         var sec = el('section', 'pv-la-versions');
@@ -229,11 +230,14 @@
 
         function render(v) {
             body.textContent = '';
-            var live = v.tags.find(function (t) { return t.live; });
+            var live = v.versions.find(function (t) { return t.live; });
             var top = el('p', 'pv-la-versions-live');
             top.setAttribute('data-testid', 'la_versions_live');
             top.textContent = live ? 'Live: ' + live.tag : 'Noch keine Version veröffentlicht.';
             body.appendChild(top);
+            if (!o.review) {
+                body.appendChild(el('p', 'pv-la-hint pv-la-versions-intro', 'Hier steht jeder Branch und jedes Tag deines Repositorys mit dem Ergebnis der Prüfung. Probier eine Version mit »Vorschau« aus. Live geht nur, was du veröffentlichst, auch eine frühere Version wieder.'));
+            }
 
             var checked = el('div', 'pv-la-versions-checked');
             var text = v.running ? 'Wird gerade geprüft …' : (v.fetched_at ? 'Zuletzt geprüft am ' + date(v.fetched_at) + ', ' + new Date(v.fetched_at * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'Noch nicht geprüft.');
@@ -260,29 +264,13 @@
                 body.appendChild(err);
             }
 
-            // the newest commit of the main branch, when it is no version
-            if (v.latest && !v.tags.some(function (t) { return t.commit === v.latest.commit; })) {
-                var latest = el('div', 'pv-la-version pv-la-version-latest');
-                latest.setAttribute('data-testid', 'la_version_latest');
-                var ok = v.latest.check === 'ok';
-                latest.appendChild(el('div', 'pv-la-version-head', 'Neuester Stand (' + short(v.latest.commit) + '): ' + (ok ? 'Prüfung bestanden, noch ohne Versions-Tag' : 'Prüfung nicht bestanden')));
-                if (v.latest.messages.length) latest.appendChild(messages_list(v.latest.messages));
-                if (v.latest.preview) {
-                    var lb = el('div', 'pv-la-row-buttons');
-                    lb.appendChild(link_button(v.latest.preview, 'Vorschau', 'la_preview'));
-                    if (v.latest.test) lb.appendChild(link_button(v.latest.test, 'Testen', 'la_test'));
-                    latest.appendChild(lb);
-                }
-                body.appendChild(latest);
-            }
-
-            v.tags.forEach(function (t) { body.appendChild(tag_row(t)); });
-            if (v.tags.length === 0 && !v.latest && !v.running) {
+            v.versions.forEach(function (t) { body.appendChild(version_row(t)); });
+            if (v.versions.length === 0 && !v.running) {
                 body.appendChild(el('p', 'pv-la-hint', 'Noch nichts im Repository gefunden.'));
             }
 
             // the test mode (from level 1 on): what the own test data looks like
-            var tested = v.tags.concat(v.latest ? [v.latest] : []).filter(function (t) { return t.test; });
+            var tested = v.versions.filter(function (t) { return t.test; });
             if (tested.length && o.test_feedback) {
                 var tb = el('div', 'pv-la-test');
                 tb.setAttribute('data-testid', 'la_test_data');
@@ -335,24 +323,42 @@
             setTimeout(refresh, 1500);
         }
 
-        function tag_row(t) {
+        // where a version comes from: »Branch main, 3f2a1bc, 17.12.2026«
+        function origin(t) {
+            var parts = [];
+            if (t.refs.length) {
+                parts.push((t.kind === 'tag' ? 'Tag' : 'Branch') + (t.refs.length > 1 ? ', auch ' + t.refs.filter(function (r) { return r !== t.tag; }).join(', ') : ''));
+            } else {
+                parts.push('früherer Stand von ' + t.tag);
+            }
+            parts.push(short(t.commit));
+            if (t.committed_at) parts.push(date(t.committed_at));
+            if (t.version) parts.push('Version ' + t.version);
+            return parts.join(', ');
+        }
+
+        function version_row(t) {
             var row = el('div', 'pv-la-version');
             row.setAttribute('data-testid', 'la_version');
             row.setAttribute('data-tag', t.tag);
+            row.setAttribute('data-commit', t.commit);
             var head = el('div', 'pv-la-version-head');
             head.appendChild(el('span', 'pv-la-version-tag', t.tag));
             var state = t.check !== 'ok' ? 'Prüfung nicht bestanden' :
-                (t.live ? 'Live' : (t.status === 'veröffentlicht' ? 'War live' : (VERSION_STATE[t.status] || '')));
+                (t.live ? 'Live' : (t.status === 'bereit' && t.published_at ? 'War live' : (VERSION_STATE[t.status] || '')));
             var chip = el('span', 'pv-la-version-state', state);
             chip.setAttribute('data-state', t.check !== 'ok' ? 'fehler' : (t.live ? 'live' : t.status));
             chip.setAttribute('data-testid', 'la_version_state');
             head.appendChild(chip);
             row.appendChild(head);
+            var from = el('div', 'pv-la-version-origin', origin(t));
+            from.setAttribute('data-testid', 'la_version_origin');
+            row.appendChild(from);
             if (t.check !== 'ok') {
-                row.appendChild(el('p', 'pv-la-hint', 'Nicht eingereicht. Nach dem Beheben braucht es ein neues Tag mit höherer Version.'));
+                row.appendChild(el('p', 'pv-la-hint', 'Deine KI behebt die Meldungen und lädt den neuen Stand hoch. Er erscheint hier nach der nächsten Prüfung.'));
             }
             if (t.messages.length) row.appendChild(messages_list(t.messages));
-            if (t.status === 'wartet auf Freigabe' && t.approval_reasons.length) {
+            if ((t.status === 'neu' || t.status === 'wartet auf Freigabe') && t.approval_reasons.length) {
                 var why = el('ul', 'pv-la-reasons');
                 why.setAttribute('data-testid', 'la_version_reasons');
                 t.approval_reasons.forEach(function (r) { why.appendChild(el('li', null, r)); });
@@ -367,14 +373,21 @@
             var buttons = el('div', 'pv-la-row-buttons');
             if (t.preview) buttons.appendChild(link_button(t.preview, 'Vorschau', 'la_preview'));
             if (t.test) buttons.appendChild(link_button(t.test, 'Testen', 'la_test'));
-            var can_publish = app.status === 'aktiv' && t.check === 'ok' && !t.live &&
-                (t.status === 'bereit' || t.status === 'veröffentlicht');
+            var can_publish = app.status === 'aktiv' && t.check === 'ok' && !t.live && t.status === 'bereit';
             if (can_publish) {
-                var label = t.status === 'bereit' ? 'Veröffentlichen' : 'Wieder einschalten';
+                var label = t.published_at ? 'Wieder veröffentlichen' : 'Veröffentlichen';
                 buttons.appendChild(small_button(label, 'la_publish', function () {
-                    dashboardConfirm(t.tag + ' von »' + app.title + '« veröffentlichen? Die App läuft danach unter ihrer Adresse in dieser Version.', function () {
+                    dashboardConfirm(t.tag + ' (' + short(t.commit) + ') von »' + app.title + '« veröffentlichen? Die App läuft danach unter ihrer Adresse in dieser Version.', function () {
                         call('/api/lernapp_publish', { id: app.id, commit: t.commit });
                     }, { title: 'Veröffentlichen', confirm: label });
+                }));
+            }
+            // the teacher hands in what needs the review
+            if (!o.review && t.status === 'neu' && (app.status === 'angemeldet' || app.status === 'aktiv')) {
+                buttons.appendChild(small_button('Zur Freigabe geben', 'la_version_submit', function () {
+                    dashboardConfirm(t.tag + ' (' + short(t.commit) + ') zur Freigabe geben? Die Administration probiert die Version aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst eine Mail.', function () {
+                        call('/api/lernapp_version_submit', { id: app.id, commit: t.commit });
+                    }, { title: 'Zur Freigabe geben', confirm: 'Zur Freigabe geben' });
                 }));
             }
             // a waiting registration: »Freigeben« approves its first version as well
@@ -406,9 +419,6 @@
                     row.appendChild(form);
                     area.focus();
                 }));
-            }
-            if (!app.status || app.status !== 'aktiv') {
-                if (t.status === 'bereit') row.appendChild(el('p', 'pv-la-hint', 'Veröffentlichen geht, sobald die Anmeldung freigegeben ist.'));
             }
             if (buttons.children.length) row.appendChild(buttons);
             return row;

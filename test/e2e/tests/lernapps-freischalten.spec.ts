@@ -22,8 +22,8 @@ function appId(testInfo: TestInfo, tag: string) {
 }
 
 // an active app as teachers find it under »Alle Apps«: a repository with
-// v1.0.0 (tier 0, microphone), registered, checked, the version approved, the
-// app enabled and the version published – all through the API (only
+// v1.0.0 (tier 0, microphone), registered, checked, the version handed in, the
+// app enabled (with the version) and the version published – all through the API (only
 // registered with enable: false)
 async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string, o: { enable?: boolean; publish?: boolean } = {}) {
   const id = appId(testInfo, tag);
@@ -47,10 +47,11 @@ async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: s
     let v1: any = null;
     await expect.poll(async () => {
       const s = await (await teacher.get(`/lernapps/${id}/status.json`)).json();
-      v1 = s.running ? null : (s.tags || []).find((t: any) => t.tag === 'v1.0.0' && t.check === 'ok') || null;
+      v1 = s.running ? null : (s.versions || []).find((t: any) => t.refs.includes('v1.0.0') && t.check === 'ok') || null;
       return v1 !== null;
     }, { timeout: 20000 }).toBe(true);
-    expect((await admin.post('/api/lernapp_version_approve', { data: { id, commit: v1.commit } })).status()).toBe(200);
+    // handed in by the teacher, given with the registration
+    expect((await teacher.post('/api/lernapp_version_submit', { data: { id, commit: v1.commit } })).status()).toBe(200);
     expect((await admin.post('/api/lernapp_enable', { data: { id } })).status()).toBe(200);
     if (o.publish !== false) expect((await teacher.post('/api/lernapp_publish', { data: { id, commit: v1.commit } })).status()).toBe(200);
   }

@@ -1,26 +1,34 @@
 # Lern-Apps, publishing (doc/Lern-Apps.md, »Veröffentlichen«): the dashboard
 # fetches each registered app's repository (every LERNAPPS_FETCH_INTERVAL
-# seconds and on request), checks the newest commit of the main branch and
-# every new version tag (lernapp_versions.rb) and keeps what passes in its own
-# folder, with a preview at https://vorschau.<app domain>/<id>/<commit>/.
+# seconds and on request), checks the newest commit of every branch and tag
+# (the newest LernAppGit::REFS_MAX, lernapp_versions.rb) and keeps what
+# passes in its own folder, with a preview at
+# https://vorschau.<app domain>/<id>/<commit>/. Nothing goes live by itself:
+# the teacher chooses what to publish, also an older version again.
 #
-#   (:LernAppVersion {app, commit, tag, version, check, messages, values,
-#                     status, reasons, note, created, checked_at, approved_at,
+#   (:LernAppVersion {app, commit, tag, kind, refs, committed_at, version,
+#                     check, messages, values, review, note, created,
+#                     checked_at, submitted_at, approved_at,
 #                     published_at})-[:OF]->(:LernApp)
 #
-# One node per checked commit; tag is nil for a commit of the main branch
-# without one (only the newest is kept). check: ok | fehler. A tag that
-# passes is submitted, status:
-#   wartet auf Freigabe – the first version, or one that changes what the
-#                         review approved (reasons); the review approves
-#                         (→ bereit) or returns it (→ zurückgegeben, note)
-#   bereit              – the teacher can publish it
-#   veröffentlicht      – is or was live
-# Only the exact commit of a tag goes live; a moved tag keeps its first
-# commit. On the app: approved (JSON of LernAppCheck.approval_values),
-# live_commit, live_tag, latest_commit, fetch_error, fetched_at,
-# fetch_requested_at, status_key (private repositories), review_every_version.
-# Publishing sets level, capabilities and purpose from the version.
+# One node per checked commit. tag: the name it was found under (a tag's
+# before a branch's), kind: tag | branch, refs: JSON of the names that point
+# to it now ([] once they moved on). check: ok | fehler. What may happen with
+# a version that passed (lernapp_version_status) follows from the approval:
+#   neu                 – the first version, or one that changes what the
+#                         review approved (reasons): the teacher hands it in
+#                         (review: wartet)
+#   wartet auf Freigabe – handed in; the review approves it (approved_at)
+#                         or returns it (review: zurückgegeben, note)
+#   bereit              – approved, published before, or unchanged against
+#                         the approval: the teacher can publish it
+# Kept: what a branch or tag points to, the live version, what was approved,
+# handed in or published (the newest LERNAPP_PUBLISHED_KEEP of those). On
+# the app: approved (JSON of LernAppCheck.approval_values), live_commit,
+# live_tag, latest_commit (HEAD), default_branch, fetch_error, fetched_at,
+# fetch_requested_at, status_key (private repositories),
+# review_every_version. Publishing sets level, capabilities and purpose
+# from the version.
 
 # seconds between two rounds of fetching every app (0: only on request)
 LERNAPPS_FETCH_INTERVAL = (DEVELOPMENT ? 0 : 600) unless defined?(LERNAPPS_FETCH_INTERVAL)
@@ -76,10 +84,13 @@ class Main < Sinatra::Base
         @@lernapp_fetching.delete(id)
     end
 
+    # versions published before that stay to go back to (besides the live one)
+    LERNAPP_PUBLISHED_KEEP = 5
+
     def self.lernapp_fetch_now(id)
         row = $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id).first
-            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(u:User)
-            RETURN a, u.email AS email;
+            MATCH (a:LernApp {id: $id})
+            RETURN a;
         END_OF_QUERY
         return if row.nil?
         app = row['a']
@@ -93,80 +104,56 @@ class Main < Sinatra::Base
             return
         end
         head = LernAppGit.head(id)
-        tags = LernAppGit.tags(id)
+        refs = LernAppGit.refs(id)
         known = lernapp_versions_of(id).to_h { |v| [v[:commit], v] }
-        tagged = known.values.select { |v| v[:tag] }.to_h { |v| [v[:tag], v[:commit]] }
-        submitted = known.values.select { |v| v[:tag] && v[:check] == 'ok' }.map { |v| v[:version] }
-        approved = lernapp_json(app[:approved], nil)
-
-        jobs = []
-        jobs << [head, nil] if head && !known[head]
-        tags.sort_by { |tag, _| Gem::Version.new(tag[1..]) }.each do |tag, commit|
-            # a tag counts once, with its first commit (tags are not moved)
-            next if tagged[tag]
-            next if known[commit] && known[commit][:tag]
-            jobs << [commit, tag]
-        end
-        news = []
-        jobs.each do |commit, tag|
-            v = known[commit]
-            if v
-                messages = lernapp_json(v[:messages], [])
-                manifest_values = lernapp_json(v[:values], nil)
-                version = v[:version]
-            else
+        # one version per commit, under its tag's name if it has one
+        refs.group_by { |r| r[:commit] }.each do |commit, rs|
+            first = rs.find { |r| r[:kind] == 'tag' } || rs.first
+            values = {
+                :id => id, :commit => commit, :tag => first[:name], :kind => first[:kind],
+                :refs => rs.map { |r| r[:name] }.to_json, :committed_at => first[:time], :now => now,
+                :check => nil, :messages => nil, :values => nil, :version => nil,
+            }
+            unless known[commit]
                 messages, manifest = lernapp_check_commit(id, commit)
                 manifest_values = manifest ? LernAppCheck.approval_values(manifest) : nil
                 version = manifest.is_a?(Hash) && manifest['version'].is_a?(String) ? manifest['version'] : nil
-                manifest_for_tag = manifest
+                values.merge!(:check => LernAppCheck.ok?(messages) ? 'ok' : 'fehler', :messages => messages.to_json,
+                              :values => manifest_values&.to_json, :version => version)
             end
-            status = nil
-            reasons = []
-            if tag
-                messages += LernAppCheck.tag_messages(tag, manifest_for_tag || {'version' => version}, submitted)
-                if LernAppCheck.ok?(messages)
-                    submitted << version
-                    reasons = LernAppCheck.approval_reasons(manifest_values, approved)
-                    if approved.nil?
-                        # what the registration said, for the review
-                        reasons << "Angemeldet als Stufe #{app[:level]}, lernapp.json sagt Stufe #{manifest_values['level']}." if manifest_values['level'] != app[:level].to_i
-                    elsif app[:review_every_version] == true
-                        reasons << 'Die Administration gibt jede Version dieser App selbst frei.'
-                    end
-                    status = reasons.empty? ? 'bereit' : 'wartet auf Freigabe'
-                end
-            end
-            check = LernAppCheck.ok?(messages) ? 'ok' : 'fehler'
-            values = {
-                :id => id, :commit => commit, :tag => tag, :version => version, :check => check,
-                :messages => messages.to_json, :values => manifest_values&.to_json, :status => status,
-                :reasons => reasons.to_json, :now => now,
-            }
             $neo4j.neo4j_query_expect_one(<<~END_OF_QUERY, values)
                 MATCH (a:LernApp {id: $id})
                 MERGE (v:LernAppVersion {app: $id, commit: $commit})-[:OF]->(a)
-                ON CREATE SET v.created = $now
-                SET v.tag = $tag, v.version = $version, v.check = $check, v.messages = $messages,
-                    v.values = $values, v.status = $status, v.reasons = $reasons, v.checked_at = $now
+                ON CREATE SET v.created = $now, v.check = $check, v.messages = $messages, v.values = $values,
+                              v.version = $version, v.checked_at = $now
+                SET v.tag = $tag, v.kind = $kind, v.refs = $refs, v.committed_at = $committed_at
                 RETURN v.commit;
             END_OF_QUERY
-            news << {:tag => tag, :version => version, :commit => commit, :check => check, :status => status, :reasons => reasons, :messages => messages} if tag
         end
 
-        # only the newest untagged commit is kept, with the tagged ones
+        # what no branch or tag points to any more: kept if it is live, was
+        # approved or handed in, or was published (the newest few)
         live = LernAppStore.live_commit(id)
-        $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :head => head.to_s, :live => live.to_s)
+        current = refs.map { |r| r[:commit] }.uniq
+        $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :current => current)
             MATCH (v:LernAppVersion {app: $id})
-            WHERE v.tag IS NULL AND v.commit <> $head AND v.commit <> $live
+            WHERE NOT v.commit IN $current
+            SET v.refs = '[]';
+        END_OF_QUERY
+        published = lernapp_versions_of(id).select { |v| v[:published_at] }.sort_by { |v| -v[:published_at].to_i }
+                                           .first(LERNAPP_PUBLISHED_KEEP).map { |v| v[:commit] }
+        keep = current + published + [live].compact
+        $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :keep => keep)
+            MATCH (v:LernAppVersion {app: $id})
+            WHERE NOT v.commit IN $keep AND v.approved_at IS NULL AND coalesce(v.review, '') <> 'wartet'
             DETACH DELETE v;
         END_OF_QUERY
-        keep = lernapp_versions_of(id).select { |v| v[:check] == 'ok' || v[:commit] == live }.map { |v| v[:commit] }
-        LernAppStore.prune(id, keep + [live].compact)
-        $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :head => head, :now => now)
+        files = lernapp_versions_of(id).select { |v| v[:check] == 'ok' || v[:commit] == live }.map { |v| v[:commit] }
+        LernAppStore.prune(id, files + [live].compact)
+        $neo4j.neo4j_query(<<~END_OF_QUERY, :id => id, :head => head, :branch => LernAppGit.default_branch(id), :now => now)
             MATCH (a:LernApp {id: $id})
-            SET a.latest_commit = $head, a.fetch_error = null, a.fetched_at = $now;
+            SET a.latest_commit = $head, a.default_branch = $branch, a.fetch_error = null, a.fetched_at = $now;
         END_OF_QUERY
-        news.each { |x| lernapp_mail_about_version(app, row['email'], x) }
     end
 
     # every registered app, one after the other
@@ -221,53 +208,60 @@ class Main < Sinatra::Base
         STDERR.puts "Lern-App mail: #{e.class}: #{e}"
     end
 
-    def self.lernapp_mail_about_version(app, teacher_email, x)
-        id = app[:id]
-        name = "»#{app[:title]}« #{x[:tag]}"
-        if x[:check] == 'fehler'
-            lines = x[:messages].select { |m| m['art'] == 'fehler' }.first(10).map do |m|
-                "- #{[m['datei'], m['zeile']].compact.join(':')}#{m['datei'] ? ': ' : ''}#{m['text']}"
-            end
-            lernapp_mail(teacher_email, "Lern-App: #{x[:tag]} hat die Prüfung nicht bestanden (#{id})", <<~END_OF_TEXT.strip)
-                die Version #{name} hat die Prüfung nicht bestanden und ist deshalb nicht eingereicht:
+    # the teacher handed a version in
+    def self.lernapp_mail_about_submitted(app, v, reasons)
+        lernapp_mail(WEBSITE_MAINTAINER_EMAIL, "Lern-App-Version wartet auf Freigabe: #{app[:title]} #{v[:tag]} (#{app[:id]})", <<~END_OF_TEXT.strip)
+            die Version #{v[:tag]} (#{v[:commit][0, 7]}) von »#{app[:title]}« wartet auf Freigabe:
 
-                #{lines.join("\n")}
+            #{reasons.map { |r| "- #{r}" }.join("\n")}
 
-                Alle Meldungen (auch für deine KI): #{WEB_ROOT}/lernapps/#{id}/status.json
-                Nach dem Beheben braucht es ein neues Tag mit höherer Version.
-            END_OF_TEXT
-        elsif x[:status] == 'bereit'
-            lernapp_mail(teacher_email, "Lern-App: #{x[:tag]} ist bereit (#{id})", <<~END_OF_TEXT.strip)
-                die Version #{name} hat die Prüfung bestanden. Probier sie in der Vorschau aus:
-
-                #{lernapp_preview_url(id, x[:commit])}
-
-                Veröffentlichen kannst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«:
-                #{WEB_ROOT}/lernapps#meine
-            END_OF_TEXT
-        elsif x[:status] == 'wartet auf Freigabe'
-            lernapp_mail(WEBSITE_MAINTAINER_EMAIL, "Lern-App-Version wartet auf Freigabe: #{app[:title]} #{x[:tag]} (#{id})", <<~END_OF_TEXT.strip)
-                die Version #{name} hat die Prüfung bestanden und wartet auf Freigabe:
-
-                #{x[:reasons].map { |r| "- #{r}" }.join("\n")}
-
-                Vorschau: #{lernapp_preview_url(id, x[:commit])}
-                Prüfen: #{WEB_ROOT}/lernapps_admin##{id}
-            END_OF_TEXT
-        end
+            Vorschau: #{lernapp_preview_url(app[:id], v[:commit])}
+            Prüfen: #{WEB_ROOT}/lernapps_admin##{app[:id]}
+        END_OF_TEXT
     end
 
     # ---------- what teachers, the review and the app's AI see ----------
 
+    # what may happen with a version (see above): [status, reasons]; status
+    # nil if it failed the check
+    def lernapp_version_status(app, v, approved = Main.lernapp_json(app[:approved], nil))
+        return [nil, []] unless v[:check] == 'ok'
+        values = Main.lernapp_json(v[:values], {})
+        reasons = LernAppCheck.approval_reasons(values, approved)
+        if approved.nil?
+            # what the registration said, for the review
+            reasons << "Angemeldet als Stufe #{app[:level]}, lernapp.json sagt Stufe #{values['level']}." if values['level'] != app[:level].to_i
+        elsif app[:review_every_version] == true
+            reasons << 'Die Administration gibt jede Version dieser App selbst frei.'
+        end
+        return ['wartet auf Freigabe', reasons] if v[:review] == 'wartet'
+        return ['zurückgegeben', reasons] if v[:review] == 'zurückgegeben'
+        return ['bereit', []] if v[:approved_at] || v[:published_at]
+        [reasons.empty? ? 'bereit' : 'neu', reasons]
+    end
+
+    # the app's versions with what may happen with them, newest commit first
+    def lernapp_versions_list(app)
+        approved = Main.lernapp_json(app[:approved], nil)
+        live = LernAppStore.live_commit(app[:id])
+        Main.lernapp_versions_of(app[:id]).map do |v|
+            status, reasons = lernapp_version_status(app, v, approved)
+            v.merge(:status => status, :reasons => reasons, :live => v[:commit] == live,
+                    :current_refs => Main.lernapp_json(v[:refs], []))
+        end.sort_by { |v| [-v[:committed_at].to_i, v[:tag].to_s] }
+    end
+
     def lernapp_versions_hash(app)
         id = app[:id]
         fetching = @@lernapp_fetching.include?(id)
-        versions = Main.lernapp_versions_of(id)
-        live = LernAppStore.live_commit(id)
-        to_h = lambda do |v|
+        versions = lernapp_versions_list(app).map do |v|
             h = {
-                :commit => v[:commit], :check => v[:check],
-                :messages => Main.lernapp_json(v[:messages], []),
+                :tag => v[:tag], :kind => v[:kind], :refs => v[:current_refs], :commit => v[:commit],
+                :committed_at => v[:committed_at], :version => v[:version], :check => v[:check],
+                :messages => Main.lernapp_json(v[:messages], []), :status => v[:status],
+                :needs_approval => %w(neu wartet\ auf\ Freigabe).include?(v[:status]),
+                :approval_reasons => v[:reasons], :live => v[:live], :published_at => v[:published_at],
+                :checked_at => v[:checked_at],
             }
             if v[:check] == 'ok' && LernAppStore.present?(id, v[:commit])
                 h[:preview] = Main.lernapp_preview_url(id, v[:commit])
@@ -275,23 +269,14 @@ class Main < Sinatra::Base
                 h[:level] = Main.lernapp_json(v[:values], {})['level'].to_i
                 h[:test] = Main.lernapp_test_url(id, v[:commit]) if h[:level] >= 1
             end
-            h
-        end
-        latest = versions.find { |v| v[:commit] == app[:latest_commit] }
-        tags = versions.select { |v| v[:tag] }.sort_by { |v| Gem::Version.new(v[:tag][1..]) }.reverse.map do |v|
-            h = to_h.(v).merge(:tag => v[:tag], :version => v[:version], :status => v[:status],
-                               :needs_approval => v[:status] == 'wartet auf Freigabe',
-                               :approval_reasons => Main.lernapp_json(v[:reasons], []),
-                               :live => v[:commit] == live, :published_at => v[:published_at],
-                               :checked_at => v[:checked_at])
             h[:note] = v[:note] if v[:note]
             h
         end
         {
             :id => id,
-            :latest => latest ? to_h.(latest) : nil,
-            :tags => tags,
-            :live => tags.find { |t| t[:live] }&.dig(:tag),
+            :versions => versions,
+            :default_branch => app[:default_branch],
+            :live => versions.find { |t| t[:live] }&.dig(:tag),
             :running => fetching,
             :fetched_at => app[:fetched_at],
             :fetch_error => app[:fetch_error],
@@ -303,45 +288,39 @@ class Main < Sinatra::Base
     #   zurueckgegeben   – the review returned the registration (teacher)
     #   schluessel       – private, key not entered yet (teacher)
     #   holen_fehler     – the repository can't be fetched (teacher)
-    #   bereit           – a version is approved, newer than the live one (teacher)
-    #   wartet_freigabe  – the review (registration or a version)
+    #   wartet_freigabe  – a version was handed in (the review)
+    #   bereit           – a version newer than the live one can be published (teacher)
+    #   einreichen       – a version newer than the live one needs the review (teacher)
     #   version_zurueck  – the review returned the newest version (the AI)
     #   pruefung_fehler  – the newest state fails the check (the AI)
     #   live             – published, nothing new (teacher: give it to classes)
     #   kein_stand       – nothing fetched yet (the AI pushes)
-    #   ohne_tag         – checked, no version handed in yet (the AI tags)
     def lernapp_stage(app)
         id = app[:id]
-        versions = Main.lernapp_versions_of(id)
-        order = lambda { |v| Gem::Version.new(v[:tag][1..]) rescue Gem::Version.new('0') }
-        tags = versions.select { |v| v[:tag] }.sort_by { |v| order.(v) }.reverse
-        live_commit = LernAppStore.live_commit(id)
-        live_index = tags.index { |v| v[:commit] == live_commit } || tags.size
-        newer = tags[0...live_index]
+        versions = lernapp_versions_list(app)
+        live = versions.find { |v| v[:live] }
+        newer = live ? versions.select { |v| v[:committed_at].to_i > live[:committed_at].to_i } : versions
         result = lambda { |stage, v = nil| {:stage => stage, :stage_tag => v && v[:tag], :stage_note => v && v[:note]}.compact }
         return result.('zurueckgegeben') if app[:status] == 'zurückgegeben'
         # a private repository can't be fetched before its key is entered
         return result.('schluessel') if app[:repo_private] == true && app[:deploy_key_added] != true
         return result.('holen_fehler') if app[:fetch_error]
+        waiting = versions.find { |v| v[:status] == 'wartet auf Freigabe' }
+        return result.('wartet_freigabe', waiting) if waiting
         if app[:status] == 'aktiv'
-            ready = newer.find { |v| v[:check] == 'ok' && v[:status] == 'bereit' }
+            ready = newer.find { |v| v[:status] == 'bereit' }
             return result.('bereit', ready) if ready
-            waiting = newer.find { |v| v[:check] == 'ok' && v[:status] == 'wartet auf Freigabe' }
-            return result.('wartet_freigabe', waiting) if waiting
-        else
-            # the review approves the first version and enables the app
-            submitted = tags.find { |v| v[:check] == 'ok' && v[:status] != 'zurückgegeben' }
-            return result.('wartet_freigabe', submitted) if submitted
         end
-        newest = tags.first
-        return result.('version_zurueck', newest) if newest && newest[:check] == 'ok' && newest[:status] == 'zurückgegeben' && newest[:commit] != live_commit
+        submit = newer.find { |v| v[:status] == 'neu' }
+        return result.('einreichen', submit) if submit
+        newest = versions.find { |v| v[:current_refs].any? }
+        return result.('version_zurueck', newest) if newest && newest[:status] == 'zurückgegeben' && !newest[:live]
+        return result.('pruefung_fehler', newest) if newest && newest[:check] != 'ok' && !newest[:live]
         latest = versions.find { |v| v[:commit] == app[:latest_commit] }
-        return result.('pruefung_fehler', newest) if newest && newest[:check] != 'ok' && newest[:commit] != live_commit
-        return result.('pruefung_fehler') if latest && latest[:check] != 'ok'
-        return result.('live', tags[live_index]) if live_commit
+        return result.('pruefung_fehler', latest) if latest && latest[:check] != 'ok'
+        return result.('live', live) if live
         return result.('live') if LernAppStore.published?(id)
-        return result.('kein_stand') if versions.empty?
-        result.('ohne_tag')
+        result.('kein_stand')
     end
 
     def lernapp_status_key(app)
@@ -441,28 +420,24 @@ class Main < Sinatra::Base
             MATCH (v:LernAppVersion {app: $id, commit: $commit})
             SET a.live_commit = $commit, a.live_tag = $tag, a.level = $level, a.capabilities = $capabilities,
                 a.purpose = $purpose, a.updated = $now,
-                v.status = 'veröffentlicht', v.published_at = $now
+                v.published_at = $now
             RETURN a.id;
         END_OF_QUERY
         lernapp_write_permissions
     end
 
-    # »Veröffentlichen«: the teacher a ready version or one that was live
-    # before (unchanged against the approval); the review any version that
-    # was approved
+    # »Veröffentlichen«: the teacher (or the review) a version that may go
+    # live without the review: approved, published before, or unchanged
+    # against the approval – also an older one, to go back
     post '/api/lernapp_publish' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id, :commit], :max_value_lengths => {:id => 100, :commit => 40})
         app, = require_lernapp_owner_or_reviewer!(data[:id])
         assert(app[:status] == 'aktiv', 'Lern-App is not active')
         v = lernapp_version!(app[:id], data[:commit])
-        assert(v[:check] == 'ok' && v[:tag], 'not a submitted version')
-        if lernapp_reviewer_logged_in?
-            assert(%w(bereit veröffentlicht).include?(v[:status]), 'not approved')
-        else
-            assert(v[:status] == 'bereit' || (v[:status] == 'veröffentlicht' &&
-                LernAppCheck.approval_reasons(Main.lernapp_json(v[:values], {}), Main.lernapp_json(app[:approved], nil)).empty?), 'needs the review')
-        end
+        status, = lernapp_version_status(app, v)
+        assert(status == 'bereit', 'needs the review')
+        assert(LernAppStore.present?(app[:id], v[:commit]), 'version missing')
         lernapp_publish!(app, v)
         answer = lernapp_versions_answer(app)
         # »Alle Apps« on the same page lists it from now on
@@ -470,32 +445,58 @@ class Main < Sinatra::Base
         respond(:ok => true, :versions => answer)
     end
 
+    # »Zur Freigabe geben«: the teacher hands in a version that needs the
+    # review (one at a time: an earlier one waiting is taken back)
+    post '/api/lernapp_version_submit' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id, :commit], :max_value_lengths => {:id => 100, :commit => 40})
+        app, = require_lernapp_owner_or_reviewer!(data[:id])
+        assert(%w(angemeldet aktiv).include?(app[:status]), 'Lern-App is returned')
+        v = lernapp_version!(app[:id], data[:commit])
+        status, reasons = lernapp_version_status(app, v)
+        assert(status == 'neu', 'nothing to hand in')
+        neo4j_query(<<~END_OF_QUERY, :id => app[:id], :commit => v[:commit], :now => Time.now.to_i)
+            MATCH (v:LernAppVersion {app: $id})
+            WHERE v.review = 'wartet' AND v.commit <> $commit
+            SET v.review = null
+            WITH count(v) AS n
+            MATCH (w:LernAppVersion {app: $id, commit: $commit})
+            SET w.review = 'wartet', w.submitted_at = $now, w.note = null;
+        END_OF_QUERY
+        Main.lernapp_mail_about_submitted(app, v, reasons)
+        respond(:ok => true, :versions => lernapp_versions_answer(app))
+    end
+
     # ---------- the review ----------
+
+    # approves a version (a.approved: what it may do); the first one only
+    # with the registration (»Freigeben«, include/lernapps.rb)
+    def lernapp_approve_version!(app, v)
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => v[:commit], :values => v[:values], :now => Time.now.to_i)
+            MATCH (a:LernApp {id: $id})
+            MATCH (v:LernAppVersion {app: $id, commit: $commit})
+            SET a.approved = $values, v.review = null, v.approved_at = $now, v.note = null
+            RETURN a.id;
+        END_OF_QUERY
+    end
 
     post '/api/lernapp_version_approve' do
         require_lernapp_reviewer!
         data = parse_request_data(:required_keys => [:id, :commit], :max_value_lengths => {:id => 100, :commit => 40})
         app, teacher_email = lernapp_with_owner(data[:id])
+        assert(app[:status] == 'aktiv', 'Lern-App is not active')
         v = lernapp_version!(app[:id], data[:commit])
-        assert(v[:check] == 'ok' && %w(wartet\ auf\ Freigabe zurückgegeben).include?(v[:status]), 'not waiting')
-        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => v[:commit], :values => v[:values], :now => Time.now.to_i)
-            MATCH (a:LernApp {id: $id})
-            MATCH (v:LernAppVersion {app: $id, commit: $commit})
-            SET a.approved = $values, v.status = 'bereit', v.approved_at = $now, v.note = null
-            RETURN a.id;
-        END_OF_QUERY
-        # the first version: the review enables the registration as well;
-        # the mail about that one says what to do
-        if app[:status] == 'aktiv'
-            lernapp_mail_to_teacher(teacher_email, "Lern-App: #{v[:tag]} ist freigegeben (#{app[:id]})", <<~END_OF_TEXT.strip)
-                die Version #{v[:tag]} von »#{app[:title]}« ist freigegeben. Probier sie in der Vorschau aus:
+        status, = lernapp_version_status(app, v)
+        assert(%w(neu wartet\ auf\ Freigabe zurückgegeben).include?(status), 'not waiting')
+        lernapp_approve_version!(app, v)
+        lernapp_mail_to_teacher(teacher_email, "Lern-App: #{v[:tag]} ist freigegeben (#{app[:id]})", <<~END_OF_TEXT.strip)
+            die Version #{v[:tag]} von »#{app[:title]}« ist freigegeben. Probier sie in der Vorschau aus:
 
-                #{Main.lernapp_preview_url(app[:id], v[:commit])}
+            #{Main.lernapp_preview_url(app[:id], v[:commit])}
 
-                Veröffentlichen kannst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«:
-                #{WEB_ROOT}/lernapps#meine
-            END_OF_TEXT
-        end
+            Veröffentlichen kannst du sie im Dashboard unter »Lern-Apps«, »Meine Apps«:
+            #{WEB_ROOT}/lernapps#meine
+        END_OF_TEXT
         respond(:ok => true, :versions => lernapp_versions_answer(app))
     end
 
@@ -509,10 +510,10 @@ class Main < Sinatra::Base
         end
         app, teacher_email = lernapp_with_owner(data[:id])
         v = lernapp_version!(app[:id], data[:commit])
-        assert(v[:status] == 'wartet auf Freigabe', 'not waiting')
+        assert(v[:review] == 'wartet', 'not waiting')
         neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :commit => v[:commit], :note => note)
             MATCH (v:LernAppVersion {app: $id, commit: $commit})
-            SET v.status = 'zurückgegeben', v.note = $note
+            SET v.review = 'zurückgegeben', v.note = $note
             RETURN v.commit;
         END_OF_QUERY
         lernapp_mail_to_teacher(teacher_email, "Lern-App: #{v[:tag]} kommt zurück (#{app[:id]})", <<~END_OF_TEXT.strip)
@@ -520,7 +521,7 @@ class Main < Sinatra::Base
 
             #{note}
 
-            Nach dem Ändern braucht es ein neues Tag mit höherer Version.
+            Gib deiner KI die Anmerkung. Den verbesserten Stand gibst du wieder zur Freigabe.
         END_OF_TEXT
         respond(:ok => true, :versions => lernapp_versions_answer(app))
     end

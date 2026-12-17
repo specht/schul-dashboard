@@ -35,7 +35,7 @@ async function registeredApp(baseURL: string | undefined, request: APIRequestCon
   let v1: any = null;
   await expect.poll(async () => {
     const s = await (await request.get(`${DASHBOARD}/lernapps/${id}/status.json`)).json();
-    v1 = s.running ? null : s.tags.find((t: any) => t.tag === 'v1.0.0') || null;
+    v1 = s.running ? null : s.versions.find((t: any) => t.refs.includes('v1.0.0')) || null;
     return v1 !== null;
   }, { timeout: 20000 }).toBe(true);
   expect(v1.check).toBe('ok');

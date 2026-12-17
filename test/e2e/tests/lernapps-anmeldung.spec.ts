@@ -246,7 +246,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   // the address comes by itself; live goes a version the teacher publishes
   // (lernapps-veroeffentlichen.spec.ts)
   await expect(confirm).toContainText('in wenigen Minuten eingerichtet');
-  await expect(confirm).toContainText('eine wartende erste Version wird dabei freigegeben');
+  await expect(confirm).toContainText('die Version, die die Lehrkraft zur Freigabe gegeben hat, wird dabei freigegeben');
   await expect(confirm).toContainText('sobald die Lehrkraft eine freigegebene Version veröffentlicht');
   await confirm.getByRole('button', { name: 'Freigeben' }).click();
   await expect(reviewRow(admin, 'aktiv', id)).toBeVisible();
@@ -254,7 +254,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const host = reviewRow(admin, 'aktiv', id).locator('[data-testid="la_host_state"]');
   await expect(host).toHaveText('Adresse wird eingerichtet');
   await expect(host).toHaveAttribute('data-state', 'wartet');
-  await expect(admin.locator('#lernapps_checklist')).toContainText('die erste Version ausprobieren');
+  await expect(admin.locator('#lernapps_checklist')).toContainText('die Version ausprobieren, die die Lehrkraft zur Freigabe gegeben hat');
   const [enabled] = await mails(ACCOUNTS.teacher, [`Lern-App freigegeben: ${changed} (${id})`]);
   expect(enabled.Text).toContain(appUrl(id));
   // live only once the teacher publishes a version

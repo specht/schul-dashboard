@@ -158,7 +158,7 @@ dabei, wer sie gemacht hat und unter welcher Lizenz sie steht.
 Ob eine App wirklich nichts von anderen Servern lädt und nichts nach außen
 schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 
-1. Die Dateien werden durchsucht, bevor eine Version eingereicht werden
+1. Die Dateien werden durchsucht, bevor eine Version veröffentlicht werden
    kann.
 2. Die App wird automatisch in einem Browser ohne Internetverbindung
    geöffnet, am Handy und am Rechner, hell und dunkel, mit jedem Einstieg.
@@ -199,9 +199,9 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    Ergebnis und eine Vorschau. Bei jeder App steht dort, was als Nächstes
    zu tun ist und wer dran ist (du, deine KI oder die Administration),
    dazu ein „Text für deine KI“ mit allem, was sie zu deiner App wissen
-   muss (`id`, Repository, Stufe, die Adressen für die Prüfung). Eingereicht ist dabei noch nichts: Das
-   geschieht erst mit einem Versions-Tag (Schritt 6). Beim Anmelden gibst
-   du an:
+   muss (`id`, Repository, Stufe, die Adressen für die Prüfung). Live geht
+   dabei nichts: Was veröffentlicht wird, entscheidest du (Schritt 8). Beim
+   Anmelden gibst du an:
    ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
    Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
    den Schlüssel, den du dort einträgst), die Stufe (ab Stufe 1 mit einem Satz, wozu
@@ -221,26 +221,33 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    Zahlen für Lehrkräfte (Stufe 2) siehst du bei deiner App unter
    „Rückmeldungen (Test)“. Das geht vom Anmelden an, auch bevor die App
    freigegeben ist, und nur für dich und die Administration.
-6. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
-   hoch. Das Dashboard prüft die Version sofort, wenn deine KI die Prüfung
+6. **Versionen:** Das Dashboard prüft jeden Branch und jedes Tag im
+   Repository (die neuesten 20): sofort, wenn deine KI die Prüfung
    anstößt, sonst innerhalb von zehn Minuten (oder mit „Jetzt prüfen“ bei
-   deiner App unter „Meine Apps“). Dort siehst du jede Version mit ihrem
-   Stand, und du bekommst eine Mail. Meldet die Prüfung Fehler, liest deine
+   deiner App unter „Meine Apps“). Dort siehst du jede Version mit Namen,
+   Datum und Ergebnis. Wie du arbeitest, entscheidest du: Du kannst immer
+   den neuesten Stand des Hauptzweigs (`main`) nehmen oder fertige
+   Versionen mit einem Tag markieren (zum Beispiel `v1.2`); eine Regel für
+   Namen oder Nummern gibt es nicht. Meldet die Prüfung Fehler, liest deine
    KI sie selbst (oder du gibst ihr die Meldungen) und verbessert die App.
-7. **Erste Freigabe:** Die erste Version probiert jemand aus der
-   Administration in der Vorschau aus und gibt die App mit dieser Version
-   frei oder schreibt dir, was noch fehlt.
+7. **Erste Freigabe:** Ist eine Version fertig, klickst du bei ihr auf
+   „Zur Freigabe geben“. Jemand aus der Administration probiert sie in der
+   Vorschau aus und gibt die App mit dieser Version frei oder schreibt dir,
+   was noch fehlt.
 8. **Veröffentlichen:** Du klickst bei der freigegebenen Version auf
    „Veröffentlichen“. Dann ist die App unter `https://<id>.<app-domain>/`
    erreichbar.
-9. **Neue Versionen veröffentlichst du selbst:** Deine KI reicht sie ein
-   wie in Schritt 6. Besteht eine Version die Prüfung, probierst du sie in
-   der Vorschau aus und klickst im Dashboard unter „Lern-Apps“ auf
-   „Veröffentlichen“. Bis dahin bleibt die bisherige Version in Betrieb,
-   und frühere Versionen kannst du jederzeit wieder einschalten.
+9. **Neue Versionen veröffentlichst du selbst, wann du willst:** Deine KI
+   lädt sie hoch wie in Schritt 6. Besteht eine Version die Prüfung,
+   probierst du sie in der Vorschau aus und klickst im Dashboard unter
+   „Lern-Apps“ auf „Veröffentlichen“. Nichts geht von selbst live: Bis
+   dahin bleibt die bisherige Version in Betrieb. Zu einer früheren
+   Version kannst du jederzeit zurück („Wieder veröffentlichen“); die
+   letzten fünf veröffentlichten bleiben dafür erhalten, auch wenn kein
+   Branch oder Tag mehr auf sie zeigt.
    - Ändert eine Version, was freigegeben wurde (Stufe, `capabilities`,
      die Zahlen für Lehrkräfte, den Zweck) oder soll die App ohne
-     Anmeldung offen sein, geht sie wieder an die Administration.
+     Anmeldung offen sein, gibst du sie vorher wieder zur Freigabe.
    - Die Administration sieht jede veröffentlichte Version, schaut sie
      sich stichprobenartig an und kann eine App auf eine frühere Version
      zurückstellen oder wieder jede Version selbst freigeben.
@@ -477,7 +484,7 @@ welcher Lizenz sie steht.
 | `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Name ihrer Adresse (`https://<id>.<app-domain>/`) |
 | `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
 | `subject` | Fach, ausgeschrieben |
-| `version` | `MAJOR.MINOR.PATCH`, bei jeder neuen Version höher |
+| `version` | freiwillig, frei wählbar (höchstens 40 Zeichen), zum Beispiel `1.2.0`; das Dashboard zeigt sie bei der Version an |
 | `level` | `0`, `1` oder `2` (siehe oben) |
 | `entry` | die HTML-Datei, mit der die App startet, relativ zu `dir` |
 | `dir` | der Ordner, der ausgeliefert wird (Standard `"."`) |
@@ -541,8 +548,8 @@ Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
 
 ### So prüft die Plattform
 
-Jeder Commit wird geprüft, bevor ein Tag als eingereicht gilt. Das Ergebnis
-steht in `status.json` (siehe „Veröffentlichen“).
+Das Dashboard prüft den neuesten Commit jedes Branches und jedes Tags. Das
+Ergebnis steht in `status.json` (siehe „Veröffentlichen“).
 
 1. **Dateien:** `lernapp.json`, Dateitypen, Größe, keine symbolischen
    Links, Lizenzangaben (wie bei `reuse lint`, nur erlaubte Kennungen) und keine
@@ -939,15 +946,15 @@ und die Lehrkraft merkt es sonst erst im Unterricht.
   `lernapp-tests/staende/`. Lokal liegt der Stand im `localStorage` unter
   `lernapp:<id>:stand`; schreib ihn dort hinein, bevor die Seite lädt,
   und prüfe, dass die App ihn übernimmt.
-- **Wann:** vor jedem Versions-Tag. Schlägt ein Test fehl, setzt du kein
-  Tag. Wer mag, lässt die Tests bei jedem Push automatisch laufen (GitHub
+- **Wann:** vor jedem Push. Schlägt ein Test fehl, lädst du den Stand
+  nicht hoch (oder nur auf einen eigenen Branch). Wer mag, lässt die Tests bei jedem Push automatisch laufen (GitHub
   Actions, Codeberg Actions, GitLab CI).
 - Jeder behobene Fehler bekommt einen Test, der ihn gezeigt hätte.
 
 ### Im Dashboard testen
 
 Ab Stufe 1 kann die Lehrkraft jeden geprüften Stand mit ihrer Anmeldung im
-Dashboard ausprobieren, bevor sie ihn einreicht oder veröffentlicht: unter
+Dashboard ausprobieren, bevor sie ihn zur Freigabe gibt oder veröffentlicht: unter
 `https://test-<id>.<app-domain>/<commit>/` (im Dashboard „Testen“ neben der
 Vorschau). Die App läuft dort wie im Betrieb, mit `ready()`, `load()`,
 `save()`, `report()` und `result()`. Das Skript zeigt eine Leiste
@@ -961,15 +968,18 @@ verwende keine `id`, die mit `test-` beginnt.
 Voraussetzung: Die Lehrkraft hat die App mit derselben `id` und der Adresse
 des Repositorys im Dashboard angemeldet.
 
-1. **Prüfen lassen, ohne einzureichen:** Committe und pushe auf den
-   Hauptzweig. Das Dashboard prüft jeden neuen Commit, spätestens nach zehn
-   Minuten. Sofort geht es mit:
+1. **Hochladen und prüfen lassen:** Committe und pushe. Das Dashboard
+   prüft den neuesten Commit jedes Branches und jedes Tags (die neuesten
+   20), spätestens nach zehn Minuten. Sofort geht es mit:
 
    ```
    curl -X POST https://<dashboard>/api/lernapp/<id>/fetch
    ```
 
    (höchstens einmal pro Minute; holt nur das angemeldete Repository).
+   Ob die Lehrkraft den Hauptzweig nimmt oder fertige Versionen mit einem
+   Tag markiert, entscheidet sie; frag sie. Für Tags und `version` in
+   `lernapp.json` gibt es keine Regel für Namen oder Nummern.
 
 2. **Ergebnis lesen:**
 
@@ -985,67 +995,60 @@ des Repositorys im Dashboard angemeldet.
    ```json
    {
      "id": "intervalle-hoeren",
-     "latest": { "commit": "3f2a…", "check": "ok", "messages": [] },
-     "tags": [
-       { "tag": "v1.1.0", "commit": "3f2a…", "check": "ok", "status": "bereit",
-         "needs_approval": false, "approval_reasons": [],
-         "preview": "https://vorschau.<app-domain>/<id>/3f2a…/", "live": false },
-       { "tag": "v1.0.0", "commit": "9c41…", "check": "ok", "status": "veröffentlicht",
-         "preview": "https://vorschau.<app-domain>/<id>/9c41…/", "live": true }
+     "versions": [
+       { "tag": "main", "kind": "branch", "refs": ["main"], "commit": "3f2a…",
+         "committed_at": 1765960000, "version": "1.1.0", "check": "ok",
+         "messages": [], "status": "bereit", "needs_approval": false,
+         "approval_reasons": [], "live": false,
+         "preview": "https://vorschau.<app-domain>/<id>/3f2a…/" },
+       { "tag": "v1.0", "kind": "tag", "refs": ["v1.0"], "commit": "9c41…",
+         "committed_at": 1765700000, "check": "ok", "messages": [],
+         "status": "bereit", "live": true,
+         "preview": "https://vorschau.<app-domain>/<id>/9c41…/" }
      ],
-     "live": "v1.0.0",
+     "default_branch": "main",
+     "live": "v1.0",
      "running": false,
      "fetch_error": null
    }
    ```
 
-   `latest` ist der neueste Commit des Hauptzweigs, `tags` sind die
-   Versions-Tags (`v<major>.<minor>.<patch>`), die neueste zuerst. `check`
-   ist `"ok"` oder `"fehler"`. Unter `messages` steht je Problem eine
-   Meldung mit Datei und, wo möglich, Zeile; `"art": "fehler"` muss weg,
-   `"art": "hinweis"` prüfst du. Behebe alle Fehler und prüfe erneut.
-   Solange `running` `true` ist, läuft die Prüfung noch: Lies einige
-   Sekunden später erneut. Konnte das Dashboard das Repository nicht
-   holen, steht der Grund unter `fetch_error` (bei einem privaten
+   `versions` sind die geprüften Commits, der neueste zuerst: `tag` ist
+   der Name des Branches oder Tags (`kind`), `refs` alle Namen, die gerade
+   auf den Commit zeigen (leer bei einer früheren, aufgehobenen Version).
+   `check` ist `"ok"` oder `"fehler"`. Unter `messages` steht je Problem
+   eine Meldung mit Datei und, wo möglich, Zeile; `"art": "fehler"` muss
+   weg, `"art": "hinweis"` prüfst du. Behebe alle Fehler und prüfe
+   erneut. Solange `running` `true` ist, läuft die Prüfung noch: Lies
+   einige Sekunden später erneut. Konnte das Dashboard das Repository
+   nicht holen, steht der Grund unter `fetch_error` (bei einem privaten
    Repository meist: Schlüssel nicht eingetragen).
 
    Nur Versionen, die die Prüfung bestehen, haben eine Vorschau unter
    `preview`: genau dieser Commit, in einem Unterordner, ohne Dashboard
    (wie lokal).
 
-   `status` eines Tags:
+   `status` einer Version:
 
    | Status | Bedeutung |
    |---|---|
-   | `bereit` | geprüft; die Lehrkraft kann die Version veröffentlichen |
-   | `wartet auf Freigabe` | erste Version der App oder `needs_approval`; die Gründe stehen unter `approval_reasons` |
-   | `veröffentlicht` | ist oder war live |
+   | `bereit` | die Lehrkraft kann die Version veröffentlichen |
+   | `neu` | braucht die Freigabe (erste Version der App oder `needs_approval`, Gründe unter `approval_reasons`); die Lehrkraft gibt sie zur Freigabe |
+   | `wartet auf Freigabe` | liegt bei der Administration |
    | `zurückgegeben` | von der Administration nicht freigegeben, Notiz unter `note` |
 
-3. **Einreichen:** Erhöhe `version` in `lernapp.json`, committe, setze ein
-   Tag mit genau dieser Version und pushe es:
-
-   ```
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
-
-   Ein Tag, das die Prüfung besteht, ist eingereicht. Ein Tag, das sie
-   nicht besteht, wird ignoriert: Behebe den Fehler und setze ein neues Tag
-   mit höherer Version. Tags nicht verschieben: Das Dashboard merkt sich
-   den ersten Commit eines Tags, ein verschobenes Tag zählt nicht.
-
-4. **Veröffentlichen lassen:** Du veröffentlichst nicht selbst.
+3. **Veröffentlichen lassen:** Du veröffentlichst nicht selbst, und
+   nichts geht von selbst live.
    - Status `bereit`: Sag der Lehrkraft, dass sie die Version in der
      Vorschau ausprobieren und im Dashboard unter „Lern-Apps“ auf
      „Veröffentlichen“ klicken kann.
-   - Status `wartet auf Freigabe`: Die Administration gibt die Version
-     frei; nenne der Lehrkraft die Gründe aus `approval_reasons`.
+   - Status `neu`: Die Lehrkraft gibt die Version im Dashboard zur
+     Freigabe; nenne ihr die Gründe aus `approval_reasons`.
 
-   Live geht genau der Commit des Tags. Spätere Pushes gehen nie von selbst
-   live.
+   Live geht genau dieser Commit. Spätere Pushes ändern daran nichts,
+   bis die Lehrkraft eine andere Version veröffentlicht.
 
-Nenne der Lehrkraft nach dem Einreichen immer die Vorschau-Adresse zum
+Nenne der Lehrkraft nach dem Hochladen immer die Vorschau-Adresse zum
 Ausprobieren.
 
 ### Vorlage: AGENTS.md für das Repository
@@ -1068,7 +1071,7 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 - Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
-- Tests unter tests/ (node --test, Playwright) vor jedem Tag laufen lassen;
+- Tests unter tests/ (node --test, Playwright) vor jedem Push laufen lassen;
   jeder behobene Fehler bekommt einen Test.
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
 - Gestaltung frei, aber nie mit dem Dashboard zu verwechseln: passend zum
@@ -1077,15 +1080,14 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
   Nie nach Zugangsdaten fragen.
 - Alte Stände immer laden und umwandeln; je Stand-version ein Beispiel
   unter lernapp-tests/staende/, nie löschen.
-- Version in lernapp.json erhöhen, Tag v<version> pushen, dann
-  https://<dashboard>/lernapps/<id>/status.json lesen. Veröffentlichen
-  tut die Lehrkraft im Dashboard, nicht die KI.
+- Pushen, dann https://<dashboard>/lernapps/<id>/status.json lesen.
+  Das Dashboard prüft jeden Branch und jedes Tag; was live geht,
+  entscheidet die Lehrkraft im Dashboard, nicht die KI.
 ```
 
-### Prüfliste vor dem Einreichen
+### Prüfliste vor der Freigabe
 
-- [ ] `lernapp.json` vollständig, `id` wie im Dashboard, `version` erhöht,
-      Tag `v<version>`
+- [ ] `lernapp.json` vollständig, `id` wie im Dashboard
 - [ ] keine Adressen anderer Server in HTML, CSS oder JavaScript (außer
       in Links `<a href>`)
 - [ ] nur relative Pfade; läuft in einem Unterordner

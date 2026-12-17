@@ -89,16 +89,22 @@ end
 class LernAppGitTest < Minitest::Test
     include LernAppRepoHelper
 
-    def test_fetch_head_and_tags
+    def test_fetch_branches_and_tags
         work = new_app
         git!(work, 'tag', 'v1.0.0')
         git!(work, 'tag', '-a', 'v1.0.1', '-m', 'annotiert')
-        git!(work, 'tag', 'kein-versions-tag')
+        git!(work, 'tag', 'irgendein-name')
+        git!(work, 'tag', '-a', 'baum', '-m', 'zeigt auf keinen Commit', 'HEAD^{tree}')
         repo = publish_repo(work, 'test-app')
         assert_nil LernAppGit.fetch('test-app', repo, false)
         head = LernAppGit.head('test-app')
         assert_match(/\A[0-9a-f]{40}\z/, head)
-        assert_equal({'v1.0.0' => head, 'v1.0.1' => head}, LernAppGit.tags('test-app'))
+        refs = LernAppGit.refs('test-app')
+        # any name, annotated tags peeled, the tag before the branch
+        assert_equal [['irgendein-name', 'tag'], ['v1.0.0', 'tag'], ['v1.0.1', 'tag'], ['main', 'branch']],
+                     refs.map { |r| [r[:name], r[:kind]] }
+        assert refs.all? { |r| r[:commit] == head && r[:time] > 0 }
+        assert_equal 'main', LernAppGit.default_branch('test-app')
 
         # a new commit is there after the next fetch
         write(work, 'index.html', File.read(File.join(work, 'index.html')) + "<!-- neu -->\n")
@@ -139,6 +145,9 @@ class LernAppCheckTest < Minitest::Test
 
     def test_a_good_app
         result = fetch_and_check(new_app)
+        # »version« is free: any text, or none
+        assert_equal [], errors(fetch_and_check(new_app('version' => 'Herbst 2026')))
+        assert_equal [], errors(fetch_and_check(new_app('version' => nil)))
         assert_equal [], errors(result), result[:messages].inspect
         assert_equal '', result[:dir]
         # served: not README, LICENSE, LICENSES/, REUSE.toml
@@ -147,7 +156,7 @@ class LernAppCheckTest < Minitest::Test
 
     def test_manifest
         assert_match(/lernapp.json fehlt/, errors(fetch_and_check(new_app.tap { |w| FileUtils.rm(File.join(w, 'lernapp.json')); commit(w, 'x') })).first['text'])
-        result = fetch_and_check(new_app('id' => 'andere-app', 'version' => '1.0', 'level' => 1))
+        result = fetch_and_check(new_app('id' => 'andere-app', 'version' => 7, 'level' => 1))
         texts = errors(result).map { |m| m['text'] }.join("\n")
         assert_match(/angemeldet ist die App als »test-app«/, texts)
         assert_match(/»version«/, texts)
@@ -276,14 +285,6 @@ class LernAppCheckTest < Minitest::Test
             SPDX-License-Identifier = "CC-BY-4.0" # Kommentar
         TOML
         assert_equal [{'path' => ['a/**', 'b.png'], 'SPDX-FileCopyrightText' => '2026 "Test"', 'SPDX-License-Identifier' => 'CC-BY-4.0'}], parsed
-    end
-
-    def test_tags
-        m = {'version' => '1.2.0'}
-        assert_equal [], LernAppCheck.tag_messages('v1.2.0', m, ['1.0.0', '1.1.9'])
-        assert_match(/passt nicht/, LernAppCheck.tag_messages('v1.3.0', m, [])[0]['text'])
-        assert_match(/höher sein als 1.2.0/, LernAppCheck.tag_messages('v1.2.0', m, ['1.2.0'])[0]['text'])
-        assert_match(/höher sein als 1.10.0/, LernAppCheck.tag_messages('v1.2.0', m, ['1.10.0'])[0]['text'])
     end
 
     def test_approval

@@ -139,16 +139,33 @@ module LernAppGit
         ok && out.strip =~ /\A[0-9a-f]{40}\z/ ? out.strip : nil
     end
 
-    # {tag => commit} of the version tags (v1.2.3)
-    def self.tags(id)
-        ok, out, = git(id, false, '--git-dir', mirror(id), 'for-each-ref', "--format=%(refname:strip=2)\t%(objectname)\t%(*objectname)\t%(objecttype)\t%(*objecttype)", 'refs/tags')
-        return {} unless ok
-        out.lines.each_with_object({}) do |line, h|
-            tag, object, peeled, type, peeled_type = line.chomp.split("\t", -1)
-            next unless tag =~ /\Av\d+\.\d+\.\d+\z/
-            commit = type == 'tag' ? (peeled_type == 'commit' ? peeled : nil) : (type == 'commit' ? object : nil)
-            h[tag] = commit if commit =~ /\A[0-9a-f]{40}\z/
-        end
+    # a branch or tag name the dashboard shows and offers (anything else is
+    # left out)
+    REF_NAME = %r{\A[A-Za-z0-9][A-Za-z0-9._/+-]{0,99}\z}
+    # only the newest branches and tags are checked
+    REFS_MAX = 20
+
+    # the branches and tags, newest commit first (a tag before a branch on
+    # the same commit): [{:name, :kind ('branch' | 'tag'), :commit, :time}]
+    def self.refs(id)
+        format = "%(refname)\t%(objecttype)\t%(objectname)\t%(committerdate:unix)\t%(*objecttype)\t%(*objectname)\t%(*committerdate:unix)"
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'for-each-ref', "--format=#{format}", 'refs/heads', 'refs/tags')
+        return [] unless ok
+        list = out.lines.map do |line|
+            ref, type, object, time, peeled_type, peeled, peeled_time = line.chomp.split("\t", -1)
+            kind = ref.start_with?('refs/heads/') ? 'branch' : 'tag'
+            name = ref.sub(%r{\Arefs/(heads|tags)/}, '')
+            commit, time = type == 'tag' ? (peeled_type == 'commit' ? [peeled, peeled_time] : nil) : (type == 'commit' ? [object, time] : nil)
+            next unless commit =~ /\A[0-9a-f]{40}\z/ && name =~ REF_NAME && !name.include?('..')
+            {:name => name, :kind => kind, :commit => commit, :time => time.to_i}
+        end.compact
+        list.sort_by { |r| [-r[:time], r[:kind] == 'tag' ? 0 : 1, r[:name]] }.first(REFS_MAX)
+    end
+
+    # the name of the branch HEAD points to (main, master, …) or nil
+    def self.default_branch(id)
+        ok, out, = git(id, false, '--git-dir', mirror(id), 'symbolic-ref', '--quiet', 'HEAD')
+        ok && out.strip.start_with?('refs/heads/') ? out.strip.sub('refs/heads/', '') : nil
     end
 
     # the files of a commit: [{:path, :mode, :size}] (submodules with :mode '160000')
@@ -242,7 +259,6 @@ module LernAppCheck
     MAX_TEXT_BYTES = 2 * 1024 * 1024
     EMBEDDED_HINT = 100 * 1024
     MAX_MESSAGES = 50
-    VERSION = /\A\d{1,4}\.\d{1,4}\.\d{1,4}\z/
     # doc/Lern-Apps.md, »Lizenzangaben«: OSI licences for code, OFL for
     # fonts, CC for content, public domain with a source
     LICENSES = %w(
@@ -420,7 +436,8 @@ module LernAppCheck
         end
         result[:manifest] = m
         messages << message('fehler', "»id« ist »#{m['id']}«, angemeldet ist die App als »#{id}«.", 'lernapp.json') unless m['id'] == id
-        messages << message('fehler', '»version« fehlt oder hat nicht die Form 1.2.3.', 'lernapp.json') unless m['version'].is_a?(String) && m['version'] =~ VERSION
+        # »version« is free (shown with the version, no rule for it)
+        messages << message('fehler', '»version« ist ein Text, höchstens 40 Zeichen lang.', 'lernapp.json') unless m['version'].nil? || (m['version'].is_a?(String) && m['version'].size <= 40)
         messages << message('fehler', '»level« ist 0, 1 oder 2.', 'lernapp.json') unless [0, 1, 2].include?(m['level'])
         %w(title description subject).each do |k|
             messages << message('fehler', "»#{k}« fehlt.", 'lernapp.json') unless m[k].is_a?(String) && !m[k].strip.empty?
@@ -499,20 +516,6 @@ module LernAppCheck
 
     def self.ok?(messages)
         messages.none? { |x| x['art'] == 'fehler' }
-    end
-
-    # a tag has the version of its lernapp.json and is higher than every
-    # submitted one before (tags: [version] of the submitted tags)
-    def self.tag_messages(tag, manifest, submitted)
-        version = manifest.is_a?(Hash) ? manifest['version'] : nil
-        return [] unless version.is_a?(String) && version =~ VERSION
-        out = []
-        out << message('fehler', "Das Tag »#{tag}« passt nicht zu »version« #{version} in lernapp.json (erwartet: v#{version}).", 'lernapp.json') unless tag == "v#{version}"
-        higher = submitted.map { |v| Gem::Version.new(v) }.max
-        if higher && Gem::Version.new(version) <= higher
-            out << message('fehler', "Die Version muss höher sein als #{higher} (Tags nicht verschieben, sondern eine neue Version setzen).", 'lernapp.json')
-        end
-        out
     end
 
     # what the review approves: stage, capabilities, purpose and what

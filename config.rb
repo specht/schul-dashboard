@@ -532,3 +532,6 @@ end
 DOCKER_COMPOSE = ($? == 0) ? 'docker compose' : 'docker-compose'
 compose_file_arg = COMPOSE_FILE_PATH == 'docker-compose.yaml' ? '' : " -f #{COMPOSE_FILE_PATH}"
 system("#{DOCKER_COMPOSE} --compatibility#{compose_file_arg} --project-name #{PROJECT_NAME} #{ARGV.map { |x| '"' + x + '"'}.join(' ')}")
+# pass on docker compose's result: ./test.sh unit (compose run) and scripts
+# that call ./config.rb must see a failure as one
+exit($?.exitstatus || 1) unless $?.success?

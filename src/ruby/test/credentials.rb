@@ -38,6 +38,8 @@ NEXTCLOUD_URL_FROM_RUBY_CONTAINER = 'http://nextcloud'
 JITSI_HOST = 'meet.test.invalid'
 STREAM_SITE_URL = 'https://info.test.invalid/'
 BIB_HOST = 'https://bibliothek.test.invalid'
+# Lern-Apps: each app at https://<id>.<LERNAPPS_DOMAIN>/ (include/lernapps.rb)
+LERNAPPS_DOMAIN = 'apps.test.invalid'
 UNTIS_VERTRETUNGSPLAN_BASE_URL = 'https://vertretungsplan.test.invalid'
 
 # The rooms used in the example timetable (the template declares others,

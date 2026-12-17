@@ -1,0 +1,450 @@
+# Lern-Apps, phase 1 (doc/Lern-Apps.md, »Ablauf«, step 4; plan in
+# review/2026-12/learning-apps.md): a teacher registers an app once (/lernapps)
+# – its address <id>.<LERNAPPS_DOMAIN>, the repository, the tier – and the
+# administration reviews it (/lernapps_admin, role can_approve_lernapps):
+# »Zurückgeben« with a note, or »Freischalten« once the address is set up by
+# hand. Nothing is fetched from git yet. The rules without a database are in
+# lernapp_rules.rb.
+#
+#   (:LernApp {id, title, subject, repo, repo_private, deploy_key_public,
+#              deploy_key_added, level, open_without_login, purpose,
+#              capabilities, note, rights_confirmed, status, review_note,
+#              created, updated, enabled_at})-[:REGISTERED_BY]->(:User)
+#
+# status: angemeldet | zurückgegeben | aktiv
+#
+# A private repository gets a read-only deploy key (LernAppKeys in
+# lernapp_rules.rb): the private key in /internal/lernapps/keys/<id>, only the
+# public key on the node. The teacher enters it in the repository and says so
+# (deploy_key_added); nothing checks the access yet.
+
+# where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
+# setting in credentials.rb)
+LERNAPPS_DOMAIN = 'apps.gymnasiumsteglitz.de' unless defined?(LERNAPPS_DOMAIN)
+LERNAPPS_SPEC_URL = 'https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md'
+
+class Main < Sinatra::Base
+    def lernapp_url(id)
+        "https://#{id}.#{LERNAPPS_DOMAIN}/"
+    end
+
+    def lernapp_reviewer_logged_in?
+        user_with_role_logged_in?(:can_approve_lernapps)
+    end
+
+    def require_lernapp_reviewer!
+        assert(lernapp_reviewer_logged_in?)
+    end
+
+    # the subjects to choose from (the dashboard's list, without LK/GK)
+    def lernapps_subjects
+        LernAppRules.subject_names(@@faecher.values)
+    end
+
+    def lernapp_hash(node, email, with_teacher)
+        h = {
+            :id => node[:id],
+            :title => node[:title],
+            :subject => node[:subject],
+            :repo => node[:repo],
+            :repo_private => node[:repo_private] == true,
+            :deploy_key_public => node[:repo_private] == true ? node[:deploy_key_public] : nil,
+            :deploy_key_added => node[:deploy_key_added] == true,
+            :level => node[:level].to_i,
+            :open_without_login => node[:open_without_login] == true,
+            :purpose => node[:purpose],
+            :capabilities => node[:capabilities] || [],
+            :note => node[:note],
+            :status => node[:status],
+            :review_note => node[:review_note],
+            :created => node[:created],
+            :updated => node[:updated],
+            :enabled_at => node[:enabled_at],
+            :url => lernapp_url(node[:id]),
+        }
+        if with_teacher
+            h[:teacher_email] = email
+            h[:teacher] = (@@user_info[email] || {})[:display_name] || email
+        end
+        h
+    end
+
+    # one registration with the email of the teacher who registered it, or nil
+    def lernapp_with_owner(id)
+        row = neo4j_query(<<~END_OF_QUERY, :id => id).first
+            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(u:User)
+            RETURN a, u.email AS email;
+        END_OF_QUERY
+        row ? [row['a'], row['email']] : nil
+    end
+
+    # the session user's own registrations, newest first
+    def lernapps_mine
+        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email]).map { |row| lernapp_hash(row['a'], @session_user[:email], false) }
+            MATCH (a:LernApp)-[:REGISTERED_BY]->(u:User {email: $email})
+            RETURN a
+            ORDER BY a.created DESC, a.id;
+        END_OF_QUERY
+    end
+
+    # every registration for the review: open ones first (the oldest on top),
+    # then the returned ones, then the active ones (newest first)
+    def lernapps_all
+        rows = neo4j_query(<<~END_OF_QUERY).map { |row| lernapp_hash(row['a'], row['email'], true) }
+            MATCH (a:LernApp)-[:REGISTERED_BY]->(u:User)
+            RETURN a, u.email AS email;
+        END_OF_QUERY
+        rows.sort_by do |a|
+            rank = LernAppRules::STATUSES.index(a[:status]) || 9
+            [rank, rank == 0 ? a[:updated].to_i : -a[:updated].to_i, a[:id].to_s]
+        end
+    end
+
+    # what the pages need from the server, as JSON for a <script>
+    def lernapps_page_json(admin)
+        data = {
+            :domain => LERNAPPS_DOMAIN,
+            :apps => admin ? lernapps_all : lernapps_mine,
+            :levels => LernAppRules::LEVELS,
+            :capabilities => LernAppRules::CAPABILITIES,
+        }
+        data[:subjects] = lernapps_subjects unless admin
+        data.to_json.gsub('</', '<\\/')
+    end
+
+    # is the id free (no registration has it)?
+    def lernapp_id_taken?(id)
+        !neo4j_query(<<~END_OF_QUERY, :id => id).first.nil?
+            MATCH (a:LernApp {id: $id})
+            RETURN a.id;
+        END_OF_QUERY
+    end
+
+    # »Auch ohne Anmeldung offen«: only at level 0 (kept on its own – how
+    # apps open without a login may still change)
+    def lernapp_open_without_login(data, level)
+        level == 0 && data[:open_without_login] == true
+    end
+
+    # the fields of the form, checked; [fields, nil] or [nil, {field, message}]
+    def lernapp_fields_from(data)
+        title = data[:title].to_s.strip
+        return [nil, {:field => 'title', :message => 'Bitte gib der App einen Namen.'}] if title.empty?
+        return [nil, {:field => 'title', :message => "Der Name hat höchstens #{LernAppRules::TITLE_MAX} Zeichen."}] if title.size > LernAppRules::TITLE_MAX
+        # one line: the name goes into mail subjects
+        return [nil, {:field => 'title', :message => 'Der Name passt in eine Zeile.'}] if title =~ /[[:cntrl:]]/
+        subject = data[:subject].to_s.strip
+        return [nil, {:field => 'subject', :message => 'Bitte wähle ein Fach.'}] unless lernapps_subjects.include?(subject)
+        repo, repo_error = LernAppRules.normalize_repo(data[:repo])
+        return [nil, {:field => 'repo', :message => repo_error}] if repo_error
+        unless [true, false].include?(data[:repo_private])
+            return [nil, {:field => 'repo_private', :message => 'Ist das Repository öffentlich oder privat?'}]
+        end
+        level = data[:level]
+        return [nil, {:field => 'level', :message => 'Bitte wähle eine Stufe.'}] unless LernAppRules::LEVELS.include?(level)
+        purpose = nil
+        if level >= 1
+            purpose = data[:purpose].to_s.strip
+            return [nil, {:field => 'purpose', :message => 'Bitte schreib in einem Satz, wozu die App speichert.'}] if purpose.empty?
+            return [nil, {:field => 'purpose', :message => "Der Zweck hat höchstens #{LernAppRules::PURPOSE_MAX} Zeichen."}] if purpose.size > LernAppRules::PURPOSE_MAX
+            return [nil, {:field => 'purpose', :message => 'Der Zweck passt in eine Zeile.'}] if purpose =~ /[[:cntrl:]]/
+        end
+        capabilities = data[:capabilities]
+        unless capabilities.all? { |c| LernAppRules::CAPABILITIES.include?(c) }
+            return [nil, {:field => 'capabilities', :message => 'Unbekannte Berechtigung.'}]
+        end
+        unless data[:rights_confirmed] == true
+            return [nil, {:field => 'rights', :message => 'Bitte bestätige, dass du alle Inhalte verwenden darfst.'}]
+        end
+        note = data[:note].to_s.strip
+        return [nil, {:field => 'note', :message => "Die Notiz hat höchstens #{LernAppRules::NOTE_MAX} Zeichen."}] if note.size > LernAppRules::NOTE_MAX
+        [{
+            :title => title,
+            :subject => subject,
+            :repo => repo,
+            :repo_private => data[:repo_private],
+            :level => level,
+            :open_without_login => lernapp_open_without_login(data, level),
+            :purpose => purpose,
+            :capabilities => LernAppRules::CAPABILITIES.keys.select { |c| capabilities.include?(c) },
+            :note => note.empty? ? nil : note,
+        }, nil]
+    end
+
+    LERNAPP_FORM_KEYS = {
+        :required_keys => [:title, :subject, :repo, :repo_private, :level, :capabilities, :rights_confirmed],
+        :types => {:level => Integer, :capabilities => Array, :rights_confirmed => Object, :open_without_login => Object,
+                   :repo_private => Object},
+        :max_body_length => 8 * 1024,
+        :max_value_lengths => {:id => 100, :title => 200, :subject => 100, :repo => 400,
+                               :purpose => 1000, :note => 4000},
+    }
+
+    def parse_lernapp_form
+        parse_request_data(:required_keys => [:id] + LERNAPP_FORM_KEYS[:required_keys],
+                           :optional_keys => [:purpose, :open_without_login, :note],
+                           :types => LERNAPP_FORM_KEYS[:types],
+                           :max_body_length => LERNAPP_FORM_KEYS[:max_body_length],
+                           :max_value_lengths => LERNAPP_FORM_KEYS[:max_value_lengths])
+    end
+
+    # every field of a registration, as lines for the mails
+    def lernapp_mail_fields(id, f)
+        lines = []
+        lines << "Adresse: #{lernapp_url(id)}"
+        lines << "Name: #{f[:title]}"
+        lines << "Fach: #{f[:subject]}"
+        lines << "Repository: #{f[:repo]} (#{f[:repo_private] ? 'privat' : 'öffentlich'})"
+        if f[:repo_private]
+            lines << "Deploy-Schlüssel eingetragen: #{f[:deploy_key_added] ? 'ja' : 'nein'}"
+        end
+        lines << LernAppRules.level_label(f[:level])
+        lines << "Auch ohne Anmeldung offen: #{f[:open_without_login] ? 'ja' : 'nein'}" if f[:level].to_i == 0
+        lines << "Wozu gespeichert wird: #{f[:purpose]}" if f[:level].to_i >= 1
+        lines << "Berechtigungen: #{LernAppRules.capabilities_label(f[:capabilities])}"
+        lines << 'Rechte an allen Inhalten: bestätigt'
+        lines << ''
+        lines << "Notiz: #{f[:note]}" if f[:note]
+        lines.join("\n").strip
+    end
+
+    # to the maintainer, an answer goes to the teacher
+    def lernapp_mail_registered(id, f, changed)
+        email = @session_user[:email]
+        name = @session_user[:display_name] || email
+        plain = <<~END_OF_TEXT
+            #{name} hat #{changed ? 'die Anmeldung einer Lern-App geändert' : 'eine Lern-App angemeldet'}.
+
+            #{lernapp_mail_fields(id, f)}
+
+            Von: #{name}, #{email}
+            Prüfen: #{WEB_ROOT}/lernapps_admin##{id}
+
+            Antworten geht direkt an #{name}.
+        END_OF_TEXT
+        reply = Mail::Address.new(email)
+        reply.display_name = name
+        mail_subject = "Lern-App #{changed ? 'geändert' : 'angemeldet'}: #{f[:title]} (#{id})"
+        deliver_mail(plain) do
+            to WEBSITE_MAINTAINER_EMAIL
+            from SMTP_FROM
+            reply_to reply.to_s
+            subject mail_subject
+        end
+    end
+
+    # to the teacher, an answer goes to the reviewer
+    def lernapp_mail_to_teacher(teacher_email, mail_subject, text)
+        name = @session_user[:display_name] || @session_user[:email]
+        plain = <<~END_OF_TEXT
+            Hallo,
+
+            #{text}
+
+            Viele Grüße,
+            #{name}
+        END_OF_TEXT
+        reply = Mail::Address.new(@session_user[:email])
+        reply.display_name = name
+        deliver_mail(plain) do
+            to teacher_email
+            from SMTP_FROM
+            reply_to reply.to_s
+            subject mail_subject
+        end
+    end
+
+    # ---------- teachers ----------
+
+    post '/api/lernapp_check_id' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        id = data[:id].strip.downcase
+        message = LernAppRules.id_error(id)
+        message ||= 'Diese Adresse ist schon vergeben.' if lernapp_id_taken?(id)
+        respond(:ok => true, :id => id, :free => message.nil?, :message => message)
+    end
+
+    post '/api/lernapp_register' do
+        require_teacher!
+        data = parse_lernapp_form
+        id = data[:id].strip.downcase
+        id_error = LernAppRules.id_error(id)
+        id_error ||= 'Diese Adresse ist schon vergeben.' if lernapp_id_taken?(id)
+        if id_error
+            respond(:ok => false, :field => 'id', :message => id_error)
+            return
+        end
+        f, error = lernapp_fields_from(data)
+        if error
+            respond(error.merge(:ok => false))
+            return
+        end
+        ts = Time.now.to_i
+        key = f[:repo_private] ? lernapp_deploy_key(id) : nil
+        begin
+            neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => id, :email => @session_user[:email], :ts => ts, :key => key))
+                MATCH (u:User {email: $email})
+                CREATE (a:LernApp {id: $id})
+                SET a.title = $title, a.subject = $subject, a.repo = $repo, a.repo_private = $repo_private,
+                    a.deploy_key_public = $key, a.deploy_key_added = false, a.level = $level,
+                    a.open_without_login = $open_without_login, a.purpose = $purpose,
+                    a.capabilities = $capabilities, a.note = $note, a.rights_confirmed = true,
+                    a.status = 'angemeldet', a.created = $ts, a.updated = $ts
+                CREATE (a)-[:REGISTERED_BY]->(u)
+                RETURN a.id;
+            END_OF_QUERY
+        rescue
+            LernAppKeys.remove(id) if key
+            raise
+        end
+        lernapp_mail_registered(id, f.merge(:deploy_key_added => false), false)
+        respond(:ok => true, :id => id, :apps => lernapps_mine)
+    end
+
+    # the public deploy key for a private repository (made once per app)
+    def lernapp_deploy_key(id)
+        LernAppKeys.ensure(id, "lernapp-#{id}@#{LERNAPPS_DOMAIN}")
+    end
+
+    # the teacher's own registration
+    def require_own_lernapp!(id)
+        found = lernapp_with_owner(id)
+        assert(found && found[1] == @session_user[:email], 'not your Lern-App')
+        found[0]
+    end
+
+    # … while it waits or was returned
+    def require_own_open_lernapp!(id)
+        app = require_own_lernapp!(id)
+        assert(%w(angemeldet zurückgegeben).include?(app[:status]), 'Lern-App is active')
+        app
+    end
+
+    post '/api/lernapp_update' do
+        require_teacher!
+        data = parse_lernapp_form
+        id = data[:id].strip.downcase
+        app = require_own_open_lernapp!(id)
+        f, error = lernapp_fields_from(data)
+        if error
+            respond(error.merge(:ok => false))
+            return
+        end
+        # public → private: a key if there is none; kept the other way round
+        # (a key already entered stays valid when switching back)
+        key = f[:repo_private] ? lernapp_deploy_key(id) : app[:deploy_key_public]
+        # a key entered in another repository is not entered in this one
+        added = app[:deploy_key_added] == true && app[:repo] == f[:repo]
+        neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => id, :email => @session_user[:email], :ts => Time.now.to_i, :key => key, :added => added))
+            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
+            SET a.title = $title, a.subject = $subject, a.repo = $repo, a.repo_private = $repo_private,
+                a.deploy_key_public = $key, a.deploy_key_added = $added, a.level = $level,
+                a.open_without_login = $open_without_login, a.purpose = $purpose,
+                a.capabilities = $capabilities, a.note = $note, a.rights_confirmed = true,
+                a.status = 'angemeldet', a.updated = $ts
+            RETURN a.id;
+        END_OF_QUERY
+        lernapp_mail_registered(id, f.merge(:deploy_key_added => added), true)
+        respond(:ok => true, :id => id, :apps => lernapps_mine)
+    end
+
+    # »Schlüssel ist eingetragen« (or not anymore), at any status
+    post '/api/lernapp_deploy_key_added' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id, :added], :types => {:added => Object},
+                                  :max_value_lengths => {:id => 100})
+        assert([true, false].include?(data[:added]))
+        app = require_own_lernapp!(data[:id])
+        assert(app[:repo_private] == true, 'public repository')
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :email => @session_user[:email], :added => data[:added])
+            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
+            SET a.deploy_key_added = $added
+            RETURN a.id;
+        END_OF_QUERY
+        respond(:ok => true, :apps => lernapps_mine)
+    end
+
+    post '/api/lernapp_withdraw' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        require_own_open_lernapp!(data[:id])
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id], :email => @session_user[:email])
+            MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
+            DETACH DELETE a;
+        END_OF_QUERY
+        LernAppKeys.remove(data[:id])
+        respond(:ok => true, :apps => lernapps_mine)
+    end
+
+    # ---------- review ----------
+
+    post '/api/lernapp_return' do
+        require_lernapp_reviewer!
+        data = parse_request_data(:required_keys => [:id, :review_note],
+                                  :max_body_length => 8 * 1024,
+                                  :max_value_lengths => {:id => 100, :review_note => 4000})
+        found = lernapp_with_owner(data[:id])
+        assert(found && found[0][:status] == 'angemeldet', 'Lern-App is not waiting')
+        app, teacher_email = found
+        review_note = data[:review_note].strip
+        if review_note.empty?
+            respond(:ok => false, :field => 'review_note', :message => 'Bitte schreib, was noch fehlt.')
+            return
+        end
+        if review_note.size > LernAppRules::REVIEW_NOTE_MAX
+            respond(:ok => false, :field => 'review_note', :message => "Die Notiz hat höchstens #{LernAppRules::REVIEW_NOTE_MAX} Zeichen.")
+            return
+        end
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :review_note => review_note, :ts => Time.now.to_i)
+            MATCH (a:LernApp {id: $id})
+            SET a.status = 'zurückgegeben', a.review_note = $review_note, a.updated = $ts
+            RETURN a.id;
+        END_OF_QUERY
+        lernapp_mail_to_teacher(teacher_email, "Lern-App zurückgegeben: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
+            deine Anmeldung der Lern-App »#{app[:title]}« (#{lernapp_url(app[:id])}) kommt mit dieser Anmerkung zurück:
+
+            #{review_note}
+
+            Du kannst die Anmeldung im Dashboard unter »Lern-Apps« ändern und wieder einreichen:
+            #{WEB_ROOT}/lernapps
+        END_OF_TEXT
+        respond(:ok => true, :apps => lernapps_all)
+    end
+
+    post '/api/lernapp_enable' do
+        require_lernapp_reviewer!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        found = lernapp_with_owner(data[:id])
+        assert(found && found[0][:status] == 'angemeldet', 'Lern-App is not waiting')
+        app, teacher_email = found
+        ts = Time.now.to_i
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :ts => ts)
+            MATCH (a:LernApp {id: $id})
+            SET a.status = 'aktiv', a.enabled_at = $ts, a.updated = $ts
+            RETURN a.id;
+        END_OF_QUERY
+        lernapp_mail_to_teacher(teacher_email, "Lern-App freigeschaltet: #{app[:title]} (#{app[:id]})", <<~END_OF_TEXT.strip)
+            deine Lern-App »#{app[:title]}« ist freigeschaltet. Sie ist jetzt unter dieser Adresse erreichbar:
+
+            #{lernapp_url(app[:id])}
+
+            Im Dashboard findest du sie unter »Lern-Apps«:
+            #{WEB_ROOT}/lernapps
+        END_OF_TEXT
+        respond(:ok => true, :apps => lernapps_all)
+    end
+
+    # a registration removed by the review (any status); an address that was
+    # set up is taken down by hand
+    post '/api/lernapp_delete' do
+        require_lernapp_reviewer!
+        data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
+        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+            MATCH (a:LernApp {id: $id})
+            DETACH DELETE a;
+        END_OF_QUERY
+        LernAppKeys.remove(data[:id]) if data[:id] =~ /\A[a-z0-9-]{1,40}\z/
+        respond(:ok => true, :apps => lernapps_all)
+    end
+end

@@ -41,10 +41,6 @@
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb; scheme and port as in WEB_ROOT)
 LERNAPPS_DOMAIN = 'apps.gymnasiumsteglitz.de' unless defined?(LERNAPPS_DOMAIN)
-# students see Lern-Apps (menu, /lernapps, start page) only once this is
-# set (optional setting in credentials.rb); until then only teachers do –
-# the apps themselves still open from their address
-LERNAPPS_FOR_STUDENTS = false unless defined?(LERNAPPS_FOR_STUDENTS)
 LERNAPPS_SPEC_URL = 'https://github.com/specht/schul-dashboard/blob/master/doc/Lern-Apps.md'
 
 class Main < Sinatra::Base
@@ -182,12 +178,20 @@ class Main < Sinatra::Base
 
     # /lernapps: teachers (their apps, all apps, what they gave) and students
     # (what was given to them, all apps); parents nothing
-    def lernapps_for_students?
-        LERNAPPS_FOR_STUDENTS == true
+    # students see »Lern-Apps« (menu, page) only once a teacher has given
+    # them an app – or when an app keeps data for them this school year (so
+    # they can see and delete it); once per request
+    def lernapps_for_student?
+        return false unless schueler_logged_in?
+        return @lernapps_for_student unless @lernapps_for_student.nil?
+        @lernapps_for_student = !lernapps_assigned_to_me.empty? || neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :school_year => lernapp_school_year).first['n'] > 0
+            MATCH (s:LernAppState {school_year: $school_year})-[:OF]->(:User {email: $email})
+            RETURN count(s) AS n;
+        END_OF_QUERY
     end
 
     def this_is_a_page_for_lernapps
-        redirect "#{WEB_ROOT}/", 303 unless teacher_logged_in? || (schueler_logged_in? && lernapps_for_students?)
+        redirect "#{WEB_ROOT}/", 303 unless teacher_logged_in? || lernapps_for_student?
     end
 
     # ---------- the active apps, and who may use them ----------
@@ -301,7 +305,7 @@ class Main < Sinatra::Base
 
     # the start page: what was given with a due date that hasn't passed
     def lernapp_start_page_items
-        return [] unless schueler_logged_in? && lernapps_for_students?
+        return [] unless schueler_logged_in?
         today = Date.today.strftime('%Y-%m-%d')
         lernapps_assigned_to_me.select { |x| LernAppTargets.on_start_page?(x, today) }.map do |x|
             item = {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher],

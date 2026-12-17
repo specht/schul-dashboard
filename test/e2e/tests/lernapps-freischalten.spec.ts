@@ -139,13 +139,23 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(listed.locator('.bu_lernapp_assign')).toHaveCount(0);
     await expect(max.locator('#lernapps_nav')).toBeHidden();
 
-    // a student outside the course: neither here nor there
+    // the menu has »Lern-Apps« once a student was given an app
+    await max.goto('/');
+    await expect(max.locator('a[href="/lernapps"]').first()).toBeAttached();
+
+    // a student outside the course: neither here nor there – with nothing
+    // given to her (and nothing saved by an app), not even »Lern-Apps«
     const alice = await newUserPage();
     await login(alice, ACCOUNTS.schueler_oberstufe);
     expect((await startItems(alice.request)).map((x) => x.title)).not.toContain(app.title);
+    // (other tests let apps save data for her)
+    for (const id of ['beispiel-stufe-1', 'beispiel-stufe-2']) {
+      expect((await alice.request.post('/api/lernapp_state_delete', { data: { app_id: id } })).status()).toBe(200);
+    }
+    await alice.goto('/');
+    await expect(alice.locator('a[href="/lernapps"]')).toHaveCount(0);
     await alice.goto('/lernapps');
-    await expect(alice.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
-    await expect(alice.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(0);
+    await expect(alice).toHaveURL(/\/$/);
 
     // changed: another note, no date – the student sees the change under
     // »Lern-Apps«; without a date it leaves her start page

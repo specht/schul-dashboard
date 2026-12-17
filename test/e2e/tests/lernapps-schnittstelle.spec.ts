@@ -317,16 +317,21 @@ test('Lern-Apps Schnittstelle: Stufe 1 – unter »Lern-Apps« siehst du, was Ap
   // with a state from a past school year (seed.cypher; the first run uses it up)
   const student = 'anna.wahlfach@mail.beispielschule.de';
   await login(page, student);
-  // what was saved last school year is gone
+  // what was saved last school year doesn't count: nothing given to her,
+  // nothing saved, so no »Lern-Apps« for her yet
   await page.goto('/lernapps');
-  await expect(page.locator('#lernapps_daten')).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('a[href="/lernapps"]')).toHaveCount(0);
   const app = await newUserPage();
   await login(app, student);
   await openApp(app, `${STUFE_1}/`);
   await expect(app.locator('#beste')).toHaveText('0');
   await Promise.all([stateSaved(app), answerRight(app)]);
 
-  await page.reload();
+  // an app keeps data for her: now she has »Lern-Apps«, to see and delete it
+  await page.goto('/');
+  await expect(page.locator('a[href="/lernapps"]').first()).toBeAttached();
+  await page.goto('/lernapps');
   const section = page.locator('#lernapps_daten');
   await expect(section).toBeVisible();
   await expect(section).toContainText('Nur du siehst es.');

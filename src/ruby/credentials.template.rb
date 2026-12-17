@@ -111,8 +111,6 @@ WEBSITE_MAINTAINER_EMAIL = 'mueller@beispielschule.de'
 # Lern-Apps: Jede App liegt unter https://<id>.<LERNAPPS_DOMAIN>/ (optional,
 # Standard siehe include/lernapps.rb)
 # LERNAPPS_DOMAIN = 'apps.beispielschule.de'
-# Schüler:innen sehen Lern-Apps (Menü, /lernapps, Startseite) erst damit
-# LERNAPPS_FOR_STUDENTS = true
 
 # Website für Technikhilfe (Chat und Speedtest)
 TECHNIK_HILFE_WEBSITE_URL = 'https://hilfe.beispielschule.de'

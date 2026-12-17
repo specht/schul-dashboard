@@ -3054,7 +3054,7 @@ class Main < Sinatra::Base
                         if @session_user[:klasse].to_i < 11
                             io.puts "<a class='dropdown-item nav-icon' href='/directory/#{@session_user[:klasse]}'><div class='icon'><i class='ti ti-users'></i></div><span class='label'>Meine Klasse</span></a>"
                         end
-                        if lernapps_for_students?
+                        if lernapps_for_student?
                             io.puts "<a class='dropdown-item nav-icon' href='/lernapps'><div class='icon'><i class='ti ti-puzzle'></i></div><span class='label'>Lern-Apps</span></a>"
                         end
                         io.puts "<a class='dropdown-item nav-icon' href='https://sv.gymnasiumsteglitz.de'><div class='icon'><i class='ti ti-messages'></i></div><span class='label'>Schülervertretung</span></a>"

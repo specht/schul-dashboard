@@ -218,7 +218,8 @@ App nutzen, nicht nur die, die sie gebaut hat.
   Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
   Stundenthema und Hausaufgaben.
 - **Unter „Lern-Apps“** im Dashboard: erst die freigeschalteten Apps, dann
-  alle nach Fach.
+  alle nach Fach. Schüler:innen sehen den Eintrag „Lern-Apps“ erst, wenn
+  ihnen eine App freigeschaltet ist oder eine App Daten für sie speichert.
 - **Als Link:** Die Adresse der App funktioniert auch so, zum Beispiel im
   Chat, in der Nextcloud oder als QR-Code an der Tafel. Wo eine Anmeldung
   nötig ist, führt der Link über das Dashboard und zurück.

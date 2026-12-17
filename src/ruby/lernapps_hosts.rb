@@ -28,6 +28,10 @@
 #       [--ssl-include /etc/apache2/ssl.include] [--sites-dir /etc/apache2/sites-available]
 #       [--template site.conf] [--also vorschau] [--dry-run]
 #
+# acme.sh finds its account through HOME: a systemd unit needs
+# Environment=HOME=/root (without it, acme.sh looks in /.acme.sh and fails
+# with »Only RSA or EC key is supported«).
+#
 # --also (repeatable) names an address that is set up in any case, whatever
 # the list says: the platform's preview (vorschau.<domain>), which the review
 # needs before the first app is enabled.

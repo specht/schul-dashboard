@@ -32,6 +32,7 @@ require './service_status.rb'
 require './monitor_effekte.rb'
 require './tablet_set_sync.rb'
 require './switch_weeks.rb'
+require './lernapp_rules.rb'
 require 'neo4j_bolt'
 require 'net/http'
 require 'net/imap'
@@ -160,6 +161,7 @@ require './include/student_groups.rb'
 require './include/lab8.rb'
 require './include/lab9.rb'
 require './include/lehrbuchverein.rb'
+require './include/lernapps.rb'
 require './include/lesson.rb'
 require './include/login.rb'
 require './include/mail_password_reset.rb'
@@ -377,6 +379,8 @@ class SetupDatabase
         'KnownEmailAddress/email',
         'Lab8Projekt/nr',
         'Lab9Projekt/nr',
+        'LernApp/id',
+        'LernAppAssignment/id',
         'Lesson/key',
         'LessonMailTemplate/reason',
         'LoginAttempt/id',
@@ -2803,7 +2807,7 @@ class Main < Sinatra::Base
                 # if schueler_logged_in? && @session_user[:klassenstufe] <= 6
                 #     nav_items << ['/mittagessen', 'Mittagessen', 'ti ti-tools-kitchen-2']
                 # end
-                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data) || user_with_role_logged_in?(:can_manage_timetable)
+                if admin_logged_in? || user_who_can_upload_files_logged_in? || user_who_can_manage_news_logged_in? || user_who_can_manage_monitors_logged_in? || user_who_can_manage_tablets_logged_in? || user_with_role_logged_in?(:developer) || user_with_role_logged_in?(:can_manage_data) || user_with_role_logged_in?(:can_manage_timetable) || user_with_role_logged_in?(:can_approve_lernapps)
                     nav_items << :admin
                 end
                 if (schueler_logged_in? && @session_user[:klasse] == PK5_CURRENT_KLASSE)
@@ -2892,6 +2896,9 @@ class Main < Sinatra::Base
                     end
                     if user_with_role_logged_in?(:can_manage_timetable)
                         io.puts "<a class='dropdown-item nav-icon' href='/datenpflege_stundenplan'><div class='icon'><i class='ti ti-calendar'></i></div><span class='label'>Datenpflege Stundenplan</span></a>"
+                    end
+                    if user_with_role_logged_in?(:can_approve_lernapps)
+                        io.puts "<a class='dropdown-item nav-icon' href='/lernapps_admin'><div class='icon'><i class='ti ti-puzzle'></i></div><span class='label'>Lern-Apps prüfen</span></a>"
                     end
                     if user_who_can_manage_tablets_logged_in?
                         io.puts "<a class='dropdown-item nav-icon' href='/bookings'><div class='icon'><i class='ti ti-bookmark'></i></div><span class='label'>Buchungen</span></a>"
@@ -3044,6 +3051,7 @@ class Main < Sinatra::Base
                         if @session_user[:klasse].to_i < 11
                             io.puts "<a class='dropdown-item nav-icon' href='/directory/#{@session_user[:klasse]}'><div class='icon'><i class='ti ti-users'></i></div><span class='label'>Meine Klasse</span></a>"
                         end
+                        io.puts "<a class='dropdown-item nav-icon' href='/lernapps'><div class='icon'><i class='ti ti-puzzle'></i></div><span class='label'>Lern-Apps</span></a>"
                         io.puts "<a class='dropdown-item nav-icon' href='https://sv.gymnasiumsteglitz.de'><div class='icon'><i class='ti ti-messages'></i></div><span class='label'>Schülervertretung</span></a>"
                     end
                     if user_with_role_logged_in?(:unterstufenparty)
@@ -3061,6 +3069,7 @@ class Main < Sinatra::Base
                                 io.puts "<a class='dropdown-item nav-icon' href='/schuelerliste'><div class='icon'><i class='ti ti-square-check'></i></div><span class='label'>Schülerliste prüfen</span></a>"
                             end
                             io.puts "<a class='dropdown-item nav-icon' href='/tests'><div class='icon'><i class='ti ti-file-text'></i></div><span class='label'>Klassenarbeiten</span></a>"
+                            io.puts "<a class='dropdown-item nav-icon' href='/lernapps'><div class='icon'><i class='ti ti-puzzle'></i></div><span class='label'>Lern-Apps</span></a>"
                         end
                         if user_with_role_logged_in?(:can_create_events)
                             io.puts "<a class='dropdown-item nav-icon' href='/events'><div class='icon'><i class='ti ti-calendar-check'></i></div><span class='label'>Termine</span></a>"

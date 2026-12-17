@@ -2,8 +2,8 @@
 # boxes beside the timetable before the new design).
 #
 # - "Zu erledigen" (preview/start.js, preview/start.css): open polls, books
-#   the library needs back, deadlines of the Datentresor and the hint about
-#   the Authenticator app, as data for the page.
+#   the library needs back, deadlines of the Datentresor, Lern-Apps given to
+#   students and the hint about the Authenticator app, as data for the page.
 #   No badge on "Stundenplan" / "Heute": the list is on the page itself.
 #   Every poll can be hidden there (answered or not).
 # - The Datentresor hotline (admins with the role datentresor_hotline): a
@@ -49,6 +49,13 @@ class Main < Sinatra::Base
         end
         dated += polls.reject { |x| x[:hidden] || x[:answered] }
         todos = dated.sort_by { |x| x[:end] }
+        # students: the Lern-Apps teachers gave them, until the due date
+        # (include/lernapps.rb); never breaks the page
+        begin
+            todos += lernapp_start_page_items
+        rescue StandardError => e
+            debug "lernapp_start_page_items: #{e}"
+        end
         # Klassenleitungen: the new student list of their class, from its
         # release until confirmed (include/schuelerliste.rb); never breaks
         # the page

@@ -57,6 +57,7 @@ AVAILABLE_ROLES = {
     :can_manage_data => 'kann Schülerdaten einspielen',
     :can_manage_timetable => 'kann Stundenplandaten einspielen',
     :can_use_typing => 'Tipptrainer',
+    :can_approve_lernapps => 'kann Lern-Apps prüfen und freischalten',
 }
 
 ROLE_TRANSITIONS = <<~END_OF_STRING
@@ -65,7 +66,7 @@ ROLE_TRANSITIONS = <<~END_OF_STRING
     schueler => can_receive_messages can_use_nextcloud
     sv => can_write_messages can_create_polls can_use_mailing_lists can_create_events unterstufenparty
     technikteam => can_write_messages can_book_tablets can_create_polls can_use_mailing_lists can_create_events can_manage_tablets can_manage_tech_problems can_report_tech_problems can_see_all_timetables
-    admin => can_upload_files can_book_tablets can_manage_news can_manage_monitors can_manage_tablets can_manage_tech_problems can_report_tech_problems can_open_project_wifi sv_admin sv_editor unterstufenparty can_manage_data can_manage_timetable
+    admin => can_upload_files can_book_tablets can_manage_news can_manage_monitors can_manage_tablets can_manage_tech_problems can_report_tech_problems can_open_project_wifi sv_admin sv_editor unterstufenparty can_manage_data can_manage_timetable can_approve_lernapps
     schulbuchverein => can_use_mailing_lists can_use_nextcloud can_use_sms_gateway
     technikamt => can_report_tech_problems
     developer => can_manage_project_wifi_access can_open_project_wifi

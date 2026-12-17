@@ -51,6 +51,12 @@ NGINX_CONFIG_FILE = 'docker/nginx/default.test.conf'
 # muss zu WEB_ROOT in src/ruby/test/credentials.rb passen
 NGINX_HOST_PORT = 8125
 NGINX_HOST_ADDRESS = '127.0.0.1'
+
+# Lern-Apps: jede App unter http://<id>.apps.localhost:8125/ (Chromium löst
+# *.localhost auf diesen Rechner auf), aus .test-stack/internal/lernapps/live
+LERNAPPS_DOMAIN = 'apps.localhost'
+LERNAPPS_DASHBOARD_ORIGIN = 'http://localhost:8125'
+
 PUBLISH_DEV_PORTS = false
 CREDENTIALS_FILE = './test/credentials.rb'
 # Test-Stack nicht nach einem Neustart des Rechners wieder hochfahren

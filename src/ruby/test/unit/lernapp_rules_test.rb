@@ -1,0 +1,288 @@
+require_relative 'test_helper'
+require 'tmpdir'
+require_app 'lernapp_rules'
+
+# Lern-Apps (lernapp_rules.rb): the id is also the app's address
+# (<id>.<app domain>), so it follows the rules for a host name and keeps
+# clear of the infrastructure's names; the repository is a public https
+# address on Codeberg, GitHub or GitLab, normalised.
+class LernAppRulesTest < Minitest::Test
+    def test_valid_ids
+        %w(abc intervalle-hoeren kopfrechnen 5er-reihe a1b noten-lesen-2).each do |id|
+            assert_nil LernAppRules.id_error(id), id
+        end
+        assert_nil LernAppRules.id_error('a' * 40)
+    end
+
+    def test_too_short_or_too_long
+        refute_nil LernAppRules.id_error('')
+        refute_nil LernAppRules.id_error(nil)
+        refute_nil LernAppRules.id_error('ab')
+        refute_nil LernAppRules.id_error('a' * 41)
+    end
+
+    def test_bad_characters
+        %w(Intervalle noten_lesen über a.b a/b a+b).each do |id|
+            refute_nil LernAppRules.id_error(id), id
+        end
+        refute_nil LernAppRules.id_error('mit leerzeichen')
+    end
+
+    def test_hyphens
+        refute_nil LernAppRules.id_error('-abc')
+        refute_nil LernAppRules.id_error('abc-')
+        refute_nil LernAppRules.id_error('ab--cd')
+        refute_nil LernAppRules.id_error('xn--abc')
+        assert_nil LernAppRules.id_error('ab-cd')
+    end
+
+    def test_reserved
+        %w(www api mail dashboard admin apps app static cdn test preview vorschau status auth login).each do |id|
+            assert_includes LernAppRules::RESERVED_IDS, id
+            assert_match(/reserviert/, LernAppRules.id_error(id), id)
+        end
+    end
+
+    def test_repo_normalised
+        assert_equal ['https://codeberg.org/name/meine-app', nil], LernAppRules.normalize_repo('https://codeberg.org/name/meine-app')
+        assert_equal ['https://github.com/Name/App.Repo', nil], LernAppRules.normalize_repo(' https://github.com/Name/App.Repo.git/ ')
+        assert_equal ['https://github.com/name/app', nil], LernAppRules.normalize_repo('https://GitHub.com/name/app/')
+        assert_equal ['https://gitlab.com/gruppe/untergruppe/app', nil], LernAppRules.normalize_repo('https://gitlab.com/gruppe/untergruppe/app.git')
+    end
+
+    def test_repo_refused
+        [
+            '',
+            'http://codeberg.org/name/app',
+            'git@github.com:name/app.git',
+            'ssh://github.com/name/app',
+            'https://example.com/name/app',
+            'https://github.com.example.com/name/app',
+            'https://user@github.com/name/app',
+            'https://github.com:443/name/app',
+            'https://github.com/name',
+            'https://github.com/name/app/tree/main',
+            'https://github.com//app',
+            'https://github.com/name/app?tab=readme',
+            'https://github.com/name/..',
+            'https://gitlab.com/gruppe/app/-/tree/main',
+            'https://codeberg.org/' + 'a' * 300,
+        ].each do |url|
+            repo, error = LernAppRules.normalize_repo(url)
+            assert_nil repo, url
+            refute_nil error, url
+        end
+    end
+
+    def test_subjects_without_lk_gk_and_non_subjects
+        names = ['Chemie LK', 'Chemie GK', 'Chemie', 'Musik', 'Schulleitung', 'Bereitschaft', 'Erweiterte Schulleitung', 'Ästhetik', 'Biologie']
+        assert_equal ['Ästhetik', 'Biologie', 'Chemie', 'Musik'], LernAppRules.subject_names(names)
+    end
+
+    def test_labels
+        assert_equal 'Stufe 0: Bleibt auf dem Gerät', LernAppRules.level_label(0)
+        assert_equal 'Mikrofon, MIDI', LernAppRules.capabilities_label(%w(microphone midi))
+        assert_equal 'keine', LernAppRules.capabilities_label([])
+    end
+end
+
+# The deploy key of a private repository: ed25519, the private key only on
+# the server with mode 0600, the public key in OpenSSH format.
+class LernAppKeysTest < Minitest::Test
+    def setup
+        skip 'ssh-keygen not installed' unless system('sh', '-c', 'command -v ssh-keygen', :out => File::NULL, :err => File::NULL)
+        @old = LernAppKeys.base_dir
+        @dir = Dir.mktmpdir('lernapp-keys')
+        LernAppKeys.base_dir = File.join(@dir, 'keys')
+    end
+
+    def teardown
+        return unless @dir
+        LernAppKeys.base_dir = @old
+        FileUtils.rm_rf(@dir)
+    end
+
+    def test_key_pair
+        pub = LernAppKeys.ensure('kopfrechnen', 'lernapp-kopfrechnen@apps.example')
+        assert_match(/\Assh-ed25519 AAAA[A-Za-z0-9+\/=]+ lernapp-kopfrechnen@apps\.example\z/, pub)
+        path = File.join(LernAppKeys.base_dir, 'kopfrechnen')
+        assert_equal 0o600, File.stat(path).mode & 0o777
+        assert_match(/\A-----BEGIN OPENSSH PRIVATE KEY-----/, File.read(path))
+        # once per app: asked again, the same key
+        assert_equal pub, LernAppKeys.ensure('kopfrechnen', 'x')
+        assert_equal pub, LernAppKeys.public_key('kopfrechnen')
+        LernAppKeys.remove('kopfrechnen')
+        refute File.exist?(path)
+        assert_nil LernAppKeys.public_key('kopfrechnen')
+    end
+
+    def test_only_valid_ids_become_paths
+        assert_raises(ArgumentError) { LernAppKeys.path('../etc') }
+        assert_raises(ArgumentError) { LernAppKeys.path('') }
+    end
+end
+
+# The list of active apps for the host script (hosts.txt) and its answer
+# (hosts-status.json).
+class LernAppHostsTest < Minitest::Test
+    def setup
+        @old_dir = LernAppHosts.dir
+        @dir = Dir.mktmpdir('lernapp-hosts')
+        LernAppHosts.dir = File.join(@dir, 'lernapps')
+    end
+
+    def teardown
+        LernAppHosts.dir = @old_dir
+        FileUtils.rm_rf(@dir)
+    end
+
+    def test_writes_only_active_ids_sorted
+        ids = LernAppHosts.write([
+            {:id => 'zahlenstrahl', :status => 'aktiv'},
+            {:id => 'angemeldet-app', :status => 'angemeldet'},
+            {:id => 'intervalle', :status => 'aktiv'},
+            {:id => 'zurueck', :status => 'zurückgegeben'},
+            {:id => 'intervalle', :status => 'aktiv'},
+        ])
+        assert_equal %w(intervalle zahlenstrahl), ids
+        assert_equal "intervalle\nzahlenstrahl\n", File.read(LernAppHosts.list_path)
+    end
+
+    def test_no_active_apps_give_an_empty_list
+        LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
+        LernAppHosts.write([])
+        assert_equal '', File.read(LernAppHosts.list_path)
+    end
+
+    def test_invalid_ids_never_reach_the_list
+        LernAppHosts.write([{:id => "a\nb", :status => 'aktiv'}, {:id => '../x', :status => 'aktiv'}, {:id => 'www', :status => 'aktiv'}])
+        assert_equal '', File.read(LernAppHosts.list_path)
+    end
+
+    # written to a temporary file and renamed: no half list, no leftovers
+    def test_written_atomically
+        LernAppHosts.write([{:id => 'abc', :status => 'aktiv'}])
+        renamed = []
+        File.singleton_class.alias_method(:orig_rename, :rename)
+        File.define_singleton_method(:rename) { |a, b| renamed << [a, b]; orig_rename(a, b) }
+        begin
+            LernAppHosts.write([{:id => 'def', :status => 'aktiv'}])
+        ensure
+            File.singleton_class.alias_method(:rename, :orig_rename)
+        end
+        assert_equal 1, renamed.size
+        assert_equal LernAppHosts.list_path, renamed[0][1]
+        assert_equal File.dirname(LernAppHosts.list_path), File.dirname(renamed[0][0])
+        assert_equal ['hosts.txt'], Dir.children(LernAppHosts.dir)
+        assert_equal "def\n", File.read(LernAppHosts.list_path)
+    end
+
+    def test_status_missing_or_broken_is_empty
+        assert_equal({}, LernAppHosts.read_status)
+        FileUtils.mkdir_p(LernAppHosts.dir)
+        File.write(LernAppHosts.status_path, '{"abc": {"state": "ok"')
+        assert_equal({}, LernAppHosts.read_status)
+        File.write(LernAppHosts.status_path, '["abc"]')
+        assert_equal({}, LernAppHosts.read_status)
+    end
+
+    def test_status_entries
+        FileUtils.mkdir_p(LernAppHosts.dir)
+        File.write(LernAppHosts.status_path, {
+            'abc' => {'state' => 'ok', 'message' => '', 'checked_at' => '2026-12-17T10:00:00Z'},
+            'def' => {'state' => 'fehler', 'message' => 'Zertifikat fehlt', 'checked_at' => '2026-12-17T10:00:00Z'},
+            'ghi' => {'state' => 'unbekannt'},
+            'jkl' => 'ok',
+        }.to_json)
+        status = LernAppHosts.read_status
+        assert_equal %w(abc def), status.keys.sort
+        assert_equal 'fehler', status['def']['state']
+        assert_equal 'Zertifikat fehlt', status['def']['message']
+    end
+end
+
+# Who a teacher may give an app to, and whom an assignment reaches.
+class LernAppTargetsTest < Minitest::Test
+    DATA = {
+        :lessons_for_shorthand => {'Mül' => ['ma-5a', 'de-11', 'team-5', 'old'], 'Sch' => ['bio-6b']},
+        :lesson_keys => {'ma-5a' => {}, 'de-11' => {}, 'team-5' => {}, 'bio-6b' => {}},
+        :schueler_for_lesson => {'ma-5a' => %w(a@s b@s), 'de-11' => %w(c@s a@s), 'team-5' => [], 'bio-6b' => %w(d@s)},
+        :klassen_for_shorthand => {'Mül' => %w(5a 11), 'Sch' => %w(6b)},
+        :klassenleiter => {'7c' => %w(Mül Kra), '12' => %w(Sch), '6b' => []},
+        :klassen_order => %w(5a 6b 7c 11 12),
+    }
+
+    def test_allowed_targets
+        allowed = LernAppTargets.allowed('Mül', DATA)
+        # a meeting without students and a lesson that no longer exists are no courses
+        assert_equal %w(ma-5a de-11), allowed[:courses]
+        # taught 5a, leads 7c; year 11 only through its course
+        assert_equal %w(5a 7c), allowed[:klassen]
+        assert_equal %w(a@s b@s c@s), allowed[:students]
+    end
+
+    def test_leading_an_upper_school_year
+        assert_equal %w(6b 12), LernAppTargets.allowed('Sch', DATA)[:klassen]
+    end
+
+    def test_nothing_for_unknown_teachers
+        assert_equal({:courses => [], :klassen => [], :students => []}, LernAppTargets.allowed('Xyz', DATA))
+    end
+
+    def test_applies
+        course = {:kind => 'course', :lesson_key => 'ma-5a'}
+        klasse = {:kind => 'class', :klasse => '5a'}
+        students = {:kind => 'students', :emails => %w(b@s)}
+        assert LernAppTargets.applies?(course, 'a@s', '5a', ['ma-5a'])
+        refute LernAppTargets.applies?(course, 'c@s', '11', ['de-11'])
+        assert LernAppTargets.applies?(klasse, 'x@s', '5a', [])
+        refute LernAppTargets.applies?(klasse, 'x@s', '5b', ['ma-5a'])
+        refute LernAppTargets.applies?(klasse, 'x@s', nil, [])
+        assert LernAppTargets.applies?(students, 'b@s', '5a', [])
+        refute LernAppTargets.applies?(students, 'a@s', '5a', ['ma-5a'])
+        refute LernAppTargets.applies?({:kind => 'other'}, 'a@s', '5a', ['ma-5a'])
+    end
+
+    def test_due_dates
+        assert LernAppTargets.current?({:due => nil}, '2026-12-17')
+        assert LernAppTargets.current?({:due => '2026-12-17'}, '2026-12-17')
+        refute LernAppTargets.current?({:due => '2026-12-16'}, '2026-12-17')
+        assert_nil LernAppTargets.due_error('', '2026-12-17')
+        assert_nil LernAppTargets.due_error('2026-12-17', '2026-12-17')
+        assert_match(/Vergangenheit/, LernAppTargets.due_error('2026-12-16', '2026-12-17'))
+        assert_match(/ungültig/, LernAppTargets.due_error('2026-02-30', '2026-12-17'))
+        assert_match(/ungültig/, LernAppTargets.due_error('17.12.2026', '2026-12-17'))
+    end
+
+    def test_start_page_only_with_a_due_date
+        today = '2026-12-17'
+        refute LernAppTargets.on_start_page?({:due => nil}, today)
+        refute LernAppTargets.on_start_page?({:due => ''}, today)
+        assert LernAppTargets.on_start_page?({:due => '2026-12-17'}, today)
+        refute LernAppTargets.on_start_page?({:due => '2026-12-16'}, today)
+    end
+
+    def test_one_entry_per_app
+        today = '2026-12-17'
+        items = [
+            {:id => 'kurs-ohne', :app_id => 'terzen', :due => nil},
+            {:id => 'klasse-spaet', :app_id => 'terzen', :due => '2026-12-24'},
+            {:id => 'klasse-bald', :app_id => 'terzen', :due => '2026-12-19'},
+            {:id => 'vorbei', :app_id => 'vokabeln', :due => '2026-12-01'},
+            {:id => 'neu-ohne', :app_id => 'vokabeln', :due => nil},
+            {:id => 'nur-eine', :app_id => 'brueche', :due => nil},
+        ]
+        picked = LernAppTargets.one_per_app(items, today).map { |x| x[:id] }
+        # the nearest current due date; a current one without a date before a
+        # past one; a single assignment as it is
+        assert_equal %w(klasse-bald neu-ohne nur-eine), picked
+        assert_equal [], LernAppTargets.one_per_app([], today)
+    end
+
+    def test_notes
+        assert_nil LernAppTargets.note_error('')
+        assert_nil LernAppTargets.note_error('x' * 200)
+        assert_match(/200/, LernAppTargets.note_error('x' * 201))
+        assert_match(/Zeile/, LernAppTargets.note_error("a\nb"))
+    end
+end

@@ -1,6 +1,6 @@
 // Neues Design (Vorschau), start page: "Zu erledigen" – open polls, books the
-// library needs back, deadlines of the Datentresor and the hint about the
-// Authenticator app in one place, never in a column of their own beside the
+// library needs back, deadlines of the Datentresor, Lern-Apps teachers gave
+// to students and the hint about the Authenticator app in one place, never in a column of their own beside the
 // timetable (doc/Gestaltung.md, 12).
 //
 // - wide screens: a box at the top of the column beside the week (#pv_side)
@@ -175,6 +175,18 @@
             if (item.deadline) parts.push('bitte bis ' + item.deadline.split('-').reverse().join('.'));
             text.appendChild(facts(parts));
             actions.appendChild(button('Prüfen', null, '/schuelerliste' + (item.klassen.length === 1 ? '?klasse=' + encodeURIComponent(item.klassen[0].klasse) : '')));
+        } else if (item.kind === 'lernapp') {
+            // a Lern-App a teacher gave (include/lernapps.rb), until its date
+            r.setAttribute('data-assignment', item.key);
+            lead.appendChild(icon('puzzle'));
+            text.appendChild(node('b', 'pv-todo-title', item.title));
+            var due = item.due ? 'bis ' + item.due.split('-').reverse().map(function (x, i) { return i < 2 ? String(+x) : x; }).join('.') : null;
+            text.appendChild(facts([item.teacher, due]));
+            if (item.note) text.appendChild(node('small', 'pv-todo-note', item.note));
+            var open_app = button('Öffnen', 'pv-todo-quiet', item.url);
+            open_app.setAttribute('target', '_blank');
+            open_app.setAttribute('rel', 'noopener noreferrer');
+            actions.appendChild(open_app);
         } else if (item.kind === 'otp') {
             lead.appendChild(icon(done[key] === 'switched' ? 'check' : 'qrcode'));
             if (done[key] === 'switched') {

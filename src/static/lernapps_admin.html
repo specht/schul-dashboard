@@ -1,0 +1,157 @@
+#{this_is_a_page_for_user_with_role(:can_approve_lernapps)}
+<div class='container pv-lernapps'>
+    <h2>Lern-Apps prüfen</h2>
+    <div class='api_messages' style='display: none;'></div>
+    <p class='pv-la-lead'>
+        Lehrkräfte melden ihre Lern-Apps unter »Lern-Apps« an. Hier prüfst du eine Anmeldung und gibst sie mit einer Anmerkung zurück oder schaltest sie frei. Die Adresse der App richtet sich nach dem Freischalten in wenigen Minuten von selbst ein.
+        Die Regeln für Apps stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.
+    </p>
+    <details class='pv-la-checklist' id='lernapps_checklist'>
+        <summary>Vor dem Freischalten</summary>
+        <ol>
+            <li>Das Repository ansehen: Version mit Tag, Inhalte und Lizenzangaben, Stufe, Zweck und Berechtigungen.</li>
+            <li>Bei einem privaten Repository: Die Lehrkraft hat den Deploy-Schlüssel eingetragen; mit ihm holen.</li>
+            <li>Dateien der freigegebenen Version in den Ordner der App legen.</li>
+            <li>»Freischalten«: Die Adresse <code>&lt;id&gt;.#{CGI.escapeHTML(LERNAPPS_DOMAIN)}</code> wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.</li>
+            <li>Sobald hier »Adresse eingerichtet« steht: die App unter ihrer Adresse ausprobieren, am Handy und am Rechner.</li>
+        </ol>
+    </details>
+    <div id='lernapps_review_list'></div>
+</div>
+
+<div class='modal' id='lernappReviewModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_review_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_review_title'></h5>
+                <div class='pv-la-sub' id='lernapp_review_status'></div>
+            </div>
+            <div class='modal-body'>
+                <div id='lernapp_review_body'></div>
+                <div class='form-group pv-la-review' id='lernapp_review_form'>
+                    <label for='ti_lernapp_review_note'>Anmerkung für die Lehrkraft</label>
+                    <textarea id='ti_lernapp_review_note' class='form-control' rows='3' maxlength='2000' placeholder='Was fehlt noch? Nur nötig für »Zurückgeben«.'></textarea>
+                    <p class='pv-la-error' id='lernapp_review_error' role='alert' hidden></p>
+                </div>
+            </div>
+            <div class='modal-footer'>
+                <button type='button' class='btn pv-la-danger' id='bu_delete_lernapp_review'>Löschen</button>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_review' data-dismiss='modal'>Schließen</button>
+                <button type='button' class='btn btn-secondary' id='bu_return_lernapp'>Zurückgeben</button>
+                <button type='button' class='btn btn-primary' id='bu_perform_enable_lernapp'>Freischalten</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+var LA = #{lernapps_page_json(true)};
+var la_shown = null;
+
+function la_find(id) {
+    return LA.apps.find(function (a) { return a.id === id; }) || null;
+}
+
+function la_render() {
+    var root = document.getElementById('lernapps_review_list');
+    root.textContent = '';
+    if (LA.apps.length === 0) {
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Noch keine Anmeldungen. Sobald eine Lehrkraft eine App anmeldet, steht sie hier und du bekommst eine Mail.'));
+        return;
+    }
+    [['angemeldet', 'Wartet auf Prüfung'], ['zurückgegeben', 'Zurückgegeben'], ['aktiv', 'Freigeschaltet']].forEach(function (group) {
+        var apps = LA.apps.filter(function (a) { return a.status === group[0]; });
+        if (apps.length === 0) return;
+        var section = lernapps.el('section', 'pv-la-group');
+        section.setAttribute('data-status', group[0]);
+        section.appendChild(lernapps.el('h3', 'pv-la-heading', group[1] + ' (' + apps.length + ')'));
+        apps.forEach(function (app) {
+            var facts = [lernapps.address(app, LA.domain), app.teacher, app.subject, 'Stufe ' + app.level];
+            if (app.repo_private) facts.push(app.deploy_key_added ? 'privat, Schlüssel eingetragen' : 'privat, Schlüssel nicht eingetragen');
+            facts.push((app.status === 'aktiv' ? 'freigeschaltet am ' + lernapps.date(app.enabled_at) : 'seit ' + lernapps.date(app.updated)));
+            var row = pv_list.row({
+                title: app.title,
+                cls: 'pv-la-row',
+                facts: facts,
+                extra: lernapps.host_note(app, { admin: true }),
+                open: function () { la_show(app.id); },
+            });
+            row.setAttribute('data-id', app.id);
+            row.setAttribute('data-status', app.status);
+            section.appendChild(row);
+        });
+        root.appendChild(section);
+    });
+}
+
+function la_review_error(text) {
+    var p = document.getElementById('lernapp_review_error');
+    p.textContent = text || '';
+    p.hidden = !text;
+}
+
+function la_show(id) {
+    var app = la_find(id);
+    if (!app) return;
+    la_shown = id;
+    document.getElementById('lernapp_review_title').textContent = app.title;
+    document.getElementById('lernapp_review_status').textContent = (lernapps.STATUS[app.status] || app.status) + ', ' + app.teacher;
+    var body = document.getElementById('lernapp_review_body');
+    body.textContent = '';
+    body.appendChild(lernapps.app_facts(app, LA, { admin: true }));
+    if (app.review_note) {
+        var note = lernapps.el('div', 'pv-la-returned');
+        note.appendChild(lernapps.el('div', 'pv-la-returned-label', app.status === 'zurückgegeben' ? 'Zurückgegeben mit der Anmerkung' : 'Zuletzt zurückgegeben mit der Anmerkung'));
+        note.appendChild(lernapps.el('div', 'pv-la-returned-text', app.review_note));
+        body.appendChild(note);
+    }
+    var waiting = app.status === 'angemeldet';
+    document.getElementById('lernapp_review_form').hidden = !waiting;
+    document.getElementById('ti_lernapp_review_note').value = '';
+    la_review_error(null);
+    document.getElementById('bu_return_lernapp').hidden = !waiting;
+    document.getElementById('bu_perform_enable_lernapp').hidden = !waiting;
+    $('#lernappReviewModal').modal('show');
+}
+
+function la_after(data) {
+    if (!data.success) return false;
+    if (data.ok === false) { la_review_error(data.message); return false; }
+    LA.apps = data.apps;
+    la_render();
+    $('#lernappReviewModal').modal('hide');
+    return true;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (window.pv_list) pv_list.page(document.querySelector('#main_container > .container'), {});
+    la_render();
+    document.getElementById('bu_return_lernapp').addEventListener('click', function () {
+        var note = document.getElementById('ti_lernapp_review_note').value.trim();
+        if (note === '') {
+            la_review_error('Schreib der Lehrkraft, was noch fehlt.');
+            document.getElementById('ti_lernapp_review_note').focus();
+            return;
+        }
+        api_call('/api/lernapp_return', { id: la_shown, review_note: note }, la_after);
+    });
+    document.getElementById('bu_perform_enable_lernapp').addEventListener('click', function () {
+        var app = la_find(la_shown);
+        if (!app) return;
+        dashboardConfirm('»' + app.title + '« freischalten? Liegen die Dateien der freigegebenen Version schon im Ordner der App? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Lehrkraft bekommt eine Mail mit ihr.', function () {
+            api_call('/api/lernapp_enable', { id: app.id }, la_after);
+        }, { title: 'Freischalten', confirm: 'Freischalten' });
+    });
+    document.getElementById('bu_delete_lernapp_review').addEventListener('click', function () {
+        var app = la_find(la_shown);
+        if (!app) return;
+        dashboardConfirm('Die Anmeldung von »' + app.title + '« löschen? Ihre Adresse wird in wenigen Minuten abgeschaltet, und was Lehrkräfte von ihr freigeschaltet haben, fällt weg.', function () {
+            api_call('/api/lernapp_delete', { id: app.id }, la_after);
+        }, { title: 'Löschen', confirm: 'Löschen', danger: true });
+    });
+    // from the mail: /lernapps_admin#<id> opens that registration
+    var hash = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+    if (hash && la_find(hash)) la_show(hash);
+});
+</script>
+#{design_preview_page_script('lernapps')}

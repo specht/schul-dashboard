@@ -165,11 +165,17 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite und beschreibe
    die App. Sie legt das Repository an und baut die App nach den Vorgaben.
 3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet.
-4. **Einmal anmelden:** Unter „Lern-Apps“ im Dashboard trägst du die App
-   ein: Name (`id`), Adresse des Repositorys und bei Stufe 0, ob sie auch
-   ohne Anmeldung offen sein darf. Dabei bestätigst du, dass du alle Inhalte
-   (Noten, Bilder, Texte, Klänge) verwenden darfst, und wählst eine offene
-   Lizenz (siehe „Was bleibt, wenn …“).
+4. **Einmal anmelden:** Sobald die erste Version mit einem Versions-Tag im
+   Repository liegt, trägst du die App unter „Lern-Apps“ im Dashboard ein:
+   ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
+   Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
+   den Schlüssel, den du dort einträgst), die Stufe (ab Stufe 1 mit einem Satz, wozu
+   gespeichert wird; bei Stufe 0, ob sie auch ohne Anmeldung offen sein
+   darf) und die Berechtigungen. Dabei bestätigst du, dass du alle Inhalte
+   (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
+   bekommt eine Nachricht, prüft die App und schaltet sie frei oder gibt
+   sie dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
+   dem Freischalten ist die Adresse in wenigen Minuten eingerichtet.
 5. **Version einreichen:** Deine KI setzt ein Versions-Tag und lädt es
    hoch. Das Dashboard prüft die Version sofort. Meldet die Prüfung Fehler,
    liest deine KI sie selbst (oder du gibst ihr die Meldungen) und
@@ -198,15 +204,17 @@ App nutzen, nicht nur die, die sie gebaut hat.
 - **Freischalten:** Unter „Lern-Apps“ im Dashboard schaltest du eine App
   frei, für einen deiner Kurse, eine Klasse, die du unterrichtest oder
   leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
-  zur Förderung). Dazu kannst du einen Einstieg wählen (etwa „Nur
-  Terzen“), ein Datum, bis wann geübt werden soll, und eine kurze Notiz.
+  zur Förderung). Dazu kannst du ein Datum wählen, bis wann geübt werden
+  soll, und eine kurze Notiz; später auch einen Einstieg (etwa „Nur
+  Terzen“).
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
   Freischalten aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
   Wortliste. Schaltest du die App für einzelne Schüler:innen frei, gelten
   die Einstellungen nur für sie. Was du einträgst, sehen die
   Schüler:innen; trage nichts Persönliches ein.
-- **Für die Schüler:innen** erscheint die App dann auf ihrer Startseite
-  und unter „Lern-Apps“, mit deinem Namen und deiner Notiz. Gehört die
+- **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
+  mit deinem Namen und deiner Notiz. Gibst du ein Datum an, steht sie bis
+  dahin auch auf ihrer Startseite, einmal je App. Gehört die
   Freischaltung zu einer Stunde, steht sie auch in der Stundeninfo, neben
   Stundenthema und Hausaufgaben.
 - **Unter „Lern-Apps“** im Dashboard: erst die freigeschalteten Apps, dann

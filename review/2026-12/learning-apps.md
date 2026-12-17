@@ -653,6 +653,15 @@ directly.
 4. Activating: »Lern-Apps« in the menu and a Lern-Apps page; teachers
    activate apps for courses, classes and single students, with start
    point, due date and note; shown on the students' start page.
+   Done on branch `lernapps-anmeldung` (2026-12-17), without start points,
+   settings and lesson attachment: teachers' `/lernapps` with »Alle Apps«
+   (by subject, »Ausprobieren«, »Freischalten«), »Freigeschaltet« (change,
+   remove) and »Meine Apps« (registrations); `:LernAppAssignment` for a
+   course, class or students, permissions checked on the server
+   (`LernAppTargets`), resolved when read; students get »Lern-Apps« in the
+   menu (»Für dich freigeschaltet«, then all apps) and the current ones on
+   the start page. The dashboard writes `hosts.txt` on every change of the
+   active apps and shows `hosts-status.json` on the review page.
 5. Level 2 (weekly numbers, results of activations) when the first app
    needs it.
 

@@ -1,0 +1,392 @@
+/* Lern-Apps (lernapps.html, lernapps_admin.html): a list with actions; each
+   registration opens a dialog with its facts as labelled lines; the form in
+   a dialog (a sheet on phones). Only tokens, light and dark alike. */
+
+.ui-preview .pv-lernapps .pv-la-lead {
+    color: var(--pv-muted);
+    margin: 0 0 1.2em 0;
+}
+
+.ui-preview .pv-lernapps .pv-la-heading {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 1.4em 0 0.4em 0;
+}
+
+.ui-preview .pv-lernapps .pv-la-note,
+.ui-preview .pv-lernapps .pv-la-live {
+    margin-top: 4px;
+    font-size: 0.9rem;
+    color: var(--pv-ink);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ui-preview .pv-la-note-label {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-checklist {
+    margin: 0 0 1em 0;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-la-checklist summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-checklist ol {
+    list-style: decimal;
+    padding-left: 1.5em;
+    margin: 0.6em 0 0 0;
+}
+
+.ui-preview .pv-la-checklist li {
+    margin-bottom: 0.3em;
+}
+
+/* the dialogs */
+@media (min-width: 768px) {
+    .ui-preview .pv-la-dialog {
+        max-width: 620px;
+    }
+}
+
+.ui-preview .pv-la-head {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.ui-preview .pv-la-sub {
+    color: var(--pv-muted);
+    font-size: 0.9rem;
+}
+
+.ui-preview .pv-la-hint {
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+    margin: 0.35em 0 0 0;
+}
+
+.ui-preview .pv-la-hint.pv-la-ok {
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-hint.pv-la-bad,
+.ui-preview .pv-la-error {
+    color: #b42318;
+}
+
+body.dark.ui-preview .pv-la-hint.pv-la-bad,
+body.dark.ui-preview .pv-la-error {
+    color: #ff8f8f;
+}
+
+.ui-preview .pv-la-error {
+    margin: 0.6em 0 0 0;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-address {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px;
+    font-family: var(--pv-mono, monospace);
+    color: var(--pv-ink);
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-address .ti {
+    color: var(--pv-muted);
+    margin-top: 2px;
+}
+
+.ui-preview .pv-la-legend {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.3em;
+}
+
+.ui-preview .pv-la-optional {
+    color: var(--pv-muted);
+    font-weight: normal;
+}
+
+.ui-preview .pv-la-level {
+    margin-bottom: 0.4em;
+}
+
+.ui-preview .pv-la-level-name {
+    display: block;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-level-hint {
+    display: block;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.35em 1em;
+    margin: 0.8em 0 0 0;
+}
+
+.ui-preview .pv-la-facts dt {
+    font-weight: normal;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.ui-preview .pv-la-returned {
+    margin: 0 0 0.8em 0;
+    padding: 0.6em 0 0.6em 12px;
+    border-left: 3px solid var(--acc);
+}
+
+.ui-preview .pv-la-returned-label {
+    font-weight: 600;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-returned-text {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-key {
+    margin: 0.6em 0 1em 0;
+    padding-bottom: 0.8em;
+    border-bottom: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-key-title {
+    font-weight: 700;
+    margin: 0 0 0.3em 0;
+}
+
+.ui-preview .pv-la-key .pv-copy {
+    margin: 0.6em 0;
+    max-width: 100%;
+}
+
+.ui-preview .pv-la-key-steps {
+    margin: 0 0 0.5em 0;
+}
+
+/* »Zurückziehen«, »Löschen«: calm red text, the confirmation is red */
+.ui-preview .modal-footer .pv-la-danger {
+    background: transparent;
+    border-color: transparent;
+    color: #b42318;
+    font-weight: 600;
+    margin-right: auto;
+}
+
+body.dark.ui-preview .modal-footer .pv-la-danger {
+    color: #ff8f8f;
+}
+
+.ui-preview .modal-footer .pv-la-danger:hover {
+    background: var(--pv-hover);
+}
+
+@media (max-width: 575px) {
+    .ui-preview .pv-la-facts {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.1em;
+    }
+
+    .ui-preview .pv-la-facts dd {
+        margin-bottom: 0.4em;
+    }
+}
+
+.ui-preview #lernapp_form_lead {
+    margin: 0 0 1em 0;
+}
+
+.ui-preview .pv-la-review {
+    margin-top: 1.2em;
+}
+
+/* teachers: »Alle Apps«, »Freigeschaltet«, »Meine Apps« as a switch on top
+   of the panel – a quiet track, the current segment raised (as the
+   library's switch, preview/bib.css) */
+.ui-preview .pv-lernapps .pv-la-nav {
+    margin: -4px 0 18px;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs {
+    display: inline-flex;
+    gap: 2px;
+    max-width: 100%;
+    margin: 0;
+    padding: 3px;
+    list-style: none;
+    border-radius: 12px;
+    background: var(--pv-hover);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.ui-preview .pv-lernapps .pv-la-tabs > li {
+    display: flex;
+    flex: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 9px;
+    color: var(--pv-muted);
+    font-weight: 600;
+    font-size: 0.92rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab:hover {
+    color: var(--pv-ink);
+    text-decoration: none;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
+}
+
+.ui-preview #main_container .pv-lernapps a.pv-la-tab[aria-current] {
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.ui-preview.dark #main_container .pv-lernapps a.pv-la-tab[aria-current] {
+    background: var(--pv-line);
+    box-shadow: none;
+}
+
+/* phones: the switch fills the width */
+@media (max-width: 767px) {
+    .ui-preview .pv-lernapps .pv-la-tabs {
+        display: flex;
+    }
+
+    .ui-preview .pv-lernapps .pv-la-tabs > li {
+        flex: 1 0 auto;
+    }
+
+    .ui-preview #main_container .pv-lernapps a.pv-la-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        padding: 7px 6px;
+        font-size: 0.85rem;
+    }
+}
+
+/* the address of an active app: being set up, set up, failed */
+.ui-preview .pv-la-host {
+    font-size: 0.88rem;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-host-ok {
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-host-fehler {
+    color: #b42318;
+}
+
+.ui-preview.dark .pv-la-host-fehler {
+    color: #ff8f8f;
+}
+
+.ui-preview .pv-lernapps .pv-la-row > .pv-lrow-main .pv-la-host {
+    display: block;
+    margin-top: 2px;
+}
+
+.ui-preview .pv-lernapps .pv-la-live .pv-la-host {
+    display: inline;
+}
+
+/* all apps: what an app may use, and its buttons under the facts */
+.ui-preview .pv-la-catalog-extra {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.ui-preview .pv-la-caps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-cap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ui-preview .pv-la-row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ui-preview .pv-la-assigned-note {
+    color: var(--pv-ink);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+/* the assign dialog: the choice under its option, the students as a
+   scrolling list by class */
+.ui-preview .pv-la-kind-detail {
+    margin: 6px 0 12px 1.5rem;
+}
+
+.ui-preview .pv-la-students {
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--pv-line);
+    border-radius: 8px;
+}
+
+.ui-preview .pv-la-students-klasse {
+    margin: 8px 0 2px 0;
+    color: var(--pv-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-students .form-check[hidden] {
+    display: none;
+}

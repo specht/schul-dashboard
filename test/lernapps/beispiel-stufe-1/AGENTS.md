@@ -18,6 +18,7 @@ Lies sie vor jeder Änderung. Kurz:
   Nie nach Zugangsdaten fragen.
 - Alte Stände immer laden und umwandeln; je Stand-version ein Beispiel
   unter lernapp-tests/staende/, nie löschen.
-- Version in lernapp.json erhöhen, Tag v<version> pushen, dann
-  https://dashboard.gymnasiumsteglitz.de/lernapps/<id>/status.json lesen. Veröffentlichen
-  tut die Lehrkraft im Dashboard, nicht die KI.
+- Pushen (Branch oder Tag, wie die Lehrkraft es will; das Dashboard prüft
+  jeden), dann https://dashboard.gymnasiumsteglitz.de/lernapps/<id>/status.json
+  lesen (<id> ist die Adresse der App im Dashboard) und gemeldete Fehler
+  beheben. Veröffentlichen tut die Lehrkraft im Dashboard, nicht die KI.

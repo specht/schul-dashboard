@@ -104,14 +104,14 @@ SPDX-License-Identifier: MIT
   </main>
   <script>
     // Der Lernstand: { version: 1, beste: <Zahl>, reihen: { "<Reihe>": { richtig, falsch } },
-    //   woche: { kw: "2026-W51", richtig: <Zahl> }, aufgaben: { "<Freischaltung>": <Zahl> } }.
+    //   woche: { kw: "2026-W51", richtig: <Zahl> }, aufgaben: { "<Zuweisung>": <Zahl> } }.
     // Er kommt mit LernApp.load() und geht mit LernApp.save() ins Dashboard.
     // Jede neue Version der App muss ältere Stände lesen können (Beispiele
     // in lernapp-tests/staende/); deshalb prüft lies() jedes Feld.
     //
     // Die Lehrkraft sieht nur, was in lernapp.json unter teacher_view und
     // results steht: LernApp.report() je Woche (richtige Antworten, Reihen
-    // als Raster), LernApp.result() je Freischaltung (erledigt, richtige
+    // als Raster), LernApp.result() je Zuweisung (erledigt, richtige
     // Antworten). Die App rechnet die Werte aus dem eigenen Stand aus.
     var SICHER = 5;
     var BIS = 10;
@@ -155,7 +155,7 @@ SPDX-License-Identifier: MIT
       var info = x[0];
       var stand = lies(x[1]);
       var bis = BIS;
-      // über eine Freischaltung geöffnet: die Aufgabe der Lehrkraft
+      // über eine Zuweisung geöffnet: die Aufgabe der Lehrkraft
       var aufgabe = info.assignment;
       var art = info.start === 'quadrate' ? 'quadrate' : 'kleines';
       var serie = 0, a = 0, b = 0;

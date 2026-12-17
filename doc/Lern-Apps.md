@@ -164,9 +164,16 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 1. **Idee klären:** Was sollen die Schüler:innen üben? Welche Stufe reicht?
 2. **Bauen lassen:** Gib deiner KI den Link zu dieser Seite und beschreibe
    die App. Sie legt das Repository an und baut die App nach den Vorgaben.
-3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet.
-4. **Einmal anmelden:** Sobald die erste Version mit einem Versions-Tag im
-   Repository liegt, trägst du die App unter „Lern-Apps“ im Dashboard ein:
+3. **Ausprobieren:** Auf deinem Rechner, am Handy und am Tablet (siehe
+   „Lokal testen“; mit `?lernapp-debug` an der Adresse spielst du auch
+   Schüler:in und Lehrkraft durch).
+4. **Früh anmelden:** Sobald das Repository mit `lernapp.json` angelegt
+   ist, trägst du die App unter „Lern-Apps“ im Dashboard ein – am besten
+   lange vor der ersten fertigen Version. Ab dann prüft das Dashboard jeden
+   Stand, den deine KI hochlädt, und zeigt dir unter „Meine Apps“ das
+   Ergebnis und eine Vorschau. Eingereicht ist dabei noch nichts: Das
+   geschieht erst mit einem Versions-Tag (Schritt 5). Beim Anmelden gibst
+   du an:
    ihre Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`), Name,
    Fach, das Repository (bei einem privaten zeigt dir das Dashboard danach
    den Schlüssel, den du dort einträgst), die Stufe (ab Stufe 1 mit einem Satz, wozu

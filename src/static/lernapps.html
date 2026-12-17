@@ -47,7 +47,7 @@
                 <h5 class='modal-title' id='lernapp_form_title'>App anmelden</h5>
             </div>
             <div class='modal-body'>
-                <p class='pv-la-hint' id='lernapp_form_lead'>Melde die App an, sobald die erste Version mit einem Versions-Tag im Repository liegt. Die Administration prüft sie und schaltet sie frei; du bekommst dann eine Mail.</p>
+                <p class='pv-la-hint' id='lernapp_form_lead'>Melde die App früh an, sobald das Repository mit lernapp.json angelegt ist: Ab dann prüft das Dashboard jeden Stand und zeigt dir eine Vorschau. Eingereicht ist erst eine Version mit Versions-Tag. Die Administration prüft die Anmeldung und schaltet sie frei; du bekommst dann eine Mail.</p>
 
                 <div class='form-group'>
                     <label for='ti_lernapp_id'>Adresse</label>
@@ -264,7 +264,7 @@ function la_render() {
         var p = lernapps.el('p', 'pv-lempty');
         p.appendChild(document.createTextNode('Du hast noch keine Lern-App angemeldet. Wie du eine baust und was erlaubt ist, steht in der '));
         p.appendChild(lernapps.link(LA_SPEC_URL, 'Anleitung'));
-        p.appendChild(document.createTextNode('. Mit »App anmelden« trägst du sie ein, sobald die erste Version im Repository liegt.'));
+        p.appendChild(document.createTextNode('. Mit »App anmelden« trägst du sie ein, sobald das Repository angelegt ist – ab dann prüft das Dashboard jeden Stand und zeigt dir eine Vorschau.'));
         root.appendChild(p);
         return;
     }

@@ -89,6 +89,8 @@
             mail.href = 'mailto:' + app.teacher_email;
             who.appendChild(mail);
             rows.push(['Lehrkraft', who, 'la_fact_teacher']);
+            // her decision alone, shown here only
+            rows.push(['Für andere Lehrkräfte', app.catalog_hidden ? 'nein, nur für die Lehrkraft (entscheidet sie selbst)' : 'ja, in »Alle Apps«', 'la_fact_shared']);
         }
         if (app.status === 'aktiv') rows.push(['Einrichtung', host_note(app, o), 'la_fact_host']);
         rows.push(['Notiz zur Prüfung', app.note, 'la_fact_note']);

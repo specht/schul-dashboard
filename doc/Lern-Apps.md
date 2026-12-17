@@ -256,7 +256,7 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
 ### Apps zuweisen
 
 Ob andere Lehrkräfte deine App unter „Alle Apps“ sehen und ihren Klassen
-zuweisen können, entscheidest du bei deiner App unter „Meine Apps“ („Für
+zuweisen können, entscheidest nur du, bei deiner App unter „Meine Apps“ („Für
 andere Lehrkräfte in »Alle Apps« zeigen“). Zuerst ist sie nur für dich; du
 kannst das jederzeit ändern.
 

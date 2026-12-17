@@ -28,13 +28,6 @@
                 <div class='pv-la-sub' id='lernapp_review_status'></div>
             </div>
             <div class='modal-body'>
-                <div class='form-group'>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_catalog_hidden' />
-                        <label class='form-check-label' for='ti_lernapp_catalog_hidden'>Nicht für andere Lehrkräfte</label>
-                    </div>
-                    <p class='pv-la-hint pv-la-check-hint'>Dann steht die App nicht in »Alle Apps« der anderen: Nur die Lehrkraft, die sie angemeldet hat, und die Administration sehen sie dort und können sie zuweisen. Die Lehrkraft entscheidet das bei ihrer App auch selbst; neue Apps sind zuerst nur für sie.</p>
-                </div>
                 <div id='lernapp_review_body'></div>
                 <div class='form-group pv-la-review' id='lernapp_review_form'>
                     <label for='ti_lernapp_review_note'>Anmerkung für die Lehrkraft</label>
@@ -115,7 +108,6 @@ function la_show(id) {
         body.appendChild(note);
     }
     body.appendChild(lernapps.versions_section(app, { review: true }));
-    document.getElementById('ti_lernapp_catalog_hidden').checked = app.catalog_hidden;
     var waiting = app.status === 'angemeldet';
     document.getElementById('lernapp_review_form').hidden = !waiting;
     document.getElementById('ti_lernapp_review_note').value = '';
@@ -152,15 +144,6 @@ document.addEventListener('DOMContentLoaded', function () {
         dashboardConfirm('»' + app.title + '« freigeben? Die Adresse ' + app.url + ' wird in wenigen Minuten eingerichtet, die Version, die die Lehrkraft zur Freigabe gegeben hat, wird dabei freigegeben, und die Lehrkraft bekommt eine Mail. Live geht die App, sobald die Lehrkraft eine freigegebene Version veröffentlicht.', function () {
             api_call('/api/lernapp_enable', { id: app.id }, la_after);
         }, { title: 'Freigeben', confirm: 'Freigeben' });
-    });
-    // stays open: the list behind it shows the change
-    document.getElementById('ti_lernapp_catalog_hidden').addEventListener('change', function (e) {
-        var box = e.currentTarget;
-        api_call('/api/lernapp_catalog_hidden', { id: la_shown, hidden: box.checked }, function (data) {
-            if (!data.success) { box.checked = !box.checked; return; }
-            LA.apps = data.apps;
-            la_render();
-        });
     });
     document.getElementById('bu_delete_lernapp_review').addEventListener('click', function () {
         var app = la_find(la_shown);

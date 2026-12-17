@@ -699,27 +699,22 @@ class Main < Sinatra::Base
 
     # whether other teachers see the app in »Alle Apps« (and can give it):
     # the teacher who registered it decides (»Für andere Lehrkräfte«; new
-    # apps start hidden), the review may change it too. Hidden: only she and
-    # the review see it there
+    # apps start hidden), nobody else – not the review either. Hidden: only
+    # she and the review see it there
     post '/api/lernapp_catalog_hidden' do
         require_teacher!
         data = parse_request_data(:required_keys => [:id, :hidden], :types => {:hidden => Object},
                                   :max_value_lengths => {:id => 100})
         found = lernapp_with_owner(data[:id])
         assert(found, 'no such Lern-App')
-        owner = found[1] == @session_user[:email]
-        assert(owner || lernapp_reviewer_logged_in?, 'not your Lern-App')
+        assert(found[1] == @session_user[:email], 'not your Lern-App')
         assert([true, false].include?(data[:hidden]))
         neo4j_query_expect_one(<<~END_OF_QUERY, :id => data[:id], :hidden => data[:hidden])
             MATCH (a:LernApp {id: $id})
             SET a.catalog_hidden = $hidden
             RETURN a.id;
         END_OF_QUERY
-        if owner
-            respond(:ok => true, :apps => lernapps_mine, :catalog => lernapps_catalog)
-        else
-            respond(:ok => true, :apps => lernapps_all)
-        end
+        respond(:ok => true, :apps => lernapps_mine, :catalog => lernapps_catalog)
     end
 
     # a registration removed by the review (any status), with what teachers

@@ -355,7 +355,7 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
 
 // »Für andere Lehrkräfte«: the teacher who registered the app decides whether
 // it is in »Alle Apps« of other teachers (new apps: no); hidden, others can't
-// see or give it; the review can change it as well
+// see or give it; only she changes it, the review just sees it
 test('Lern-Apps: die Lehrkraft entscheidet, ob andere Lehrkräfte ihre App in »Alle Apps« sehen', async ({ page, newUserPage, baseURL }, testInfo) => {
   const app = await activeApp(baseURL, testInfo, 'nurtest');
   const fr = await playwrightRequest.newContext({ baseURL });
@@ -389,15 +389,20 @@ test('Lern-Apps: die Lehrkraft entscheidet, ob andere Lehrkräfte ihre App in »
     const admin = await newUserPage();
     await login(admin, ACCOUNTS.admin);
     await admin.goto(`/lernapps_admin#${app.id}`);
-    await expect(admin.locator('#lernappReviewModal #ti_lernapp_catalog_hidden')).toBeChecked();
+    await expect(admin.locator('#lernappReviewModal [data-testid="la_fact_shared"]')).toContainText('nein, nur für die Lehrkraft');
+    await expect(admin.locator('#lernappReviewModal input[type="checkbox"]')).toHaveCount(0);
     await expect(admin.locator(`#lernapps_review_list .pv-la-row[data-id="${app.id}"]`)).toContainText('nur für die Lehrkraft');
 
-    // nobody else may change it
+    // nobody else may change it, not the review either
     expect((await fr.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).not.toBe(200);
-    expect((await app.admin.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: 'nein' } })).status()).not.toBe(200);
+    expect((await app.admin.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).not.toBe(200);
 
-    // back in the catalog: listed for everyone, and can be given again
-    expect((await app.admin.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).toBe(200);
+    // she shares it again: listed for everyone, and can be given again
+    const teacher = await playwrightRequest.newContext({ baseURL });
+    await apiLogin(teacher, ACCOUNTS.teacher);
+    expect((await teacher.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: 'nein' } })).status()).not.toBe(200);
+    expect((await teacher.post('/api/lernapp_catalog_hidden', { data: { id: app.id, hidden: false } })).status()).toBe(200);
+    await teacher.dispose();
     await other.reload();
     await expect(other.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`)).toBeVisible();
     expect((await (await fr.post('/api/lernapp_assign', { data: give })).json()).ok).toBe(true);

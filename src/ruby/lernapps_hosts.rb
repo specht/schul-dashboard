@@ -23,7 +23,7 @@
 #
 #   lernapps_hosts.rb --domain apps.example.org --list …/hosts.txt \
 #       --status …/hosts-status.json --acme /root/.acme.sh/acme.sh \
-#       (--stateless | --webroot /var/www/letsencrypt) --cert-dir /etc/ssl/lernapps \
+#       (--stateless | --webroot /var/www/letsencrypt) --cert-dir /etc/ssl/dashboard-lernapps \
 #       --listen 192.0.2.1 --backend http://localhost:8020/ \
 #       [--ssl-include /etc/apache2/ssl.include] [--sites-dir /etc/apache2/sites-available]
 #       [--template site.conf] [--dry-run]
@@ -37,6 +37,9 @@ require 'time'
 module LernappsHosts
     ID_PATTERN = /\A[a-z0-9][a-z0-9-]{1,38}[a-z0-9]\z/
     MARKER = '# managed by lernapps_hosts.rb – changes are overwritten'
+    # the Apache sites it writes: dashboard-lernapp-<id>.conf (the host runs
+    # other things too; everything of this script carries the dashboard's name)
+    SITE_PREFIX = 'dashboard-lernapp-'
     DEFAULT_TEMPLATE = <<~EOS
         #{MARKER}
         <VirtualHost {{LISTEN}}:443>
@@ -136,7 +139,7 @@ module LernappsHosts
             cert = File.join(options[:cert_dir], "#{id}.cer")
             key = File.join(options[:cert_dir], "#{id}.key")
             chain = File.join(options[:cert_dir], "#{id}.fullchain.cer")
-            name = "lernapp-#{id}"
+            name = "#{SITE_PREFIX}#{id}"
             site = File.join(sites_dir, "#{name}.conf")
             unless File.exist?(cert) && File.exist?(key)
                 before = previous[id] || {}
@@ -175,9 +178,9 @@ module LernappsHosts
         end
 
         # sites of ids that left the list
-        Dir[File.join(sites_dir, 'lernapp-*.conf')].sort.each do |path|
+        Dir[File.join(sites_dir, "#{SITE_PREFIX}*.conf")].sort.each do |path|
             name = File.basename(path, '.conf')
-            id = name.delete_prefix('lernapp-')
+            id = name.delete_prefix(SITE_PREFIX)
             next if ids.include?(id)
             next unless File.read(path).start_with?(MARKER)
             next unless File.exist?(File.join(enabled_dir, "#{name}.conf"))
@@ -191,7 +194,7 @@ module LernappsHosts
                 runner.run('systemctl', 'reload', 'apache2')
             else
                 enabled_now.each do |id|
-                    runner.run('a2dissite', '-q', "lernapp-#{id}")
+                    runner.run('a2dissite', '-q', "#{SITE_PREFIX}#{id}")
                     status[id] = { 'state' => 'fehler', 'message' => "Konfiguration: #{short(out)}" }
                 end
             end

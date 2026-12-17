@@ -69,7 +69,7 @@ class LernappsHostsTest < Minitest::Test
             assert_equal 'ok', status['musikwerkstatt']['state']
             issue = runner.commands.find { |c| c[1] == '--issue' }
             assert_equal ['/opt/acme.sh', '--issue', '-d', 'musikwerkstatt.apps.example.org', '--stateless'], issue
-            site = File.read(File.join(dirs[:sites], 'lernapp-musikwerkstatt.conf'))
+            site = File.read(File.join(dirs[:sites], 'dashboard-lernapp-musikwerkstatt.conf'))
             assert site.start_with?(LernappsHosts::MARKER)
             assert_includes site, '<VirtualHost 192.0.2.1:443>'
             assert_includes site, 'ServerName musikwerkstatt.apps.example.org'
@@ -77,7 +77,7 @@ class LernappsHostsTest < Minitest::Test
             assert_includes site, 'ProxyPreserveHost On'
             assert_includes site, "SSLCertificateKeyFile #{dirs[:certs]}/musikwerkstatt.key"
             assert_includes site, 'ProxyPass / http://localhost:8020/'
-            assert_includes runner.commands, ['a2ensite', '-q', 'lernapp-musikwerkstatt']
+            assert_includes runner.commands, ['a2ensite', '-q', 'dashboard-lernapp-musikwerkstatt']
             assert_equal ['apachectl', 'configtest'], runner.commands[-2]
             assert_equal ['systemctl', 'reload', 'apache2'], runner.commands[-1]
             assert_equal 'ok', JSON.parse(File.read(options[:status]))['musikwerkstatt']['state']
@@ -102,7 +102,7 @@ class LernappsHostsTest < Minitest::Test
             assert_match(/ignored invalid id/, err)
             hosts = runner.commands.select { |c| c[1] == '--issue' }.map { |c| c[3] }
             assert_equal ['ok-app.apps.example.org'], hosts
-            assert_equal ['lernapp-ok-app.conf'], Dir.children(dirs[:sites])
+            assert_equal ['dashboard-lernapp-ok-app.conf'], Dir.children(dirs[:sites])
         end
     end
 
@@ -136,7 +136,7 @@ class LernappsHostsTest < Minitest::Test
             runner = FakeRunner.new(dirs, configtest_ok: false)
             status = LernappsHosts.sync(options, runner)
             assert_equal 'fehler', status['musikwerkstatt']['state']
-            assert_includes runner.commands, ['a2dissite', '-q', 'lernapp-musikwerkstatt']
+            assert_includes runner.commands, ['a2dissite', '-q', 'dashboard-lernapp-musikwerkstatt']
             refute_includes runner.commands, ['systemctl', 'reload', 'apache2']
             assert_empty Dir.children(dirs[:enabled])
         end
@@ -147,13 +147,13 @@ class LernappsHostsTest < Minitest::Test
             File.write(options[:list], "musikwerkstatt\n")
             LernappsHosts.sync(options, FakeRunner.new(dirs))
             # a site of the same name pattern that this script did not write
-            File.write(File.join(dirs[:sites], 'lernapp-handarbeit.conf'), "<VirtualHost *:443>\n</VirtualHost>\n")
-            File.write(File.join(dirs[:enabled], 'lernapp-handarbeit.conf'), 'link')
+            File.write(File.join(dirs[:sites], 'dashboard-lernapp-handarbeit.conf'), "<VirtualHost *:443>\n</VirtualHost>\n")
+            File.write(File.join(dirs[:enabled], 'dashboard-lernapp-handarbeit.conf'), 'link')
             File.write(options[:list], "")
             runner = FakeRunner.new(dirs)
             LernappsHosts.sync(options, runner)
-            assert_includes runner.commands, ['a2dissite', '-q', 'lernapp-musikwerkstatt']
-            refute_includes runner.commands, ['a2dissite', '-q', 'lernapp-handarbeit']
+            assert_includes runner.commands, ['a2dissite', '-q', 'dashboard-lernapp-musikwerkstatt']
+            refute_includes runner.commands, ['a2dissite', '-q', 'dashboard-lernapp-handarbeit']
             assert_equal ['systemctl', 'reload', 'apache2'], runner.commands.last
         end
     end

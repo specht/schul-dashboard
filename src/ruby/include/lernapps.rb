@@ -219,7 +219,7 @@ class Main < Sinatra::Base
 
             Bei uns ist <dashboard> #{dashboard} und <app-domain> #{LERNAPPS_DOMAIN}.
 
-            Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen.
+            Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jeder neuen Version laufen.
 
             Die App soll:
         END_OF_TEXT

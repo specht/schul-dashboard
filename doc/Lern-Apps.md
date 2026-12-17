@@ -329,9 +329,12 @@ Zum Beispiel:
 
 ```
 lernapp.json          Beschreibung der App (Pflicht)
-index.html            Einstieg (oder wie unter "entry" angegeben)
-…                     alle weiteren Dateien der App
-_lernapp/lernapp-1.js Kopie der Schnittstelle (lokal und auf anderen Servern)
+app/                  der ausgelieferte Ordner ("dir": "app")
+  index.html          Einstieg (oder wie unter "entry" angegeben)
+  js/, style.css      Code und Stile in eigenen Dateien
+  klaenge/, fonts/    Klänge, Schriften und Bilder als eigene Dateien
+  _lernapp/lernapp-1.js Kopie der Schnittstelle (lokal und auf anderen Servern)
+tests/, package.json  automatische Tests (empfohlen, siehe unten), werden nicht ausgeliefert
 LICENSE               die eigene Lizenz der App (Pflicht, die Lehrkraft wählt sie)
 LICENSES/             Lizenztexte aller verwendeten Lizenzen, z. B. LICENSES/MIT.txt
 REUSE.toml            Lizenzangaben für Ordner und Dateien ohne Kopfzeile
@@ -444,7 +447,7 @@ welcher Lizenz sie steht.
   "version": "1.0.0",
   "level": 1,
   "entry": "index.html",
-  "dir": ".",
+  "dir": "app",
   "purpose": "Die App merkt sich, welche Intervalle du schon sicher erkennst, damit sie die anderen öfter übt.",
   "starts": [
     { "id": "terzen", "label": "Nur Terzen" },
@@ -893,6 +896,41 @@ Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,
 gemeldete Werte sehen. Die App muss sich lokal genauso verhalten wie auf
 dem Server.
 
+### Automatische Tests (empfohlen)
+
+Die Plattform prüft Regeln, nicht ob die App richtig bewertet oder ob
+jede Übung noch funktioniert. Das sichern Tests im Repository, die du vor
+jeder neuen Version laufen lässt. Sie sind keine Pflicht, aber dringend
+empfohlen: Bei einer kleinen Änderung geht leicht etwas anderes kaputt,
+und die Lehrkraft merkt es sonst erst im Unterricht.
+
+- **Wo:** außerhalb des ausgelieferten Ordners. Die App liegt unter
+  `app/` (`"dir": "app"`), die Tests unter `tests/`, `package.json` im
+  obersten Ordner. `node_modules/` nie committen (`.gitignore`). Die
+  Plattform führt die Tests nicht aus.
+- **Logik ohne Browser:** Aufgaben erzeugen, Antworten bewerten, den
+  Lernstand fortschreiben. Lege das in eigene Module (zum Beispiel
+  `app/js/aufgaben.js`), die die App mit `<script type="module">` lädt und
+  die Tests mit `node --test` prüfen, ohne weitere Pakete. Teste Regeln
+  statt einzelner Beispiele (etwa: 1000 erzeugte Aufgaben haben jede genau
+  eine richtige Antwort und liegen im eingestellten Bereich) und jeden
+  Fehler, der schon einmal aufgetreten ist.
+- **Bedienung im Browser:** mit [Playwright](https://playwright.dev) gegen
+  einen lokalen Webserver (`python3 -m http.server` oder Playwrights
+  `webServer`). Jede Übung und jeder Einstieg aus `starts` öffnet sich
+  ohne JavaScript-Fehler, in Handy- und Rechnergröße, hell und dunkel,
+  ohne seitliches Scrollen; je eine Aufgabe richtig und falsch
+  beantworten. Lass jede Anfrage an einen anderen Server den Test
+  scheitern, so wie die Prüfung der Plattform.
+- **Alte Stände (ab Stufe 1):** Starte die App mit jedem Beispielstand aus
+  `lernapp-tests/staende/`. Lokal liegt der Stand im `localStorage` unter
+  `lernapp:<id>:stand`; schreib ihn dort hinein, bevor die Seite lädt,
+  und prüfe, dass die App ihn übernimmt.
+- **Wann:** vor jedem Versions-Tag. Schlägt ein Test fehl, setzt du kein
+  Tag. Wer mag, lässt die Tests bei jedem Push automatisch laufen (GitHub
+  Actions, Codeberg Actions, GitLab CI).
+- Jeder behobene Fehler bekommt einen Test, der ihn gezeigt hätte.
+
 ### Im Dashboard testen
 
 Ab Stufe 1 kann die Lehrkraft jeden geprüften Stand mit ihrer Anmeldung im
@@ -1017,6 +1055,8 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 - Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
+- Tests unter tests/ (node --test, Playwright) vor jedem Tag laufen lassen;
+  jeder behobene Fehler bekommt einen Test.
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
 - Gestaltung frei, aber nie mit dem Dashboard zu verwechseln: passend zum
   Dashboard gestaltet, dann Navigation in der eigenen Fläche; mit Leiste
@@ -1062,6 +1102,7 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
       REUSE, nur erlaubte Kennungen, `reuse lint` ohne Fehler
 - [ ] kein Material aus Schulbüchern, keine Bilder oder Klänge ohne freie
       Lizenz
+- [ ] die Tests laufen durch; jeder behobene Fehler hat einen Test
 - [ ] `status.json` meldet für den letzten Commit `"check": "ok"`
 
 ### Beispiel: kleinste App (Stufe 0)

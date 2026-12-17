@@ -1,0 +1,57 @@
+/* Pages with a look of their own (design_preview.rb, STANDALONE_PAGES: the
+   puzzles /h4ck and /cyph3r): the new design without its frame – no
+   sidebar, tab bar, footer, surface or backdrop. The page brings its own
+   ground, colours and font; it is always dark (body.dark), so dialogs and
+   fields match. */
+
+.ui-preview.pv-standalone {
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+    background-image: none !important;
+    min-height: 100vh;
+}
+
+.ui-preview.pv-standalone > .navbar,
+.ui-preview.pv-standalone .pv-tabbar,
+.ui-preview.pv-standalone .foot,
+.ui-preview.pv-standalone > .github,
+.ui-preview.pv-standalone .pr-bubble {
+    display: none !important;
+}
+
+.ui-preview.pv-standalone #main_container {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.ui-preview.pv-standalone #main_container > .container {
+    background: none;
+    color: inherit;
+    border-radius: 0;
+    box-shadow: none;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: max(16px, env(safe-area-inset-top, 0px));
+    padding-bottom: 48px;
+}
+
+/* headings in the page's font, as the rest of it */
+.ui-preview.pv-standalone #main_container > .container :is(h1, h2, h3, h4) {
+    font-family: inherit !important;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+}
+
+/* long words and addresses wrap instead of widening the page on phones */
+.ui-preview.pv-standalone #main_container > .container :is(p, li, td) {
+    overflow-wrap: anywhere;
+}
+
+/* the page's own ground (--pv-standalone-ground on :root), not the dark
+   mode's, and without its fade */
+body.ui-preview.dark.pv-standalone {
+    background-color: var(--pv-standalone-ground, #000000) !important;
+}
+
+body.ui-preview.pv-standalone::before {
+    content: none;
+}

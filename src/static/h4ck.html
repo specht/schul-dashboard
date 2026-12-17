@@ -1,6 +1,10 @@
 #{this_is_a_page_for_logged_in_users}
 <style>
-body {
+:root {
+    --pv-standalone-ground: #000800;
+}
+
+html, body {
     background: none;
     background-color: #000800;
 }
@@ -59,7 +63,7 @@ p a:hover {
     font-family: 'PT Mono', monospace;
     box-shadow: none;
 }
-hr {
+hr, body.pv-standalone .container hr {
     border-top: 1px dashed #73d216;
     opacity: 0.5;
     margin: 40px 0;

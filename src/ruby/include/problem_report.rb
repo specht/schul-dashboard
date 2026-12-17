@@ -127,8 +127,8 @@ class Main < Sinatra::Base
         name = h.(@session_user[:display_name] || @session_user[:email])
         email = h.(@session_user[:email])
         # once per account, a bubble that points at the entry (not on the
-        # monitors)
-        hint = new_design_page? ? <<~END_OF_HTML : ''
+        # monitors, not on pages without the sidebar)
+        hint = new_design_page? && !standalone_page? ? <<~END_OF_HTML : ''
             <div class="pr-bubble" id="pr_hint" role="status" hidden>
                 <i class="ti ti-arrow-left pr-bubble-arrow" id="pr_hint_arrow" aria-hidden="true"></i>
                 <div class="pr-bubble-text"><b>Das Dashboard sieht jetzt neu aus.</b> <span id="pr_hint_where">Wenn etwas nicht klappt oder fehlt: Hier unter »Problem melden« schreibst du direkt #{to}.</span></div>

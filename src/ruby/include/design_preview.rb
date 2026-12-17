@@ -11,6 +11,17 @@ class Main < Sinatra::Base
         !((request.path rescue '') || '').start_with?('/monitor')
     end
 
+    # pages with a look of their own, the puzzles »Dashboard Hackers« and
+    # »Dashboard Code Crackers«: the new design without its frame (no
+    # sidebar, tab bar, footer, surface or backdrop), always dark, on the
+    # page's own ground (preview/standalone.css)
+    STANDALONE_PAGES = %w(/h4ck /cyph3r).freeze
+
+    def standalone_page?
+        path = (request.path rescue '') || ''
+        STANDALONE_PAGES.any? { |p| path == p || path.start_with?(p + '/') }
+    end
+
     # dark.css and new_design.css (an earlier »Design neu« of the account):
     # the monitors only
     def monitor_look_stylesheets
@@ -170,6 +181,7 @@ class Main < Sinatra::Base
 
     # dark mode: the account's setting, logged out the remembered look
     def ui_dark?
+        return true if standalone_page?
         return !!@session_user[:dark] if user_logged_in?
         ui_preview_cookie == 'dark'
     end
@@ -191,7 +203,8 @@ class Main < Sinatra::Base
     def design_preview_body_class
         return '' unless new_design_page?
         # the font pair (UI_FONTS, preview.css); logged out the default
-        user_logged_in? ? " ui-preview pv-font-#{ui_font}" : ' ui-preview pv-public'
+        standalone = standalone_page? ? ' pv-standalone' : ''
+        (user_logged_in? ? " ui-preview pv-font-#{ui_font}" : ' ui-preview pv-public') + standalone
     end
 
     # the login pages logged out (no navigation): the school's name and icon
@@ -268,6 +281,8 @@ class Main < Sinatra::Base
         # preview.css); in a browser tab the browser's own bar stays, on the
         # home screen the backdrop shows behind the status bar
         status_colour = '#' + backdrop.to_s[1, 6]
+        # the standalone pages have their own ground
+        backdrop_css = '' if standalone_page?
         "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>\n" +
         "<meta name='apple-mobile-web-app-capable' content='yes'>\n" +
         "<meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>\n" +
@@ -293,7 +308,7 @@ class Main < Sinatra::Base
     # places; "Mehr" opens the full menu (the same nav_items as in the sidebar).
     # Also marks the current page in the menu.
     def design_preview_tabbar_html(new_messages_count)
-        return '' unless new_design_page? && user_logged_in?
+        return '' unless new_design_page? && user_logged_in? && !standalone_page?
         # as in the mockups: teachers Heute, Woche, Nachrichten, Unterricht, Mehr,
         # students Heute, Woche, Aufgaben, Nachrichten, Mehr; the profile is
         # the picture in the day's header (and in "Mehr"), the search an icon there

@@ -139,7 +139,7 @@ class Main < Sinatra::Base
     # the bar on every page (_template.html, after the tab bar): admins with
     # the hotline role
     def start_page_hotline_bar_html
-        return '' unless new_design_page? && user_logged_in? && admin_2fa_hotline_logged_in?
+        return '' unless new_design_page? && !standalone_page? && user_logged_in? && admin_2fa_hotline_logged_in?
         requests = hotline_requests rescue []
         data = {:requests => requests}
         # the hash is read before the start page clears it (timetable.html)

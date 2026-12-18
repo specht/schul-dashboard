@@ -5,9 +5,10 @@ import { newRepo, release, setVersion } from './lernapps-repos';
 // Lern-Apps, reports (doc/Lern-Apps.md, »LernApp.feedback()«;
 // include/lernapp_feedback.rb): from the app's own form or the platform's,
 // at every level, to the teacher who registered the app. She finds them in
-// »Meine Apps«, without the sender's name unless lernapp.json says
-// "mit_namen", gives them to her AI and marks them done; a mail only for the
-// first open one. The example apps belong to the admin account (seed.cypher).
+// »Meine Apps«, with the sender's name unless lernapp.json says "anonym"
+// (every app needs the login), gives them to her AI (without names) and
+// marks them done; a mail only for the first open one. The example apps
+// belong to the admin account (seed.cypher).
 
 const DASHBOARD = 'http://localhost:8125';
 const MAILPIT = process.env.MAILPIT_URL || 'http://localhost:8126';
@@ -81,8 +82,9 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
     await page.locator('#bu_melden').click();
     const form = page.getByTestId('lernapp_melden');
     await expect(form).toBeVisible();
-    await expect(form.getByTestId('lernapp_melden_wer')).toContainText('Wer sie geschickt hat, sieht sie nicht.');
-    await expect(form).toContainText('Bitte ohne Namen');
+    // with the name (the default), and the form says so
+    await expect(form.getByTestId('lernapp_melden_wer')).toContainText('mit deinem Namen');
+    await expect(form).not.toContainText('Bitte ohne Namen');
     const send = form.getByTestId('lernapp_melden_senden');
     await expect(send).toBeDisabled();
     const details = form.getByTestId('lernapp_melden_details');
@@ -111,7 +113,7 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
     // one mail to the teacher, for the first open report only
     await expect.poll(() => mails(), { timeout: 10000 }).toBe(1);
 
-    // the teacher, in »Meine Apps«: both, newest first, without the name
+    // the teacher, in »Meine Apps«: both, newest first, with the name
     const teacher = await newUserPage();
     await login(teacher, ACCOUNTS.admin);
     await teacher.goto('/lernapps#meine');
@@ -122,9 +124,9 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
     const items = section.getByTestId('la_feedback_item');
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText('Eigenes Formular: die Quadratzahlen fehlen.');
-    await expect(items.nth(0)).toContainText('Schüler:in');
+    // with the name instead of »Schüler:in«
+    await expect(items.nth(0)).toContainText('Max Mustermann');
     await expect(items.nth(1)).toContainText('Bei 7 × 8 kommt keine Rückmeldung.');
-    await expect(section).not.toContainText('Mustermann');
     await items.nth(1).locator('summary').click();
     await expect(items.nth(1).locator('pre')).toContainText('Browser: ');
     // all of them for the AI, in one text, without names
@@ -154,28 +156,37 @@ test('Lern-Apps Meldungen: aus der App an die Lehrkraft, mit dem Formular der Pl
   }
 });
 
-test('Lern-Apps Meldungen: Stufe 0 ohne Anmeldung meldet sich zum Senden kurz an, höchstens zehn am Tag, lokal wird nichts gesendet', async ({ page, baseURL }) => {
+test('Lern-Apps Meldungen: Stufe 0 mit Anmeldung wie jede App, die App kennt keinen Namen, die Meldung schon; nach abgelaufener Anmeldung kommt das Formular wieder; höchstens zehn am Tag; lokal wird nichts gesendet', async ({ page, baseURL }) => {
   test.setTimeout(120000);
   const id = 'beispiel-stufe-0';
   const c = await owner(baseURL);
   await clearReports(c, id);
   try {
     await login(page, ACCOUNTS.schueler);
-    await page.goto(`${STUFE_0}/`);
-    expect((await ready(page)).role).toBe('guest');
+    // logged in like any app, but the app doesn't learn who it is
+    expect(await openApp(page, `${STUFE_0}/`)).toMatchObject({ role: 'student', first_name: null, online: true });
     await expect(page.locator('#aufgabe')).toHaveText(/×/);
     await page.locator('#bu_melden').click();
     const form = page.getByTestId('lernapp_melden');
+    await expect(form.getByTestId('lernapp_melden_wer')).toContainText('mit deinem Namen');
     await form.getByTestId('lernapp_melden_text').fill('Die Quadratzahlen sind zu leicht.');
+    // the login ran out meanwhile: over the dashboard's login and back, the
+    // form again, as it was
+    let expired = false;
+    await page.route('**/api/lernapp/v1/feedback', (route) => {
+      if (expired || route.request().method() !== 'PUT') return route.continue();
+      expired = true;
+      return route.fulfill({ status: 401, body: '', headers: { 'Access-Control-Allow-Origin': STUFE_0 } });
+    });
     await form.getByTestId('lernapp_melden_senden').click();
-    // over the dashboard's login and back: the form again, as it was
-    await expect(form).toContainText('Du bist jetzt angemeldet.', { timeout: 15000 });
+    await expect(form).toContainText('Du bist wieder angemeldet.', { timeout: 15000 });
     expect(new URL(page.url()).origin).toBe(STUFE_0);
     await expect(form.getByTestId('lernapp_melden_text')).toHaveValue('Die Quadratzahlen sind zu leicht.');
     await form.getByTestId('lernapp_melden_senden').click();
     await expect(form.getByTestId('lernapp_melden_danke')).toBeVisible();
-    expect((await ready(page)).role).toBe('student');
-    expect((await reports(c, id)).map((f) => [f.text, f.role, f.name])).toEqual([['Die Quadratzahlen sind zu leicht.', 'student', null]]);
+    const got = await reports(c, id);
+    expect(got.map((f) => [f.text, f.role])).toEqual([['Die Quadratzahlen sind zu leicht.', 'student']]);
+    expect(got[0].name).toBeTruthy();
 
     // ten a day per person and app; the app shows the reason
     for (let i = 2; i <= 10; i++) {
@@ -198,13 +209,14 @@ test('Lern-Apps Meldungen: Stufe 0 ohne Anmeldung meldet sich zum Senden kurz an
   }
 });
 
-// "mit_namen" in lernapp.json: the review approves it, the form says so, the
-// teacher sees who; in the test mode marked »Test«, with the version
-test('Lern-Apps Meldungen: mit Namen, wenn lernapp.json es sagt', async ({ page, request, baseURL }, testInfo) => {
+// "anonym" in lernapp.json: the teacher's choice, no review; the form says
+// so, the teacher doesn't see who; in the test mode marked »Test«, with the
+// version
+test('Lern-Apps Meldungen: ohne Namen, wenn lernapp.json es sagt', async ({ page, request, baseURL }, testInfo) => {
   test.setTimeout(120000);
   const id = `p${Date.now().toString(36)}-${testInfo.project.name === 'mobile' ? 'm' : 'd'}-named`;
   const r = newRepo(id, 'beispiel-stufe-1');
-  setVersion(r.work, '1.0.0', { feedback: 'mit_namen' });
+  setVersion(r.work, '1.0.0', { feedback: 'anonym' });
   release(r, '1.0.0', 'v1.0.0');
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
@@ -221,14 +233,14 @@ test('Lern-Apps Meldungen: mit Namen, wenn lernapp.json es sagt', async ({ page,
       v1 = s.running ? null : (s.versions || []).find((t: any) => t.refs.includes('v1.0.0') && t.check === 'ok') || null;
       return v1 !== null;
     }, { timeout: 20000 }).toBe(true);
-    expect(v1.approval_reasons).toContain('Meldungen kommen mit dem Namen (»feedback«: "mit_namen").');
+    expect(v1.approval_reasons).toEqual(['Erste Version der App.']);
 
     await login(page, ACCOUNTS.teacher);
     await openApp(page, v1.test);
     const answer = page.evaluate(() => (window as any).LernApp.feedback());
     const form = page.getByTestId('lernapp_melden');
-    await expect(form.getByTestId('lernapp_melden_wer')).toContainText('mit deinem Namen');
-    await expect(form).not.toContainText('Bitte ohne Namen');
+    await expect(form.getByTestId('lernapp_melden_wer')).toContainText('Wer sie geschickt hat, sieht sie nicht.');
+    await expect(form).toContainText('Bitte ohne Namen');
     await form.getByTestId('lernapp_melden_text').fill('Im Test gefunden.');
     await form.getByTestId('lernapp_melden_senden').click();
     await expect(form.getByTestId('lernapp_melden_danke')).toBeVisible();
@@ -237,7 +249,7 @@ test('Lern-Apps Meldungen: mit Namen, wenn lernapp.json es sagt', async ({ page,
     const list = (await (await teacher.post('/api/lernapp_inbox', { data: { id } })).json()).feedback;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ text: 'Im Test gefunden.', role: 'student', test: true, tag: 'v1.0.0', commit: v1.commit });
-    expect(list[0].name).toBeTruthy();
+    expect(list[0].name).toBeNull();
     // only the teacher who registered it, not the review either
     expect((await admin.post('/api/lernapp_inbox', { data: { id } })).status()).not.toBe(200);
   } finally {

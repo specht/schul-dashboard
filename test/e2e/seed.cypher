@@ -99,6 +99,8 @@ SET u.foto_path = 'beispielfoto-' + account;
 // Lern-Apps: the example apps of test/lernapps/beispiel-stufe-*, active as after a
 // review (test.sh copies their files to the app hosts' folder; the
 // unregistered copy »lokal-stufe-0« runs as on another server).
+// open_without_login on the level 0 one: from before every app needed the
+// login – it must not open the app any more.
 MATCH (u:User {email: 'clarke@beispielschule.de'})
 MERGE (a:LernApp {id: 'beispiel-stufe-0'})
 SET a.title = 'Einmaleins (Beispiel Stufe 0)', a.subject = 'Mathematik',
@@ -112,7 +114,7 @@ MATCH (u:User {email: 'clarke@beispielschule.de'})
 MERGE (a:LernApp {id: 'beispiel-stufe-1'})
 SET a.title = 'Einmaleins (Beispiel Stufe 1)', a.subject = 'Mathematik',
     a.repo = 'https://github.com/specht/lernapp-beispiel-stufe-1', a.repo_private = false,
-    a.deploy_key_added = false, a.level = 1, a.open_without_login = false,
+    a.deploy_key_added = false, a.level = 1,
     a.purpose = 'Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.',
     a.capabilities = [], a.rights_confirmed = true, a.status = 'aktiv',
     a.created = 1765000000, a.updated = 1765000000, a.enabled_at = 1765000000
@@ -122,7 +124,7 @@ MATCH (u:User {email: 'clarke@beispielschule.de'})
 MERGE (a:LernApp {id: 'beispiel-stufe-2'})
 SET a.title = 'Einmaleins (Beispiel Stufe 2)', a.subject = 'Mathematik',
     a.repo = 'https://github.com/specht/lernapp-beispiel-stufe-2', a.repo_private = false,
-    a.deploy_key_added = false, a.level = 2, a.open_without_login = false,
+    a.deploy_key_added = false, a.level = 2,
     a.purpose = 'Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt. Deine Lehrkraft sieht die Zahlen unten, damit sie dir beim Üben helfen kann.',
     a.capabilities = [], a.rights_confirmed = true, a.status = 'aktiv',
     a.created = 1765000000, a.updated = 1765000000, a.enabled_at = 1765000000

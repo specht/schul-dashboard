@@ -134,14 +134,6 @@
 
                 <p class='pv-la-hint' id='lernapp_from_manifest'>Name, Fach, Stufe, Zweck und Berechtigungen stehen in lernapp.json im Repository. Das Dashboard liest sie bei jeder Prüfung von dort; die <code>id</code> darin ist die Adresse.</p>
 
-                <div class='form-group' id='lernapp_open_block'>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_open' />
-                        <label class='form-check-label' for='ti_lernapp_open'>Auch ohne Anmeldung offen</label>
-                    </div>
-                    <p class='pv-la-hint pv-la-check-hint'>Nur für Apps der Stufe 0: Dann öffnet sich die App auch für alle, die nicht im Dashboard angemeldet sind.</p>
-                </div>
-
                 <div class='form-group'>
                     <div class='form-check'>
                         <input class='form-check-input' type='checkbox' id='ti_lernapp_rights' />
@@ -675,7 +667,6 @@ function la_open_form(app) {
     la_id_typed = false;
     set('ti_lernapp_repo', app ? app.repo : '');
     document.getElementById(app && app.repo_private ? 'ti_lernapp_repo_private' : 'ti_lernapp_repo_public').checked = true;
-    document.getElementById('ti_lernapp_open').checked = !!(app && app.open_without_login);
     document.getElementById('ti_lernapp_rights').checked = false;
     set('ti_lernapp_note', app ? app.note : '');
     la_show_address();
@@ -692,7 +683,6 @@ function la_submit() {
         id: document.getElementById('ti_lernapp_id').value.trim(),
         repo: document.getElementById('ti_lernapp_repo').value.trim(),
         repo_private: document.getElementById('ti_lernapp_repo_private').checked,
-        open_without_login: document.getElementById('ti_lernapp_open').checked,
         rights_confirmed: document.getElementById('ti_lernapp_rights').checked,
         note: document.getElementById('ti_lernapp_note').value.trim(),
     };
@@ -1297,6 +1287,7 @@ function la_ai_text(app, status_key) {
     var lines = [
         'Die Lern-App »' + app.title + '« ist im Schul-Dashboard angemeldet.',
         'Anleitung (vor allem der Teil »Für die KI«): ' + LA.spec_url,
+        'Die Anleitung wird weiterentwickelt: Lies sie zu Beginn jeder Arbeit an der App neu und übernimm, was unter »Änderungen an diesen Vorgaben« seit dem Stand in AGENTS.md dazugekommen ist.',
         '',
         'id in lernapp.json: ' + app.id,
         'Repository: ' + app.repo,

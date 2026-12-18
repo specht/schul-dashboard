@@ -12,7 +12,7 @@
 # few minutes and answers in hosts-status.json, which the pages show.
 #
 #   (:LernApp {id, title, subject, repo, repo_private, deploy_key_public,
-#              deploy_key_added, level, open_without_login, purpose,
+#              deploy_key_added, level, purpose,
 #              capabilities, note, rights_confirmed, status, review_note,
 #              created, updated, enabled_at})-[:REGISTERED_BY]->(:User)
 #
@@ -81,7 +81,6 @@ class Main < Sinatra::Base
             :deploy_key_added => node[:deploy_key_added] == true,
             # nil until the first check read lernapp.json
             :level => node[:level].nil? ? nil : node[:level].to_i,
-            :open_without_login => node[:open_without_login] == true,
             :purpose => node[:purpose],
             :capabilities => node[:capabilities] || [],
             :note => node[:note],
@@ -234,6 +233,8 @@ class Main < Sinatra::Base
 
                 #{addresses}
 
+                Die Anleitung wird weiterentwickelt: Lies sie zu Beginn jeder Arbeit an der App neu von dieser Adresse, nicht aus dem Gedächtnis, und übernimm, was unter »Änderungen an diesen Vorgaben« neu ist.
+
                 Geh so vor:
                 1. Lies die Anleitung und das Repository. Sag mir, was sich ändern muss und welche Stufe passt, bevor du etwas änderst.
                 2. Besteht die App aus einer großen Datei, teile sie zuerst auf, in einem eigenen Commit und ohne sonst etwas zu ändern, und prüfe, dass alles wie vorher funktioniert.
@@ -248,6 +249,8 @@ class Main < Sinatra::Base
                 #{LERNAPPS_SPEC_URL}
 
                 #{addresses}
+
+                Die Anleitung wird weiterentwickelt: Lies sie zu Beginn jeder Arbeit an der App neu von dieser Adresse, nicht aus dem Gedächtnis, und übernimm, was unter »Änderungen an diesen Vorgaben« neu ist. Schreib in die AGENTS.md des Repositorys, nach welchem Stand der Anleitung die App gebaut ist (Vorlage in der Anleitung).
 
                 Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen. Leg das Repository an und hilf mir, es bei Codeberg, GitHub oder GitLab hochzuladen. Schreib automatische Tests, wie es die Anleitung empfiehlt, und lass sie vor jedem Hochladen laufen.
 
@@ -390,8 +393,6 @@ class Main < Sinatra::Base
         END_OF_QUERY
     end
 
-    # »Auch ohne Anmeldung offen«: only at level 0 (kept on its own – how
-    # apps open without a login may still change)
     # the fields of the form, checked; [fields, nil] or [nil, {field,
     # message}]. Name, subject, level, purpose and permissions come from
     # lernapp.json (lernapp_take_manifest, include/lernapp_publish.rb)
@@ -409,8 +410,6 @@ class Main < Sinatra::Base
         [{
             :repo => repo,
             :repo_private => data[:repo_private],
-            # only for level 0 (lernapp_hash)
-            :open_without_login => data[:open_without_login] == true,
             :note => note.empty? ? nil : note,
         }, nil]
     end
@@ -418,7 +417,8 @@ class Main < Sinatra::Base
     LERNAPP_FORM_KEYS = {
         :required_keys => [:repo, :repo_private, :rights_confirmed],
         # (title, subject, level, purpose, capabilities: from lernapp.json;
-        # still accepted from older pages, and ignored)
+        # open_without_login: gone, every app needs the login; all still
+        # accepted from older pages, and ignored)
         :optional_keys => [:open_without_login, :note, :title, :subject, :level, :purpose, :capabilities],
         :types => {:rights_confirmed => Object, :open_without_login => Object, :repo_private => Object,
                    :level => Object, :capabilities => Array},
@@ -443,7 +443,6 @@ class Main < Sinatra::Base
         if f[:repo_private]
             lines << "Deploy-Schlüssel eingetragen: #{f[:deploy_key_added] ? 'ja' : 'nein'}"
         end
-        lines << "Auch ohne Anmeldung offen (Stufe 0): #{f[:open_without_login] ? 'ja' : 'nein'}"
         lines << 'Name, Fach, Stufe, Zweck und Berechtigungen: aus lernapp.json (siehe Prüfseite)'
         lines << 'Rechte an allen Inhalten: bestätigt'
         lines << ''
@@ -531,7 +530,7 @@ class Main < Sinatra::Base
                 CREATE (a:LernApp {id: $id})
                 SET a.title = $id, a.repo = $repo, a.repo_private = $repo_private,
                     a.deploy_key_public = $key, a.deploy_key_added = false,
-                    a.open_without_login = $open_without_login, a.capabilities = [],
+                    a.capabilities = [],
                     a.catalog_hidden = true,
                     a.note = $note, a.rights_confirmed = true,
                     a.status = 'angemeldet', a.created = $ts, a.updated = $ts
@@ -588,9 +587,9 @@ class Main < Sinatra::Base
             MATCH (a:LernApp {id: $id})-[:REGISTERED_BY]->(:User {email: $email})
             SET a.repo = $repo, a.repo_private = $repo_private,
                 a.deploy_key_public = $key, a.deploy_key_added = $added,
-                a.open_without_login = $open_without_login,
                 a.note = $note, a.rights_confirmed = true,
                 a.status = 'angemeldet', a.updated = $ts
+            REMOVE a.open_without_login
             RETURN a.id;
         END_OF_QUERY
         lernapp_mail_registered(id, f.merge(:deploy_key_added => added, :title => app[:title]), true)
@@ -788,7 +787,6 @@ class Main < Sinatra::Base
             :id => id,
             :title => a[:title],
             :level => level,
-            :open_without_login => level == 0 && a[:open_without_login] == true,
             :purpose => level >= 1 ? a[:purpose] : nil,
             :capabilities => a[:capabilities] || [],
             :dashboard => WEB_ROOT,
@@ -800,8 +798,8 @@ class Main < Sinatra::Base
 
     # ---------- logging in to an app (doc/Lern-Apps.md, »LernApp.ready()«) ----------
     #
-    # Apps from level 1 on (and level 0 apps not open without a login) send
-    # the browser to /lernapp/login. The dashboard asks for the login as on
+    # Every app (every level; none is open without a login) sends the
+    # browser to /lernapp/login. The dashboard asks for the login as on
     # any page and sends the browser back to the app's own address only, with
     # a token in the fragment (browsers don't send fragments to servers, so it
     # stays out of logs). lernapp-1.js uses it as a bearer token for
@@ -814,9 +812,8 @@ class Main < Sinatra::Base
     LERNAPP_TOKEN_SECONDS = 12 * 3600
     LERNAPP_STATE_MAX = 100 * 1024
 
-    # an active app that needs the dashboard's login, or nil; feedback: a
-    # level 0 app open without it gets one only to send a report
-    def lernapp_needing_login(id, feedback = false)
+    # an active app (all of them need the dashboard's login), or nil
+    def lernapp_needing_login(id)
         return nil unless id.is_a?(String) && id =~ /\A[a-z0-9-]{3,40}\z/
         row = neo4j_query(<<~END_OF_QUERY, :id => id).first
             MATCH (a:LernApp {id: $id, status: 'aktiv'})
@@ -824,7 +821,6 @@ class Main < Sinatra::Base
         END_OF_QUERY
         return nil if row.nil?
         app = row['a']
-        return nil if app[:level].to_i == 0 && app[:open_without_login] == true && !feedback
         app
     end
 
@@ -853,12 +849,11 @@ class Main < Sinatra::Base
             lernapp_test_login(params['app'], params['test'].to_s, params['path'])
             return
         end
-        feedback = params['melden'] == '1'
-        app = lernapp_needing_login(params['app'], feedback)
+        app = lernapp_needing_login(params['app'])
         halt 404, 'Diese Lern-App gibt es nicht.' if app.nil?
         path = LernAppOrigin.return_path(params['path'])
         unless user_logged_in?
-            here = "#{WEB_ROOT}/lernapp/login?app=#{CGI.escape(app[:id])}&path=#{CGI.escape(path)}#{feedback ? '&melden=1' : ''}"
+            here = "#{WEB_ROOT}/lernapp/login?app=#{CGI.escape(app[:id])}&path=#{CGI.escape(path)}"
             redirect "#{WEB_ROOT}/login?return_to=#{CGI.escape(here)}", 303
         end
         unless teacher_logged_in? || schueler_logged_in?
@@ -982,7 +977,8 @@ class Main < Sinatra::Base
         halt 403 if t[:level] < level
     end
 
-    # what ready() tells the app about the person: role, first name, colours
+    # what ready() tells the app about the person: role, first name (from
+    # level 1 on: a level 0 app never learns who uses it), colours
     get '/api/lernapp/v1/session' do
         t = lernapp_token!
         mode = Main.dark_mode_of(t[:user_node])
@@ -998,7 +994,7 @@ class Main < Sinatra::Base
         content_type 'application/json'
         respond(
             :role => t[:as_teacher] ? 'teacher' : 'student',
-            :first_name => t[:user][:first_name],
+            :first_name => t[:level] >= 1 ? t[:user][:first_name] : nil,
             :theme => %w(light dark).include?(mode) ? mode : nil,
             :settings => nil,
             :assignment => assignment,

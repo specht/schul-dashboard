@@ -79,7 +79,6 @@
         ];
         if (app.repo_private) rows.push(['Deploy-Schlüssel eingetragen', app.deploy_key_added ? 'ja' : 'nein', 'la_fact_key_added']);
         rows.push(['Stufe', level_label(app.level, data.levels), 'la_fact_level']);
-        if (app.level === 0 || app.level === null || app.level === undefined) rows.push(['Ohne Anmeldung offen', app.open_without_login ? 'ja' : 'nein', 'la_fact_open']);
         if (app.level >= 1) rows.push(['Wozu gespeichert wird', app.purpose, 'la_fact_purpose']);
         rows.push(['Berechtigungen', app.level === null || app.level === undefined ? 'aus lernapp.json, sobald geprüft' : capabilities_label(app.capabilities, data.capabilities), 'la_fact_capabilities']);
         if (o.admin) {

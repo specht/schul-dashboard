@@ -32,7 +32,7 @@ module LernAppRules
 
     # doc/Lern-Apps.md, »Die drei Stufen«
     LEVELS = {
-        0 => { :name => 'Nur auf dem Gerät', :hint => 'Die App speichert nichts im Dashboard. Was sie sich merkt, etwa Einstellungen oder Punkte, bleibt im Browser des Geräts und fehlt auf einem anderen Gerät. Eine Anmeldung ist nicht nötig.' },
+        0 => { :name => 'Nur auf dem Gerät', :hint => 'Die App speichert nichts im Dashboard. Was sie sich merkt, etwa Einstellungen oder Punkte, bleibt im Browser des Geräts und fehlt auf einem anderen Gerät. Angemeldet wird wie bei jeder App über das Dashboard, aber die App erfährt nicht, wer sie benutzt.' },
         1 => { :name => 'Lernstand im Dashboard', :hint => 'Die App speichert den Lernstand der Schüler:in im Dashboard, zum Beispiel welche Aufgaben schon sitzen. So geht es auf jedem Gerät dort weiter, wo sie aufgehört hat. Den Lernstand sieht nur die Schüler:in selbst; sie kann ihn jederzeit löschen, mit dem Schuljahr wird er gelöscht. Dafür meldet sie sich über das Dashboard an.' },
         2 => { :name => 'Lernstand und Zahlen für die Lehrkraft', :hint => 'Wie Stufe 1. Dazu sieht die Lehrkraft, die die App zugewiesen hat, je Schüler:in höchstens 5 Zahlen je Woche oder je Aufgabe, zum Beispiel Übungszeit oder gelöste Aufgaben. Welche Zahlen das sind, steht an der App.' },
     }.freeze
@@ -433,12 +433,13 @@ module LernAppManifest
     end
 
     # the part for /_lernapp/app.json; values only at level 2
-    # »feedback«: reports to the app's teacher (LernApp.feedback()) without
-    # the sender's name (default) or with it
-    FEEDBACK = %w(anonym mit_namen).freeze
+    # »feedback«: reports to the app's teacher (LernApp.feedback()) with the
+    # sender's name (default: everyone is logged in, the form says so) or,
+    # if the teacher wants it, without
+    FEEDBACK = %w(mit_namen anonym).freeze
 
     def self.feedback(x)
-        FEEDBACK.include?(x) ? x : 'anonym'
+        FEEDBACK.include?(x) ? x : 'mit_namen'
     end
 
     def self.public_part(m, level)

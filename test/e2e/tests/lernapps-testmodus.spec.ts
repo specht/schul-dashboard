@@ -184,7 +184,7 @@ test('Lern-Apps Testmodus: nur die Lehrkraft der App und die Administration, nur
     // nginx: the version's files, the platform's interface, nothing else
     expect((await request.get(`${testOrigin(id)}/${commit}/`)).status()).toBe(200);
     const appJson = await (await request.get(`${testOrigin(id)}/${commit}/_lernapp/app.json`)).json();
-    expect(appJson).toMatchObject({ id, level: 2, open_without_login: false, test: { commit, tag: 'v1.0.0' } });
+    expect(appJson).toMatchObject({ id, level: 2, test: { commit, tag: 'v1.0.0' } });
     expect(appJson.manifest.results.map((r: any) => r.key)).toEqual(['geloest']);
     expect((await request.get(`${testOrigin(id)}/${commit}/README.md`)).status()).toBe(404);
     expect((await request.get(`${testOrigin(id)}/`)).status()).toBe(404);

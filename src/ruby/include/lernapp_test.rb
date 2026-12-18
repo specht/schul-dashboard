@@ -86,7 +86,6 @@ class Main < Sinatra::Base
             :id => id,
             :title => row['a'][:title],
             :level => level,
-            :open_without_login => false,
             :purpose => level >= 1 && manifest['purpose'].is_a?(String) ? manifest['purpose'] : nil,
             :capabilities => manifest['capabilities'].is_a?(Array) ? manifest['capabilities'] : [],
             :dashboard => WEB_ROOT,

@@ -173,7 +173,7 @@ class LernAppCheckTest < Minitest::Test
         result = fetch_and_check(new_app('teacher_view' => [{'key' => 'x', 'label' => 'X'}]))
         assert_match(/nur auf Stufe 2/, errors(result).map { |m| m['text'] }.join)
         # »feedback«: who sent a report (LernApp.feedback())
-        assert_match(/»feedback« ist "anonym" oder "mit_namen"/, errors(fetch_and_check(new_app('feedback' => 'aus'))).map { |m| m['text'] }.join)
+        assert_match(/»feedback« ist "mit_namen" oder "anonym"/, errors(fetch_and_check(new_app('feedback' => 'aus'))).map { |m| m['text'] }.join)
         assert_equal [], errors(fetch_and_check(new_app('feedback' => 'mit_namen')))
     end
 
@@ -303,15 +303,15 @@ class LernAppCheckTest < Minitest::Test
             'level' => 1, 'capabilities' => ['midi', 'microphone'], 'purpose' => 'Anders.')), approved)
         assert_equal ['Die Stufe ändert sich (2 → 1).', 'Die Berechtigungen ändern sich (MIDI → Mikrofon, MIDI).',
                       'Der Zweck (»purpose«) ändert sich.', 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'], reasons
-        # reports with the sender's name: approved once; anonymous ones need
-        # nothing, also after an approval from before »feedback« existed
+        # who sent a report (»feedback«) is the teacher's choice, no review:
+        # neither way, nor a switch, nor an approval from when it was one
         named = LernAppCheck.approval_values(base.merge('feedback' => 'mit_namen'))
-        assert_equal ['Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'], LernAppCheck.approval_reasons(named, approved)
-        assert_equal ['Erste Version der App.', 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'], LernAppCheck.approval_reasons(named, nil)
-        assert_equal [], LernAppCheck.approval_reasons(named, named)
-        assert_equal [], LernAppCheck.approval_reasons(approved, named)
-        assert_equal [], LernAppCheck.approval_reasons(approved, approved.reject { |k, _| k == 'feedback' })
-        assert_equal 'anonym', approved['feedback']
+        anonymous = LernAppCheck.approval_values(base.merge('feedback' => 'anonym'))
+        assert_equal ['Erste Version der App.'], LernAppCheck.approval_reasons(named, nil)
+        assert_equal [], LernAppCheck.approval_reasons(named, anonymous)
+        assert_equal [], LernAppCheck.approval_reasons(anonymous, named)
+        assert_equal [], LernAppCheck.approval_reasons(named, approved.merge('feedback' => 'anonym'))
+        assert_nil approved['feedback']
     end
 end
 

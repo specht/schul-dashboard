@@ -454,7 +454,7 @@ module LernAppCheck
             end
         end
         unless m['feedback'].nil? || LernAppManifest::FEEDBACK.include?(m['feedback'])
-            messages << message('fehler', '»feedback« ist "anonym" oder "mit_namen".', 'lernapp.json')
+            messages << message('fehler', '»feedback« ist "mit_namen" oder "anonym".', 'lernapp.json')
         end
         caps = m['capabilities'].nil? ? [] : m['capabilities']
         unless caps.is_a?(Array) && caps.all? { |c| LernAppRules::CAPABILITIES.key?(c) }
@@ -538,7 +538,6 @@ module LernAppCheck
             'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
             'teacher_view' => values['teacher_view'],
             'results' => values['results'],
-            'feedback' => values['feedback'],
             # what the dashboard shows (not part of the approval)
             'title' => m['title'].is_a?(String) ? m['title'].strip[0, LernAppRules::TITLE_MAX] : nil,
             'subject' => m['subject'].is_a?(String) && !m['subject'].strip.empty? ? m['subject'].strip[0, 100] : nil,
@@ -547,8 +546,7 @@ module LernAppCheck
 
     # why a version needs the review again: [text]
     def self.approval_reasons(values, approved)
-        named = 'Meldungen kommen mit dem Namen (»feedback«: "mit_namen").'
-        return ['Erste Version der App.'] + (values['feedback'] == 'mit_namen' ? [named] : []) if approved.nil?
+        return ['Erste Version der App.'] if approved.nil?
         reasons = []
         if values['level'] != approved['level']
             reasons << "Die Stufe ändert sich (#{approved['level']} → #{values['level']})."
@@ -560,9 +558,6 @@ module LernAppCheck
         reasons << 'Der Zweck (»purpose«) ändert sich.' if values['purpose'].to_s != approved['purpose'].to_s
         if values['teacher_view'] != approved['teacher_view'] || values['results'] != approved['results']
             reasons << 'Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'
-        end
-        if values['feedback'] == 'mit_namen' && approved['feedback'] != 'mit_namen'
-            reasons << named
         end
         reasons
     end

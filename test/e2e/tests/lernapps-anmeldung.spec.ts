@@ -36,7 +36,7 @@ async function mails(to: string, parts: string[], count = 1) {
 }
 
 type Form = {
-  id?: string; repo: string; private?: boolean; open?: boolean; note?: string;
+  id?: string; repo: string; private?: boolean; note?: string;
 };
 
 async function fillForm(page: Page, o: Form) {
@@ -45,7 +45,6 @@ async function fillForm(page: Page, o: Form) {
   await m.locator('#ti_lernapp_repo').fill(o.repo);
   await m.locator(o.private ? '#ti_lernapp_repo_private' : '#ti_lernapp_repo_public').check();
   if (o.id !== undefined) await m.locator('#ti_lernapp_id').fill(o.id);
-  if (o.open) await m.locator('#ti_lernapp_open').check(); else await m.locator('#ti_lernapp_open').uncheck();
   await m.locator('#ti_lernapp_note').fill(o.note || '');
   await m.locator('#ti_lernapp_rights').check();
 }
@@ -144,7 +143,8 @@ test('Lern-App anmelden: Adresse und Repository werden geprüft, die Betreuung b
   expect(mail.Text).toContain('Name, Fach, Stufe, Zweck und Berechtigungen: aus lernapp.json');
   expect(mail.Text).toContain('Notiz: Bitte bis Montag.');
   expect(mail.Text).toContain(`/lernapps_admin#${id}`);
-  expect(mail.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): nein');
+  // every app needs the login: nothing to choose about it
+  expect(mail.Text).not.toContain('ohne Anmeldung');
 
   // the address is taken now: while typing and when sent
   await openForm(page);
@@ -174,11 +174,12 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const title = id; // (no lernapp.json read yet)
   await teacherPage(page);
   await openForm(page);
-  await fillForm(page, { id, repo: `https://github.com/lehrkraft/${id}`, open: true });
+  await expect(page.locator('#lernappModal')).not.toContainText('ohne Anmeldung');
+  await fillForm(page, { id, repo: `https://github.com/lehrkraft/${id}` });
   await page.locator('#bu_save_lernapp').click();
   await expect(ownRow(page, id)).toHaveAttribute('data-status', 'angemeldet');
   const [registered] = await mails(MAINTAINER, [`Lern-App angemeldet: ${title} (${id})`]);
-  expect(registered.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): ja');
+  expect(registered.Text).toContain(`Repository: https://github.com/lehrkraft/${id} (öffentlich)`);
 
   // the review: open ones first, everything in the dialog
   const admin = await newUserPage();
@@ -190,7 +191,7 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   const review = admin.locator('#lernappReviewModal');
   await expect(review).toBeVisible();
   await expect(review.locator('[data-testid="la_fact_repo"]')).toContainText(`https://github.com/lehrkraft/${id}, öffentlich`);
-  await expect(review.locator('[data-testid="la_fact_open"]')).toHaveText('ja');
+  await expect(review.locator('[data-testid="la_fact_open"]')).toHaveCount(0);
   await expect(review.locator('[data-testid="la_fact_teacher"]')).toContainText(ACCOUNTS.teacher);
   // »Zurückgeben« needs a note
   await review.locator('#bu_return_lernapp').click();
@@ -216,9 +217,8 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await expect(form).toBeVisible();
   await expect(form.locator('#ti_lernapp_id')).toBeDisabled();
   await expect(form.locator('#ti_lernapp_repo')).toHaveValue(`https://github.com/lehrkraft/${id}`);
-  await expect(form.locator('#ti_lernapp_open')).toBeChecked();
   const changed = title;
-  await fillForm(page, { repo: `https://github.com/lehrkraft/${id}-neu`, open: false });
+  await fillForm(page, { repo: `https://github.com/lehrkraft/${id}-neu` });
   await expect(form.locator('#bu_save_lernapp')).toHaveText('Wieder einreichen');
   await form.locator('#bu_save_lernapp').click();
   await expect(form).toBeHidden();
@@ -226,7 +226,6 @@ test('Lern-App: zurückgegeben mit Anmerkung, geändert, wieder eingereicht und 
   await expect(ownRow(page, id)).toContainText(changed);
   const [resent] = await mails(MAINTAINER, [`Lern-App geändert: ${changed} (${id})`]);
   expect(resent.Text).toContain(`Repository: https://github.com/lehrkraft/${id}-neu`);
-  expect(resent.Text).toContain('Auch ohne Anmeldung offen (Stufe 0): nein');
 
   // enabled, after a confirmation that names the address
   await admin.reload();

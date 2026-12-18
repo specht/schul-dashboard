@@ -3,7 +3,7 @@
   "title": "Einmaleins (Beispiel Stufe 1)",
   "description": "Rechne Aufgaben aus dem Einmaleins. Die App merkt sich, welche Reihen du schon kannst, und übt die anderen öfter.",
   "subject": "Mathematik",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "level": 1,
   "entry": "index.html",
   "dir": ".",

@@ -207,6 +207,17 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             add_header Cross-Origin-Opener-Policy "same-origin" always;
             add_header Cache-Control "no-cache" always;
     eos
+    # a friendly page instead of nginx's plain 404 (src/static/lernapps/fehlt.html,
+    # with the dashboard's address through SSI)
+    lernapps_404 = <<~eos.strip
+            error_page 404 /_lernapp/fehlt.html;
+            location = /_lernapp/fehlt.html {
+                internal;
+                alias /usr/share/nginx/html/lernapps/fehlt.html;
+                set $lernapp_dashboard "#{lernapps_dashboard}";
+                ssi on;
+            }
+    eos
     nginx_config += <<~eos
         # the preview of every checked version, in a subfolder:
         # vorschau.<domain>/<id>/<commit>/ (a reserved name, never an app's)
@@ -255,6 +266,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             #{lernapps_headers.gsub("\n", "\n    ")}
             add_header Permissions-Policy $lernapp_permissions always;
             add_header X-Robots-Tag "noindex" always;
+            #{lernapps_404.gsub("\n", "\n    ")}
             location ~ "^/[0-9a-f]{40}/_lernapp/lernapp-1\\.js$" {
                 alias /usr/share/nginx/html/lernapps/lernapp-1.js;
             }
@@ -306,6 +318,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             add_header Cross-Origin-Opener-Policy "same-origin" always;
             add_header Cache-Control "no-cache" always;
 
+            #{lernapps_404.gsub("\n", "\n    ")}
             # the platform's interface, never a copy inside the app
             location = /_lernapp/lernapp-1.js {
                 alias /usr/share/nginx/html/lernapps/lernapp-1.js;

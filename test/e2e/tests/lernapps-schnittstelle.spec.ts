@@ -51,11 +51,13 @@ test('Lern-Apps Schnittstelle: app.json sagt dem Skript, was es über die App wi
   expect(r.headers()['content-type']).toContain('application/json');
   const app = await r.json();
   expect(app).toMatchObject({
-    id: 'beispiel-stufe-0', title: 'Einmaleins (Beispiel Stufe 0)', level: 0, open_without_login: true,
+    id: 'beispiel-stufe-0', title: 'Einmaleins (Beispiel Stufe 0)', level: 0,
     purpose: null, capabilities: [], dashboard: DASHBOARD,
   });
-  // reports without the sender's name (»feedback« in lernapp.json, the default)
-  expect(app.manifest.feedback).toBe('anonym');
+  // every app needs the login: nothing says otherwise
+  expect(app).not.toHaveProperty('open_without_login');
+  // reports with the sender's name (»feedback« in lernapp.json, the default)
+  expect(app.manifest.feedback).toBe('mit_namen');
   expect(app.manifest.starts.map((s: any) => s.id)).toEqual(['kleines', 'quadrate']);
   expect(app.manifest.settings).toEqual([
     { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 },
@@ -66,11 +68,34 @@ test('Lern-Apps Schnittstelle: app.json sagt dem Skript, was es über die App wi
   expect((await request.post(`${STUFE_0}/_lernapp/app.json`)).status()).toBe(403);
 });
 
-test('Lern-Apps Schnittstelle: Stufe 0 auf der Plattform – offen ohne Anmeldung, mit Info-Knopf', async ({ page }) => {
-  await page.goto(`${STUFE_0}/`);
+test('Lern-Apps Schnittstelle: Stufe 0 auf der Plattform – nur mit Anmeldung, ohne Namen, ohne Flackern, mit Info-Knopf', async ({ page }) => {
+  // not logged in: to the dashboard's login first, as at every level
+  await page.goto(`${STUFE_0}/?start=quadrate`);
+  await page.waitForURL((url) => url.origin === DASHBOARD && url.pathname === '/login');
+  expect(new URL(page.url()).searchParams.get('return_to')).toBe(
+    `${DASHBOARD}/lernapp/login?app=beispiel-stufe-0&path=${encodeURIComponent('/?start=quadrate')}`);
+  await loginOnThisPage(page, ACCOUNTS.schueler);
+  await page.waitForURL(`${STUFE_0}/?start=quadrate`);
+  expect(await ready(page)).toMatchObject({ level: 0, role: 'student', first_name: null, online: true, start: 'quadrate' });
+
+  // no flicker: the content stays hidden until ready() is there; a slow
+  // start shows a quiet bar at the top meanwhile, then the page at once
+  let answer: () => void = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/_lernapp/app.json', async (route) => { await held; await route.continue(); });
+  await page.goto(`${STUFE_0}/`, { waitUntil: 'domcontentloaded' });
+  expect(await page.evaluate(() => getComputedStyle(document.body).visibility)).toBe('hidden');
+  const bar = page.getByTestId('lernapp_startet');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute('role', 'progressbar');
+  await expect(page.locator('#aufgabe')).toBeHidden();
+  answer();
   const info = await ready(page);
+  expect(await page.evaluate(() => getComputedStyle(document.body).visibility)).toBe('visible');
+  await expect(bar).toHaveCount(0);
+  await page.unroute('**/_lernapp/app.json');
   expect(info).toEqual({
-    level: 0, role: 'guest', first_name: null, theme: 'light', online: true, start: null, assignment: null,
+    level: 0, role: 'student', first_name: null, theme: 'light', online: true, start: null, assignment: null,
     settings: { bis: 10 },
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -91,14 +116,15 @@ test('Lern-Apps Schnittstelle: Stufe 0 auf der Plattform – offen ohne Anmeldun
   await expect(panel).toContainText('Die App speichert nichts im Dashboard.');
   await expect(panel.getByTestId('lernapp_einstellungen')).toHaveText('Größter Faktor: 10');
   await expect(panel).not.toContainText('Lokaler Test');
+  await expect(panel).not.toContainText('Vornamen');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await expect(button).toBeFocused();
 });
 
 test('Lern-Apps Schnittstelle: Einstiege über ?start=, hell und dunkel', async ({ page }) => {
-  await page.goto(`${STUFE_0}/?start=quadrate`);
-  expect((await ready(page)).start).toBe('quadrate');
+  await login(page, ACCOUNTS.schueler);
+  expect((await openApp(page, `${STUFE_0}/?start=quadrate`)).start).toBe('quadrate');
   await expect(page.locator('#bu_quadrate')).toHaveAttribute('aria-pressed', 'true');
   const [a, b] = ((await page.locator('#aufgabe').textContent()) as string).split('×').map((x) => x.trim());
   expect(a).toBe(b);
@@ -108,15 +134,19 @@ test('Lern-Apps Schnittstelle: Einstiege über ?start=, hell und dunkel', async 
   expect((await ready(page)).start).toBeNull();
   await expect(page.locator('#bu_kleines')).toHaveAttribute('aria-pressed', 'true');
 
+  // the colours: as set in the dashboard (this account: light), without
+  // the dashboard as the system's
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`${STUFE_0}/`);
+  expect((await ready(page)).theme).toBe('light');
+  await page.goto(`${LOKAL_0}/`);
   expect((await ready(page)).theme).toBe('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('Lern-Apps Schnittstelle: Stand herunterladen und einen alten Stand laden', async ({ page }) => {
-  await page.goto(`${STUFE_0}/`);
-  await ready(page);
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
   await answerRight(page);
   await answerRight(page);
   await expect(page.locator('#beste')).toHaveText('2');
@@ -294,7 +324,10 @@ test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer 
   const back = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-1&path=${encodeURIComponent('//andere.example.org/')}`, { maxRedirects: 0 });
   expect(back.status()).toBe(303);
   expect(back.headers()['location']).toMatch(new RegExp(`^${STUFE_1.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
-  expect((await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-0`, { maxRedirects: 0 })).status()).toBe(404);
+  // every app logs in, level 0 too (no app is open without a login)
+  const zero = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-0`, { maxRedirects: 0 });
+  expect(zero.status()).toBe(303);
+  expect(zero.headers()['location']).toMatch(new RegExp(`^${STUFE_0.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
   expect((await page.request.get(`${DASHBOARD}/lernapp/login?app=gibt-es-nicht`, { maxRedirects: 0 })).status()).toBe(404);
 
   // logging out of the dashboard ends the apps' logins

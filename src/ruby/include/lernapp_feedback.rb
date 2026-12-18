@@ -2,11 +2,11 @@
 # app, at every level, people report a bug or an idea to the teacher who
 # registered the app, through the app's own form or the platform's. The
 # platform only carries them and keeps them for the teacher in the
-# dashboard. »feedback« in lernapp.json decides: "anonym" (the default) or
-# "mit_namen" (the review approves it once). lernapp-1.js shows the form (in the info button, or
-# when the app calls LernApp.feedback()) with exactly what is sent, and
-# sends it with the app's token; level 0 apps open without a login get one
-# for this through the usual login (/lernapp/login).
+# dashboard. »feedback« in lernapp.json decides: "mit_namen" (the default:
+# every app needs the login, so the dashboard knows the sender anyway) or
+# "anonym", the teacher's choice. lernapp-1.js shows the form (when the app
+# calls LernApp.feedback()) with exactly what is sent, and sends it with the
+# app's token.
 #
 #   (:LernAppFeedback {id, app, text, details, commit, tag, role, named,
 #                      test, created, at, school_year})-[:FOR]->(:LernApp)

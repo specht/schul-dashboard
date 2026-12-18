@@ -31,7 +31,7 @@ async function register(baseURL: string | undefined, id: string, repo: string, o
   const r = await teacher.post('/api/lernapp_register', {
     data: {
       id, title: `Einmaleins ${id}`, subject: 'Mathematik', repo, repo_private: !!o.private,
-      level: 0, open_without_login: true, capabilities: [], rights_confirmed: true,
+      level: 0, capabilities: [], rights_confirmed: true,
     },
   });
   expect((await r.json()).ok).toBe(true);
@@ -149,10 +149,20 @@ test('Lern-Apps veröffentlichen: geprüft, in der Vorschau, freigegeben, von de
     await confirm.getByRole('button', { name: 'Veröffentlichen' }).click();
     await expect(versions.getByTestId('la_versions_live')).toHaveText('Live: v1.0.0');
     expect((await status(request, id)).live).toBe('v1.0.0');
-    // its address serves it, as an app of the platform
+    // its address serves it, as an app of the platform (with the login)
     const app = await newUserPage();
+    await login(app, ACCOUNTS.teacher);
     await app.goto(appUrl(id));
-    expect(await app.evaluate(() => (window as any).LernApp.ready())).toMatchObject({ online: true, level: 0 });
+    let info: any = null;
+    await expect.poll(async () => {
+      try {
+        info = await app.evaluate(() => (window as any).LernApp.ready());
+      } catch (e) {
+        info = null;
+      }
+      return info !== null && app.url().startsWith(appUrl(id));
+    }, { timeout: 15000 }).toBe(true);
+    expect(info).toMatchObject({ online: true, level: 0, role: 'teacher' });
     await expect(app.locator('h1')).toHaveText('Einmaleins');
 
     // a new version: checked on »Jetzt prüfen«, nothing changed that the

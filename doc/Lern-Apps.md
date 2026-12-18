@@ -37,7 +37,7 @@ lesen.
 |---|---|---|---|
 | Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder je zugewiesener Aufgabe (zum Beispiel Übungszeit, gelöste Aufgaben) |
 | Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte, die ihr die App zugewiesen haben |
-| Anmeldung | nicht nötig | über das Dashboard | über das Dashboard |
+| Anmeldung | über das Dashboard | über das Dashboard | über das Dashboard |
 | Wie lange | solange der Browser es behält | bis zum Ende des Schuljahres | bis zum Ende des Schuljahres |
 | Löschen | im Browser | jederzeit selbst, je App | den Lernstand jederzeit selbst, die Zahlen mit dem Schuljahr |
 | Freigabe | normal | normal, mit einem Satz, wozu gespeichert wird | einzeln, Zweck und Zahlen werden geprüft |
@@ -56,10 +56,11 @@ Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
 speichert ihn nicht), Inhalte von anderen Servern, Daten an andere Server,
 Verwendung für Noten.
 
-**Anmeldung im Unterricht:** Eine App der Stufe 0 kann ohne Anmeldung
-offen sein; dann reicht im Unterricht ihr Link. Braucht eine App die
-Anmeldung (Stufe 1 und 2), melden sich die Schüler:innen an wie im
-Dashboard. Wer sein Postfach gerade nicht zur Hand hat, muss nicht warten:
+**Anmeldung im Unterricht:** Jede App braucht die Anmeldung über das
+Dashboard, auch auf Stufe 0; öffentlich ist keine. Die Schüler:innen
+melden sich an wie im Dashboard, sind sie dort schon angemeldet, geht es
+ohne weiteren Schritt. Auf Stufe 0 erfährt die App dabei trotzdem nicht,
+wer sie benutzt. Wer sein Postfach gerade nicht zur Hand hat, muss nicht warten:
 Auf der Seite der Klasse zeigst du unter „Live-Anmeldungen der Klasse“ die
 Anmeldecodes am Beamer.
 
@@ -111,8 +112,8 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Daten irgendwohin schicken, Statistik- oder Werbedienste einbinden.
 - KI-Dienste aus der App heraus aufrufen.
 - Nach Namen, E-Mail-Adressen oder Klassen fragen, auch nicht für eine
-  Bestenliste auf dem Gerät. Ist
-  jemand angemeldet, gibt das Dashboard der App den Vornamen.
+  Bestenliste auf dem Gerät. Ab Stufe 1 gibt das Dashboard der App den
+  Vornamen.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
 - Bestenlisten und alles, worin Schüler:innen Inhalte oder Ergebnisse
   anderer sehen (gemeinsame Tafeln, gegenseitiges Bewerten). Erlaubt ist
@@ -204,8 +205,7 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    Anmelden gibst du nur das Repository an (bei einem privaten zeigt dir
    das Dashboard danach den Schlüssel, den du dort einträgst), die
    Adresse `<id>.<app-domain>` (die `id` aus `lernapp.json`; das Dashboard
-   schlägt sie aus dem Namen des Repositorys vor) und bei Stufe 0, ob die
-   App auch ohne Anmeldung offen sein darf. Name, Fach, Stufe, Zweck und
+   schlägt sie aus dem Namen des Repositorys vor). Name, Fach, Stufe, Zweck und
    Berechtigungen liest das Dashboard aus `lernapp.json`. Dabei bestätigst
    du, dass du alle Inhalte
    (Noten, Bilder, Texte, Klänge) verwenden darfst. Die Administration
@@ -247,8 +247,8 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    letzten fünf veröffentlichten bleiben dafür erhalten, auch wenn kein
    Branch oder Tag mehr auf sie zeigt.
    - Ändert eine Version, was freigegeben wurde (Stufe, `capabilities`,
-     die Zahlen für Lehrkräfte, den Zweck) oder soll die App ohne
-     Anmeldung offen sein, gibst du sie vorher wieder zur Freigabe.
+     die Zahlen für Lehrkräfte, den Zweck), gibst du sie vorher wieder
+     zur Freigabe.
    - Die Administration sieht jede veröffentlichte Version, schaut sie
      sich stichprobenartig an und kann eine App auf eine frühere Version
      zurückstellen oder wieder jede Version selbst freigeben.
@@ -301,9 +301,12 @@ KI kopieren“ gibt deiner KI alle offenen auf einmal, ohne Namen; was
 behoben ist, markierst du als erledigt. Zur ersten neuen Meldung bekommst
 du eine Mail, zu weiteren erst wieder, wenn du alle erledigt hast.
 
-Wer eine Meldung geschickt hat, siehst du nicht, außer du stellst in
-`lernapp.json` `"feedback": "mit_namen"` ein (die Administration genehmigt
-das einmal). Meldungen werden mit dem Schuljahr gelöscht.
+Weil jede App die Anmeldung braucht, siehst du bei jeder Meldung, wer sie
+geschickt hat, und kannst nachfragen; das Formular sagt es vor dem Senden.
+Das gilt auch auf Stufe 0: Die App selbst erfährt den Namen nicht, nur du
+im Dashboard. Möchtest du Meldungen lieber ohne Namen, etwa für ehrliche
+Rückmeldungen zur App, stellt deine KI in `lernapp.json`
+`"feedback": "anonym"` ein. Meldungen werden mit dem Schuljahr gelöscht.
 
 ### Was bleibt, wenn …
 
@@ -346,6 +349,15 @@ Du baust und veröffentlichst eine Lern-App für das Schul-Dashboard einer
 Schule. Halte dich genau an diese Vorgaben. Die automatische Prüfung lehnt
 Versionen ab, die dagegen verstoßen. Frag die Lehrkraft, wenn eine Vorgabe
 der gewünschten App im Weg steht, statt sie zu umgehen.
+
+**Diese Vorgaben werden weiterentwickelt.** Lies sie zu Beginn jeder
+Arbeit an der App neu, von ihrer Adresse und nicht aus dem Gedächtnis oder
+einer alten Kopie. Was sich geändert hat, steht unten unter „Änderungen an
+diesen Vorgaben“, mit Datum. In der `AGENTS.md` der App steht, nach
+welchem Stand sie zuletzt gebaut wurde (Vorlage unten); passe die App an
+alles an, was seitdem dazugekommen ist, sag der Lehrkraft in einem Satz,
+was du deshalb geändert hast, und trag dann das neue Datum ein. Lade dabei
+auch `_lernapp/lernapp-1.js` neu herunter (siehe „Die Schnittstelle“).
 
 ### Repository
 
@@ -512,7 +524,7 @@ welcher Lizenz sie steht.
 | `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen (siehe unten) |
 | `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
 | `results` | nur Stufe 2: die Zahlen je zugewiesener Aufgabe, die Lehrkräfte sehen (siehe unten) |
-| `feedback` | optional, alle Stufen: `"anonym"` (Standard) oder `"mit_namen"`; ob du bei Meldungen aus der App (`LernApp.feedback()`, siehe unten) siehst, wer sie geschickt hat; `"mit_namen"` wird einmal bei der Freigabe genehmigt |
+| `feedback` | optional, alle Stufen: `"mit_namen"` (Standard) oder `"anonym"`; ob die Lehrkraft bei Meldungen aus der App (`LernApp.feedback()`, siehe unten) sieht, wer sie geschickt hat; entscheidet die Lehrkraft |
 
 Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen, einzelne
 Stunden), legen Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
@@ -662,10 +674,24 @@ bauen, sag es der Lehrkraft.
   verlinke sie relativ. Service Worker sind dafür nicht nötig.
 - Ein Link „Zum Dashboard“ (`https://<dashboard>/`) an gut sichtbarer
   Stelle.
+- **Start ohne Flackern:** Die erste Ansicht steht sofort in ihrer
+  endgültigen Größe da; nichts verschiebt sich, wenn die App fertig
+  geladen hat. Kein Ladehinweis im Fluss der Seite, der danach
+  verschwindet. `lernapp-1.js` im `<head>` hält den Inhalt verborgen, bis
+  `LernApp.ready()` da ist, und zeigt bei einem langsamen Start oben einen
+  schmalen Ladebalken über der Seite (nach spätestens acht Sekunden
+  erscheint die Seite trotzdem); was die App direkt danach aufbaut,
+  erscheint in einem Zug. Einen eigenen Ladehinweis für den Start braucht
+  die App deshalb nicht. Große Dateien (Klänge, Bilder für spätere
+  Übungen) lädt sie im Hintergrund oder erst, wenn sie gebraucht werden,
+  nicht vor der ersten Ansicht. Wartet ein Teil auf seine Dateien, zeigt
+  er das an seiner Stelle (etwa ein Knopf „Klänge laden …“, der erst
+  danach bedienbar ist), mit dem Platz, den er danach braucht.
 
 ### Die Schnittstelle
 
-Binde in jede HTML-Seite der App dieses Skript ein, vor deinem eigenen Code:
+Binde in jede HTML-Seite der App dieses Skript im `<head>` ein, vor deinem
+eigenen Code:
 
 ```html
 <script src="_lernapp/lernapp-1.js"></script>
@@ -705,10 +731,11 @@ const info = await LernApp.ready();
 // info = { level: 1, role: 'student', first_name: 'Anna', theme: 'dark', online: true, start: 'terzen', assignment: null }
 ```
 
-- Ab Stufe 1 meldet das Skript die Person beim ersten Aufruf über das
-  Dashboard an (eine kurze Weiterleitung, meist unsichtbar) und kehrt
-  zurück. Rufe `ready()` vor allem anderen auf.
-- `role`: `'student'`, `'teacher'` oder `'guest'` (Stufe 0 ohne Anmeldung).
+- Auf der Plattform meldet das Skript die Person beim ersten Aufruf über
+  das Dashboard an (alle Stufen; eine kurze Weiterleitung, meist
+  unsichtbar) und kehrt zurück. Rufe `ready()` vor allem anderen auf.
+- `role`: `'student'` oder `'teacher'`; `'guest'` nur ohne Dashboard
+  (lokal, anderer Server).
 - `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
@@ -726,8 +753,8 @@ const info = await LernApp.ready();
   `LernApp.result()`.
 - `settings`: die Einstellungen der Lehrkraft aus `settings` in
   `lernapp.json`, sonst deren `default`-Werte (siehe unten).
-- `first_name`: der Vorname der angemeldeten Person, sonst `null` (Gast,
-  Stufe 0, lokal). Nur zum Anzeigen, etwa zur Begrüßung oder in den
+- `first_name`: ab Stufe 1 der Vorname der angemeldeten Person, sonst
+  `null` (Stufe 0, lokal). Nur zum Anzeigen, etwa zur Begrüßung oder in den
   eigenen Bestleistungen. Speichere ihn nicht, weder mit `save()` noch im
   Speicher des Browsers: Er kommt bei jedem Start neu. Ohne Vornamen
   sprich die Person mit „du“ an.
@@ -930,16 +957,16 @@ await LernApp.feedback({ text: 'Bei Terzen kommt kein Ton.', view: 'Intervalle h
 - Ohne `text` zeigt die Plattform ihr eigenes Formular, mit genau dem,
   was gesendet wird. Das ist der einfachste Weg: ein Knopf in der App,
   der `LernApp.feedback()` aufruft, auf Wunsch mit `{ view: … }`.
-- Bei Stufe 0 ohne Anmeldung meldet sich die Person zum Senden kurz im
-  Dashboard an. Danach zeigt die Plattform ihr Formular mit der Meldung
-  noch einmal, die App lädt dabei neu.
+- Ist die Anmeldung abgelaufen, meldet sich die Person zum Senden kurz
+  wieder an. Danach zeigt die Plattform ihr Formular mit der Meldung noch
+  einmal, die App lädt dabei neu.
 - Ohne Dashboard (lokal) wird nichts gesendet; die Meldung steht in der
   Konsole.
-- Wer eine Meldung geschickt hat, sieht die Lehrkraft nur bei
-  `"feedback": "mit_namen"` in `lernapp.json`. Dann sagt das eigene
-  Formular das vor dem Senden („Deine Lehrkraft sieht deinen Namen“);
-  das Formular der Plattform tut es selbst. Sonst bittet das Formular
-  darum, keine Namen in den Text zu schreiben.
+- Wer eine Meldung geschickt hat, sieht die Lehrkraft (die App selbst
+  nie), außer bei `"feedback": "anonym"` in `lernapp.json`. Das eigene
+  Formular sagt es vor dem Senden: „Deine Lehrkraft sieht deinen Namen“,
+  bei `"anonym"` stattdessen „Ohne deinen Namen“ und die Bitte, keine Namen
+  in den Text zu schreiben. Das Formular der Plattform tut beides selbst.
 - Ruft die App `LernApp.feedback()` nirgends auf, bekommt sie keine
   Meldungen.
 
@@ -1117,7 +1144,15 @@ Ausprobieren.
 # Lern-App für das Schul-Dashboard
 
 Diese App folgt der Anleitung für Lern-Apps: <Link, den die Lehrkraft dir
-gegeben hat>. Lies sie vor jeder Änderung. Kurz:
+gegeben hat>. Die Anleitung wird weiterentwickelt: Lies sie zu Beginn
+jeder Arbeit neu von dieser Adresse, nicht aus dem Gedächtnis. Unter
+»Änderungen an diesen Vorgaben« steht, was neu ist; übernimm alles nach
+dem Stand unten, lade _lernapp/lernapp-1.js neu herunter und trag dann
+das neue Datum ein.
+
+Stand der Anleitung: <Datum des neuesten Eintrags unter »Änderungen«>
+
+Kurz:
 
 - Nur statische Dateien, nichts von anderen Servern, keine Daten nach außen.
 - Kein eigener Server, keine eigene Datenbank, keine eigene Anmeldung oder
@@ -1126,7 +1161,10 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 - Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, nichts als
   Base64 eingebettet; Textdateien höchstens 2 MB.
 - Nur relative Pfade; läuft auch in einem Unterordner.
-- _lernapp/lernapp-1.js relativ einbinden, LernApp.ready() zuerst abwarten.
+- _lernapp/lernapp-1.js relativ im <head> einbinden, LernApp.ready() zuerst
+  abwarten.
+- Start ohne Flackern: erste Ansicht sofort in ihrer endgültigen Größe,
+  kein Ladehinweis, der wieder verschwindet; Großes erst bei Bedarf laden.
 - Keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
@@ -1156,7 +1194,10 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
 - [ ] Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, keine
       Textdatei über 2 MB
 - [ ] keine Cookies, keine Service Worker
-- [ ] `lernapp-1.js` eingebunden, `LernApp.ready()` wird abgewartet
+- [ ] `lernapp-1.js` im `<head>` eingebunden, `LernApp.ready()` wird
+      abgewartet
+- [ ] Start ohne Flackern: kein Ladehinweis, der danach verschwindet,
+      nichts verschiebt sich nach dem Laden
 - [ ] ab Stufe 1: Stand mit `version`, kein Protokoll von Versuchen mit
       Zeitpunkten; Freitexte nur im Stand, nie in `report()`/`result()`
 - [ ] alte Stände (auch im Browser gespeicherte) werden geladen und
@@ -1181,6 +1222,30 @@ gegeben hat>. Lies sie vor jeder Änderung. Kurz:
       Lizenz
 - [ ] die Tests laufen durch; jeder behobene Fehler hat einen Test
 - [ ] `status.json` meldet für den letzten Commit `"check": "ok"`
+
+### Änderungen an diesen Vorgaben
+
+Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
+der `AGENTS.md` der App kam.
+
+- **2026-12-18**
+  - Jede App braucht die Anmeldung über das Dashboard, auch auf Stufe 0;
+    keine ist mehr ohne Anmeldung offen. `role` ist auf der Plattform
+    `'student'` oder `'teacher'`, `'guest'` gibt es nur noch lokal.
+  - Meldungen (`LernApp.feedback()`) kommen standardmäßig mit dem Namen
+    bei der Lehrkraft an; `"feedback": "anonym"` in `lernapp.json`
+    schaltet das ab. Ein eigenes Formular sagt vor dem Senden, was gilt.
+  - Start ohne Flackern (siehe „Gestaltung“): `lernapp-1.js` im
+    `<head>` (es zeigt beim Start selbst einen Ladebalken), kein eigener
+    Ladehinweis, der wieder verschwindet; Großes im Hintergrund laden.
+  - Diese Liste und der „Stand der Anleitung“ in `AGENTS.md`.
+- **2026-12-17**
+  - `LernApp.feedback()`: Fehler und Ideen an die Lehrkraft melden,
+    nie per Mail, Formulardienst oder eigenem Server.
+  - Der Info-Knopf zeigt die Version.
+  - Versionen sind Branches und Tags; nach dem Pushen
+    `https://<dashboard>/lernapps/<id>/status.json` lesen. Was live geht,
+    entscheidet die Lehrkraft.
 
 ### Beispiel: kleinste App (Stufe 0)
 

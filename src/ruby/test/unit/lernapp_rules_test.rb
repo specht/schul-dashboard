@@ -500,3 +500,31 @@ class LernAppPermissionsTest < Minitest::Test
         assert lines[1].start_with?('zz-app "camera=(), microphone=(), midi=(self),')
     end
 end
+
+# The login check of the app hosts: which app an address belongs to
+class LernAppZugangTest < Minitest::Test
+    D = 'apps.example.de'
+
+    def test_live_test_and_preview
+        assert_equal({:art => 'live', :app => 'kopfrechnen'}, LernAppZugang.where('kopfrechnen.apps.example.de', '/x.html', D))
+        assert_equal({:art => 'live', :app => 'kopfrechnen'}, LernAppZugang.where('Kopfrechnen.apps.example.de:8125', '/', D))
+        assert_equal({:art => 'test', :app => 'kopfrechnen'}, LernAppZugang.where('test-kopfrechnen.apps.example.de', '/abc/', D))
+        assert_equal({:art => 'vorschau', :app => 'kopfrechnen'}, LernAppZugang.where('vorschau.apps.example.de', "/kopfrechnen/#{'a' * 40}/", D))
+    end
+
+    def test_nothing_else
+        assert_nil LernAppZugang.where('kopfrechnen.example.de', '/', D)
+        assert_nil LernAppZugang.where('a.b.apps.example.de', '/', D)
+        assert_nil LernAppZugang.where('apps.example.de', '/', D)
+        assert_nil LernAppZugang.where('vorschau.apps.example.de', '/', D)
+        assert_nil LernAppZugang.where('vorschau.apps.example.de', '/../x/', D)
+        assert_nil LernAppZugang.where(nil, '/', D)
+        assert_nil LernAppZugang.where('xapps.example.de', '/', D)
+    end
+
+    def test_token_kinds
+        assert_equal 'live', LernAppZugang.art_of({})
+        assert_equal 'test', LernAppZugang.art_of({:test => true})
+        assert_equal 'vorschau', LernAppZugang.art_of({:vorschau => true})
+    end
+end

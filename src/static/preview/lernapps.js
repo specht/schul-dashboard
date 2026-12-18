@@ -430,6 +430,90 @@
         return sec;
     }
 
+    // »Nutzung«: how many students opened the app, per week, without names;
+    // below five only »unter 5« (include/lernapp_nutzung.rb)
+    function usage_section(app) {
+        var sec = el('details', 'pv-la-usage');
+        sec.setAttribute('data-testid', 'la_usage');
+        sec.appendChild(el('summary', null, 'Nutzung'));
+        sec.appendChild(el('p', 'pv-la-hint', 'Wie viele Schüler:innen die App je Woche geöffnet haben, ohne Namen. Unter fünf steht nur »unter 5«; Lehrkräfte und der Testmodus zählen nicht mit.'));
+        var list = el('div', 'pv-la-usage-list');
+        sec.appendChild(list);
+        var loaded = false;
+        sec.addEventListener('toggle', function () {
+            if (!sec.open || loaded) return;
+            loaded = true;
+            api_call('/api/lernapp_nutzung', { id: app.id }, function (data) {
+                if (!data.success) { loaded = false; return; }
+                list.textContent = '';
+                data.wochen.forEach(function (w, i) {
+                    var row = el('div', 'pv-la-usage-row');
+                    row.setAttribute('data-testid', 'la_usage_week');
+                    var monday = w.montag.split('-');
+                    var label = i === 0 ? 'Diese Woche' : (i === 1 ? 'Letzte Woche' : 'Woche ab ' + Number(monday[2]) + '.' + Number(monday[1]) + '.');
+                    row.appendChild(el('span', 'pv-la-usage-week', label));
+                    var n = w.n !== null && w.n !== undefined ? (w.n === 1 ? '1 Schüler:in' : w.n + ' Schüler:innen') : (w.wenige ? 'unter 5' : 'niemand');
+                    row.appendChild(el('span', 'pv-la-usage-n', n));
+                    list.appendChild(row);
+                });
+            });
+        });
+        return sec;
+    }
+
+    // »App übergeben«: to another teacher, by her teacher or the review; it
+    // is hers from then on (done(data) afterwards)
+    function handover_section(app, o) {
+        o = o || {};
+        var sec = el('details', 'pv-la-handover');
+        sec.setAttribute('data-testid', 'la_handover');
+        sec.appendChild(el('summary', null, 'App übergeben'));
+        sec.appendChild(el('p', 'pv-la-hint', o.admin
+            ? 'An eine andere Lehrkraft, etwa wenn die Lehrkraft der App die Schule verlässt. Die App bleibt, wie sie ist; die neue Lehrkraft veröffentlicht künftige Versionen, bekommt die Meldungen und entscheidet über »Alle Apps«. Beide bekommen eine Mail.'
+            : 'An eine andere Lehrkraft, etwa wenn du die Schule verlässt oder jemand die App weiterentwickelt. Die App bleibt, wie sie ist, mit allen Zuweisungen; ab dann steht sie unter ihren Apps statt unter deinen. Gib ihr auch das Repository (bei einem privaten).'));
+        var group = el('div', 'form-group');
+        var label = el('label', null, 'Lehrkraft');
+        label.setAttribute('for', 'ti_lernapp_handover');
+        var select = el('select', 'form-control');
+        select.id = 'ti_lernapp_handover';
+        group.appendChild(label);
+        group.appendChild(select);
+        sec.appendChild(group);
+        var button = el('button', 'btn btn-secondary pv-la-btn', 'Übergeben');
+        button.type = 'button';
+        button.id = 'bu_lernapp_handover';
+        button.disabled = true;
+        sec.appendChild(button);
+        var loaded = false;
+        sec.addEventListener('toggle', function () {
+            if (!sec.open || loaded) return;
+            loaded = true;
+            api_call('/api/lernapp_teachers', {}, function (data) {
+                if (!data.success) { loaded = false; return; }
+                var none = el('option', null, 'Lehrkraft wählen');
+                none.value = '';
+                select.appendChild(none);
+                data.teachers.forEach(function (t) {
+                    var option = el('option', null, t.name);
+                    option.value = t.email;
+                    select.appendChild(option);
+                });
+            });
+        });
+        select.addEventListener('change', function () { button.disabled = !select.value; });
+        button.addEventListener('click', function () {
+            var name = select.options[select.selectedIndex].textContent;
+            dashboardConfirm('»' + app.title + '« an ' + name + ' übergeben? Ab dann ist es ihre App: ' + (o.admin ? 'Die bisherige Lehrkraft' : 'Du') + ' ' + (o.admin ? 'sieht' : 'siehst') + ' sie nicht mehr unter »Meine Apps«.', function () {
+                button.disabled = true;
+                api_call('/api/lernapp_handover', { id: app.id, email: select.value }, function (data) {
+                    if (!data.success) { button.disabled = false; return; }
+                    if (o.done) o.done(data);
+                });
+            }, { title: 'App übergeben', confirm: 'Übergeben' });
+        });
+        return sec;
+    }
+
     window.lernapps = {
         versions_section: versions_section,
         STATUS: STATUS, el: el, link: link, date: date, host_of: host_of, address: address,
@@ -437,5 +521,6 @@
         facts: facts, app_facts: app_facts, key_steps: key_steps,
         day: day, host_label: host_label, host_note: host_note, capability_icons: capability_icons,
         by_subject: by_subject, link_button: link_button,
+        usage_section: usage_section, handover_section: handover_section,
     };
 })();

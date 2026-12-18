@@ -111,7 +111,7 @@ class Main < Sinatra::Base
             halt 403, 'Den Testmodus gibt es nur für die Lehrkraft, die die App angemeldet hat, und für die Administration.'
         end
         token = lernapp_new_token(id, :test => true, :commit => commit, :role => 'schueler')
-        redirect "#{lernapp_test_origin(id)}#{path}#lernapp_token=#{token}", 303
+        redirect lernapp_zugang_url(lernapp_test_origin(id), token, path), 303
     end
 
     # what lernapp_token! adds for a test token: the tested version's level

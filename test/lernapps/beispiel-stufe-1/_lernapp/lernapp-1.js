@@ -32,18 +32,34 @@
     var params = new URLSearchParams(location.search);
     var debug = params.has('lernapp-debug');
 
-    // the page's last errors: technical details of a report (»Fehler melden«)
+    // the page's last errors: technical details of a report (»Fehler
+    // melden«); on the platform each kind also goes to the app's teacher by
+    // itself, once per page view, without a name (sendErrors)
     var pageErrors = [];
-    function noteError(text) {
-        pageErrors.push(String(text).slice(0, 300));
+    var errorQueue = [];
+    var errorsSeen = {};
+    var ERRORS_PER_PAGE = 5;
+    function noteError(text, source) {
+        text = String(text).slice(0, 300);
+        source = source ? String(source).slice(0, 200) : '';
+        pageErrors.push(text + (source ? ' (' + source + ')' : ''));
         if (pageErrors.length > 5) pageErrors.shift();
+        var key = text + '|' + source;
+        if (errorsSeen[key] || Object.keys(errorsSeen).length >= ERRORS_PER_PAGE) return;
+        errorsSeen[key] = true;
+        errorQueue.push({ text: text, quelle: source });
+        sendErrors();
     }
     window.addEventListener('error', function (e) {
-        noteError((e.message || 'Fehler') + (e.filename ? ' (' + e.filename.replace(/^.*\//, '') + ':' + e.lineno + ')' : ''));
+        // not from the app: browser extensions, scripts of other sites
+        if (e.filename && e.filename.indexOf(location.origin + '/') !== 0) return;
+        if (!e.filename && (!e.message || e.message === 'Script error.')) return;
+        if (/ResizeObserver loop/.test(e.message || '')) return;
+        noteError(e.message || 'Fehler', e.filename ? e.filename.slice(location.origin.length) + ':' + e.lineno + ':' + e.colno : '');
     });
     window.addEventListener('unhandledrejection', function (e) {
         var r = e.reason;
-        noteError('Promise: ' + (r && r.message ? r.message : String(r)));
+        noteError('Promise: ' + (r && r.message ? r.message : String(r)), '');
     });
 
     // ---------- small helpers ----------
@@ -221,6 +237,15 @@
         return fetchJson(app.dashboard + '/api/lernapp/v1/' + path, options);
     }
 
+    // errors the page ran into, to the app's teacher (no name; once ready()
+    // is there, with a login – locally nothing is sent)
+    function sendErrors() {
+        if (!info || !app || !token) return;
+        while (errorQueue.length) {
+            api('PUT', 'fehler', errorQueue.shift(), true).catch(function () { /* nothing to do */ });
+        }
+    }
+
     // the token comes back from the dashboard in the fragment
     function takeTokenFromFragment() {
         var hash = location.hash.replace(/^#/, '');
@@ -232,6 +257,9 @@
         history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
         if (t && /^[0-9A-Za-z]{16,64}$/.test(t)) {
             storageSet('sessionStorage', prefix + 'token', t);
+            // the host's login page counts its tries (a cookie that doesn't
+            // stay): this one arrived
+            try { sessionStorage.removeItem('lernapp-anmelden'); } catch (e) { /* nothing kept */ }
             return true;
         }
         return false;
@@ -324,6 +352,8 @@
             settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest)
         };
         setTheme(info.theme);
+        // what went wrong before
+        sendErrors();
         whenBodyReady(function () {
             addInfoButton();
             if (debug && !app) addDebugBar();
@@ -616,6 +646,10 @@
         }
         if (info.first_name) {
             panel.appendChild(el('p', { 'class': 'leise' }, 'Die App kennt deinen Vornamen, um dich anzusprechen. Sie speichert ihn nicht.'));
+        }
+        if (app) {
+            panel.appendChild(el('p', { 'class': 'leise', 'data-testid': 'lernapp_nutzung_hinweis' },
+                'Die Lehrkraft der App sieht, wie viele Schüler:innen sie je Woche öffnen, und Programmfehler der App, beides ohne Namen.'));
         }
         var settings = manifest.settings.filter(function (s) { return s.key in info.settings; });
         if (settings.length > 0) {

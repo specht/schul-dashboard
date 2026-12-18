@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<!--
+    Shown by nginx on the Lern-App hosts (error_page 401, config.rb) when a
+    file of an app is asked for without the app's login cookie
+    (include/lernapp_zugang.rb). It sends the browser on to the dashboard's
+    login at once, which comes back over /_lernapp/zugang. nginx serves this
+    file with SSI only to fill in the dashboard's address, so it stays
+    self-contained: no Ruby interpolation, nothing from another host, system
+    fonts. The panel shows only without JavaScript or when the login keeps
+    coming back without a cookie (cookies blocked).
+-->
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Anmeldung</title>
+    <style>
+        :root {
+            --paper: #f3f5f8;
+            --surface: #ffffff;
+            --line: #dfe3e8;
+            --text: #131b26;
+            --muted: #5b6573;
+            --hover: #eef1f5;
+            color-scheme: light;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --paper: #0e131a;
+                --surface: #161d27;
+                --line: #2a3442;
+                --text: #e6ebf2;
+                --muted: #9aa5b4;
+                --hover: #1f2733;
+                color-scheme: dark;
+            }
+        }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; }
+        body {
+            background: var(--paper);
+            color: var(--text);
+            font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 12vh 16px 32px;
+        }
+        main {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 28px 24px;
+            max-width: 460px;
+            width: 100%;
+        }
+        main[hidden] { display: none; }
+        .kopf { display: flex; gap: 12px; align-items: flex-start; }
+        .kopf svg { flex: 0 0 auto; width: 28px; height: 28px; color: var(--muted); margin-top: 2px; }
+        h1 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 4px; }
+        p { margin: 12px 0 0; }
+        .leise { color: var(--muted); font-size: 0.95rem; }
+        a.knopf {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            margin-top: 20px;
+            padding: 0 18px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        a.knopf:hover, a.knopf:focus-visible { background: var(--hover); }
+    </style>
+    <noscript><style>main[hidden] { display: block; }</style></noscript>
+</head>
+<body>
+    <main data-testid="lernapp_anmelden" hidden>
+        <div class="kopf">
+            <!-- Tabler Icons (MIT): login-2 -->
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8v-2a2 2 0 0 1 2 -2h7a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-2"/><path d="M3 12h13l-3 -3"/><path d="M13 15l3 -3"/></svg>
+            <div>
+                <h1>Bitte melde dich an</h1>
+                <p>Lern-Apps gibt es nur mit der Anmeldung im Dashboard.</p>
+                <p class="leise" id="schleife" hidden>Die Anmeldung kommt nicht an. Erlaubt dein Browser Cookies für diese Seite? Ohne sie geht es nicht.</p>
+                <a class="knopf" id="anmelden" href="<!--# echo var="lernapp_dashboard" -->/" data-testid="lernapp_anmelden_knopf">Anmelden</a>
+            </div>
+        </div>
+    </main>
+    <script>
+        (function () {
+            var dashboard = document.getElementById('anmelden').getAttribute('href').replace(/\/$/, '');
+            var first = location.hostname.split('.')[0];
+            var parts = location.pathname.split('/');
+            var url;
+            if (first === 'vorschau') {
+                url = dashboard + '/lernapp/login?vorschau=1&app=' + encodeURIComponent(parts[1] || '');
+            } else if (first.indexOf('test-') === 0) {
+                url = dashboard + '/lernapp/login?app=' + encodeURIComponent(first.slice(5)) +
+                    '&test=' + encodeURIComponent(parts[1] || '');
+            } else {
+                url = dashboard + '/lernapp/login?app=' + encodeURIComponent(first);
+            }
+            url += '&path=' + encodeURIComponent(location.pathname + location.search);
+            document.getElementById('anmelden').setAttribute('href', url);
+            // back here again and again within a minute: the cookie doesn't
+            // stay (blocked) – say so instead of going round in circles
+            var key = 'lernapp-anmelden';
+            var now = Date.now();
+            var tries = [];
+            try { tries = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch (e) { tries = []; }
+            tries = tries.filter(function (t) { return now - t < 60 * 1000; });
+            if (tries.length >= 3) {
+                document.getElementById('schleife').hidden = false;
+                document.querySelector('main').hidden = false;
+                return;
+            }
+            tries.push(now);
+            try { sessionStorage.setItem(key, JSON.stringify(tries)); } catch (e) { /* nothing to keep */ }
+            location.replace(url);
+        })();
+    </script>
+</body>
+</html>

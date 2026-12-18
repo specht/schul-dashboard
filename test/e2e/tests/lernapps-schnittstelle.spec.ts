@@ -323,11 +323,15 @@ test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer 
   // the login sends back to the app's own address only, and only for apps that need it
   const back = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-1&path=${encodeURIComponent('//andere.example.org/')}`, { maxRedirects: 0 });
   expect(back.status()).toBe(303);
-  expect(back.headers()['location']).toMatch(new RegExp(`^${STUFE_1.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
+  const zugang = (origin: string) => new RegExp(`^${origin.replace(/\./g, '\\.')}/_lernapp/zugang\\?code=[0-9a-zA-Z]{32}&path=%2F$`);
+  expect(back.headers()['location']).toMatch(zugang(STUFE_1));
+  const backHere = await page.request.get(back.headers()['location'], { maxRedirects: 0 });
+  expect(backHere.status()).toBe(303);
+  expect(backHere.headers()['location']).toMatch(new RegExp(`^${STUFE_1.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
   // every app logs in, level 0 too (no app is open without a login)
   const zero = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-0`, { maxRedirects: 0 });
   expect(zero.status()).toBe(303);
-  expect(zero.headers()['location']).toMatch(new RegExp(`^${STUFE_0.replace(/\./g, '\\.')}/#lernapp_token=[0-9a-z]{32}$`));
+  expect(zero.headers()['location']).toMatch(zugang(STUFE_0));
   expect((await page.request.get(`${DASHBOARD}/lernapp/login?app=gibt-es-nicht`, { maxRedirects: 0 })).status()).toBe(404);
 
   // logging out of the dashboard ends the apps' logins

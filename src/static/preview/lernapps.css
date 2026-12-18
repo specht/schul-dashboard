@@ -754,6 +754,46 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     font-size: 0.82rem;
 }
 
+/* »Nutzung« and »App übergeben« in an app's dialog */
+.ui-preview .pv-la-usage,
+.ui-preview .pv-la-handover {
+    margin: 0 0 1em 0;
+}
+
+.ui-preview .pv-la-usage summary,
+.ui-preview .pv-la-handover summary {
+    font-weight: 600;
+    color: var(--acc-text);
+}
+
+.ui-preview .pv-la-usage .pv-la-hint,
+.ui-preview .pv-la-handover .pv-la-hint {
+    margin: 0.4em 0 0.5em 0;
+}
+
+.ui-preview .pv-la-usage-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    padding: 0.25em 0;
+    border-top: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-usage-week {
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-usage-n {
+    color: var(--pv-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-preview .pv-la-fehler-quelle {
+    color: var(--pv-muted);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
 /* »Text für deine KI« in an app's dialog */
 .ui-preview .pv-la-ai {
     margin: 0 0 1em 0;

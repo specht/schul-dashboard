@@ -26,21 +26,49 @@ class Main < Sinatra::Base
     LERNAPP_FEEDBACK_TEXT_MAX = 2000
     LERNAPP_FEEDBACK_DETAILS_MAX = 3000
 
+    # errors the app reports itself (lernapp-1.js): no name, no one linked;
+    # one node per kind of error and version, counted
+    #   (:LernAppFehler {app, key, text, quelle, commit, tag, test, count,
+    #                    first, last, school_year})-[:FOR]->(:LernApp)
+    LERNAPP_FEHLER_KINDS = 30
+    LERNAPP_FEHLER_PER_HOUR = 20
+    LERNAPP_FEHLER_TEXT_MAX = 300
+    LERNAPP_FEHLER_QUELLE_MAX = 200
+    @@lernapp_fehler_rate = {}
+    @@lernapp_fehler_mutex = Mutex.new
+
     def lernapp_feedback_drop_old(id)
         neo4j_query(<<~END_OF_QUERY, :id => id, :school_year => lernapp_school_year)
-            MATCH (f:LernAppFeedback {app: $id})
-            WHERE coalesce(f.school_year, '') <> $school_year
+            MATCH (f)
+            WHERE (f:LernAppFeedback OR f:LernAppFehler) AND f.app = $id
+              AND coalesce(f.school_year, '') <> $school_year
             DETACH DELETE f;
         END_OF_QUERY
     end
 
-    # app id => number of open reports, for »Meine Apps«
+    # the version a report comes from: [commit, tag]
+    def lernapp_feedback_version(t)
+        commit = t[:test] ? t[:commit] : t[:app][:live_commit]
+        tag = nil
+        if commit
+            row = neo4j_query("MATCH (v:LernAppVersion {app: $app, commit: $commit}) RETURN v.tag AS tag;",
+                              :app => t[:app][:id], :commit => commit).first
+            tag = row && row['tag']
+        end
+        [commit, tag]
+    end
+
+    # app id => {:feedback, :fehler} open, for »Meine Apps«
     def lernapp_feedback_counts(email)
-        neo4j_query(<<~END_OF_QUERY, :email => email, :school_year => lernapp_school_year).map { |row| [row['id'], row['n']] }.to_h
-            MATCH (f:LernAppFeedback)-[:FOR]->(a:LernApp)-[:REGISTERED_BY]->(:User {email: $email})
-            WHERE f.school_year = $school_year
-            RETURN a.id AS id, count(f) AS n;
+        counts = Hash.new { |h, k| h[k] = {:feedback => 0, :fehler => 0} }
+        neo4j_query(<<~END_OF_QUERY, :email => email, :school_year => lernapp_school_year).each do |row|
+            MATCH (f)-[:FOR]->(a:LernApp)-[:REGISTERED_BY]->(:User {email: $email})
+            WHERE (f:LernAppFeedback OR f:LernAppFehler) AND f.school_year = $school_year
+            RETURN a.id AS id, f:LernAppFehler AS fehler, count(f) AS n;
         END_OF_QUERY
+            counts[row['id']][row['fehler'] ? :fehler : :feedback] = row['n']
+        end
+        counts
     end
 
     put '/api/lernapp/v1/feedback' do
@@ -62,13 +90,7 @@ class Main < Sinatra::Base
                             : LernAppManifest.read(LernAppStore.live_manifest_path(app[:id]))
         mode = LernAppManifest.feedback((manifest || {})['feedback'])
         lernapp_feedback_drop_old(app[:id])
-        commit = t[:test] ? t[:commit] : app[:live_commit]
-        tag = nil
-        if commit
-            row = neo4j_query("MATCH (v:LernAppVersion {app: $app, commit: $commit}) RETURN v.tag AS tag;",
-                              :app => app[:id], :commit => commit).first
-            tag = row && row['tag']
-        end
+        commit, tag = lernapp_feedback_version(t)
         values = {:email => t[:email], :app => app[:id], :id => RandomTag.generate(16), :text => text,
                   :details => data[:details].to_s.strip, :commit => commit, :tag => tag,
                   :role => t[:as_teacher] ? 'teacher' : 'student', :named => mode == 'mit_namen', :test => t[:test] == true,
@@ -99,6 +121,60 @@ class Main < Sinatra::Base
         respond(:ok => true)
     end
 
+    # an error the app ran into (lernapp-1.js: each kind once per page view):
+    # counted, without anyone linked; at most LERNAPP_FEHLER_KINDS kinds per
+    # app, LERNAPP_FEHLER_PER_HOUR a person and app an hour
+    put '/api/lernapp/v1/fehler' do
+        t = lernapp_token!
+        data = parse_request_data(:required_keys => [:text], :optional_keys => [:quelle],
+                                  :max_body_length => 4 * 1024,
+                                  :max_value_lengths => {:text => LERNAPP_FEHLER_TEXT_MAX, :quelle => LERNAPP_FEHLER_QUELLE_MAX})
+        text = data[:text].to_s.strip
+        halt 422, 'text' if text.empty?
+        hour = Time.now.to_i / 3600
+        rate_key = [t[:email], t[:app][:id], hour]
+        @@lernapp_fehler_mutex.synchronize do
+            @@lernapp_fehler_rate.delete_if { |k, _| k[2] != hour } if @@lernapp_fehler_rate.size > 5000
+            n = @@lernapp_fehler_rate[rate_key] || 0
+            halt 429 if n >= LERNAPP_FEHLER_PER_HOUR
+            @@lernapp_fehler_rate[rate_key] = n + 1
+        end
+        lernapp_feedback_drop_old(t[:app][:id])
+        commit, tag = lernapp_feedback_version(t)
+        quelle = data[:quelle].to_s.strip
+        test = t[:test] == true
+        key = Digest::SHA1.hexdigest([t[:app][:id], commit, test, text, quelle].to_json)
+        now = Time.now.to_i
+        values = {:app => t[:app][:id], :key => key, :max => LERNAPP_FEHLER_KINDS,
+                  :text => text, :quelle => quelle, :commit => commit, :tag => tag, :test => test,
+                  :now => now, :school_year => lernapp_school_year}
+        neo4j_query(<<~END_OF_QUERY, values)
+            MATCH (a:LernApp {id: $app})
+            OPTIONAL MATCH (other:LernAppFehler {app: $app})
+            WITH a, count(other) AS kinds, sum(CASE WHEN other.key = $key THEN 1 ELSE 0 END) AS known
+            WHERE known > 0 OR kinds < $max
+            MERGE (f:LernAppFehler {app: $app, key: $key})
+            ON CREATE SET f.text = $text, f.quelle = $quelle, f.commit = $commit, f.tag = $tag, f.test = $test,
+                          f.count = 1, f.first = $now, f.last = $now, f.school_year = $school_year
+            ON MATCH SET f.count = f.count + 1, f.last = $now
+            MERGE (f)-[:FOR]->(a);
+        END_OF_QUERY
+        content_type 'application/json'
+        respond(:ok => true)
+    end
+
+    def lernapp_fehler_list(id)
+        neo4j_query(<<~END_OF_QUERY, :id => id).map do |row|
+            MATCH (f:LernAppFehler {app: $id})
+            RETURN f
+            ORDER BY f.last DESC, f.count DESC;
+        END_OF_QUERY
+            f = row['f']
+            {:key => f[:key], :text => f[:text], :quelle => f[:quelle], :tag => f[:tag], :commit => f[:commit],
+             :test => f[:test] == true, :count => f[:count], :first => f[:first], :last => f[:last]}
+        end
+    end
+
     def lernapp_feedback_list(id)
         lernapp_feedback_drop_old(id)
         neo4j_query(<<~END_OF_QUERY, :id => id).map do |row|
@@ -125,19 +201,28 @@ class Main < Sinatra::Base
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
         app = require_lernapp_owner!(data[:id])
-        respond(:ok => true, :feedback => lernapp_feedback_list(app[:id]))
+        respond(:ok => true, :feedback => lernapp_feedback_list(app[:id]), :fehler => lernapp_fehler_list(app[:id]))
     end
 
-    # »Erledigt«: gone
+    # »Erledigt«: gone (a report, or a kind of error)
     post '/api/lernapp_inbox_done' do
         require_teacher!
-        data = parse_request_data(:required_keys => [:id, :feedback_id],
-                                  :max_value_lengths => {:id => 100, :feedback_id => 32})
+        data = parse_request_data(:required_keys => [:id], :optional_keys => [:feedback_id, :fehler_key],
+                                  :max_value_lengths => {:id => 100, :feedback_id => 32, :fehler_key => 40})
         app = require_lernapp_owner!(data[:id])
-        neo4j_query(<<~END_OF_QUERY, :id => app[:id], :feedback_id => data[:feedback_id])
-            MATCH (f:LernAppFeedback {app: $id, id: $feedback_id})
-            DETACH DELETE f;
-        END_OF_QUERY
-        respond(:ok => true, :feedback => lernapp_feedback_list(app[:id]), :apps => lernapps_mine)
+        if data[:fehler_key]
+            neo4j_query(<<~END_OF_QUERY, :id => app[:id], :key => data[:fehler_key])
+                MATCH (f:LernAppFehler {app: $id, key: $key})
+                DETACH DELETE f;
+            END_OF_QUERY
+        else
+            assert(data[:feedback_id], 'feedback_id')
+            neo4j_query(<<~END_OF_QUERY, :id => app[:id], :feedback_id => data[:feedback_id])
+                MATCH (f:LernAppFeedback {app: $id, id: $feedback_id})
+                DETACH DELETE f;
+            END_OF_QUERY
+        end
+        respond(:ok => true, :feedback => lernapp_feedback_list(app[:id]), :fehler => lernapp_fehler_list(app[:id]),
+                :apps => lernapps_mine)
     end
 end

@@ -218,6 +218,49 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
                 ssi on;
             }
     eos
+    # no app is public (include/lernapp_zugang.rb): nginx asks the dashboard
+    # before it serves a file (with the cookie only this address sees);
+    # without one, a page sends the browser to the dashboard's login, which
+    # comes back over /_lernapp/zugang (sets the cookie)
+    lernapps_zugang = <<~eos.strip
+            location = /_lernapp/zugang-pruefen {
+                internal;
+                rewrite ^ /api/lernapp/v1/zugang? break;
+                proxy_pass_request_body off;
+                proxy_set_header Content-Length "";
+                proxy_set_header Authorization "";
+                proxy_set_header Cookie "lernapp_zugang=$cookie_lernapp_zugang";
+                proxy_set_header X-Lernapp-Host $host;
+                proxy_set_header X-Lernapp-Pfad $request_uri;
+                proxy_pass http://#{PROJECT_NAME}_ruby_1:3000;
+            }
+            location = /_lernapp/zugang {
+                if ($request_method !~ ^(GET|HEAD)$) {
+                    return 405;
+                }
+                rewrite ^ /api/lernapp/v1/zugang/setzen break;
+                proxy_set_header Cookie "";
+                proxy_set_header Authorization "";
+                proxy_set_header X-Lernapp-Host $host;
+                proxy_pass http://#{PROJECT_NAME}_ruby_1:3000;
+            }
+            location = /_lernapp/anmelden.html {
+                internal;
+                alias /usr/share/nginx/html/lernapps/anmelden.html;
+                set $lernapp_dashboard "#{lernapps_dashboard}";
+                ssi on;
+            }
+    eos
+    # in each location that serves an app's files
+    lernapps_geschuetzt = <<~eos.strip
+            if ($request_method !~ ^(GET|HEAD)$) {
+                return 405;
+            }
+            auth_request /_lernapp/zugang-pruefen;
+            error_page 401 /_lernapp/anmelden.html;
+            error_page 403 =404 /_lernapp/fehlt.html;
+            error_page 404 /_lernapp/fehlt.html;
+    eos
     nginx_config += <<~eos
         # the preview of every checked version, in a subfolder:
         # vorschau.<domain>/<id>/<commit>/ (a reserved name, never an app's)
@@ -232,10 +275,10 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             #{lernapps_headers.gsub("\n", "\n    ")}
             add_header Permissions-Policy "#{lernapps_permissions}" always;
             add_header X-Robots-Tag "noindex" always;
+            #{lernapps_404.gsub("\n", "\n    ")}
+            #{lernapps_zugang.gsub("\n", "\n    ")}
             location ~ "^/[a-z0-9-]+/[0-9a-f]{40}/" {
-                limit_except GET {
-                    deny all;
-                }
+                #{lernapps_geschuetzt.gsub("\n", "\n        ")}
                 location ~ /\\. {
                     return 404;
                 }
@@ -267,6 +310,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             add_header Permissions-Policy $lernapp_permissions always;
             add_header X-Robots-Tag "noindex" always;
             #{lernapps_404.gsub("\n", "\n    ")}
+            #{lernapps_zugang.gsub("\n", "\n    ")}
             location ~ "^/[0-9a-f]{40}/_lernapp/lernapp-1\\.js$" {
                 alias /usr/share/nginx/html/lernapps/lernapp-1.js;
             }
@@ -283,9 +327,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
                 return 404;
             }
             location ~ "^/[0-9a-f]{40}/" {
-                limit_except GET {
-                    deny all;
-                }
+                #{lernapps_geschuetzt.gsub("\n", "\n        ")}
                 location ~ /\\. {
                     return 404;
                 }
@@ -319,6 +361,7 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
             add_header Cache-Control "no-cache" always;
 
             #{lernapps_404.gsub("\n", "\n    ")}
+            #{lernapps_zugang.gsub("\n", "\n    ")}
             # the platform's interface, never a copy inside the app
             location = /_lernapp/lernapp-1.js {
                 alias /usr/share/nginx/html/lernapps/lernapp-1.js;
@@ -341,10 +384,8 @@ if defined?(LERNAPPS_DOMAIN) && LERNAPPS_DOMAIN
                 return 404;
             }
             location / {
-                # static only
-                limit_except GET {
-                    deny all;
-                }
+                # static only, after the login check
+                #{lernapps_geschuetzt.gsub("\n", "\n        ")}
                 try_files $uri $uri/ =404;
             }
         }

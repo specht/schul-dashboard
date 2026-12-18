@@ -367,6 +367,7 @@ function la_render() {
         if (app.live_tag) facts.push('live: ' + app.live_tag);
         if (app.catalog_hidden) facts.push('nur für dich');
         if (app.feedback_open) facts.push(app.feedback_open === 1 ? '1 Meldung' : app.feedback_open + ' Meldungen');
+        if (app.fehler_open) facts.push(app.fehler_open === 1 ? '1 Fehler' : app.fehler_open + ' Fehler');
         var row = pv_list.row({
             title: app.title,
             cls: 'pv-la-row',
@@ -419,7 +420,7 @@ function la_show(id) {
         body.appendChild(note);
     }
     body.appendChild(la_next_box(app));
-    if (app.feedback_open) body.appendChild(la_feedback_section(app));
+    if (app.feedback_open || app.fehler_open) body.appendChild(la_feedback_section(app));
     if (app.repo_private) body.appendChild(la_key_section(app));
     body.appendChild(lernapps.versions_section(app, {
         test_feedback: la_show_test_feedback,
@@ -427,6 +428,15 @@ function la_show(id) {
     }));
     body.appendChild(la_ai_section(app));
     body.appendChild(la_shared_section(app));
+    if (app.status === 'aktiv') body.appendChild(lernapps.usage_section(app));
+    body.appendChild(lernapps.handover_section(app, {
+        done: function (data) {
+            LA.apps = data.apps;
+            la_shown = null;
+            $('#lernappInfoModal').modal('hide');
+            la_render();
+        },
+    }));
     body.appendChild(lernapps.app_facts(app, LA));
     var open = app.status !== 'aktiv';
     document.getElementById('bu_edit_lernapp').hidden = !open;
@@ -436,7 +446,8 @@ function la_show(id) {
 }
 
 // reports sent from the app (LernApp.feedback()): newest first, each with
-// »Erledigt«; all open ones as one text for the AI (without names)
+// »Erledigt«; below them the errors the app reported itself (each kind with
+// how often); all open ones as one text for the AI (without names)
 function la_feedback_section(app) {
     var sec = lernapps.el('section', 'pv-la-feedback');
     sec.setAttribute('data-testid', 'la_feedback');
@@ -446,6 +457,9 @@ function la_feedback_section(app) {
     var list = lernapps.el('div', 'pv-la-feedback-list');
     sec.appendChild(list);
     var items = [];
+    var errors = [];
+    var errorsPart = lernapps.el('div', 'pv-la-feedback-part');
+    errorsPart.setAttribute('data-testid', 'la_fehler');
     var copy = null;
     if (window.pv_copy) {
         copy = lernapps.el('button', 'btn btn-secondary pv-la-copy-prompt');
@@ -456,17 +470,55 @@ function la_feedback_section(app) {
         copy.appendChild(icons);
         copy.appendChild(document.createTextNode('Für deine KI kopieren'));
         copy.addEventListener('click', function (e) {
-            pv_copy.run(e.currentTarget, la_feedback_text(app, items), { what: 'Meldungen' });
+            pv_copy.run(e.currentTarget, la_feedback_text(app, items, errors), { what: 'Meldungen' });
         });
         sec.appendChild(copy);
     }
     function who(f) {
         return f.name || (f.role === 'teacher' ? 'Lehrkraft' : 'Schüler:in');
     }
+    function done_button(what, run) {
+        var done = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Erledigt');
+        done.type = 'button';
+        done.setAttribute('data-testid', what);
+        done.addEventListener('click', function (e) {
+            e.currentTarget.disabled = true;
+            run(function (data) {
+                if (!data.success) { done.disabled = false; return; }
+                items = data.feedback;
+                errors = data.fehler;
+                LA.apps = data.apps;
+                la_render();
+                render();
+            });
+        });
+        return done;
+    }
+    function render_errors() {
+        errorsPart.textContent = '';
+        if (!errors.length) return;
+        errorsPart.appendChild(lernapps.el('div', 'pv-la-feedback-head', 'Fehler, die die App selbst gemeldet hat (' + errors.length + ')'));
+        errorsPart.appendChild(lernapps.el('p', 'pv-la-hint', 'Programmfehler beim Benutzen, ohne Namen, jede Art einmal mit ihrer Anzahl.'));
+        errors.forEach(function (f) {
+            var item = lernapps.el('div', 'pv-la-feedback-item');
+            item.setAttribute('data-testid', 'la_fehler_item');
+            var meta = [(f.count === 1 ? '1-mal' : f.count + '-mal') + ', zuletzt ' + la_datetime(f.last)];
+            if (f.tag) meta.push('Version ' + f.tag);
+            if (f.test) meta.push('Test');
+            item.appendChild(lernapps.el('div', 'pv-la-feedback-meta', meta.join(', ')));
+            item.appendChild(lernapps.el('div', 'pv-la-feedback-text', f.text));
+            if (f.quelle) item.appendChild(lernapps.el('div', 'pv-la-fehler-quelle', f.quelle));
+            item.appendChild(done_button('la_fehler_done', function (then) {
+                api_call('/api/lernapp_inbox_done', { id: app.id, fehler_key: f.key }, then);
+            }));
+            errorsPart.appendChild(item);
+        });
+    }
     function render() {
         list.textContent = '';
         head.textContent = items.length ? 'Meldungen (' + items.length + ')' : 'Meldungen';
-        if (copy) copy.hidden = items.length === 0;
+        if (copy) copy.hidden = items.length === 0 && errors.length === 0;
+        render_errors();
         if (!items.length) list.appendChild(lernapps.el('p', 'pv-la-hint', 'Keine offenen Meldungen.'));
         items.forEach(function (f) {
             var item = lernapps.el('div', 'pv-la-feedback-item');
@@ -482,26 +534,17 @@ function la_feedback_section(app) {
                 d.appendChild(lernapps.el('pre', null, f.details));
                 item.appendChild(d);
             }
-            var done = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Erledigt');
-            done.type = 'button';
-            done.setAttribute('data-testid', 'la_feedback_done');
-            done.addEventListener('click', function (e) {
-                e.currentTarget.disabled = true;
-                api_call('/api/lernapp_inbox_done', { id: app.id, feedback_id: f.id }, function (data) {
-                    if (!data.success) { done.disabled = false; return; }
-                    items = data.feedback;
-                    LA.apps = data.apps;
-                    la_render();
-                    render();
-                });
-            });
-            item.appendChild(done);
+            item.appendChild(done_button('la_feedback_done', function (then) {
+                api_call('/api/lernapp_inbox_done', { id: app.id, feedback_id: f.id }, then);
+            }));
             list.appendChild(item);
         });
     }
+    sec.appendChild(errorsPart);
     api_call('/api/lernapp_inbox', { id: app.id }, function (data) {
         if (!data.success) return;
         items = data.feedback;
+        errors = data.fehler || [];
         render();
     });
     return sec;
@@ -513,12 +556,16 @@ function la_datetime(ts) {
     return lernapps.date(ts) + ', ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') + ' Uhr';
 }
 
-// the open reports as one text for the teacher's AI: no names
-function la_feedback_text(app, items) {
+// the open reports and errors as one text for the teacher's AI: no names
+function la_feedback_text(app, items, errors) {
     var parts = ['Meldungen aus der Lern-App »' + app.title + '« (' + app.url + '), neueste zuerst. Prüf jede, behebe, was ein Fehler ist, und sag mir, was du geändert hast.'];
     items.forEach(function (f, i) {
         var head = 'Meldung ' + (i + 1) + ' vom ' + la_datetime(f.created) + (f.tag ? ', Version ' + f.tag + ' (Commit ' + String(f.commit || '').slice(0, 7) + ')' : '') + ', von ' + (f.role === 'teacher' ? 'einer Lehrkraft' : 'einer Schüler:in');
         parts.push(head + ':\n' + f.text + (f.details ? '\n\nAngaben:\n' + f.details : ''));
+    });
+    (errors || []).forEach(function (f, i) {
+        var head = 'Programmfehler ' + (i + 1) + ', von der App selbst gemeldet, ' + f.count + '-mal, zuletzt am ' + la_datetime(f.last) + (f.tag ? ', Version ' + f.tag + ' (Commit ' + String(f.commit || '').slice(0, 7) + ')' : '') + (f.test ? ', im Testmodus' : '');
+        parts.push(head + ':\n' + f.text + (f.quelle ? '\nStelle: ' + f.quelle : ''));
     });
     return parts.join('\n\n---\n\n');
 }

@@ -108,6 +108,11 @@ function la_show(id) {
         body.appendChild(note);
     }
     body.appendChild(lernapps.versions_section(app, { review: true }));
+    if (app.status === 'aktiv') body.appendChild(lernapps.usage_section(app));
+    body.appendChild(lernapps.handover_section(app, {
+        admin: true,
+        done: function () { location.reload(); },
+    }));
     var waiting = app.status === 'angemeldet';
     document.getElementById('lernapp_review_form').hidden = !waiting;
     document.getElementById('ti_lernapp_review_note').value = '';

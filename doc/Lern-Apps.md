@@ -57,9 +57,10 @@ speichert ihn nicht), Inhalte von anderen Servern, Daten an andere Server,
 Verwendung für Noten.
 
 **Anmeldung im Unterricht:** Jede App braucht die Anmeldung über das
-Dashboard, auch auf Stufe 0; öffentlich ist keine. Die Schüler:innen
-melden sich an wie im Dashboard, sind sie dort schon angemeldet, geht es
-ohne weiteren Schritt. Auf Stufe 0 erfährt die App dabei trotzdem nicht,
+Dashboard, auch auf Stufe 0; öffentlich ist keine. Das gilt für jede Datei
+der App, nicht nur für ihre Startseite, und ebenso für Vorschau und
+Testmodus. Die Schüler:innen melden sich an wie im Dashboard, sind sie
+dort schon angemeldet, geht es ohne weiteren Schritt. Auf Stufe 0 erfährt die App dabei trotzdem nicht,
 wer sie benutzt. Wer sein Postfach gerade nicht zur Hand hat, muss nicht warten:
 Auf der Seite der Klasse zeigst du unter „Live-Anmeldungen der Klasse“ die
 Anmeldecodes am Beamer.
@@ -86,6 +87,9 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
   was gespeichert ist, was die Lehrkraft sieht, und „Löschen“.
 - Der Info-Knopf in jeder App zeigt Stufe und Zweck und bietet „Stand
   herunterladen“ und „Stand laden“ an.
+- Die Lehrkraft, die die App gemacht hat, sieht, wie viele Schüler:innen
+  sie je Woche geöffnet haben (erst ab fünf, ohne Namen), und
+  Programmfehler, die beim Benutzen auftreten (ohne Namen).
 - Eltern finden ohne Anmeldung unter `https://<dashboard>/lernapps/info`
   diese Stufen und ein Verzeichnis aller freigegebenen Apps mit Stufe,
   Zweck, Quellcode und Lizenz.
@@ -213,7 +217,8 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    dir mit einer Anmerkung zurück. Du bekommst jeweils eine Mail; nach
    der Freigabe ist die Adresse in wenigen Minuten eingerichtet.
 5. **Im Dashboard ausprobieren:** Jeder geprüfte Stand hat eine Vorschau,
-   so wie ihn die Schüler:innen sehen, aber ohne Anmeldung. Speichert die
+   so wie ihn die Schüler:innen sehen, aber ohne Dashboard (nur du und
+   die Administration öffnen sie, mit der Anmeldung). Speichert die
    App etwas (Stufe 1 und 2), öffnet „Testen“ daneben genau diesen Stand
    unter `https://test-<id>.<app-domain>/` mit deiner Anmeldung im
    Dashboard. Eine Leiste in der App zeigt den Testmodus; dort spielst du
@@ -308,6 +313,21 @@ im Dashboard. Möchtest du Meldungen lieber ohne Namen, etwa für ehrliche
 Rückmeldungen zur App, stellt deine KI in `lernapp.json`
 `"feedback": "anonym"` ein. Meldungen werden mit dem Schuljahr gelöscht.
 
+Dazu meldet jede App Programmfehler von selbst, die beim Benutzen
+auftreten, ohne Namen: Du siehst sie unter den Meldungen als „Fehler, die
+die App selbst gemeldet hat“, jede Art einmal mit ihrer Anzahl und
+Version. So merkst du, wenn eine neue Version etwas kaputt macht, bevor es
+jemand meldet. „Für deine KI kopieren“ nimmt sie mit.
+
+### Nutzung
+
+Bei jeder freigegebenen App steht unter „Nutzung“, wie viele Schüler:innen
+sie in den letzten zehn Wochen je Woche geöffnet haben, ohne Namen und
+erst ab fünf (darunter „unter 5“). Du selbst, andere Lehrkräfte und der
+Testmodus zählen nicht mit. Wer die App geöffnet hat, merkt sich das
+Dashboard nur für die laufende Woche, damit niemand doppelt zählt; danach
+bleibt nur die Zahl.
+
 ### Was bleibt, wenn …
 
 Das Dashboard bietet einen sicheren Ort für Lern-Apps, aber es soll sie
@@ -317,8 +337,11 @@ nicht festhalten. Eine App muss auch ohne das Dashboard weiterleben können.
   in Betrieb; das Dashboard bewahrt jede freigegebene Version auf. Weil der
   Code unter einer offenen Lizenz steht, darf die Schule ihn weiter
   anbieten, und eine andere Lehrkraft kann die App übernehmen und
-  weiterentwickeln. Ist dein Repository privat, übertrage es vorher an die
-  Lehrkraft, die übernimmt, oder mach es öffentlich.
+  weiterentwickeln: Bei deiner App unter „Meine Apps“ übergibst du sie
+  („App übergeben“), mit allen Zuweisungen; ab dann steht sie unter ihren
+  Apps. Bist du schon weg, übergibt die Administration sie. Ist dein
+  Repository privat, übertrage es vorher an die Lehrkraft, die übernimmt,
+  oder mach es öffentlich.
 - **… du die App woanders anbieten möchtest:** Die App besteht aus
   gewöhnlichen Webseiten-Dateien. Du kannst sie jederzeit auch auf einem
   anderen Webserver veröffentlichen (zum Beispiel Codeberg Pages oder
@@ -671,7 +694,10 @@ bauen, sag es der Lehrkraft.
 - Ausreichender Kontrast und Bedienbarkeit per Tastatur.
 - Soll die App vom Home-Bildschirm im Vollbild starten (Tablet), lege eine
   `manifest.webmanifest` mit relativer `start_url` und `scope` an und
-  verlinke sie relativ. Service Worker sind dafür nicht nötig.
+  verlinke sie relativ, mit `crossorigin="use-credentials"` (jede Datei
+  der App gibt es nur mit der Anmeldung):
+  `<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">`.
+  Service Worker sind dafür nicht nötig.
 - Ein Link „Zum Dashboard“ (`https://<dashboard>/`) an gut sichtbarer
   Stelle.
 - **Start ohne Flackern:** Die erste Ansicht steht sofort in ihrer
@@ -969,6 +995,12 @@ await LernApp.feedback({ text: 'Bei Terzen kommt kein Ton.', view: 'Intervalle h
   in den Text zu schreiben. Das Formular der Plattform tut beides selbst.
 - Ruft die App `LernApp.feedback()` nirgends auf, bekommt sie keine
   Meldungen.
+- **Programmfehler meldet die Plattform von selbst:** Fehler, die die
+  Seite nicht abfängt (`error`, `unhandledrejection`), gehen ohne Namen an
+  die Lehrkraft, jede Art einmal je Aufruf der Seite, mit Datei und Zeile.
+  Dafür muss die App nichts tun. Schreib deshalb nie Namen, Antworten oder
+  andere Eingaben in Fehlermeldungen (`throw new Error(…)`), nur, was
+  technisch passiert ist.
 
 ### Geplante Funktionen der Plattform
 
@@ -1113,7 +1145,8 @@ des Repositorys im Dashboard angemeldet.
 
    Nur Versionen, die die Prüfung bestehen, haben eine Vorschau unter
    `preview`: genau dieser Commit, in einem Unterordner, ohne Dashboard
-   (wie lokal).
+   (wie lokal). Öffnen können sie nur die Lehrkraft und die
+   Administration, mit ihrer Anmeldung; du selbst testest lokal.
 
    `status` einer Version:
 
@@ -1170,6 +1203,8 @@ Kurz:
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Fehler melden nur über LernApp.feedback() (eigenes Formular oder das der
   Plattform), nie per Mail, Formulardienst oder eigenem Server.
+- Programmfehler meldet die Plattform selbst (ohne Namen): nie Namen,
+  Antworten oder Eingaben in Fehlermeldungen schreiben.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Tests unter tests/ (node --test, Playwright) vor jedem Push laufen lassen;
   jeder behobene Fehler bekommt einen Test.
@@ -1239,6 +1274,11 @@ der `AGENTS.md` der App kam.
     `<head>` (es zeigt beim Start selbst einen Ladebalken), kein eigener
     Ladehinweis, der wieder verschwindet; Großes im Hintergrund laden.
   - Diese Liste und der „Stand der Anleitung“ in `AGENTS.md`.
+  - Jede Datei der App (auch Vorschau und Testmodus) gibt es nur mit der
+    Anmeldung. Ein Web-App-Manifest wird mit
+    `crossorigin="use-credentials"` verlinkt.
+  - Programmfehler meldet die Plattform von selbst an die Lehrkraft, ohne
+    Namen. Keine Namen oder Eingaben in Fehlermeldungen.
 - **2026-12-17**
   - `LernApp.feedback()`: Fehler und Ideen an die Lehrkraft melden,
     nie per Mail, Formulardienst oder eigenem Server.

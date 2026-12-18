@@ -181,14 +181,9 @@ test('Lern-Apps Testmodus: nur die Lehrkraft der App und die Administration, nur
     return ctx;
   };
   try {
-    // nginx: the version's files, the platform's interface, nothing else
-    expect((await request.get(`${testOrigin(id)}/${commit}/`)).status()).toBe(200);
-    const appJson = await (await request.get(`${testOrigin(id)}/${commit}/_lernapp/app.json`)).json();
-    expect(appJson).toMatchObject({ id, level: 2, test: { commit, tag: 'v1.0.0' } });
-    expect(appJson.manifest.results.map((r: any) => r.key)).toEqual(['geloest']);
-    expect((await request.get(`${testOrigin(id)}/${commit}/README.md`)).status()).toBe(404);
-    expect((await request.get(`${testOrigin(id)}/`)).status()).toBe(404);
-    expect((await request.get(`${testOrigin(id)}/${'0'.repeat(40)}/_lernapp/app.json`)).status()).toBe(404);
+    // nginx: without the login nothing but the platform's interface
+    expect((await request.get(`${testOrigin(id)}/${commit}/`)).status()).toBe(401);
+    expect((await request.get(`${testOrigin(id)}/${commit}/_lernapp/app.json`)).status()).toBe(200);
 
     // students and other teachers get no test login; the review does
     for (const email of [ACCOUNTS.schueler, ROLE_ACCOUNTS.zeugnis_admin]) {
@@ -197,14 +192,29 @@ test('Lern-Apps Testmodus: nur die Lehrkraft der App und die Administration, nur
     }
     const byAdmin = await c.admin.get(loginPath, { maxRedirects: 0 });
     expect(byAdmin.status()).toBe(303);
-    expect(byAdmin.headers()['location']).toMatch(new RegExp(`^${testOrigin(id)}/${commit}/#lernapp_token=`));
+    // back over the test address, which sets its cookie (a code for one use)
+    expect(byAdmin.headers()['location']).toMatch(new RegExp(`^${testOrigin(id)}/_lernapp/zugang\\?code=[0-9a-zA-Z]{32}&path=`));
+    const adminBack = await request.get(byAdmin.headers()['location'], { maxRedirects: 0 });
+    expect(adminBack.status()).toBe(303);
+    expect(adminBack.headers()['location']).toMatch(new RegExp(`^${testOrigin(id)}/${commit}/#lernapp_token=`));
+
+    // with the cookie the version's files, the platform's interface, nothing else
+    expect((await request.get(`${testOrigin(id)}/${commit}/`)).status()).toBe(200);
+    const appJson = await (await request.get(`${testOrigin(id)}/${commit}/_lernapp/app.json`)).json();
+    expect(appJson).toMatchObject({ id, level: 2, test: { commit, tag: 'v1.0.0' } });
+    expect(appJson.manifest.results.map((r: any) => r.key)).toEqual(['geloest']);
+    expect((await request.get(`${testOrigin(id)}/${commit}/README.md`)).status()).toBe(404);
+    expect((await request.get(`${testOrigin(id)}/`)).status()).toBe(404);
+    expect((await request.get(`${testOrigin(id)}/${'0'.repeat(40)}/_lernapp/app.json`)).status()).toBe(404);
+
     // an unchecked commit: none
     expect((await c.teacher.get(loginPath.replaceAll(commit, 'f'.repeat(40)), { maxRedirects: 0 })).status()).toBe(404);
 
     // the teacher's token: only from the test address
     const byTeacher = await c.teacher.get(loginPath, { maxRedirects: 0 });
     expect(byTeacher.status()).toBe(303);
-    const token = byTeacher.headers()['location'].split('#lernapp_token=')[1];
+    const teacherBack = await request.get(byTeacher.headers()['location'], { maxRedirects: 0 });
+    const token = teacherBack.headers()['location'].split('#lernapp_token=')[1];
     const api = (method: 'get' | 'put', path: string, origin: string, data?: object) =>
       request[method](`${DASHBOARD}/api/lernapp/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Origin: origin }, data });
     const session = await api('get', 'session', testOrigin(id));

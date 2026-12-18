@@ -99,9 +99,15 @@ test('Lern-Apps veröffentlichen: geprüft, in der Vorschau, freigegeben, von de
     expect(s.versions).toHaveLength(1);
     expect(s).toMatchObject({ default_branch: 'main', live: null });
 
-    // the preview: the app in a subfolder, running on its own (no dashboard)
+    // the preview: the app in a subfolder, running on its own (no dashboard),
+    // only with the login (the app's teacher and the review)
+    const nobody = await playwrightRequest.newContext();
+    expect((await nobody.get(v1.preview)).status()).toBe(401);
+    await nobody.dispose();
     const preview = await newUserPage();
+    await login(preview, ACCOUNTS.teacher);
     await preview.goto(v1.preview);
+    await preview.waitForURL(v1.preview);
     expect(await preview.evaluate(() => (window as any).LernApp.ready())).toMatchObject({ online: false, level: 0 });
     await expect(preview.locator('#aufgabe')).toHaveText(/×/);
     // only checked versions, nothing beside them

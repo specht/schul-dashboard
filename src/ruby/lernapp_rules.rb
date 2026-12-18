@@ -338,6 +338,39 @@ module LernAppOrigin
     end
 end
 
+# Which app an address of the app hosts belongs to (the login check of the
+# app hosts, include/lernapp_zugang.rb): <id>.<domain> (live), test-<id>.<domain>
+# (the test address) or vorschau.<domain>/<id>/<commit>/ (the preview);
+# {:art, :app} or nil
+module LernAppZugang
+    ARTEN = %w(live test vorschau).freeze
+
+    def self.where(host, path, domain)
+        return nil unless host.is_a?(String) && domain.is_a?(String)
+        host = host.downcase.sub(/:\d+\z/, '')
+        suffix = ".#{domain}"
+        return nil unless host.end_with?(suffix)
+        sub = host[0, host.size - suffix.size]
+        return nil unless sub =~ /\A#{LernAppOrigin::ID.source}\z/
+        if sub == 'vorschau'
+            id = path.to_s[/\A\/(#{LernAppOrigin::ID.source})\//, 1]
+            id ? {:art => 'vorschau', :app => id} : nil
+        elsif sub.start_with?(LernAppOrigin::TEST_PREFIX)
+            id = sub[LernAppOrigin::TEST_PREFIX.size..]
+            id =~ /\A#{LernAppOrigin::ID.source}\z/ ? {:art => 'test', :app => id} : nil
+        else
+            {:art => 'live', :app => sub}
+        end
+    end
+
+    # the token's kind: a test token, a preview token or one for the app
+    def self.art_of(token_node)
+        return 'test' if token_node[:test] == true
+        return 'vorschau' if token_node[:vorschau] == true
+        'live'
+    end
+end
+
 # What the script lernapp-1.js needs from an app's lernapp.json (doc/Lern-Apps.md,
 # »lernapp.json«): the starts, the teacher's settings and the values teachers
 # see. Read from the app's folder, checked, and passed on in /_lernapp/app.json;

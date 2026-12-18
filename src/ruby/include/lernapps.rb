@@ -152,7 +152,8 @@ class Main < Sinatra::Base
             ORDER BY a.created DESC, a.id;
         END_OF_QUERY
             # open reports (include/lernapp_feedback.rb)
-            lernapp_hash(row['a'], @session_user[:email], false).merge(:feedback_open => feedback[row['a'][:id]] || 0)
+            counts = feedback[row['a'][:id]]
+            lernapp_hash(row['a'], @session_user[:email], false).merge(:feedback_open => counts[:feedback], :fehler_open => counts[:fehler])
         end
     end
 
@@ -724,6 +725,54 @@ class Main < Sinatra::Base
     # gave of it; the host script takes its address down
     # an app with everything: its assignments, what it kept for people,
     # their logins to it, its versions, test data, key and files
+    # ---------- handing an app over (doc/Lern-Apps.md, »Was bleibt, wenn …«) ----------
+
+    # the teachers an app can go to: name and address, by name
+    post '/api/lernapp_teachers' do
+        require_teacher!
+        teachers = @@user_info.select { |email, u| u[:teacher] == true && email != @session_user[:email] }.map do |email, u|
+            {:email => email, :name => u[:display_name] || email}
+        end
+        respond(:ok => true, :teachers => teachers.sort_by { |x| x[:name].downcase })
+    end
+
+    # the app's teacher or the review gives the app to another teacher: from
+    # now on it is hers – »Meine Apps«, the mails, the reports, the decision
+    # about »Alle Apps«; both hear of it
+    post '/api/lernapp_handover' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:id, :email], :max_value_lengths => {:id => 100, :email => 200})
+        app, owner = require_lernapp_owner_or_reviewer!(data[:id])
+        target = data[:email].to_s
+        assert(@@user_info[target] && @@user_info[target][:teacher] == true, 'not a teacher')
+        assert(target != owner, 'already hers')
+        neo4j_query_expect_one(<<~END_OF_QUERY, :id => app[:id], :target => target, :ts => Time.now.to_i)
+            MATCH (a:LernApp {id: $id})
+            OPTIONAL MATCH (a)-[r:REGISTERED_BY]->(:User)
+            DELETE r
+            WITH DISTINCT a
+            MATCH (u:User {email: $target})
+            CREATE (a)-[:REGISTERED_BY]->(u)
+            SET a.updated = $ts
+            RETURN a.id;
+        END_OF_QUERY
+        name = ->(email) { (@@user_info[email] || {})[:display_name] || email }
+        Main.lernapp_mail(target, "Lern-App übernommen: #{app[:title]}", <<~END_OF_TEXT.strip)
+            #{name.(@session_user[:email])} hat dir die Lern-App »#{app[:title]}« übergeben. Ab jetzt findest du sie im Dashboard unter „Lern-Apps“ → „Meine Apps“: Du veröffentlichst neue Versionen, bekommst die Meldungen aus der App und entscheidest, ob andere Lehrkräfte sie sehen.
+
+            #{WEB_ROOT}/lernapps#meine
+
+            Repository: #{app[:repo]}
+            Adresse: #{lernapp_url(app[:id])}
+        END_OF_TEXT
+        if owner && owner != @session_user[:email]
+            Main.lernapp_mail(owner, "Lern-App übergeben: #{app[:title]}", <<~END_OF_TEXT.strip)
+                die Administration hat deine Lern-App »#{app[:title]}« an #{name.(target)} übergeben. Sie steht jetzt nicht mehr unter deinen Apps.
+            END_OF_TEXT
+        end
+        respond(:ok => true, :apps => lernapps_mine)
+    end
+
     def lernapp_delete!(id)
         data = {:id => id}
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
@@ -741,7 +790,7 @@ class Main < Sinatra::Base
             DETACH DELETE t;
         END_OF_QUERY
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
-            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion OR r:LernAppFeedback) AND r.app = $id
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion OR r:LernAppFeedback OR r:LernAppFehler OR r:LernAppNutzung) AND r.app = $id
             DETACH DELETE r;
         END_OF_QUERY
         lernapp_test_delete(data[:id])
@@ -849,6 +898,11 @@ class Main < Sinatra::Base
             lernapp_test_login(params['app'], params['test'].to_s, params['path'])
             return
         end
+        # the preview (include/lernapp_zugang.rb)
+        if params['vorschau']
+            lernapp_vorschau_login(params['app'], params['path'])
+            return
+        end
         app = lernapp_needing_login(params['app'])
         halt 404, 'Diese Lern-App gibt es nicht.' if app.nil?
         path = LernAppOrigin.return_path(params['path'])
@@ -860,7 +914,8 @@ class Main < Sinatra::Base
             halt 403, 'Lern-Apps gibt es für Schüler:innen und Lehrkräfte.'
         end
         token = lernapp_new_token(app[:id])
-        redirect "#{lernapp_origin(app[:id])}#{path}#lernapp_token=#{token}", 303
+        # over the app's address, which sets its cookie (include/lernapp_zugang.rb)
+        redirect lernapp_zugang_url(lernapp_origin(app[:id]), token, path), 303
     end
 
     # every answer to an app names its own origin (CORS); the token decides
@@ -888,7 +943,7 @@ class Main < Sinatra::Base
         halt 401 if token.nil?
         row = neo4j_query(<<~END_OF_QUERY, :token => token, :now => Time.now.to_i).first
             MATCH (t:LernAppToken {token: $token})-[:FOR]->(u:User)
-            WHERE t.expires > $now
+            WHERE t.expires > $now AND coalesce(t.vorschau, false) = false
             MATCH (a:LernApp {id: t.app})
             WHERE a.status = 'aktiv' OR t.test = true
             RETURN t, u, a;
@@ -981,6 +1036,8 @@ class Main < Sinatra::Base
     # level 1 on: a level 0 app never learns who uses it), colours
     get '/api/lernapp/v1/session' do
         t = lernapp_token!
+        # how many students open it (include/lernapp_nutzung.rb)
+        lernapp_nutzung_merken(t)
         mode = Main.dark_mode_of(t[:user_node])
         assignment = nil
         if t[:level] == 2 && !t[:as_teacher]

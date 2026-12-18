@@ -22,6 +22,8 @@ Kurz:
 - Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
 - Fehler melden nur über LernApp.feedback() (eigenes Formular oder das der
   Plattform), nie per Mail, Formulardienst oder eigenem Server.
+- Programmfehler meldet die Plattform selbst (ohne Namen): nie Namen,
+  Antworten oder Eingaben in Fehlermeldungen schreiben.
 - Muss auch ohne Dashboard laufen (anderer Server, ohne Anmeldung).
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
 - Gestaltung frei, aber nie mit dem Dashboard zu verwechseln: passend zum

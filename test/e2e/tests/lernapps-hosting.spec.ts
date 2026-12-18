@@ -41,7 +41,7 @@ test('Lern-App-Host: nur lesen, keine versteckten Dateien, keine fremde Schnitts
   const status = (path: string, method = 'GET') =>
     page.evaluate(async ([p, m]) => (await fetch(p, { method: m })).status, [path, method]);
   expect(await status('/unterordner/aufgaben.json')).toBe(200);
-  expect(await status('/', 'POST')).toBe(403);
+  expect(await status('/', 'POST')).toBe(405);
   expect(await status('/.versteckt/geheim.txt')).toBe(404);
   expect(await status('/_lernapp/andere.js')).toBe(404);
   expect(await status('/gibt-es-nicht.html')).toBe(404);

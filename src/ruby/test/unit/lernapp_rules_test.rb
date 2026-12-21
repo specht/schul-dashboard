@@ -368,6 +368,13 @@ class LernAppManifestTest < Minitest::Test
         assert_equal [{'id' => 'terzen', 'label' => 'Nur Terzen'}], part['starts']
     end
 
+    # no limit on the number of starts (an app with one per unit has many;
+    # lernapp.json itself stays small: LernAppManifest::MAX_BYTES)
+    def test_many_starts
+        list = (1..120).map { |k| {'id' => "einheit-#{k}", 'label' => "Einheit #{k}"} }
+        assert_equal list, LernAppManifest.public_part({'starts' => list}, 0)['starts']
+    end
+
     def test_settings
         part = LernAppManifest.public_part({'settings' => [
             {'key' => 'ziel', 'label' => 'Minuten am Tag', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => 15},

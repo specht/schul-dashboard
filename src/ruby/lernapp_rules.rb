@@ -381,7 +381,6 @@ module LernAppManifest
     START = /\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
     LABEL_MAX = 100
     VALUES_MAX = 5
-    STARTS_MAX = 40
     SETTINGS_MAX = 20
     GRID_ROWS_MAX = 40
     GRID_VALUES_MAX = 4
@@ -417,7 +416,7 @@ module LernAppManifest
     def self.starts(list)
         return [] unless list.is_a?(Array)
         list.select { |s| s.is_a?(Hash) && s['id'].is_a?(String) && s['id'] =~ START && label(s['label']) }
-            .uniq { |s| s['id'] }.first(STARTS_MAX).map { |s| {'id' => s['id'], 'label' => label(s['label'])} }
+            .uniq { |s| s['id'] }.map { |s| {'id' => s['id'], 'label' => label(s['label'])} }
     end
 
     def self.number(x)

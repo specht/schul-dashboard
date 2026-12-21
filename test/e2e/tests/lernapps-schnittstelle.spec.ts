@@ -285,6 +285,69 @@ test('Lern-Apps Schnittstelle: Stufe 1 – der Lernstand liegt im Dashboard, fü
   await expect(other.locator('#beste')).toHaveText('0');
 });
 
+test('Lern-Apps Schnittstelle: »Stand zurücksetzen« im Info-Knopf löscht den eigenen Stand, nach einer Rückfrage', async ({ page, newUserPage }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler_oberstufe;
+  await login(page, student);
+  await openApp(page, `${STUFE_1}/`);
+  await page.evaluate(() => (window as any).LernApp.reset());
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('0');
+  await answerRight(page);
+  await Promise.all([stateSaved(page), answerRight(page)]);
+  await expect(page.locator('#beste')).toHaveText('2');
+
+  // »Abbrechen« (with the focus) changes nothing
+  await page.getByTestId('lernapp_info').click();
+  await page.getByTestId('lernapp_zuruecksetzen').click();
+  const ask = page.getByRole('alertdialog', { name: 'Stand zurücksetzen' });
+  await expect(ask).toContainText('Dein ganzer Lernstand in dieser App wird gelöscht');
+  await expect(ask).toContainText('Lade dir vorher den Stand herunter');
+  await expect(ask).not.toContainText('Lehrkraft');
+  await expect(ask.getByRole('button', { name: 'Abbrechen' })).toBeFocused();
+  await ask.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('2');
+
+  // »Zurücksetzen«: gone in the dashboard, the app starts as the first time –
+  // also when the app saves while the deletion is still on its way
+  await page.getByTestId('lernapp_info').click();
+  await page.getByTestId('lernapp_zuruecksetzen').click();
+  let saveWhileDeleting: Promise<unknown> | null = null;
+  await page.route('**/api/lernapp/v1/state', async (route: any) => {
+    if (route.request().method() === 'DELETE') {
+      saveWhileDeleting = page.evaluate(() => (window as any).LernApp.save({ version: 1, beste: 7 })).catch(() => null);
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await route.continue();
+  });
+  const deleted = page.waitForResponse((r: any) => r.url().endsWith('/api/lernapp/v1/state') && r.request().method() === 'DELETE');
+  const saved: string[] = [];
+  page.on('request', (r: any) => { if (r.url().endsWith('/api/lernapp/v1/state') && r.method() === 'PUT') saved.push(r.url()); });
+  await page.getByTestId('lernapp_zuruecksetzen_ok').click();
+  expect((await deleted).status()).toBe(200);
+  expect(saveWhileDeleting).not.toBeNull();
+  await page.unroute('**/api/lernapp/v1/state');
+  await expect(page.locator('#beste')).toHaveText('0');
+  expect(await page.evaluate(() => (window as any).LernApp.load())).toBeNull();
+  expect(saved, 'nothing saved after »Zurücksetzen«').toEqual([]);
+  const other = await newUserPage();
+  await login(other, student);
+  await openApp(other, `${STUFE_1}/`);
+  await expect(other.locator('#beste')).toHaveText('0');
+
+  // level 0: what the app keeps in the browser
+  await openApp(page, `${STUFE_0}/`);
+  await answerRight(page);
+  await expect(page.locator('#beste')).not.toHaveText('0');
+  await page.getByTestId('lernapp_info').click();
+  await page.getByTestId('lernapp_zuruecksetzen').click();
+  await expect(page.getByRole('alertdialog', { name: 'Stand zurücksetzen' })).toContainText('in diesem Browser gemerkt hat');
+  await page.getByTestId('lernapp_zuruecksetzen_ok').click();
+  await expect(page.locator('#beste')).toHaveText('0');
+  expect(await page.evaluate(() => localStorage.getItem('einmaleins'))).toBeNull();
+});
+
 test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer Adresse', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
   const student = ACCOUNTS.schueler_oberstufe;

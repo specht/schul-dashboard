@@ -392,6 +392,7 @@
 
     var pendingState;        // undefined: nothing waiting
     var saveTimer = null;
+    var wiped = false;       // the state was reset, the page reloads: keep nothing more
 
     function levelAtLeast(n, what) {
         if (level !== null && level < n) return what + ' gibt es erst ab Stufe ' + n + ' (lernapp.json: "level": ' + level + ').';
@@ -442,6 +443,7 @@
             try { json = JSON.stringify(stand); } catch (x) { return fail('save(): Der Stand lässt sich nicht als JSON speichern.'); }
             if (new Blob([json]).size > STATE_MAX) return fail('save(): Der Stand ist größer als 100 KB.');
             if (stand.version === undefined) console.warn('LernApp: Der Stand hat keine »version« (siehe »Alte Stände«).');
+            if (wiped) return;
             pendingState = JSON.parse(json);
             if (saveTimer) clearTimeout(saveTimer);
             saveTimer = setTimeout(function () { flushState(false); }, 1000);
@@ -535,6 +537,23 @@
         return Promise.resolve({ localStorage: ownLocalStorage() });
     }
 
+    // what »Stand zurücksetzen« deletes: the same as the download holds.
+    // From here on nothing is saved any more (the page reloads): a save()
+    // while the deletion is on its way would bring the old state back
+    function resetState() {
+        if (level >= 1) {
+            if (app && !token) return fail('Du bist nicht angemeldet.');
+            wiped = true;
+            return reset().catch(function (e) { wiped = false; throw e; });
+        }
+        try {
+            Object.keys(ownLocalStorage()).forEach(function (k) { localStorage.removeItem(k); });
+        } catch (e) {
+            return fail('Der Browser lässt die App nichts löschen.');
+        }
+        return Promise.resolve();
+    }
+
     function importState(data) {
         if (!isPlainObject(data)) return fail('Die Datei enthält keinen Stand.');
         if (level >= 1) {
@@ -578,7 +597,9 @@
         '.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }',
         '.knoepfe button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--fg); font: inherit; cursor: pointer; }',
         '.hinweis { background: var(--soft); border-radius: 8px; padding: 8px 10px; }',
+        '.frage { margin-top: 12px; }',
         '.knoepfe button:disabled { opacity: .5; cursor: default; }',
+        '.knoepfe button.gefahr { background: #b42318; border-color: #b42318; color: #ffffff; }',
         '.feld { display: block; font-weight: 600; margin: 12px 0 4px; }',
         'textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }',
         '.wahl { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; }',
@@ -699,28 +720,35 @@
             f.text().then(function (text) {
                 var data;
                 try { data = JSON.parse(text); } catch (e) { data = null; }
-                askToLoad(panel, data, close);
+                askToLoad(panel, data);
             });
         });
         knoepfe.appendChild(up);
         knoepfe.appendChild(file);
+        var wipe = el('button', { type: 'button', 'data-testid': 'lernapp_zuruecksetzen' }, 'Stand zurücksetzen');
+        wipe.addEventListener('click', function () { askToReset(panel); });
+        knoepfe.appendChild(wipe);
         panel.appendChild(knoepfe);
     }
 
-    // replacing the state: ask first, »Abbrechen« has the focus
-    function askToLoad(panel, data, close) {
-        var box = el('div', { 'class': 'hinweis', role: 'alertdialog', 'aria-label': 'Stand laden' });
-        box.appendChild(el('p', {}, 'Damit ersetzt du deinen jetzigen Stand. Die Seite lädt danach neu.'));
+    // a question in the panel before the state changes: »Abbrechen« has
+    // the focus; one at a time
+    function askInPanel(panel, o) {
+        var old = panel.querySelector('.frage');
+        if (old) old.remove();
+        var box = el('div', { 'class': 'hinweis frage', role: 'alertdialog', 'aria-label': o.label });
+        o.text.forEach(function (t) { box.appendChild(el('p', {}, t)); });
         var knoepfe = el('div', { 'class': 'knoepfe' });
         var cancel = el('button', { type: 'button' }, 'Abbrechen');
-        var ok = el('button', { type: 'button', 'data-testid': 'lernapp_laden_ok' }, 'Laden');
+        var ok = el('button', { type: 'button', 'data-testid': o.testid + '_ok', 'class': o.danger ? 'gefahr' : '' }, o.ok);
         cancel.addEventListener('click', function () { box.remove(); });
         ok.addEventListener('click', function () {
-            importState(data).then(function () {
+            ok.disabled = true;
+            o.action().then(function () {
                 location.reload();
             }, function (e) {
                 box.textContent = '';
-                box.appendChild(el('p', { 'data-testid': 'lernapp_laden_fehler' }, e.message.replace(/^LernApp: /, '')));
+                box.appendChild(el('p', { 'data-testid': o.testid + '_fehler' }, e.message.replace(/^LernApp: /, '')));
             });
         });
         knoepfe.appendChild(cancel);
@@ -728,6 +756,30 @@
         box.appendChild(knoepfe);
         panel.appendChild(box);
         cancel.focus();
+    }
+
+    // replacing the state
+    function askToLoad(panel, data) {
+        askInPanel(panel, {
+            label: 'Stand laden', ok: 'Laden', testid: 'lernapp_laden',
+            text: ['Damit ersetzt du deinen jetzigen Stand. Die Seite lädt danach neu.'],
+            action: function () { return importState(data); }
+        });
+    }
+
+    // deleting it: the app starts as the first time
+    function askToReset(panel) {
+        var lv = level === null ? 0 : level;
+        var text = [lv >= 1
+            ? 'Dein ganzer Lernstand in dieser App wird gelöscht, die App fängt von vorn an.'
+            : 'Alles, was sich die App in diesem Browser gemerkt hat, wird gelöscht, die App fängt von vorn an.'];
+        if (lv === 2) text.push('Was deine Lehrkraft schon bekommen hat, bleibt bei ihr.');
+        text.push('Das lässt sich nicht rückgängig machen. Lade dir vorher den Stand herunter, wenn du ihn behalten willst.');
+        askInPanel(panel, {
+            label: 'Stand zurücksetzen', ok: 'Zurücksetzen', testid: 'lernapp_zuruecksetzen', danger: true,
+            text: text,
+            action: resetState
+        });
     }
 
     function addInfoButton() {
@@ -959,8 +1011,7 @@
         bar.appendChild(show);
         var clear = el('button', { type: 'button' }, 'Stand löschen');
         clear.addEventListener('click', function () {
-            (level >= 1 ? reset() : Promise.resolve(Object.keys(ownLocalStorage()).forEach(function (k) { localStorage.removeItem(k); })))
-                .then(function () { location.reload(); });
+            resetState().then(function () { location.reload(); });
         });
         bar.appendChild(clear);
         bar.appendChild(debugOut);

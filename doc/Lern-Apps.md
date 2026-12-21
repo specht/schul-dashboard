@@ -86,7 +86,9 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Im Dashboard unter „Profil“, „Meine Lern-App-Daten“: je App die Stufe,
   was gespeichert ist, was die Lehrkraft sieht, und „Löschen“.
 - Der Info-Knopf in jeder App zeigt Stufe und Zweck und bietet „Stand
-  herunterladen“ und „Stand laden“ an.
+  herunterladen“, „Stand laden“ und „Stand zurücksetzen“ an. Zurücksetzen
+  löscht nach einer Rückfrage den eigenen Stand dieser App, sie fängt dann
+  von vorn an. Was die Lehrkraft schon bekommen hat (Stufe 2), bleibt.
 - Die Lehrkraft, die die App gemacht hat, sieht, wie viele Schüler:innen
   sie je Woche geöffnet haben (erst ab fünf, ohne Namen), und
   Programmfehler, die beim Benutzen auftreten (ohne Namen).
@@ -566,8 +568,11 @@ das und speichert dann im Browser (siehe „Lokal testen“). Daraus folgt:
 - Kein Teil der App darf voraussetzen, dass jemand angemeldet ist oder dass
   `load()` einen gespeicherten Stand liefert.
 - Der Lernstand ist das eigene JSON der App, ohne Bezug auf das Dashboard.
-  So kann eine Schüler:in ihn herunterladen und in einer anderen Kopie der
-  App wieder laden (das übernimmt der Info-Knopf).
+  So kann eine Schüler:in ihn herunterladen, in einer anderen Kopie der
+  App wieder laden oder löschen (das übernimmt der Info-Knopf).
+- Die App muss jederzeit ohne Stand neu anfangen können: Nach „Stand
+  zurücksetzen“ liefert `load()` `null` (Stufe 0: Der `localStorage` der
+  App ist leer).
 - Keine Abhängigkeit von Diensten oder Formaten, die es nur hier gibt.
 - Die Kopie unter `_lernapp/lernapp-1.js` bleibt im Repository, damit die
   App überall ohne Änderung läuft.
@@ -745,7 +750,9 @@ zurück.
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
 die Version, die Einstellungen der Lehrkraft,
 bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
-(wenn jemand angemeldet ist), „Stand herunterladen“ und „Stand laden“. Standardmäßig steht er unten rechts. Soll er an einer anderen
+(wenn jemand angemeldet ist), „Stand herunterladen“, „Stand laden“ und
+„Stand zurücksetzen“ (löscht nach einer Rückfrage dasselbe, was der
+Download enthält, und lädt die Seite neu). Standardmäßig steht er unten rechts. Soll er an einer anderen
 Stelle stehen, lege dort ein leeres Element an:
 
 ```html
@@ -1302,6 +1309,10 @@ der `AGENTS.md` der App kam.
     Beispielbilder an (siehe „Einstellungen der Lehrkraft“).
   - Die Prüfung meldet Einstellungen, die das Dashboard nicht versteht,
     als Fehler.
+  - Der Info-Knopf bietet auch „Stand zurücksetzen“ an. Übernimm die
+    aktuelle `_lernapp/lernapp-1.js`. Die App muss danach ohne Stand
+    starten können (siehe „Ohne Dashboard lauffähig“); einen eigenen
+    Knopf zum Löschen braucht sie nicht.
 - **2026-12-18**
   - Jede App braucht die Anmeldung über das Dashboard, auch auf Stufe 0;
     keine ist mehr ohne Anmeldung offen. `role` ist auf der Plattform

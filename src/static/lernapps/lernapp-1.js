@@ -314,6 +314,21 @@
         });
     }
 
+    // locally, an app that serves a folder ("dir": "app"): lernapp.json lies
+    // above it, as in the repository – only if its "dir" is this folder
+    function localManifestAbove(levels) {
+        if (levels > 3) return Promise.reject(new Error('no lernapp.json'));
+        var up = new Array(levels + 1).join('../');
+        return fetchJson(new URL(up + 'lernapp.json', root)).then(function (m) {
+            var dir = isPlainObject(m) && typeof m.dir === 'string' ? m.dir.replace(/^\.\//, '').replace(/\/+$/, '') : '';
+            var folders = root.pathname.replace(/\/+$/, '').split('/').slice(-levels).join('/');
+            if (!dir || dir === '.' || dir !== folders) throw new Error('not this folder');
+            return m;
+        }, function () {
+            return localManifestAbove(levels + 1);
+        });
+    }
+
     var readyPromise = fetchJson(new URL('app.json', base)).then(function (a) {
         if (!isPlainObject(a) || typeof a.id !== 'string' || typeof a.dashboard !== 'string') throw new Error('no app');
         return a;
@@ -324,7 +339,9 @@
         if (!isPlainObject(app.test) || !/^[0-9a-f]{40}$/.test(app.test.commit || '')) app.test = null;
         return a.manifest;
     }, function () {
-        return fetchJson(new URL('lernapp.json', root)).catch(function () { return null; });
+        return fetchJson(new URL('lernapp.json', root)).catch(function () {
+            return localManifestAbove(1);
+        }).catch(function () { return null; });
     }).then(function (m) {
         manifest = cleanManifest(m);
         if (app) {

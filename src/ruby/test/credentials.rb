@@ -48,7 +48,7 @@ LERNAPPS_GIT_REWRITE = {'file:///internal/lernapp-remotes/codeberg.org/' => 'htt
 LERNAPPS_FETCH_SECONDS = 5
 # the app hosts check the login (include/lernapp_zugang.rb) – except for these
 # copies nobody registered (test.sh), which run as on another server
-LERNAPPS_OHNE_ANMELDUNG = %w(lokal-stufe-0 lokal-stufe-1 lokal-stufe-2 demo-app).freeze
+LERNAPPS_OHNE_ANMELDUNG = %w(lokal-stufe-0 lokal-stufe-1 lokal-stufe-2 lokal-ordner demo-app).freeze
 UNTIS_VERTRETUNGSPLAN_BASE_URL = 'https://vertretungsplan.test.invalid'
 
 # The rooms used in the example timetable (the template declares others,

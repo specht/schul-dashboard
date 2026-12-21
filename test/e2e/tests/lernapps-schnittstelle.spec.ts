@@ -352,6 +352,27 @@ test('Lern-Apps Schnittstelle: Stufe 1 ohne Plattform speichert im Browser', asy
   expect(keys).toEqual(['lernapp:beispiel-stufe-1:stand']);
 });
 
+test('Lern-Apps Schnittstelle: ohne Plattform findet das Skript lernapp.json auch über dem ausgelieferten Ordner ("dir")', async ({ page }) => {
+  // the repository's layout: lernapp.json above app/ (test.sh: lokal-ordner)
+  const ORDNER = 'http://lokal-ordner.apps.localhost:8125';
+  await page.addInitScript(() => sessionStorage.setItem('lernapp-debug:assignment', '1'));
+  await page.goto(`${ORDNER}/app/?lernapp-debug`);
+  expect(await ready(page)).toMatchObject({ level: 2, online: false, assignment: { id: 'lokal' } });
+  // the declared values work as on the platform (before: rejected, no manifest)
+  await page.evaluate(() => (window as any).LernApp.report({ richtig: 1 }));
+  await page.evaluate(() => (window as any).LernApp.result({ erledigt: false, geloest: 1 }));
+  await page.evaluate(() => (window as any).LernApp.save({ version: 1 }));
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual(['lernapp:beispiel-stufe-2:stand']);
+
+  // a lernapp.json above that names another folder is not this app's
+  await page.route(`${ORDNER}/lernapp.json`, async (route) => {
+    const m = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...m, dir: 'anders' } });
+  });
+  await page.reload();
+  expect(await ready(page)).toMatchObject({ level: 0, online: false });
+});
+
 test('Lern-Apps Schnittstelle: Stufe 1 – unter »Lern-Apps« siehst du, was Apps für dich speichern, und kannst es löschen', async ({ page, newUserPage }) => {
   // with a state from a past school year (seed.cypher; the first run uses it up)
   const student = 'anna.wahlfach@mail.beispielschule.de';

@@ -1028,7 +1028,9 @@ python3 -m http.server 8000
 und öffne `http://localhost:8000/`. Starte den Server auch einmal eine
 Ebene höher und öffne die App in ihrem Unterordner (zum Beispiel
 `http://localhost:8000/dist/`), denn im Betrieb liegt sie ebenfalls in
-einem Unterordner. Lokal meldet das Skript niemanden an,
+einem Unterordner. Liefert die App nur einen Ordner aus (`"dir"`), starte
+den Server im Repository und öffne diesen Ordner: Das Skript findet
+`lernapp.json` dann darüber, wenn ihr `"dir"` genau dieser Ordner ist. Lokal meldet das Skript niemanden an,
 speichert im `localStorage` des Browsers und gibt `report()` in der Konsole
 aus. Mit `?lernapp-debug` an der Adresse erscheint eine kleine Leiste:
 Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,

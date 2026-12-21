@@ -98,6 +98,15 @@ ensure_lernapp_example() {
                    ".test-stack/internal/lernapps/live/$target/lernapp-tests"
         done
     done
+    # the level 2 example once more as a repository that serves a folder
+    # ("dir": "app", lernapp.json above it): lernapp-1.js finds the manifest
+    # locally there too
+    rm -rf .test-stack/internal/lernapps/live/lokal-ordner
+    mkdir -p .test-stack/internal/lernapps/live/lokal-ordner/app
+    cp -r test/lernapps/beispiel-stufe-2/index.html test/lernapps/beispiel-stufe-2/_lernapp \
+        .test-stack/internal/lernapps/live/lokal-ordner/app/
+    sed 's/"dir": "\."/"dir": "app"/' test/lernapps/beispiel-stufe-2/lernapp.json \
+        > .test-stack/internal/lernapps/live/lokal-ordner/lernapp.json
 }
 
 stack_up() {

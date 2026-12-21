@@ -177,6 +177,36 @@ class LernAppCheckTest < Minitest::Test
         assert_equal [], errors(fetch_and_check(new_app('feedback' => 'mit_namen')))
     end
 
+    # »settings«: what the dashboard can't use is an error, not left out
+    # silently; example pictures are small served files
+    def test_settings_and_example_pictures
+        choice = lambda do |example|
+            [{'key' => 'subtraktion', 'label' => 'Schriftliche Subtraktion', 'type' => 'choice', 'default' => 'uebertrag',
+              'description' => 'Wie im Heft subtrahiert wird.',
+              'options' => [
+                  {'value' => 'uebertrag', 'label' => 'Mit Übertrag', 'description' => 'Der Übertrag steht klein in der nächsten Spalte.', 'example' => example},
+                  {'value' => 'entbuendeln', 'label' => 'Mit Entbündeln'},
+              ]}]
+        end
+        assert_equal [], errors(fetch_and_check(new_app('settings' => choice.call('bild.png'))))
+        texts = errors(fetch_and_check(new_app('settings' => choice.call('fehlt.png')))).map { |m| m['text'] }.join("\n")
+        assert_match(/Beispielbild »fehlt.png« fehlt/, texts)
+        # not served, not a picture, outside the folder
+        %w(README.md index.html ../bild.png /bild.png).each do |path|
+            texts = errors(fetch_and_check(new_app('settings' => choice.call(path)))).map { |m| m['text'] }.join("\n")
+            assert_match(/»example« ist der Pfad eines Bildes|Beispielbild/, texts, path)
+        end
+        big = new_app('settings' => choice.call('gross.png'))
+        File.write(File.join(big, 'gross.png'), 'x' * (LernAppManifest::EXAMPLE_MAX_BYTES + 1))
+        commit(big, 'groß')
+        assert_match(/größer als 200 KB/, errors(fetch_and_check(big)).map { |m| m['text'] }.join)
+        texts = errors(fetch_and_check(new_app('settings' => [{'key' => 'Farbe', 'label' => 'Farbe', 'type' => 'color'}]))).map { |m| m['text'] }.join
+        assert_match(/»Farbe« in »settings« fehlt etwas/, texts)
+        texts = errors(fetch_and_check(new_app('settings' => [{'key' => 'ziel', 'label' => 'Ziel', 'type' => 'number', 'description' => 'x' * 301}]))).map { |m| m['text'] }.join
+        assert_match(/»description« ist ein Text/, texts)
+        assert_match(/»settings« ist eine Liste/, errors(fetch_and_check(new_app('settings' => {'a' => 1}))).map { |m| m['text'] }.join)
+    end
+
     def test_served_folder
         work = new_app('dir' => 'dist')
         FileUtils.mkdir_p(File.join(work, 'dist'))

@@ -6,7 +6,7 @@ dieser Adresse, nicht aus dem Gedächtnis. Unter »Änderungen an diesen
 Vorgaben« steht, was neu ist; übernimm alles nach dem Stand unten, lade
 _lernapp/lernapp-1.js neu herunter und trag dann das neue Datum ein.
 
-Stand der Anleitung: 2026-12-18
+Stand der Anleitung: 2026-12-21
 
 Kurz:
 

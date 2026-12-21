@@ -257,6 +257,8 @@
                     <label for='ti_lernapp_assign_note'>Notiz <span class='pv-la-optional'>(freiwillig)</span></label>
                     <input id='ti_lernapp_assign_note' class='form-control' type='text' maxlength='200' placeholder='z. B. Übe die Terzen, bis du 8 von 10 schaffst.' />
                 </div>
+                <!-- what the app offers in »settings« of lernapp.json -->
+                <div id='lernapp_assign_settings' data-testid='lernapp_assign_settings' hidden></div>
                 <p class='pv-la-error' id='lernapp_assign_error' role='alert' hidden></p>
             </div>
             <div class='modal-footer'>
@@ -831,11 +833,20 @@ function la_render_assignments() {
     }
     LA.assignments.forEach(function (x) {
         var extra = null;
+        if (x.note || (x.settings_summary || []).length > 0) extra = lernapps.el('div');
         if (x.note) {
-            extra = lernapps.el('div', 'pv-la-note');
-            extra.appendChild(lernapps.el('span', 'pv-la-note-label', 'Notiz: '));
-            extra.appendChild(document.createTextNode(x.note));
+            var note = lernapps.el('div', 'pv-la-note');
+            note.appendChild(lernapps.el('span', 'pv-la-note-label', 'Notiz: '));
+            note.appendChild(document.createTextNode(x.note));
+            extra.appendChild(note);
         }
+        // settings that differ from the app's default
+        (x.settings_summary || []).forEach(function (pair) {
+            var line = lernapps.el('div', 'pv-la-note pv-la-setting-summary');
+            line.appendChild(lernapps.el('span', 'pv-la-note-label', pair[0] + ': '));
+            line.appendChild(document.createTextNode(pair[1]));
+            extra.appendChild(line);
+        });
         // level 2: what the students' app reported
         var feedback = { label: 'Rückmeldungen', visible: true, run: function () {
             api_call('/api/lernapp_feedback', { id: x.id }, function (data) {
@@ -970,9 +981,109 @@ function la_assign_open(app, x) {
     document.getElementById('ti_lernapp_due').value = x && x.due ? x.due : '';
     document.getElementById('ti_lernapp_start_page').checked = x ? x.start_page === true : false;
     document.getElementById('ti_lernapp_assign_note').value = x && x.note ? x.note : '';
+    la_settings_render(app.settings || [], x && x.settings ? x.settings : {});
     document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Zuweisen';
     la_assign_error(null);
     $('#lernappAssignModal').modal('show');
+}
+
+// ---------- the app's settings in the dialog ----------
+
+var la_settings_shown = [];   // the settings of the app in the dialog
+
+function la_setting_value(s, values) {
+    return Object.prototype.hasOwnProperty.call(values, s.key) ? values[s.key] : s['default'];
+}
+
+function la_settings_render(settings, values) {
+    var root = document.getElementById('lernapp_assign_settings');
+    root.textContent = '';
+    la_settings_shown = settings;
+    root.hidden = settings.length === 0;
+    if (settings.length === 0) return;
+    root.appendChild(lernapps.el('h6', 'pv-la-settings-title', 'Einstellungen der App'));
+    settings.forEach(function (s) {
+        var id = 'ti_lernapp_setting_' + s.key;
+        var value = la_setting_value(s, values);
+        var group;
+        if (s.type === 'choice') {
+            group = lernapps.el('fieldset', 'form-group pv-la-setting');
+            group.appendChild(lernapps.el('legend', 'pv-la-legend', s.label));
+            if (s.description) group.appendChild(lernapps.el('p', 'pv-la-hint', s.description));
+            var choices = lernapps.el('div', 'pv-la-choices');
+            s.options.forEach(function (o, i) {
+                var card = lernapps.el('label', 'pv-la-choice');
+                card.setAttribute('for', id + '_' + i);
+                var head = lernapps.el('span', 'pv-la-choice-head');
+                var radio = lernapps.el('input', 'form-check-input');
+                radio.type = 'radio';
+                radio.name = id;
+                radio.id = id + '_' + i;
+                radio.value = o.value;
+                radio.checked = o.value === value;
+                head.appendChild(radio);
+                head.appendChild(lernapps.el('span', 'pv-la-choice-label', o.label + (o.value === s['default'] ? ' (Standard)' : '')));
+                card.appendChild(head);
+                if (o.description) card.appendChild(lernapps.el('span', 'pv-la-choice-text', o.description));
+                if (o.example) {
+                    var img = lernapps.el('img', 'pv-la-choice-example');
+                    img.src = o.example;
+                    img.alt = 'Beispiel: ' + o.label;
+                    img.loading = 'lazy';
+                    card.appendChild(img);
+                }
+                choices.appendChild(card);
+            });
+            group.appendChild(choices);
+        } else {
+            group = lernapps.el('div', 'form-group pv-la-setting');
+            var label = lernapps.el('label', null, s.label);
+            label.setAttribute('for', id);
+            group.appendChild(label);
+            var input;
+            if (s.type === 'lines') {
+                input = lernapps.el('textarea', 'form-control');
+                input.rows = 4;
+                input.value = (Array.isArray(value) ? value : []).join('\n');
+            } else {
+                input = lernapps.el('input', 'form-control');
+                input.type = s.type === 'number' ? 'number' : 'text';
+                if (s.type === 'number') {
+                    if (s.min !== undefined) input.min = s.min;
+                    if (s.max !== undefined) input.max = s.max;
+                    input.step = 'any';
+                }
+                if (s.type === 'text' && s.max_length) input.maxLength = s.max_length;
+                input.value = value === null || value === undefined ? '' : String(value);
+            }
+            input.id = id;
+            group.appendChild(input);
+            if (s.description) group.appendChild(lernapps.el('p', 'pv-la-hint', s.description));
+        }
+        group.setAttribute('data-key', s.key);
+        root.appendChild(group);
+    });
+}
+
+// what the teacher chose: {key: value}; the server checks it
+function la_settings_values() {
+    if (la_settings_shown.length === 0) return null;
+    var out = {};
+    la_settings_shown.forEach(function (s) {
+        var id = 'ti_lernapp_setting_' + s.key;
+        if (s.type === 'choice') {
+            var checked = document.querySelector('input[name=' + id + ']:checked');
+            out[s.key] = checked ? checked.value : s['default'];
+        } else if (s.type === 'lines') {
+            out[s.key] = document.getElementById(id).value.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
+        } else if (s.type === 'number') {
+            var v = document.getElementById(id).value.trim();
+            out[s.key] = v === '' ? null : Number(v);
+        } else {
+            out[s.key] = document.getElementById(id).value.trim();
+        }
+    });
+    return out;
 }
 
 function la_assign_submit() {
@@ -990,6 +1101,8 @@ function la_assign_submit() {
         data.emails = Array.prototype.map.call(document.querySelectorAll('#lernapp_students input:checked'), function (box) { return box.getAttribute('data-email'); });
         if (data.emails.length === 0) { la_assign_error('Bitte wähle mindestens eine Person.'); return; }
     }
+    var settings = la_settings_values();
+    if (settings) data.settings = settings;
     if (la_assigning.id) data.id = la_assigning.id; else data.app_id = la_assigning.app_id;
     var button = document.getElementById('bu_save_lernapp_assign');
     button.disabled = true;

@@ -272,9 +272,13 @@ kannst das jederzeit ändern.
   soll, eine kurze Notiz und ob die App auch auf ihrer Startseite steht;
   später auch einen Einstieg (etwa „Nur Terzen“).
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
-  Zuweisen aus, zum Beispiel ein Tagesziel, eine Stufe oder eine eigene
-  Wortliste. Weist du die App einzelnen Schüler:innen zu, gelten
-  die Einstellungen nur für sie. Was du einträgst, sehen die
+  Zuweisen aus, zum Beispiel ein Tagesziel, eine Stufe, eine eigene
+  Wortliste oder wie im Unterricht gerechnet wird (etwa schriftlich
+  subtrahieren mit Übertrag oder mit Entbündeln). Jede Wahl ist erklärt,
+  oft mit einem Bild, das zeigt, wie es in der App aussieht; vorgewählt ist
+  der Standard der App. Weist du die App einzelnen Schüler:innen zu, gelten
+  die Einstellungen nur für sie. Öffnen die Schüler:innen die App direkt,
+  gilt die neueste Zuweisung, die sie erreicht. Was du einträgst, sehen die
   Schüler:innen; trage nichts Persönliches ein.
 - **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
   mit deinem Namen, deiner Notiz und dem Datum. Wählst du „Auch auf der
@@ -833,8 +837,15 @@ Eingaben und gibt sie über `ready()` an die App:
 ```json
 "settings": [
   { "key": "ziel", "label": "Minuten am Tag", "type": "number", "min": 5, "max": 60, "default": 15 },
-  { "key": "stufe", "label": "Ab Stufe", "type": "choice", "options": [
-      { "value": "1", "label": "Grundreihe" }, { "value": "2", "label": "Obere Reihe" } ], "default": "1" },
+  { "key": "subtraktion", "label": "Schriftliche Subtraktion", "type": "choice", "default": "uebertrag",
+    "description": "So subtrahieren deine Schüler:innen schriftlich.",
+    "options": [
+      { "value": "uebertrag", "label": "Mit Übertrag",
+        "description": "Der Übertrag steht klein in der nächsten Spalte.",
+        "example": "einstellungen/subtraktion-uebertrag.png" },
+      { "value": "entbuendeln", "label": "Mit Entbündeln",
+        "description": "Ziffern werden gestrichen, die neuen Werte stehen klein darüber.",
+        "example": "einstellungen/subtraktion-entbuendeln.png" } ] },
   { "key": "woerter", "label": "Eigene Wörter (eins je Zeile)", "type": "lines", "max_items": 200, "max_length": 60 }
 ]
 ```
@@ -842,11 +853,28 @@ Eingaben und gibt sie über `ready()` an die App:
 - Typen: `number` (mit `min`, `max`), `choice` (mit `options`), `text`
   (eine Zeile, `max_length`), `lines` (eine Liste, `max_items`,
   `max_length`). Alles zusammen höchstens 20 KB.
+- `description` (freiwillig, bei jeder Einstellung und bei jeder Wahl von
+  `choice`): ein, zwei Sätze, höchstens 300 Zeichen, eine Zeile. Sag
+  genau, was sich in der App ändert, in den Wörtern des Fachs.
+- `example` (freiwillig, bei jeder Wahl von `choice`): ein Bild, das zeigt,
+  wie die App es mit dieser Wahl macht, am besten dieselbe Aufgabe für
+  jede Wahl, gleich groß. PNG, JPG, WebP oder SVG im ausgelieferten
+  Ordner, der Pfad relativ zu ihm, höchstens 200 KB. Das Dashboard zeigt
+  es neben der Wahl, höchstens 320 Pixel breit; nimm doppelte Auflösung
+  und einen hellen Hintergrund (es steht auch im dunklen Modus so da).
+  Erzeuge die Bilder mit einem Skript aus der App selbst, damit sie zu ihr
+  passen.
+- Die Prüfung einer Version meldet Einstellungen, die das Dashboard nicht
+  versteht, und fehlende oder zu große Bilder als Fehler.
 - Die App muss mit den `default`-Werten allein funktionieren (ohne
   Zuweisung, ohne Dashboard). Prüfe jede Einstellung trotzdem selbst.
 - Wird die App über eine Zuweisung geöffnet, gelten deren
   Einstellungen. Wird sie direkt geöffnet, gelten die der neuesten
-  Zuweisung für diese Schüler:in, sonst die `default`-Werte.
+  Zuweisung für diese Schüler:in, sonst die `default`-Werte. Lehrkräfte
+  und der Testmodus bekommen die `default`-Werte.
+- Ändert eine neue Version die Einstellungen, bekommt die App für jede
+  Einstellung den gespeicherten Wert, wenn er noch passt, sonst den
+  `default`-Wert; Schlüssel, die es nicht mehr gibt, fallen weg.
 - Einstellungen sind Material, keine Schülerdaten. Die Schüler:innen sehen
   sie im Info-Knopf.
 
@@ -1265,6 +1293,15 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2026-12-21**
+  - Einstellungen (`settings`) kommen jetzt bei der App an: Die Lehrkraft
+    wählt sie beim Zuweisen, `ready()` liefert sie in `settings`.
+  - Neu bei `settings`: `description` für jede Einstellung und jede Wahl,
+    `example` (ein Bild) für jede Wahl von `choice`. Hat deine App eine
+    Wahl, die man sich zeigen lassen kann (etwa wie gerechnet wird), lege
+    Beispielbilder an (siehe „Einstellungen der Lehrkraft“).
+  - Die Prüfung meldet Einstellungen, die das Dashboard nicht versteht,
+    als Fehler.
 - **2026-12-18**
   - Jede App braucht die Anmeldung über das Dashboard, auch auf Stufe 0;
     keine ist mehr ohne Anmeldung offen. `role` ist auf der Plattform

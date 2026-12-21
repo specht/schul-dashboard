@@ -386,6 +386,10 @@ module LernAppManifest
     GRID_ROWS_MAX = 40
     GRID_VALUES_MAX = 4
     SETTING_TYPES = %w(number choice text lines).freeze
+    DESCRIPTION_MAX = 300
+    EXAMPLE_TYPES = %w(png jpg jpeg webp svg).freeze
+    EXAMPLE = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(?:png|jpe?g|webp|svg)\z/
+    EXAMPLE_MAX_BYTES = 200 * 1024
 
     # the parsed file or nil (missing, too big, not an object)
     def self.read(path)
@@ -420,10 +424,21 @@ module LernAppManifest
         x.is_a?(Numeric) && x.finite? ? x : nil
     end
 
+    # a sentence or two that explains a setting or a choice: plain text
+    def self.description(x)
+        x.is_a?(String) && !x.strip.empty? && x.size <= DESCRIPTION_MAX && x !~ /[[:cntrl:]]/ ? x.strip : nil
+    end
+
+    # a picture that shows what a choice means: a file in the served folder,
+    # relative, no ».« or »..« (the check makes sure it is served)
+    def self.example(x)
+        x.is_a?(String) && x.size <= 200 && x =~ EXAMPLE ? x : nil
+    end
+
     def self.settings(list)
         keyed(list, KEY, SETTINGS_MAX).map do |s|
             next nil unless SETTING_TYPES.include?(s['type']) && label(s['label'])
-            out = {'key' => s['key'], 'label' => label(s['label']), 'type' => s['type']}
+            out = {'key' => s['key'], 'label' => label(s['label']), 'type' => s['type'], 'description' => description(s['description'])}
             case s['type']
             when 'number'
                 out['min'] = number(s['min'])
@@ -432,7 +447,10 @@ module LernAppManifest
             when 'choice'
                 options = (s['options'].is_a?(Array) ? s['options'] : []).select do |o|
                     o.is_a?(Hash) && o['value'].is_a?(String) && o['value'].size <= LABEL_MAX && label(o['label'])
-                end.first(SETTINGS_MAX).map { |o| {'value' => o['value'], 'label' => label(o['label'])} }
+                end.uniq { |o| o['value'] }.first(SETTINGS_MAX).map do |o|
+                    {'value' => o['value'], 'label' => label(o['label']),
+                     'description' => description(o['description']), 'example' => example(o['example'])}.compact
+                end
                 next nil if options.empty?
                 out['options'] = options
                 out['default'] = options.any? { |o| o['value'] == s['default'] } ? s['default'] : options.first['value']
@@ -484,6 +502,99 @@ module LernAppManifest
             'teacher_view' => level == 2 ? values(m['teacher_view']) : [],
             'results' => level == 2 ? values(m['results']) : [],
         }
+    end
+end
+
+# The teacher's settings of an assignment (doc/Lern-Apps.md, »Einstellungen
+# der Lehrkraft«): checked against what the app declares
+# (LernAppManifest.settings) when the teacher saves them, and again when the
+# app starts – the app may have changed its settings in between.
+module LernAppSettings
+    MAX_BYTES = 20 * 1024
+    TEXT_MAX = 200
+    LINES_MAX = 200
+    LINE_MAX = 200
+
+    def self.number_text(x)
+        x.is_a?(Integer) || x == x.to_i ? x.to_i.to_s : x.to_s.sub('.', ',')
+    end
+
+    # [value, nil] or [nil, message]; nil and '' mean the default
+    def self.value(s, v)
+        return [s['default'], nil] if v.nil? || v == ''
+        name = "»#{s['label']}«"
+        case s['type']
+        when 'number'
+            v = (Float(v.strip.tr(',', '.')) rescue nil) if v.is_a?(String)
+            return [nil, "#{name}: Bitte gib eine Zahl ein."] unless v.is_a?(Numeric) && v.finite?
+            v = v.to_i if v == v.to_i
+            min, max = s['min'], s['max']
+            if (min && v < min) || (max && v > max)
+                range = min && max ? "von #{number_text(min)} bis #{number_text(max)}" : (min ? "ab #{number_text(min)}" : "bis #{number_text(max)}")
+                return [nil, "#{name}: eine Zahl #{range}."]
+            end
+            [v, nil]
+        when 'choice'
+            s['options'].any? { |o| o['value'] == v } ? [v, nil] : [nil, "#{name}: Bitte wähle eine der Möglichkeiten."]
+        when 'text'
+            return [nil, "#{name}: Bitte nur eine Zeile Text."] unless v.is_a?(String) && v !~ /[[:cntrl:]]/
+            v = v.strip
+            max = (s['max_length'] || TEXT_MAX).to_i.clamp(1, TEXT_MAX * 10)
+            v.size > max ? [nil, "#{name}: höchstens #{max} Zeichen."] : [v, nil]
+        when 'lines'
+            v = v.split("\n") if v.is_a?(String)
+            return [nil, "#{name}: Bitte eine Zeile je Eintrag."] unless v.is_a?(Array) && v.all? { |x| x.is_a?(String) }
+            v = v.map { |x| x.gsub(/[[:cntrl:]]/, ' ').strip }.reject(&:empty?)
+            items = (s['max_items'] || LINES_MAX).to_i.clamp(1, LINES_MAX * 10)
+            length = (s['max_length'] || LINE_MAX).to_i.clamp(1, LINE_MAX * 10)
+            return [nil, "#{name}: höchstens #{items} Zeilen."] if v.size > items
+            return [nil, "#{name}: höchstens #{length} Zeichen je Zeile."] if v.any? { |x| x.size > length }
+            [v, nil]
+        else
+            [nil, "#{name}: unbekannte Einstellung."]
+        end
+    end
+
+    # what the teacher sent: [values of every declared setting, nil] or
+    # [nil, message]; keys the app doesn't declare are left out
+    def self.clean(declared, given)
+        given = {} if given.nil?
+        return [nil, 'Die Einstellungen sind nicht lesbar.'] unless given.is_a?(Hash)
+        out = {}
+        declared.each do |s|
+            v, message = value(s, given[s['key']])
+            return [nil, message] if message
+            out[s['key']] = v
+        end
+        return [nil, 'Die Einstellungen sind zu lang.'] if out.to_json.bytesize > MAX_BYTES
+        [out, nil]
+    end
+
+    # what the app gets: every declared setting, the stored value if it
+    # still fits, else the default
+    def self.effective(declared, stored)
+        stored = {} unless stored.is_a?(Hash)
+        declared.to_h do |s|
+            v, message = stored.key?(s['key']) ? value(s, stored[s['key']]) : [nil, true]
+            [s['key'], message ? s['default'] : v]
+        end
+    end
+
+    # the settings that differ from the default, for the teacher's list:
+    # [[label, value as text]]
+    def self.summary(declared, stored)
+        return [] unless stored.is_a?(Hash)
+        effective(declared, stored).filter_map do |key, v|
+            s = declared.find { |d| d['key'] == key }
+            next nil if v == s['default'] || (v.is_a?(Array) && v.empty? && s['default'].nil?)
+            text = case s['type']
+                   when 'choice' then (s['options'].find { |o| o['value'] == v } || {})['label']
+                   when 'lines' then v.size == 1 ? '1 Eintrag' : "#{v.size} Einträge"
+                   when 'number' then number_text(v)
+                   else v.to_s
+                   end
+            [s['label'], text]
+        end
     end
 end
 

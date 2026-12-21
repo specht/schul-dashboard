@@ -26,7 +26,7 @@
 # Teachers give an active app to a group (»Zuweisen« in »Alle Apps«):
 #
 #   (:LernAppAssignment {id, kind, lesson_key, klasse, emails, due, note,
-#                        start_page, created, updated})-[:FOR_APP]->(:LernApp)
+#                        start_page, settings, created, updated})-[:FOR_APP]->(:LernApp)
 #   (:LernAppAssignment)-[:BY]->(:User)
 #
 # kind: course (lesson_key: a course the teacher teaches) | class (klasse: a
@@ -36,7 +36,10 @@
 # read, so changes to courses and classes count at once. due: YYYY-MM-DD or
 # nil, note: one line or nil. Students see their assignments on /lernapps
 # (one entry per app) and, when the teacher chose it (start_page), on the
-# start page until the due date; deleting an app deletes them.
+# start page until the due date; deleting an app deletes them. settings: the
+# teacher's settings as JSON (LernAppSettings), nil if the app has none; the
+# app gets them in ready(): those of the assignment it was opened through,
+# else of the newest assignment that reaches the student, else the defaults.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb; scheme and port as in WEB_ROOT)
@@ -277,8 +280,35 @@ class Main < Sinatra::Base
                 :id => a[:id], :title => a[:title], :subject => a[:subject], :level => a[:level].to_i,
                 :capabilities => a[:capabilities] || [], :url => lernapp_url(a[:id]),
                 :teacher => info[:display_name_official] || info[:display_name] || '',
-            }
+                # the form in »Zuweisen«
+                :settings => teacher_logged_in? ? lernapp_settings_for_page(a[:id]) : nil,
+            }.compact
         end.compact.sort_by { |a| [LernAppRules.sort_key(a[:subject]), LernAppRules.sort_key(a[:title]), a[:id]] }
+    end
+
+    # the settings of the live version (LernAppManifest.settings)
+    def lernapp_live_settings(app_id)
+        @lernapp_live_settings ||= {}
+        @lernapp_live_settings[app_id] ||= lernapp_values_declared(app_id)['settings']
+    end
+
+    # the same for the dialog: example pictures as addresses of the dashboard
+    # (the app's own address needs its own login)
+    def lernapp_settings_for_page(app_id)
+        version = LernAppStore.live_commit(app_id) || 'x'
+        lernapp_live_settings(app_id).map do |s|
+            next s unless s['options']
+            s.merge('options' => s['options'].each_with_index.map do |o, i|
+                o['example'] ? o.merge('example' => "/api/lernapp_beispielbild/#{app_id}/#{s['key']}/#{i}?v=#{version[0, 12]}") : o
+            end)
+        end
+    end
+
+    # the stored settings of an assignment (a Hash) or nil
+    def lernapp_assignment_settings(x)
+        return nil unless x[:settings].is_a?(String)
+        v = JSON.parse(x[:settings]) rescue nil
+        v.is_a?(Hash) ? v : nil
     end
 
     def lernapp_target_data
@@ -333,6 +363,8 @@ class Main < Sinatra::Base
             :start_page => LernAppTargets.start_page?(x),
             :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
             :level => a[:level].to_i,
+            :settings => lernapp_assignment_settings(x),
+            :settings_summary => LernAppSettings.summary(lernapp_live_settings(a[:id]), lernapp_assignment_settings(x)),
         }
     end
 
@@ -1039,6 +1071,7 @@ class Main < Sinatra::Base
         # how many students open it (include/lernapp_nutzung.rb)
         lernapp_nutzung_merken(t)
         mode = Main.dark_mode_of(t[:user_node])
+        settings = t[:test] || t[:as_teacher] ? nil : lernapp_settings_for_student(params['freischaltung'], t[:app][:id], t[:email])
         assignment = nil
         if t[:level] == 2 && !t[:as_teacher]
             if t[:test]
@@ -1053,7 +1086,7 @@ class Main < Sinatra::Base
             :role => t[:as_teacher] ? 'teacher' : 'student',
             :first_name => t[:level] >= 1 ? t[:user][:first_name] : nil,
             :theme => %w(light dark).include?(mode) ? mode : nil,
-            :settings => nil,
+            :settings => settings,
             :assignment => assignment,
             :test => t[:test] ? {:rolle => t[:as_teacher] ? 'lehrkraft' : 'schueler'} : nil,
         )
@@ -1120,6 +1153,30 @@ class Main < Sinatra::Base
 
     def lernapp_reached(x)
         LernAppTargets.reached(x, {:schueler_for_lesson => @@schueler_for_lesson, :schueler_for_klasse => @@schueler_for_klasse})
+    end
+
+    # the settings an app gets (every declared key) or nil (the app takes its
+    # defaults): of the assignment it was opened through, else of the newest
+    # one of this app that reaches the student
+    def lernapp_settings_for_student(id, app_id, email)
+        declared = lernapp_live_settings(app_id)
+        return nil if declared.empty?
+        x = id ? lernapp_assignment_for_student(id, app_id, email) : nil
+        unless x
+            info = @@user_info[email] || {}
+            keys = (@@lessons_for_user[email] || []).to_a
+            rows = neo4j_query(<<~END_OF_QUERY, :app => app_id, :email => email, :klasse => info[:klasse].to_s, :keys => keys)
+                MATCH (x:LernAppAssignment)-[:FOR_APP]->(:LernApp {id: $app, status: 'aktiv'})
+                WHERE (x.kind = 'course' AND x.lesson_key IN $keys)
+                   OR (x.kind = 'class' AND x.klasse = $klasse)
+                   OR (x.kind = 'students' AND $email IN x.emails)
+                RETURN x
+                ORDER BY x.created DESC, x.id;
+            END_OF_QUERY
+            x = rows.map { |row| row['x'] }.find { |y| LernAppTargets.applies?(y, email, info[:klasse], keys) }
+        end
+        return nil unless x
+        LernAppSettings.effective(declared, lernapp_assignment_settings(x))
     end
 
     # the assignment of this app that reaches the student, or nil
@@ -1279,12 +1336,40 @@ class Main < Sinatra::Base
         respond(:ok => true, :feedback => lernapp_feedback(x, a, @session_user[:email]))
     end
 
+    # the example picture of a choice in »settings« (»Zuweisen«): from the
+    # live version, for teachers; the app's own address needs its own login
+    LERNAPP_EXAMPLE_TYPES = {'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+                             'webp' => 'image/webp', 'svg' => 'image/svg+xml'}.freeze
+
+    get '/api/lernapp_beispielbild/:id/:key/:n' do
+        halt 403 unless teacher_logged_in?
+        id = params['id']
+        halt 404 unless id =~ /\A[a-z0-9-]{1,40}\z/ && params['n'] =~ /\A\d{1,2}\z/
+        app = lernapp_with_owner(id)
+        halt 404 unless app && app[0][:status] == 'aktiv' && LernAppStore.published?(id)
+        s = lernapp_live_settings(id).find { |x| x['key'] == params['key'] }
+        option = s && (s['options'] || [])[params['n'].to_i]
+        path = option && option['example']
+        halt 404 unless path
+        root = File.realpath(LernAppStore.live_path(id))
+        file = File.realpath(File.join(root, path)) rescue nil
+        halt 404 unless file && file.start_with?("#{root}/") && File.file?(file) &&
+                        File.size(file) <= LernAppManifest::EXAMPLE_MAX_BYTES
+        type = LERNAPP_EXAMPLE_TYPES[File.extname(file).delete('.').downcase]
+        halt 404 unless type
+        # only ever a picture: an SVG opened on its own runs nothing
+        headers 'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, max-age=86400'
+        respond_raw_with_mimetype(File.binread(file), type)
+    end
+
     # ---------- giving an app to a group ----------
 
     LERNAPP_ASSIGNMENT_KEYS = {
-        :optional_keys => [:lesson_key, :klasse, :emails, :start_page],
-        :types => {:emails => Array, :start_page => Object},
-        :max_body_length => 16 * 1024,
+        :optional_keys => [:lesson_key, :klasse, :emails, :start_page, :settings],
+        :types => {:emails => Array, :start_page => Object, :settings => Hash},
+        :max_body_length => 64 * 1024,
         :max_value_lengths => {:id => 100, :app_id => 100, :kind => 20, :lesson_key => 200, :klasse => 20,
                                :due => 20, :note => 1000},
     }
@@ -1296,7 +1381,7 @@ class Main < Sinatra::Base
     # the fields of the dialog: [fields, nil] or [nil, {field, message}]; a
     # group the teacher doesn't teach is refused outright (the page never
     # offers one)
-    def lernapp_assignment_fields(data)
+    def lernapp_assignment_fields(data, app_id)
         allowed = lernapp_allowed_targets
         f = {:kind => data[:kind], :lesson_key => nil, :klasse => nil, :emails => nil}
         case data[:kind]
@@ -1324,7 +1409,12 @@ class Main < Sinatra::Base
         return [nil, {:field => 'note', :message => message}] if message
         start_page = data.key?(:start_page) ? data[:start_page] : !due.empty?
         assert([true, false].include?(start_page), 'start_page: true or false')
-        [f.merge(:due => due.empty? ? nil : due, :note => note.empty? ? nil : note, :start_page => start_page), nil]
+        # the teacher's settings, as the live version declares them
+        declared = lernapp_live_settings(app_id)
+        settings, message = LernAppSettings.clean(declared, data[:settings])
+        return [nil, {:field => 'settings', :message => message}] if message
+        settings = declared.empty? ? nil : settings.to_json
+        [f.merge(:due => due.empty? ? nil : due, :note => note.empty? ? nil : note, :start_page => start_page, :settings => settings), nil]
     end
 
     # the session teacher's assignment
@@ -1344,7 +1434,7 @@ class Main < Sinatra::Base
         assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
         assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
         assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
-        f, error = lernapp_assignment_fields(data)
+        f, error = lernapp_assignment_fields(data, data[:app_id])
         if error
             respond(error.merge(:ok => false))
             return
@@ -1354,7 +1444,8 @@ class Main < Sinatra::Base
             MATCH (u:User {email: $email}), (a:LernApp {id: $app_id})
             CREATE (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
-                x.due = $due, x.note = $note, x.start_page = $start_page, x.created = $ts, x.updated = $ts
+                x.due = $due, x.note = $note, x.start_page = $start_page, x.settings = $settings,
+                x.created = $ts, x.updated = $ts
             CREATE (x)-[:FOR_APP]->(a)
             CREATE (x)-[:BY]->(u)
             RETURN x.id;
@@ -1367,7 +1458,7 @@ class Main < Sinatra::Base
         data = parse_lernapp_assignment(:id)
         row = require_own_lernapp_assignment!(data[:id])
         assert(row['a'][:status] == 'aktiv', 'Lern-App is not active')
-        f, error = lernapp_assignment_fields(data)
+        f, error = lernapp_assignment_fields(data, row['a'][:id])
         if error
             respond(error.merge(:ok => false))
             return
@@ -1375,7 +1466,7 @@ class Main < Sinatra::Base
         neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => data[:id], :ts => Time.now.to_i))
             MATCH (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
-                x.due = $due, x.note = $note, x.start_page = $start_page, x.updated = $ts
+                x.due = $due, x.note = $note, x.start_page = $start_page, x.settings = $settings, x.updated = $ts
             RETURN x.id;
         END_OF_QUERY
         respond(:ok => true, :assignments => lernapp_assignments_mine)

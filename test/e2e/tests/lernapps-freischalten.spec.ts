@@ -1,6 +1,8 @@
 import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog } from './fixtures';
 import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { newRepo, release, setVersion } from './lernapps-repos';
+import * as fs from 'fs';
+import * as path from 'path';
 
 // Lern-Apps, »Apps freischalten« (doc/Lern-Apps.md; include/lernapps.rb):
 // teachers find every active app under »Alle Apps«, try it and give it to a
@@ -25,11 +27,19 @@ function appId(testInfo: TestInfo, tag: string) {
 // v1.0.0 (tier 0, microphone), registered, checked, the version handed in, the
 // app enabled (with the version) and the version published – all through the API (only
 // registered with enable: false)
-async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string, o: { enable?: boolean; publish?: boolean } = {}) {
+async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string,
+  o: { enable?: boolean; publish?: boolean; manifest?: object; files?: Record<string, Buffer> } = {}) {
   const id = appId(testInfo, tag);
   const title = `Terzen ${id}`;
   const r = newRepo(id);
-  setVersion(r.work, '1.0.0', { capabilities: ['microphone'], title });
+  setVersion(r.work, '1.0.0', { capabilities: ['microphone'], title, ...(o.manifest || {}) });
+  // more files, with their licence
+  for (const [name, content] of Object.entries(o.files || {})) {
+    fs.mkdirSync(path.dirname(path.join(r.work, name)), { recursive: true });
+    fs.writeFileSync(path.join(r.work, name), content);
+    fs.appendFileSync(path.join(r.work, 'REUSE.toml'),
+      `\n[[annotations]]\npath = "${name}"\nSPDX-FileCopyrightText = "2026 Test"\nSPDX-License-Identifier = "MIT"\n`);
+  }
   release(r, '1.0.0', 'v1.0.0');
   const teacher = await playwrightRequest.newContext({ baseURL });
   await apiLogin(teacher, ACCOUNTS.teacher);
@@ -409,5 +419,101 @@ test('Lern-Apps: die Lehrkraft entscheidet, ob andere Lehrkräfte ihre App in »
   } finally {
     await removeApp(app);
     await fr.dispose();
+  }
+});
+
+// »settings« in lernapp.json: the teacher chooses when giving the app, each
+// choice explained, with the app's picture of what it means; the app gets
+// the choice in ready() – opened directly too (the newest assignment)
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+const SUBTRAKTION = {
+  key: 'subtraktion', label: 'Schriftliche Subtraktion', type: 'choice', default: 'uebertrag',
+  description: 'Wie die App schriftlich subtrahiert.',
+  options: [
+    { value: 'uebertrag', label: 'Mit Übertrag', description: 'Der Übertrag steht klein in der nächsten Spalte.', example: 'einstellungen/uebertrag.png' },
+    { value: 'entbuendeln', label: 'Mit Entbündeln', description: 'Eine Ziffer wird gestrichen, darüber steht, was bleibt.', example: 'einstellungen/entbuendeln.png' },
+  ],
+};
+
+test('Lern-Apps freischalten: Einstellungen der App, mit Beispielbild, kommen bei der App an', async ({ page, newUserPage, baseURL }, testInfo) => {
+  const app = await activeApp(baseURL, testInfo, 'einst', {
+    manifest: { settings: [SUBTRAKTION, { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 }] },
+    files: { 'einstellungen/uebertrag.png': PNG, 'einstellungen/entbuendeln.png': PNG },
+  });
+  try {
+    // a student opens the app before anything was given: the defaults
+    const max = await newUserPage();
+    await login(max, ACCOUNTS.schueler);
+    const settingsInApp = async () => {
+      await max.goto(app.url);
+      let info: any = null;
+      await expect.poll(async () => {
+        try {
+          info = await max.evaluate(() => (window as any).LernApp.ready());
+        } catch (e) {
+          info = null;
+        }
+        return info !== null && new URL(max.url()).hostname.startsWith(app.id);
+      }, { timeout: 20000 }).toBe(true);
+      return info.settings;
+    };
+    expect(await settingsInApp()).toEqual({ subtraktion: 'uebertrag', bis: 10 });
+
+    await login(page, FR);
+    await page.goto('/lernapps');
+    const m = await assignDialog(page, app.id);
+    const settings = m.getByTestId('lernapp_assign_settings');
+    await expect(settings).toBeVisible();
+    await expect(settings.locator('h6')).toHaveText('Einstellungen der App');
+    const group = settings.locator('fieldset[data-key="subtraktion"]');
+    await expect(group.locator('legend')).toHaveText('Schriftliche Subtraktion');
+    await expect(group).toContainText('Wie die App schriftlich subtrahiert.');
+    const cards = group.locator('.pv-la-choice');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText('Mit Übertrag (Standard)');
+    await expect(cards.nth(0)).toContainText('Der Übertrag steht klein in der nächsten Spalte.');
+    await expect(group.getByLabel(/Mit Übertrag/)).toBeChecked();
+    // the pictures come from the dashboard (the app's address has its own login)
+    const picture = cards.nth(1).locator('img');
+    await expect(picture).toHaveAttribute('alt', 'Beispiel: Mit Entbündeln');
+    await expect(picture).toHaveAttribute('src', new RegExp(`^/api/lernapp_beispielbild/${app.id}/subtraktion/1\\?v=`));
+    const res = await page.request.get((await picture.getAttribute('src'))!);
+    expect(res.status(), await res.text()).toBe(200);
+    expect(res.headers()['content-type']).toBe('image/png');
+    expect(res.headers()['content-security-policy']).toContain('sandbox');
+    expect(Buffer.compare(await res.body(), PNG)).toBe(0);
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+    // a number out of range: said in the dialog
+    await m.locator('#ti_lernapp_course').selectOption(COURSE);
+    await settings.locator('#ti_lernapp_setting_bis').fill('30');
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m.locator('#lernapp_assign_error')).toHaveText('»Größter Faktor«: eine Zahl von 5 bis 20.');
+    await settings.locator('#ti_lernapp_setting_bis').fill('12');
+    await cards.nth(1).click();
+    await expect(group.getByLabel(/Mit Entbündeln/)).toBeChecked();
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m).toBeHidden();
+    // the list says what differs from the default
+    const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
+    await expect(given.locator('.pv-la-setting-summary')).toHaveText(['Schriftliche Subtraktion: Mit Entbündeln', 'Größter Faktor: 12']);
+    // changing it shows the choice
+    await given.locator('.pv-lrow-title').click();
+    await expect(m).toBeVisible();
+    await expect(group.getByLabel(/Mit Entbündeln/)).toBeChecked();
+    await expect(settings.locator('#ti_lernapp_setting_bis')).toHaveValue('12');
+    // (on phones a sheet without »Abbrechen«)
+    await page.keyboard.press('Escape');
+    await expect(m).toBeHidden();
+
+    // the student's app: the teacher's choice, opened directly
+    expect(await settingsInApp()).toEqual({ subtraktion: 'entbuendeln', bis: 12 });
+
+    // the pictures are for teachers
+    expect((await max.request.get(`/api/lernapp_beispielbild/${app.id}/subtraktion/0`)).status()).toBe(403);
+    expect((await page.request.get(`/api/lernapp_beispielbild/${app.id}/subtraktion/5`)).status()).toBe(404);
+    expect((await page.request.get(`/api/lernapp_beispielbild/${app.id}/bis/0`)).status()).toBe(404);
+  } finally {
+    await removeApp(app);
   }
 });

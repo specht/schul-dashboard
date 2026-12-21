@@ -510,6 +510,7 @@ module LernAppCheck
                 messages << message('hinweis', "Die Datei enthält eingebettete Daten (#{(embedded / 1024.0).round} KB Base64). Lege Klänge, Schriften und Bilder als eigene Dateien ab.", e[:path])
             end
         end
+        check_settings(m['settings'], served.to_h, messages)
         unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
             messages << message('hinweis', 'Die Kopie der Schnittstelle fehlt (_lernapp/lernapp-1.js); ohne sie läuft die App nur im Dashboard.', "#{prefix}_lernapp/lernapp-1.js")
         end
@@ -521,6 +522,47 @@ module LernAppCheck
             messages << message('fehler', "… und #{rest} weitere Meldungen.")
         end
         result
+    end
+
+    # »settings«: what the dashboard can't use is said here, not just left
+    # out; an example picture is a served file, an image, small
+    def self.check_settings(list, served, messages)
+        return if list.nil?
+        unless list.is_a?(Array)
+            messages << message('fehler', '»settings« ist eine Liste.', 'lernapp.json')
+            return
+        end
+        kept = LernAppManifest.settings(list).to_h { |s| [s['key'], s] }
+        list.each do |s|
+            name = s.is_a?(Hash) && s['key'].is_a?(String) ? "»#{s['key'][0, 40]}«" : 'Ein Eintrag'
+            k = kept[s['key']] if s.is_a?(Hash)
+            unless k
+                messages << message('fehler', "#{name} in »settings« fehlt etwas: »key« (klein, a–z, 0–9, _), »label«, ein »type« (number, choice, text, lines), bei »choice« »options« mit »value« und »label«.", 'lernapp.json')
+                next
+            end
+            if s.key?('description') && !k['description']
+                messages << message('fehler', "#{name}: »description« ist ein Text, höchstens #{LernAppManifest::DESCRIPTION_MAX} Zeichen, eine Zeile.", 'lernapp.json')
+            end
+            next unless s['options'].is_a?(Array)
+            s['options'].each do |o|
+                next unless o.is_a?(Hash)
+                ko = (k['options'] || []).find { |x| x['value'] == o['value'] }
+                next unless ko
+                if o.key?('description') && !ko['description']
+                    messages << message('fehler', "#{name}, »#{ko['value']}«: »description« ist ein Text, höchstens #{LernAppManifest::DESCRIPTION_MAX} Zeichen, eine Zeile.", 'lernapp.json')
+                end
+                next unless o.key?('example')
+                path = ko['example']
+                e = served[path] if path
+                if path.nil?
+                    messages << message('fehler', "#{name}, »#{ko['value']}«: »example« ist der Pfad eines Bildes (png, jpg, webp, svg) im ausgelieferten Ordner, relativ zu ihm.", 'lernapp.json')
+                elsif e.nil? || e[:mode] =~ /\A(120000|160000)\z/
+                    messages << message('fehler', "Das Beispielbild »#{path}« fehlt im ausgelieferten Ordner.", 'lernapp.json')
+                elsif e[:size] > LernAppManifest::EXAMPLE_MAX_BYTES
+                    messages << message('fehler', "Das Beispielbild ist größer als #{LernAppManifest::EXAMPLE_MAX_BYTES / 1024} KB (#{(e[:size] / 1024.0).round} KB).", path)
+                end
+            end
+        end
     end
 
     def self.ok?(messages)

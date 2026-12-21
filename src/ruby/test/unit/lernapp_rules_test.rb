@@ -386,6 +386,70 @@ class LernAppManifestTest < Minitest::Test
         ], part['settings']
     end
 
+    def test_settings_explained_with_examples
+        part = LernAppManifest.public_part({'settings' => [
+            {'key' => 'subtraktion', 'label' => 'Subtraktion', 'type' => 'choice', 'default' => 'b', 'description' => ' Wie im Heft. ',
+             'options' => [
+                 {'value' => 'a', 'label' => 'A', 'description' => 'So.', 'example' => 'einstellungen/a.png'},
+                 {'value' => 'b', 'label' => 'B', 'description' => "zwei\nZeilen", 'example' => '../b.png'},
+                 {'value' => 'c', 'label' => 'C', 'example' => 'c.gif'},
+                 {'value' => 'd', 'label' => 'D', 'example' => '.versteckt/d.svg'},
+                 {'value' => 'a', 'label' => 'doppelt'},
+             ]},
+        ]}, 0)
+        assert_equal [{'key' => 'subtraktion', 'label' => 'Subtraktion', 'type' => 'choice', 'description' => 'Wie im Heft.',
+                       'options' => [{'value' => 'a', 'label' => 'A', 'description' => 'So.', 'example' => 'einstellungen/a.png'},
+                                     {'value' => 'b', 'label' => 'B'}, {'value' => 'c', 'label' => 'C'}, {'value' => 'd', 'label' => 'D'}],
+                       'default' => 'b'}], part['settings']
+    end
+
+    SETTINGS = [
+        {'key' => 'ziel', 'label' => 'Minuten', 'type' => 'number', 'min' => 5, 'max' => 60, 'default' => 15},
+        {'key' => 'art', 'label' => 'Subtraktion', 'type' => 'choice', 'options' => [{'value' => 'uebertrag', 'label' => 'Mit Übertrag'}, {'value' => 'entbuendeln', 'label' => 'Mit Entbündeln'}], 'default' => 'uebertrag'},
+        {'key' => 'titel', 'label' => 'Titel', 'type' => 'text', 'max_length' => 10, 'default' => ''},
+        {'key' => 'woerter', 'label' => 'Wörter', 'type' => 'lines', 'max_items' => 3, 'max_length' => 5, 'default' => []},
+    ].freeze
+
+    def test_teacher_settings_checked
+        values, message = LernAppSettings.clean(SETTINGS, {'ziel' => '20', 'art' => 'entbuendeln', 'titel' => ' Hallo ', 'woerter' => ['Haus', ' ', 'Maus '], 'fremd' => 1})
+        assert_nil message
+        assert_equal({'ziel' => 20, 'art' => 'entbuendeln', 'titel' => 'Hallo', 'woerter' => %w(Haus Maus)}, values)
+        # nothing sent: the defaults
+        assert_equal [{'ziel' => 15, 'art' => 'uebertrag', 'titel' => '', 'woerter' => []}, nil], LernAppSettings.clean(SETTINGS, nil)
+        assert_equal({'ziel' => 15, 'art' => 'uebertrag', 'titel' => '', 'woerter' => []}, LernAppSettings.clean(SETTINGS, {'ziel' => nil})[0])
+        {
+            {'ziel' => 4} => '»Minuten«: eine Zahl von 5 bis 60.',
+            {'ziel' => 'viel'} => '»Minuten«: Bitte gib eine Zahl ein.',
+            {'ziel' => [1]} => '»Minuten«: Bitte gib eine Zahl ein.',
+            {'art' => 'borgen'} => '»Subtraktion«: Bitte wähle eine der Möglichkeiten.',
+            {'titel' => 'zu lang für das'} => '»Titel«: höchstens 10 Zeichen.',
+            {'titel' => "zwei\nZeilen"} => '»Titel«: Bitte nur eine Zeile Text.',
+            {'woerter' => %w(a b c d)} => '»Wörter«: höchstens 3 Zeilen.',
+            {'woerter' => %w(Elefant)} => '»Wörter«: höchstens 5 Zeichen je Zeile.',
+            {'woerter' => [1]} => '»Wörter«: Bitte eine Zeile je Eintrag.',
+        }.each do |given, expected|
+            assert_equal [nil, expected], LernAppSettings.clean(SETTINGS, given), given.inspect
+        end
+        assert_equal [nil, 'Die Einstellungen sind nicht lesbar.'], LernAppSettings.clean(SETTINGS, [1])
+        many = [{'key' => 'liste', 'label' => 'Liste', 'type' => 'lines', 'max_items' => 2000, 'max_length' => 2000}]
+        assert_equal [nil, 'Die Einstellungen sind zu lang.'], LernAppSettings.clean(many, {'liste' => ['x' * 1000] * 30})
+    end
+
+    # what the app gets: stored values that still fit the app, else defaults
+    def test_teacher_settings_for_the_app
+        assert_equal({'ziel' => 30, 'art' => 'entbuendeln', 'titel' => '', 'woerter' => []},
+                     LernAppSettings.effective(SETTINGS, {'ziel' => 30, 'art' => 'entbuendeln', 'alt' => 1}))
+        # the app changed: an option that's gone, a range that's smaller
+        assert_equal({'ziel' => 15, 'art' => 'uebertrag', 'titel' => '', 'woerter' => []},
+                     LernAppSettings.effective(SETTINGS, {'ziel' => 99, 'art' => 'borgen'}))
+        assert_equal({'ziel' => 15, 'art' => 'uebertrag', 'titel' => '', 'woerter' => []}, LernAppSettings.effective(SETTINGS, nil))
+        # the teacher's list: only what differs from the default
+        assert_equal [['Subtraktion', 'Mit Entbündeln'], ['Wörter', '2 Einträge']],
+                     LernAppSettings.summary(SETTINGS, {'ziel' => 15, 'art' => 'entbuendeln', 'woerter' => %w(a b)})
+        assert_equal [['Minuten', '7,5']], LernAppSettings.summary(SETTINGS, {'ziel' => 7.5})
+        assert_equal [], LernAppSettings.summary(SETTINGS, nil)
+    end
+
     def test_values_only_at_level_2
         manifest = {
             'teacher_view' => [

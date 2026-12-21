@@ -851,3 +851,82 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     font-size: 0.85rem;
     overflow-wrap: anywhere;
 }
+
+/* the app's settings in »Zuweisen«: each choice a card with its text and,
+   if the app has one, a picture of what it means; side by side when there
+   is room, so they can be compared */
+.ui-preview .pv-la-settings-title {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 1.2em 0 0.6em 0;
+    padding-top: 1em;
+    border-top: 1px solid var(--pv-line);
+}
+
+.ui-preview .pv-la-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-top: 0.5em;
+}
+
+.ui-preview .pv-la-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--pv-line);
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--pv-ink);
+    font-weight: normal;
+}
+
+.ui-preview .pv-la-choice:hover {
+    background: var(--pv-hover);
+}
+
+/* a tint of the surface: readable in light and dark */
+.ui-preview .pv-la-choice:has(input:checked) {
+    border-color: var(--acc);
+    background: color-mix(in srgb, var(--pv-surface) 88%, var(--acc));
+}
+
+.ui-preview .pv-la-choice:has(input:focus-visible) {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+}
+
+.ui-preview .pv-la-choice-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.ui-preview .pv-la-choice-head .form-check-input {
+    position: static;
+    margin: 0.25em 0 0 0;
+    flex: none;
+}
+
+.ui-preview .pv-la-choice-label {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-choice-text {
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+/* the app's picture as it is: no veil, rounded like the card; at the
+   bottom, so pictures of the same size stand level side by side */
+.ui-preview .pv-la-choice-example {
+    display: block;
+    max-width: min(100%, 320px);
+    height: auto;
+    margin-top: auto;
+    border-radius: 6px;
+    border: 1px solid var(--pv-line);
+    background: #ffffff;
+}

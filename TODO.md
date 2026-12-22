@@ -65,6 +65,14 @@ hierher übernehmen, wenn sie angegangen werden.
       `/api/cancel_email` mit 500 (»unknown mail«). Abbrechen einer schon
       versendeten Mail sollte eine verständliche Meldung geben, der Test
       nicht auf den Moment angewiesen sein.
+- [ ] E2E, manchmal am Desktop: `datenpflege.spec.ts` »im Ausland, zurück ab
+      einem Tag« (Dezember 2026, in vollen Läufen; einzeln danach ohne
+      Fehler). Drei Arten: der Knopf bleibt deaktiviert (`toBeEnabled`), die
+      Zeile in `.dp-abroad-list` zeigt den erwarteten Text nicht
+      (`toContainText`), `response.json()` findet die Antwort nicht mehr
+      (»No resource with given identifier«). Der Test sollte auf die Antwort
+      warten, bevor die Seite weiterlädt, und nicht vom Stand anderer Tests
+      abhängen.
 
 ## 2. UI/UX
 

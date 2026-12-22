@@ -1,4 +1,4 @@
-import { test, expect, apiLogin, login, dashboardDialog, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
+import { test, expect, apiLogin, login, dashboardDialog, listAction, ACCOUNTS, ROLE_ACCOUNTS } from './fixtures';
 import { request as playwrightRequest, APIRequestContext, Page } from '@playwright/test';
 
 // Lern-Apps, looking after an app (doc/Lern-Apps.md, »Meldungen aus der
@@ -168,6 +168,75 @@ test('Lern-Apps: die Lehrkraft der App sieht, wie viele Schüler:innen sie je Wo
     expect((await other.post('/api/lernapp_nutzung', { data: { id } })).status()).not.toBe(200);
     await other.dispose();
   } finally {
+    await owner.dispose();
+  }
+});
+
+test('Lern-Apps: Nutzung nach Klasse und Einstieg, je Zuweisung für ihre Lehrkraft, alle Apps für die Prüfung; ohne Namen und erst ab fünf', async ({ page, newUserPage, baseURL }) => {
+  // Fachraum (Fr) teaches Nawi in 5a, Max is in it (seed); the example app
+  // declares the starts »kleines« and »quadrate«
+  const id = 'beispiel-stufe-0';
+  const shown = (x: any) => x.wenige === true || x.n >= 5;
+  const owner = await as(baseURL, ACCOUNTS.admin);
+  const fr = await as(baseURL, 'fachraum@beispielschule.de');
+  const r = await fr.post('/api/lernapp_assign', { data: { app_id: id, due: '', note: '', kind: 'course', lesson_key: 'Nawi_5a' } });
+  expect(r.status()).toBe(200);
+  const x = ((await r.json()).assignments as any[]).find((a) => a.app_id === id).id as string;
+  try {
+    // Max opens it over a link with a start, then the app goes to the other
+    // start by itself; a start the app doesn't declare is refused
+    await login(page, ACCOUNTS.schueler);
+    await openApp(page, `${STUFE_0}/?start=kleines`);
+    const sent = page.waitForResponse((res) => res.url().endsWith('/api/lernapp/v1/start') && res.request().method() === 'PUT');
+    await page.evaluate(() => (window as any).LernApp.opened('quadrate'));
+    expect((await sent).status()).toBe(200);
+    const unknown = await page.evaluate(() => (window as any).LernApp.opened('gibtsnicht').then(() => 'ok', (e: Error) => e.message));
+    expect(unknown).toContain('steht nicht unter starts');
+
+    // the app's teacher: per grade and per start, below five »unter 5«
+    const data = await (await owner.post('/api/lernapp_nutzung', { data: { id } })).json();
+    expect(data.starts.map((s: any) => s.id)).toEqual(['kleines', 'quadrate']);
+    expect(data.starts.every(shown)).toBe(true);
+    expect(shown(data.klassen.find((k: any) => k.klasse === '5'))).toBe(true);
+    expect(JSON.stringify(data)).not.toContain('mustermann');
+
+    // the teacher of the assignment: its students per week, the school beside it
+    const u = await (await fr.post('/api/lernapp_nutzung_zuweisung', { data: { id: x } })).json();
+    expect(u.wochen.length).toBeGreaterThanOrEqual(1);
+    expect(shown(u.wochen[0])).toBe(true);
+    expect(shown(u.wochen[0].schule)).toBe(true);
+    expect(JSON.stringify(u)).not.toContain('mustermann');
+    const other = await as(baseURL, ACCOUNTS.teacher);
+    expect((await other.post('/api/lernapp_nutzung_zuweisung', { data: { id: x } })).status()).not.toBe(200);
+    // all apps: only the review
+    expect((await other.post('/api/lernapp_nutzung_alle', { data: {} })).status()).not.toBe(200);
+    await other.dispose();
+
+    // on the pages: the assignment's »Nutzung«
+    const t = await newUserPage();
+    await login(t, 'fachraum@beispielschule.de');
+    await t.goto('/lernapps#freigeschaltet');
+    await listAction(t, t.locator(`#lernapps_assignments .pv-la-row[data-id="${x}"]`), 'Nutzung');
+    const part = t.getByTestId('la_assignment_usage');
+    await expect(part.getByTestId('la_assignment_usage_week').first()).toContainText('Diese Woche');
+    await expect(part.getByTestId('la_assignment_usage_week').first()).toContainText(/unter 5|\d+/);
+
+    // the review: every app at once, and per grade and start at the app
+    const a = await newUserPage();
+    await login(a, ACCOUNTS.admin);
+    await a.goto('/lernapps_admin');
+    await a.getByTestId('la_usage_all').locator('summary').click();
+    const line = a.locator(`[data-testid="la_usage_all_app"][data-id="${id}"]`);
+    await expect(line).toContainText(/unter 5|\d+/);
+    await line.locator('button').click();
+    const usage = a.locator('#lernappReviewModal').getByTestId('la_usage');
+    await usage.locator('summary').click();
+    await expect(usage.getByTestId('la_usage_start')).toHaveCount(2);
+    await expect(usage.getByTestId('la_usage_start').first()).toContainText('Kleines Einmaleins');
+    await expect(usage.getByTestId('la_usage_klasse').filter({ hasText: 'Klasse 5' })).toContainText(/unter 5|\d+-mal/);
+  } finally {
+    expect((await fr.post('/api/lernapp_assignment_delete', { data: { id: x } })).status()).toBe(200);
+    await fr.dispose();
     await owner.dispose();
   }
 });

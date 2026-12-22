@@ -786,6 +786,51 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
 .ui-preview .pv-la-usage-n {
     color: var(--pv-ink);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ui-preview .pv-la-usage-heading {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 1.2em 0 0 0;
+}
+
+/* »Nutzung aller Apps« for the review: a column per period */
+.ui-preview .pv-la-usage-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.ui-preview .pv-la-usage-table th,
+.ui-preview .pv-la-usage-table td {
+    padding: 0.35em 0.5em;
+    border-top: 1px solid var(--pv-line);
+    text-align: right;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.ui-preview .pv-la-usage-table th {
+    color: var(--pv-muted);
+    font-weight: 600;
+    border-top: 0;
+}
+
+.ui-preview .pv-la-usage-table :is(th, td):first-child {
+    text-align: left;
+    white-space: normal;
+    padding-left: 0;
+}
+
+.ui-preview .pv-la-usage-scroll {
+    overflow-x: auto;
+}
+
+.ui-preview .pv-la-usage-app {
+    padding: 0;
+    text-align: left;
+    white-space: normal;
 }
 
 .ui-preview .pv-la-fehler-quelle {

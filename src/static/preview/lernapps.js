@@ -431,7 +431,26 @@
     }
 
     // »Nutzung«: how many students opened the app, per week, without names;
-    // below five only »unter 5« (include/lernapp_nutzung.rb)
+    // below five only »unter 5« (include/lernapp_nutzung.rb); then per grade
+    // and per start, the weeks added up
+    // many: with # for the number (»# Schüler:innen«, »#-mal«)
+    function usage_count(w, one, many) {
+        if (w.n !== null && w.n !== undefined) return w.n === 1 ? one : many.replace('#', w.n);
+        return w.wenige ? 'unter 5' : 'niemand';
+    }
+    function usage_week_label(w, i) {
+        var monday = w.montag.split('-');
+        return i === 0 ? 'Diese Woche' : (i === 1 ? 'Letzte Woche' : 'Woche ab ' + Number(monday[2]) + '.' + Number(monday[1]) + '.');
+    }
+    function usage_rows(list, rows, testid) {
+        rows.forEach(function (r) {
+            var row = el('div', 'pv-la-usage-row');
+            row.setAttribute('data-testid', testid);
+            row.appendChild(el('span', 'pv-la-usage-week', r[0]));
+            row.appendChild(el('span', 'pv-la-usage-n', r[1]));
+            list.appendChild(row);
+        });
+    }
     function usage_section(app) {
         var sec = el('details', 'pv-la-usage');
         sec.setAttribute('data-testid', 'la_usage');
@@ -439,6 +458,8 @@
         sec.appendChild(el('p', 'pv-la-hint', 'Wie viele Schüler:innen die App je Woche geöffnet haben, ohne Namen. Unter fünf steht nur »unter 5«; Lehrkräfte und der Testmodus zählen nicht mit.'));
         var list = el('div', 'pv-la-usage-list');
         sec.appendChild(list);
+        var more = el('div', 'pv-la-usage-more');
+        sec.appendChild(more);
         var loaded = false;
         sec.addEventListener('toggle', function () {
             if (!sec.open || loaded) return;
@@ -446,16 +467,26 @@
             api_call('/api/lernapp_nutzung', { id: app.id }, function (data) {
                 if (!data.success) { loaded = false; return; }
                 list.textContent = '';
-                data.wochen.forEach(function (w, i) {
-                    var row = el('div', 'pv-la-usage-row');
-                    row.setAttribute('data-testid', 'la_usage_week');
-                    var monday = w.montag.split('-');
-                    var label = i === 0 ? 'Diese Woche' : (i === 1 ? 'Letzte Woche' : 'Woche ab ' + Number(monday[2]) + '.' + Number(monday[1]) + '.');
-                    row.appendChild(el('span', 'pv-la-usage-week', label));
-                    var n = w.n !== null && w.n !== undefined ? (w.n === 1 ? '1 Schüler:in' : w.n + ' Schüler:innen') : (w.wenige ? 'unter 5' : 'niemand');
-                    row.appendChild(el('span', 'pv-la-usage-n', n));
-                    list.appendChild(row);
-                });
+                usage_rows(list, data.wochen.map(function (w, i) {
+                    return [usage_week_label(w, i), usage_count(w, '1 Schüler:in', '# Schüler:innen')];
+                }), 'la_usage_week');
+                more.textContent = '';
+                var weeks = data.wochen.length;
+                var hint = 'Die ' + weeks + ' Wochen zusammengezählt: jede Woche zählt jede Schüler:in einmal.';
+                if ((data.klassen || []).length) {
+                    more.appendChild(el('h4', 'pv-la-usage-heading', 'Nach Klasse'));
+                    more.appendChild(el('p', 'pv-la-hint', hint));
+                    var k = el('div', 'pv-la-usage-list');
+                    usage_rows(k, data.klassen.map(function (x) { return ['Klasse ' + x.klasse, usage_count(x, '1-mal', '#-mal')]; }), 'la_usage_klasse');
+                    more.appendChild(k);
+                }
+                if ((data.starts || []).length) {
+                    more.appendChild(el('h4', 'pv-la-usage-heading', 'Nach Einstieg'));
+                    more.appendChild(el('p', 'pv-la-hint', 'Über einen Link mit Einstieg geöffnet oder in der App dorthin gewechselt. ' + hint));
+                    var st = el('div', 'pv-la-usage-list');
+                    usage_rows(st, data.starts.map(function (x) { return [x.label, usage_count(x, '1-mal', '#-mal')]; }), 'la_usage_start');
+                    more.appendChild(st);
+                }
             });
         });
         return sec;
@@ -521,6 +552,7 @@
         facts: facts, app_facts: app_facts, key_steps: key_steps,
         day: day, host_label: host_label, host_note: host_note, capability_icons: capability_icons,
         by_subject: by_subject, link_button: link_button,
-        usage_section: usage_section, handover_section: handover_section,
+        usage_section: usage_section, usage_count: usage_count, usage_week_label: usage_week_label, usage_rows: usage_rows,
+        handover_section: handover_section,
     };
 })();

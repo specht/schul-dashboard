@@ -1068,8 +1068,8 @@ class Main < Sinatra::Base
     # level 1 on: a level 0 app never learns who uses it), colours
     get '/api/lernapp/v1/session' do
         t = lernapp_token!
-        # how many students open it (include/lernapp_nutzung.rb)
-        lernapp_nutzung_merken(t)
+        # how many students open it, and through which start (include/lernapp_nutzung.rb)
+        lernapp_nutzung_merken(t, params['start'])
         mode = Main.dark_mode_of(t[:user_node])
         settings = t[:test] || t[:as_teacher] ? nil : lernapp_settings_for_student(params['freischaltung'], t[:app][:id], t[:email])
         assignment = nil

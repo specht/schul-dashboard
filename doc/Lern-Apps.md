@@ -329,10 +329,20 @@ jemand meldet. „Für deine KI kopieren“ nimmt sie mit.
 
 Bei jeder freigegebenen App steht unter „Nutzung“, wie viele Schüler:innen
 sie in den letzten zehn Wochen je Woche geöffnet haben, ohne Namen und
-erst ab fünf (darunter „unter 5“). Du selbst, andere Lehrkräfte und der
-Testmodus zählen nicht mit. Wer die App geöffnet hat, merkt sich das
-Dashboard nur für die laufende Woche, damit niemand doppelt zählt; danach
-bleibt nur die Zahl.
+erst ab fünf (darunter „unter 5“). Darunter steht dasselbe nach Klasse
+und nach Einstieg (über einen Link mit Einstieg geöffnet oder in der App
+dorthin gewechselt), die zehn Wochen zusammengezählt. Jede Woche zählt
+jede Schüler:in dabei einmal. Du selbst, andere Lehrkräfte und der
+Testmodus zählen nicht mit.
+
+Hast du eine App zugewiesen, zeigt „Nutzung“ bei der Zuweisung (unter
+„Zugewiesen“), wie viele Schüler:innen dieser Zuweisung die App je Woche
+geöffnet haben, seit du sie zugewiesen hast, und daneben die ganze Schule;
+auch hier ohne Namen und erst ab fünf. Die Administration sieht unter
+„Lern-Apps prüfen“ die Nutzung aller Apps auf einen Blick.
+
+Wer die App geöffnet hat, merkt sich das Dashboard nur für die laufende
+Woche, damit niemand doppelt zählt; danach bleiben nur die Zahlen.
 
 ### Was bleibt, wenn …
 
@@ -428,7 +438,7 @@ README.md             optional
   `*.license` und `lernapp-tests/` werden nicht ausgeliefert.
 - Erlaubte Dateitypen im ausgelieferten Ordner: `html css js mjs json svg
   png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest`. Keine
-  symbolischen Links. Höchstens 20 MB.
+  symbolischen Links. Höchstens 200 MB, das Repository höchstens 500 MB.
 - Kein Build-Schritt auf dem Server: Was im Repository liegt, wird so
   ausgeliefert. Wenn du ein Framework oder einen Bundler verwendest, lege
   das fertige Ergebnis in einen Ordner (zum Beispiel `dist/`), committe ihn
@@ -445,7 +455,7 @@ README.md             optional
   Repository lesbar, und der Browser lädt bei einem Update nur, was sich
   geändert hat. Klänge lädst du mit `fetch('klaenge/…')`, am besten erst,
   wenn sie gebraucht werden. Eine Textdatei (HTML, CSS, JavaScript, JSON)
-  ist höchstens 2 MB groß, sonst lehnt die Prüfung sie ab; kleine Symbole
+  ist höchstens 5 MB groß, sonst lehnt die Prüfung sie ab; kleine Symbole
   als SVG oder `data:` sind in Ordnung. Die App muss sich nicht durch
   Doppelklick als Datei öffnen lassen: Getestet wird über einen Webserver
   (siehe „Lokal testen“).
@@ -990,6 +1000,21 @@ const info = await LernApp.ready();
 - Zeige die Summe als gemeinsames Ziel, nie als Vergleich zwischen
   Schüler:innen.
 
+#### `LernApp.opened(start)`: in der App zu einem Einstieg gewechselt (alle Stufen)
+
+Wie oft jeder Einstieg aus `starts` genutzt wird, sieht die Lehrkraft
+unter „Nutzung“. Ein Link mit `?start=…` zählt von selbst. Wechselt die
+Schüler:in in der App selbst zu einer Übung, die ein Einstieg ist (über ein
+Menü oder „Weiter“), sag es dem Dashboard:
+
+```js
+LernApp.opened('terzen');
+```
+
+Nur `id`s aus `starts`; andere lehnt der Aufruf ab. Jeder Einstieg zählt
+je Seitenaufruf einmal, und lokal oder für Lehrkräfte schickt der Aufruf
+nichts. Ohne `opened()` zählen nur Links mit Einstieg.
+
 #### `LernApp.feedback()`: Fehler und Ideen melden (alle Stufen)
 
 Über die Plattform schicken Schüler:innen und Lehrkräfte der Lehrkraft,
@@ -1229,7 +1254,7 @@ Kurz:
   Benutzerverwaltung (auch nicht über Firebase, Supabase o. Ä.).
 - Alles mitliefern, jede Datei mit Lizenz nach REUSE; `reuse lint` muss passen.
 - Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, nichts als
-  Base64 eingebettet; Textdateien höchstens 2 MB.
+  Base64 eingebettet; Textdateien höchstens 5 MB.
 - Nur relative Pfade; läuft auch in einem Unterordner.
 - _lernapp/lernapp-1.js relativ im <head> einbinden, LernApp.ready() zuerst
   abwarten.
@@ -1264,7 +1289,7 @@ Kurz:
       in Links `<a href>`)
 - [ ] nur relative Pfade; läuft in einem Unterordner
 - [ ] Code, Stile, Klänge, Schriften und Bilder in eigenen Dateien, keine
-      Textdatei über 2 MB
+      Textdatei über 5 MB
 - [ ] keine Cookies, keine Service Worker
 - [ ] `lernapp-1.js` im `<head>` eingebunden, `LernApp.ready()` wird
       abgewartet
@@ -1300,6 +1325,13 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2026-12-22**
+  - `LernApp.opened(start)`: Wechselt die App selbst zu einem Einstieg aus
+    `starts`, ruft sie das auf; die Lehrkraft sieht unter „Nutzung“, wie
+    oft jeder Einstieg genutzt wird. Übernimm die aktuelle
+    `_lernapp/lernapp-1.js`.
+  - Der ausgelieferte Ordner darf bis 200 MB groß sein, eine Textdatei bis
+    5 MB, das Repository bis 500 MB.
 - **2026-12-21**
   - Einstellungen (`settings`) kommen jetzt bei der App an: Die Lehrkraft
     wählt sie beim Zuweisen, `ready()` liefert sie in `settings`.

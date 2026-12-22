@@ -663,3 +663,55 @@ module LernAppReports
         end
     end
 end
+
+# How much an app is used (doc/Lern-Apps.md, »Nutzung«): from who opened it
+# in a week, the numbers that stay once the week is over (the people go):
+# all, per grade, per start, per assignment. Shown only from MIN on.
+module LernAppUsage
+    MIN = 5
+
+    #   rows: [{:email, :starts => [start id]}], one per student
+    #   d: :user_info, :lessons_for_user, :assignments (of this app),
+    #      :start_ids (declared, others don't count)
+    # -> {:n, :klassen => {'7' => n}, :starts => {id => n}, :zuweisungen => {id => n}}
+    def self.count(rows, d)
+        out = {:n => 0, :klassen => Hash.new(0), :starts => Hash.new(0), :zuweisungen => Hash.new(0)}
+        rows.each do |row|
+            email = row[:email]
+            info = d[:user_info][email] || {}
+            out[:n] += 1
+            out[:klassen][info[:klassenstufe].to_s] += 1 if info[:klassenstufe]
+            ((row[:starts] || []) & (d[:start_ids] || [])).each { |s| out[:starts][s] += 1 }
+            keys = (d[:lessons_for_user][email] || []).to_a
+            (d[:assignments] || []).each do |x|
+                out[:zuweisungen][x[:id]] += 1 if LernAppTargets.applies?(x, email, info[:klasse], keys)
+            end
+        end
+        out.transform_values { |v| v.is_a?(Hash) ? v.to_h : v }
+    end
+
+    # two counts of the same week added up (maps by key)
+    def self.add(a, b)
+        sum = ->(x, y) { (x || {}).merge(y || {}) { |_k, p, q| p.to_i + q.to_i } }
+        {:n => a[:n].to_i + b[:n].to_i, :klassen => sum.(a[:klassen], b[:klassen]),
+         :starts => sum.(a[:starts], b[:starts]), :zuweisungen => sum.(a[:zuweisungen], b[:zuweisungen])}
+    end
+
+    # as shown: {:n => n or nil below MIN, :wenige => below MIN but someone}
+    def self.shown(n)
+        n = n.to_i
+        {:n => n >= MIN ? n : nil, :wenige => n > 0 && n < MIN}
+    end
+
+    # from a stored week (JSON maps), and back
+    def self.from_node(node)
+        parse = ->(s) { s.is_a?(String) ? ((JSON.parse(s) rescue {}) || {}) : {} }
+        {:n => node[:n].to_i, :klassen => parse.(node[:klassen]), :starts => parse.(node[:starts]),
+         :zuweisungen => parse.(node[:zuweisungen])}
+    end
+
+    def self.to_node(c)
+        {:n => c[:n].to_i, :klassen => c[:klassen].to_json, :starts => c[:starts].to_json,
+         :zuweisungen => c[:zuweisungen].to_json}
+    end
+end

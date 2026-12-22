@@ -16,6 +16,8 @@
     if (window.LernApp) return;
 
     var VERSION = 1;
+    // starts already counted for »Nutzung« on this page (opened())
+    var sentStarts = {};
     var STATE_MAX = 100 * 1024;
     var VALUES_MAX = 5;
     var KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
@@ -286,7 +288,16 @@
             return Promise.resolve(null);
         }
         var assignment = params.get('freischaltung');
-        var query = assignment && /^[0-9A-Za-z]{8,64}$/.test(assignment) ? '?freischaltung=' + assignment : '';
+        var query = [];
+        if (assignment && /^[0-9A-Za-z]{8,64}$/.test(assignment)) query.push('freischaltung=' + assignment);
+        // the start it was opened with counts for »Nutzung« (the dashboard
+        // takes only starts the app declares)
+        var opening = params.get('start');
+        if (opening && START_PATTERN.test(opening)) {
+            query.push('start=' + encodeURIComponent(opening));
+            sentStarts[opening] = true;
+        }
+        query = query.length ? '?' + query.join('&') : '';
         return api('GET', 'session' + query).then(function (session) {
             storageSet('sessionStorage', prefix + 'login_at', null);
             return session;
@@ -477,6 +488,18 @@
         api('PUT', body.kind, body.data, keepalive).catch(function () {});
     }
     window.addEventListener('pagehide', function () { sendReport(true); });
+
+    // the app went to one of its starts by itself (a menu, the next unit):
+    // counts for »Nutzung« like a link with ?start=; each start once per page
+    function opened(start) {
+        return readyPromise.then(function () {
+            var known = manifest.starts.map(function (s) { return s.id; });
+            if (typeof start !== 'string' || known.indexOf(start) < 0) return fail('opened(): »' + start + '« steht nicht unter starts in lernapp.json.');
+            if (!app || !token || info.role !== 'student' || sentStarts[start]) return;
+            sentStarts[start] = true;
+            return api('PUT', 'start', { start: start }).then(function () {}, function () { sentStarts[start] = false; });
+        });
+    }
 
     function report(values) {
         return readyPromise.then(function () {
@@ -1085,6 +1108,7 @@
         reset: reset,
         report: report,
         result: result,
+        opened: opened,
         feedback: feedback
     });
 })();

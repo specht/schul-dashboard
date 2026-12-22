@@ -17,6 +17,11 @@
             <li>Spätere Versionen veröffentlicht die Lehrkraft selbst. Hierher gibt sie eine Version nur, wenn sie Stufe, Berechtigungen, Zweck oder die Zahlen für Lehrkräfte ändert, oder wenn bei der App »Jede neue Version erst nach meiner Freigabe« angehakt ist. Du bekommst dann eine Mail.</li>
         </ol>
     </details>
+    <details class='pv-la-usage pv-la-usage-all' id='lernapps_usage_all' data-testid='la_usage_all'>
+        <summary>Nutzung aller Apps</summary>
+        <p class='pv-la-hint'>Wie viele Schüler:innen jede freigegebene App geöffnet haben, ohne Namen; »zusammen« zählt die letzten zehn Wochen zusammen, jede Woche jede Schüler:in einmal. Unter fünf steht nur »unter 5«; Lehrkräfte und der Testmodus zählen nicht mit. Nach Klasse und Einstieg steht es bei der App unter »Nutzung«.</p>
+        <div class='pv-la-usage-scroll' id='lernapps_usage_all_body'></div>
+    </details>
     <div id='lernapps_review_list'></div>
 </div>
 
@@ -86,6 +91,37 @@ function la_render() {
     });
 }
 
+// »Nutzung aller Apps«: loaded when opened
+function la_usage_all() {
+    var box = document.getElementById('lernapps_usage_all_body');
+    api_call('/api/lernapp_nutzung_alle', {}, function (data) {
+        if (!data.success) return;
+        box.textContent = '';
+        if (data.apps.length === 0) {
+            box.appendChild(lernapps.el('p', 'pv-lempty', 'Noch keine App freigegeben.'));
+            return;
+        }
+        var table = lernapps.el('table', 'pv-la-usage-table');
+        var head = lernapps.el('tr');
+        ['App', 'Diese Woche', 'Letzte Woche', 'Zusammen'].forEach(function (t) { head.appendChild(lernapps.el('th', null, t)); });
+        table.appendChild(head);
+        data.apps.forEach(function (a) {
+            var tr = lernapps.el('tr');
+            tr.setAttribute('data-testid', 'la_usage_all_app');
+            tr.setAttribute('data-id', a.id);
+            var name = lernapps.el('td');
+            var open = lernapps.el('button', 'btn btn-link pv-la-usage-app', a.title);
+            open.type = 'button';
+            open.addEventListener('click', function () { if (la_find(a.id)) la_show(a.id); });
+            name.appendChild(open);
+            tr.appendChild(name);
+            [a.diese, a.letzte, a.zusammen].forEach(function (w) { tr.appendChild(lernapps.el('td', null, lernapps.usage_count(w, '1', '#'))); });
+            table.appendChild(tr);
+        });
+        box.appendChild(table);
+    });
+}
+
 function la_review_error(text) {
     var p = document.getElementById('lernapp_review_error');
     p.textContent = text || '';
@@ -134,6 +170,9 @@ function la_after(data) {
 document.addEventListener('DOMContentLoaded', function () {
     if (window.pv_list) pv_list.page(document.querySelector('#main_container > .container'), {});
     la_render();
+    document.getElementById('lernapps_usage_all').addEventListener('toggle', function (e) {
+        if (e.currentTarget.open) la_usage_all();
+    });
     document.getElementById('bu_return_lernapp').addEventListener('click', function () {
         var note = document.getElementById('ti_lernapp_review_note').value.trim();
         if (note === '') {

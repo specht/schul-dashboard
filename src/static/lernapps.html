@@ -853,6 +853,8 @@ function la_render_assignments() {
                 if (data.success) la_show_feedback(x.app_title, x.target, data.feedback, false);
             });
         } };
+        // how many students of this assignment opened the app, per week
+        var usage = { label: 'Nutzung', visible: true, run: function () { la_show_assignment_usage(x); } };
         var row = pv_list.row({
             title: x.app_title,
             cls: 'pv-la-row pv-la-assignment-row',
@@ -860,6 +862,7 @@ function la_render_assignments() {
             extra: extra,
             open: function () { la_assign_open(la_catalog_app(x.app_id), x); },
             actions: (x.level === 2 ? [feedback] : []).concat([
+                usage,
                 { label: 'Ändern', visible: true, run: function () { la_assign_open(la_catalog_app(x.app_id), x); } },
                 { label: 'Entfernen', danger: true, run: function () { la_assign_remove(x); } },
             ]),
@@ -867,6 +870,38 @@ function la_render_assignments() {
         row.setAttribute('data-id', x.id);
         row.setAttribute('data-app', x.app_id);
         root.appendChild(row);
+    });
+}
+
+// »Nutzung« of an assignment: its students per week since it was given,
+// the whole school beside it; below five only »unter 5«
+function la_show_assignment_usage(x) {
+    api_call('/api/lernapp_nutzung_zuweisung', { id: x.id }, function (data) {
+        if (!data.success) return;
+        document.getElementById('lernapp_feedback_title').textContent = 'Nutzung: ' + data.title;
+        document.getElementById('lernapp_feedback_sub').textContent = data.target;
+        var body = document.getElementById('lernapp_feedback_body');
+        body.textContent = '';
+        var part = lernapps.el('section', 'pv-la-usage');
+        part.setAttribute('data-testid', 'la_assignment_usage');
+        part.appendChild(lernapps.el('p', 'pv-la-hint', 'Wie viele Schüler:innen dieser Zuweisung die App je Woche geöffnet haben, ohne Namen; daneben die ganze Schule. Unter fünf steht nur »unter 5«.'));
+        var scroll = lernapps.el('div', 'pv-la-usage-scroll');
+        var table = lernapps.el('table', 'pv-la-usage-table');
+        var head = lernapps.el('tr');
+        ['Woche', 'Diese Zuweisung', 'Ganze Schule'].forEach(function (t) { head.appendChild(lernapps.el('th', null, t)); });
+        table.appendChild(head);
+        data.wochen.forEach(function (w, i) {
+            var tr = lernapps.el('tr');
+            tr.setAttribute('data-testid', 'la_assignment_usage_week');
+            tr.appendChild(lernapps.el('td', null, lernapps.usage_week_label(w, i)));
+            tr.appendChild(lernapps.el('td', null, lernapps.usage_count(w, '1', '#')));
+            tr.appendChild(lernapps.el('td', null, lernapps.usage_count(w.schule, '1', '#')));
+            table.appendChild(tr);
+        });
+        scroll.appendChild(table);
+        part.appendChild(scroll);
+        body.appendChild(part);
+        $('#lernappFeedbackModal').modal('show');
     });
 }
 

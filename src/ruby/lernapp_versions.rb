@@ -22,7 +22,7 @@ require 'rubygems'
 module LernAppGit
     TIMEOUT = 120
     # a repository bigger than this is not kept
-    REPO_MAX_BYTES = 200 * 1024 * 1024
+    REPO_MAX_BYTES = 500 * 1024 * 1024
 
     @rewrite = {}
     class << self
@@ -123,7 +123,7 @@ module LernAppGit
             ok ? File.rename(tmp, m) : FileUtils.rm_rf(tmp)
         end
         return problem(err, private_repo) unless ok
-        return 'Das Repository ist größer als 200 MB.' if size(id) > REPO_MAX_BYTES
+        return 'Das Repository ist größer als 500 MB.' if size(id) > REPO_MAX_BYTES
         nil
     end
 
@@ -253,15 +253,15 @@ end
 module LernAppCheck
     EXTENSIONS = %w(html css js mjs json svg png jpg jpeg webp gif ico mp3 ogg wav m4a mid woff2 txt md webmanifest).freeze
     TEXT = %w(html css js mjs json svg txt md webmanifest).freeze
-    MAX_BYTES = 20 * 1024 * 1024
+    MAX_BYTES = 200 * 1024 * 1024
     # a text file at most (doc/Lern-Apps.md, »Repository«: own files instead
     # of one big HTML file); embedded data from this size on gets a hint
-    MAX_TEXT_BYTES = 2 * 1024 * 1024
+    MAX_TEXT_BYTES = 5 * 1024 * 1024
     EMBEDDED_HINT = 100 * 1024
     MAX_MESSAGES = 50
     # raised when a rule gets milder: versions that failed under older
     # rules are checked again (include/lernapp_publish.rb)
-    RULES = 2
+    RULES = 3
     # doc/Lern-Apps.md, »Lizenzangaben«: OSI licences for code, OFL for
     # fonts, CC for content, public domain with a source
     LICENSES = %w(
@@ -492,13 +492,13 @@ module LernAppCheck
             elsif !EXTENSIONS.include?(ext(rel))
                 messages << message('fehler', "Dateityp ».#{ext(rel)}« ist nicht erlaubt.", path)
             elsif TEXT.include?(ext(rel)) && e[:size] > MAX_TEXT_BYTES
-                messages << message('fehler', "Die Datei ist größer als 2 MB (#{(e[:size] / 1024.0 / 1024).round(1)} MB). Lege eingebettete Klänge, Schriften und Bilder als eigene Dateien ab und teile den Code auf.", path)
+                messages << message('fehler', "Die Datei ist größer als 5 MB (#{(e[:size] / 1024.0 / 1024).round(1)} MB). Lege eingebettete Klänge, Schriften und Bilder als eigene Dateien ab und teile den Code auf.", path)
                 total += e[:size]
             else
                 total += e[:size]
             end
         end
-        messages << message('fehler', "Der ausgelieferte Ordner ist größer als 20 MB (#{(total / 1024.0 / 1024).round(1)} MB).") if total > MAX_BYTES
+        messages << message('fehler', "Der ausgelieferte Ordner ist größer als 200 MB (#{(total / 1024.0 / 1024).round(1)} MB).") if total > MAX_BYTES
         files = served.select { |_, e| e[:mode] !~ /\A(120000|160000)\z/ && EXTENSIONS.include?(ext(e[:path])) }
         files.each do |rel, e|
             next unless TEXT.include?(ext(rel)) && e[:size] <= MAX_TEXT_BYTES

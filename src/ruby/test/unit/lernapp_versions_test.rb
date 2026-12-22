@@ -237,13 +237,13 @@ class LernAppCheckTest < Minitest::Test
         work = new_app
         head = "<!-- SPDX-FileCopyrightText: 2026 Test -->\n<!-- SPDX-License-Identifier: MIT -->\n"
         sample = 'QUJD' * 40_000 # 160 KB of Base64
-        write(work, 'gross.html', head + "<script type='application/json'>{\"a\": \"#{sample * 14}\"}</script>\n<script src='https://cdn.example.org/x.js'></script>\n")
+        write(work, 'gross.html', head + "<script type='application/json'>{\"a\": \"#{sample * 34}\"}</script>\n<script src='https://cdn.example.org/x.js'></script>\n")
         write(work, 'klaenge.js', "// SPDX-FileCopyrightText: 2026 Test\n// SPDX-License-Identifier: MIT\nconst k = '#{sample}';\n")
         write(work, 'ohne-endung', 'Lizenztext')
         commit(work, 'gross')
         messages = fetch_and_check(work)[:messages]
         texts = messages.map { |m| [m['art'], m['datei'], m['text']] }
-        assert texts.any? { |a, d, t| a == 'fehler' && d == 'gross.html' && t.start_with?('Die Datei ist größer als 2 MB (2.1 MB).') }
+        assert texts.any? { |a, d, t| a == 'fehler' && d == 'gross.html' && t.start_with?('Die Datei ist größer als 5 MB (5.2 MB).') }
         assert texts.any? { |a, d, t| a == 'hinweis' && d == 'klaenge.js' && t.include?('eingebettete Daten (156 KB Base64)') }
         assert_includes texts, ['fehler', 'ohne-endung', 'Dateien ohne Endung sind nicht erlaubt (Lizenztexte gehören nach LICENSES/).']
         # small symbols stay quiet

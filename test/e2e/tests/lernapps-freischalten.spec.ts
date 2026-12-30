@@ -570,3 +570,99 @@ test('Lern-Apps zuweisen über einen Link der App: die Einstellungen sind einget
     await removeApp(app);
   }
 });
+
+// level 2, a grid with rows per assignment (doc/Lern-Apps.md, »Zeilen je
+// Zuweisung«): the rows are the tasks the teacher chose in the assignment's
+// settings, the labels come from the app's file; the app reports keys only
+test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der Datei der App', async ({ page, newUserPage, request, baseURL }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ELLI : ACCOUNTS.schueler;
+  const name = testInfo.project.name === 'mobile' ? 'Elli Mustermann' : 'Max Mustermann';
+  const AUFGABEN = { key: 'aufgaben', label: 'Nur diese Aufgaben', type: 'lines', max_items: 50, max_length: 60, default: [] };
+  const RASTER = [
+    { key: '10-01-trigonometrie/TR-03', label: 'TR-03: Sinus' },
+    { key: '10-01-trigonometrie/TR-05', label: 'TR-05: Kosinus' },
+    { key: 'TR-07', label: 'TR-07: Tangens' },
+  ];
+  const app = await activeApp(baseURL, testInfo, 'raster', {
+    manifest: {
+      level: 2, purpose: 'Deine Lehrkraft sieht, welche Aufgaben du gelöst hast.', capabilities: [], settings: [AUFGABEN],
+      results: [{ key: 'aufgaben', label: 'Aufgaben', type: 'grid', rows_from: 'raster.json', rows_setting: 'aufgaben',
+        values: [{ key: 'offen', label: 'noch offen' }, { key: 'geloest', label: 'gelöst' }] }],
+    },
+    files: { 'raster.json': Buffer.from(JSON.stringify(RASTER)) },
+  });
+  const fr = await playwrightRequest.newContext({ baseURL });
+  await apiLogin(fr, FR);
+  const assign = async (aufgaben: string[]) => {
+    const r = await fr.post('/api/lernapp_assign', { data: { app_id: app.id, kind: 'course', lesson_key: COURSE, due: '', note: '', settings: { aufgaben } } });
+    expect(r.status()).toBe(200);
+    return ((await r.json()).assignments as any[]).filter((x) => x.app_id === app.id).map((x) => x.id as string);
+  };
+  try {
+    const [chosen] = await assign(['TR-07', 'gibt-es-nicht', '10-01-trigonometrie/TR-03']);
+    const none = (await assign([])).find((x) => x !== chosen) as string;
+
+    // the student, through the assignment: only its rows
+    await login(page, student);
+    const origin = new URL(app.url).origin;
+    await page.goto(`${app.url}?freischaltung=${chosen}`);
+    await expect.poll(async () => {
+      try {
+        return new URL(page.url()).origin === origin && (await page.evaluate(() => (window as any).LernApp.ready())) !== null;
+      } catch (e) {
+        return false;
+      }
+    }, { timeout: 20000 }).toBe(true);
+    const token = await page.evaluate((key: string) => sessionStorage.getItem(key), `lernapp:${app.id}:token`);
+    const put = (freischaltung: string, aufgaben: object) => request.put('/api/lernapp/v1/result', {
+      headers: { Authorization: `Bearer ${token}`, Origin: origin },
+      data: { freischaltung, ergebnis: { erledigt: false, aufgaben } },
+    });
+    // in the file, but not chosen; chosen, but no such value
+    expect((await put(chosen, { '10-01-trigonometrie/TR-05': 'offen' })).status()).toBe(422);
+    expect((await put(chosen, { 'TR-07': 'super' })).status()).toBe(422);
+    // nothing chosen: no rows to report
+    expect((await put(none, { 'TR-07': 'geloest' })).status()).toBe(422);
+    expect((await put(chosen, { 'TR-07': 'geloest', '10-01-trigonometrie/TR-03': 'offen' })).status()).toBe(200);
+
+    // the teacher: one chip per chosen task, in the order chosen, named from the file
+    const teacher = await newUserPage();
+    await login(teacher, FR);
+    await teacher.goto('/lernapps#freigeschaltet');
+    await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${chosen}"]`), 'Rückmeldungen');
+    const modal = teacher.locator('#lernappFeedbackModal');
+    await expect(modal).toBeVisible();
+    const chips = modal.getByTestId('la_feedback_results').locator('tbody tr', { hasText: name }).locator('.pv-la-chip');
+    await expect(chips).toHaveText(['TR-07: Tangens', 'TR-03: Sinus']);
+    await expect(chips.nth(0)).toHaveAttribute('data-level', 'high');
+    await expect(chips.nth(1)).toHaveAttribute('data-level', 'low');
+    await expect(modal).not.toContainText('TR-05');
+    await expect(modal.locator('.pv-la-feedback-legend')).toContainText('Aufgaben:');
+    await teacher.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    // the assignment without chosen tasks: no grid
+    await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${none}"]`), 'Rückmeldungen');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId('la_feedback_results').locator('thead th')).toHaveText(['Name', 'Stand']);
+    await expect(modal.locator('.pv-la-feedback-legend')).toHaveCount(0);
+    await teacher.keyboard.press('Escape');
+
+    // the student sees her own line the same way (one assignment per app
+    // in her list: the other one goes)
+    expect((await fr.post('/api/lernapp_assignment_delete', { data: { id: none } })).status()).toBe(200);
+    await page.goto('/lernapps');
+    await page.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"] [data-testid="la_feedback"]`).click();
+    const mine = page.locator('#lernappFeedbackModal');
+    await expect(mine).toBeVisible();
+    await expect(mine.getByTestId('la_feedback_results').locator('tbody tr .pv-la-chip')).toHaveText(['TR-07: Tangens', 'TR-03: Sinus']);
+    await page.keyboard.press('Escape');
+    const feedback = await page.request.post('/api/lernapp_feedback_mine', { data: { id: chosen, app_id: app.id } });
+    expect(feedback.status()).toBe(200);
+    const f = (await feedback.json()).feedback;
+    expect(f.results[0].rows).toEqual([RASTER[2], RASTER[0]]);
+    expect(f.students).toEqual([{ name: 'Du', klasse: '5a', status: 'begonnen', ergebnis: { aufgaben: { 'TR-07': 'geloest', '10-01-trigonometrie/TR-03': 'offen' } } }]);
+  } finally {
+    await fr.dispose();
+    await removeApp(app);
+  }
+});

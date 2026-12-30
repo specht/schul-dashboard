@@ -181,7 +181,8 @@
     }
 
     // the numbers of report() and result(): only declared keys, numbers or
-    // grids with declared rows and values
+    // grids with declared rows and values (rows per assignment, »rows_from«:
+    // the dashboard knows them and checks them)
     function checkValues(values, declared, extra) {
         if (!isPlainObject(values)) return 'erwartet ein Objekt';
         var byKey = {};
@@ -198,7 +199,7 @@
                 var rows = (d.rows || []).map(function (r) { return r.key; });
                 var allowed = (d.values || []).map(function (r) { return r.key; });
                 for (var row in v) {
-                    if (rows.indexOf(row) < 0) return 'Raster »' + key + '«: unbekannte Zeile »' + row + '«';
+                    if (!d.rows_from && rows.indexOf(row) < 0) return 'Raster »' + key + '«: unbekannte Zeile »' + row + '«';
                     if (allowed.indexOf(v[row]) < 0) return 'Raster »' + key + '«: unbekannter Wert in »' + row + '«';
                 }
             } else if (typeof v !== 'number' || !isFinite(v)) {

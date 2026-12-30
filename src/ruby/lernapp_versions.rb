@@ -511,6 +511,7 @@ module LernAppCheck
             end
         end
         check_settings(m['settings'], served.to_h, messages)
+        result[:rows_digests] = check_rows(m, served.to_h, prefix.empty? ? root : File.join(root, dir), messages)
         unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
             messages << message('hinweis', 'Die Kopie der Schnittstelle fehlt (_lernapp/lernapp-1.js); ohne sie läuft die App nur im Dashboard.', "#{prefix}_lernapp/lernapp-1.js")
         end
@@ -565,21 +566,74 @@ module LernAppCheck
         end
     end
 
+    # grids with rows per assignment (»rows_from«, »rows_setting«): only in
+    # »results«, the file served, readable and small, the setting a
+    # »lines« setting; {grid key => digest of the rows} for the approval
+    def self.check_rows(m, served, served_root, messages)
+        digests = {}
+        settings = LernAppManifest.settings(m['settings'])
+        %w(teacher_view results).each do |part|
+            next unless m[part].is_a?(Array)
+            m[part].each do |v|
+                next unless v.is_a?(Hash) && (v.key?('rows_from') || v.key?('rows_setting'))
+                name = v['key'].is_a?(String) ? "»#{v['key'][0, 40]}«" : 'Ein Raster'
+                if part == 'teacher_view'
+                    messages << message('fehler', "#{name}: Zeilen je Zuweisung (»rows_from«) gibt es nur in »results«.", 'lernapp.json')
+                    next
+                end
+                if v.key?('rows')
+                    messages << message('fehler', "#{name}: entweder »rows« oder »rows_from«, nicht beides.", 'lernapp.json')
+                    next
+                end
+                unless settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' }
+                    messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«.", 'lernapp.json')
+                    next
+                end
+                path = LernAppManifest.rows_file(v['rows_from'])
+                e = served[path] if path
+                if path.nil?
+                    messages << message('fehler', "#{name}: »rows_from« ist der Pfad einer JSON-Datei im ausgelieferten Ordner, relativ zu ihm.", 'lernapp.json')
+                    next
+                elsif e.nil? || e[:mode] =~ /\A(120000|160000)\z/
+                    messages << message('fehler', "Die Datei mit den Zeilen »#{path}« fehlt im ausgelieferten Ordner.", 'lernapp.json')
+                    next
+                elsif e[:size] > LernAppRows::MAX_BYTES
+                    messages << message('fehler', "Die Datei mit den Zeilen ist größer als #{LernAppRows::MAX_BYTES / 1024 / 1024} MB.", path)
+                    next
+                end
+                rows, error = LernAppRows.parse(File.read(File.join(served_root, path), :encoding => 'UTF-8').scrub)
+                if error
+                    messages << message('fehler', "Die Datei mit den Zeilen #{error}.", path)
+                elsif rows.empty?
+                    messages << message('fehler', 'Die Datei mit den Zeilen ist leer.', path)
+                else
+                    digests[v['key']] = LernAppRows.digest(rows) if v['key'].is_a?(String)
+                end
+            end
+        end
+        digests
+    end
+
     def self.ok?(messages)
         messages.none? { |x| x['art'] == 'fehler' }
     end
 
     # what the review approves: stage, capabilities, purpose and what
     # teachers see
-    def self.approval_values(manifest)
+    # rows_digests: of grids with rows per assignment (check_rows) – a new
+    # row or label in the file is a change of what teachers see
+    def self.approval_values(manifest, rows_digests = {})
         m = manifest.is_a?(Hash) ? manifest : {}
         values = LernAppManifest.public_part(m, m['level'])
+        results = values['results'].map do |d|
+            d['rows_from'] ? d.merge('rows_digest' => (rows_digests || {})[d['key']]) : d
+        end
         {
             'level' => m['level'],
             'capabilities' => (m['capabilities'].is_a?(Array) ? m['capabilities'] : []).sort,
             'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
             'teacher_view' => values['teacher_view'],
-            'results' => values['results'],
+            'results' => results,
             # what the dashboard shows (not part of the approval)
             'title' => m['title'].is_a?(String) ? m['title'].strip[0, LernAppRules::TITLE_MAX] : nil,
             'subject' => m['subject'].is_a?(String) && !m['subject'].strip.empty? ? m['subject'].strip[0, 100] : nil,

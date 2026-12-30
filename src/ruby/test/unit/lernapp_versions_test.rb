@@ -207,6 +207,38 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/»settings« ist eine Liste/, errors(fetch_and_check(new_app('settings' => {'a' => 1}))).map { |m| m['text'] }.join)
     end
 
+    # a grid with rows per assignment: the file is served, readable, small
+    def test_rows_per_assignment
+        settings = [{'key' => 'aufgaben', 'label' => 'Nur diese Aufgaben', 'type' => 'lines'},
+                    {'key' => 'bis', 'label' => 'Bis', 'type' => 'number'}]
+        grid = {'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'grid', 'rows_from' => 'raster.json', 'rows_setting' => 'aufgaben',
+                'values' => [{'key' => 'offen', 'label' => 'offen'}, {'key' => 'geloest', 'label' => 'gelöst'}]}
+        rows = [{'key' => 'TR-03', 'label' => 'Sinus'}, {'key' => 'TR-05', 'label' => 'Kosinus'}]
+        app = lambda do |g, file|
+            work = new_app('level' => 2, 'purpose' => 'Üben.', 'settings' => settings, 'results' => [g])
+            unless file.nil?
+                write(work, 'raster.json', file)
+                write(work, 'REUSE.toml', File.read(File.join(work, 'REUSE.toml')).sub('"*.png"', '"*.png", "raster.json"'))
+                commit(work, 'Zeilen')
+            end
+            fetch_and_check(work)
+        end
+        result = app.call(grid, rows.to_json)
+        assert_equal [], errors(result), result[:messages].inspect
+        assert_includes result[:files], 'raster.json'
+        assert_equal({'aufgaben' => LernAppRows.digest(rows)}, result[:rows_digests])
+        texts = ->(r) { errors(r).map { |m| m['text'] }.join("\n") }
+        assert_match(/»raster.json« fehlt/, texts.(app.call(grid, nil)))
+        assert_match(/Zeilen ist kein gültiges JSON/, texts.(app.call(grid, '[{')))
+        assert_match(/Zeilen ist leer/, texts.(app.call(grid, '[]')))
+        assert_match(/Zeile 1: »label«/, texts.(app.call(grid, [{'key' => 'TR-03'}].to_json)))
+        assert_match(/»rows_setting« ist der »key« einer Einstellung vom Typ »lines«/, texts.(app.call(grid.merge('rows_setting' => 'bis'), rows.to_json)))
+        assert_match(/»rows_from« ist der Pfad einer JSON-Datei/, texts.(app.call(grid.merge('rows_from' => '../raster.json'), rows.to_json)))
+        assert_match(/entweder »rows« oder »rows_from«/, texts.(app.call(grid.merge('rows' => rows), rows.to_json)))
+        work = new_app('level' => 2, 'purpose' => 'Üben.', 'settings' => settings, 'teacher_view' => [grid])
+        assert_match(/gibt es nur in »results«/, texts.(fetch_and_check(work)))
+    end
+
     def test_served_folder
         work = new_app('dir' => 'dist')
         FileUtils.mkdir_p(File.join(work, 'dist'))
@@ -342,6 +374,18 @@ class LernAppCheckTest < Minitest::Test
         assert_equal [], LernAppCheck.approval_reasons(anonymous, named)
         assert_equal [], LernAppCheck.approval_reasons(named, approved.merge('feedback' => 'anonym'))
         assert_nil approved['feedback']
+        # rows per assignment: another file (a new row, another label) is
+        # a change of what teachers see
+        grid = {'settings' => [{'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'lines'}],
+                'results' => [{'key' => 'raster', 'label' => 'Raster', 'type' => 'grid', 'rows_from' => 'raster.json',
+                               'rows_setting' => 'aufgaben', 'values' => [{'key' => 'ok', 'label' => 'ok'}]}]}
+        with_grid = LernAppCheck.approval_values(base.merge(grid), {'raster' => 'a' * 64})
+        assert_equal 'a' * 64, with_grid['results'][0]['rows_digest']
+        assert_equal [], LernAppCheck.approval_reasons(LernAppCheck.approval_values(base.merge(grid), {'raster' => 'a' * 64}), with_grid)
+        assert_equal ['Was Lehrkräfte sehen (»teacher_view«, »results«), ändert sich.'],
+                     LernAppCheck.approval_reasons(LernAppCheck.approval_values(base.merge(grid), {'raster' => 'b' * 64}), with_grid)
+        # apps without such a grid: as before
+        assert_equal approved, LernAppCheck.approval_values(base, {})
     end
 end
 

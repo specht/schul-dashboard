@@ -599,3 +599,77 @@ class LernAppZugangTest < Minitest::Test
         assert_equal 'vorschau', LernAppZugang.art_of({:vorschau => true})
     end
 end
+
+# Level 2: a grid with rows per assignment (»rows_from«, »rows_setting«)
+class LernAppRowsTest < Minitest::Test
+    SETTINGS = [{'key' => 'aufgaben', 'label' => 'Nur diese Aufgaben', 'type' => 'lines', 'max_items' => 100, 'max_length' => 60},
+                {'key' => 'bis', 'label' => 'Bis', 'type' => 'number', 'default' => 10}]
+    GRID = {'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'grid', 'rows_from' => 'raster.json', 'rows_setting' => 'aufgaben',
+            'values' => [{'key' => 'offen', 'label' => 'offen'}, {'key' => 'geloest', 'label' => 'gelöst'}]}
+    FILE = [{'key' => '10-01-trigonometrie/TR-03', 'label' => 'TR-03: Sinus'},
+            {'key' => '10-01-trigonometrie/TR-05', 'label' => 'TR-05: Kosinus'},
+            {'key' => 'TR-07', 'label' => 'TR-07: Tangens'}]
+
+    def manifest(grid)
+        {'settings' => SETTINGS, 'results' => [grid]}
+    end
+
+    def test_declared_only_in_results_with_a_lines_setting
+        part = LernAppManifest.public_part(manifest(GRID), 2)
+        assert_equal [{'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'grid', 'rows_from' => 'raster.json', 'rows_setting' => 'aufgaben',
+                       'rows' => [], 'values' => GRID['values']}], part['results']
+        # not in teacher_view (no assignment there), not with a setting
+        # that isn't »lines«, not with a path outside the folder, not
+        # together with »rows«
+        assert_equal [], LernAppManifest.public_part({'settings' => SETTINGS, 'teacher_view' => [GRID]}, 2)['teacher_view']
+        assert_equal [], LernAppManifest.public_part(manifest(GRID.merge('rows_setting' => 'bis')), 2)['results']
+        assert_equal [], LernAppManifest.public_part(manifest(GRID.merge('rows_setting' => 'fehlt')), 2)['results']
+        %w(../raster.json /raster.json raster.txt).each do |path|
+            assert_equal [], LernAppManifest.public_part(manifest(GRID.merge('rows_from' => path)), 2)['results'], path
+        end
+        assert_equal [], LernAppManifest.public_part(manifest(GRID.merge('rows' => [{'key' => 'a', 'label' => 'A'}])), 2)['results']
+        assert_equal 'raster/teil-1.json', LernAppManifest.rows_file('raster/teil-1.json')
+    end
+
+    def test_the_file
+        rows, error = LernAppRows.parse(FILE.to_json)
+        assert_nil error
+        assert_equal FILE, rows
+        assert_match(/kein gültiges JSON/, LernAppRows.parse('[{')[1])
+        assert_match(/keine Liste/, LernAppRows.parse('{}')[1])
+        assert_match(/Zeile 2: »key«/, LernAppRows.parse([FILE[0], {'key' => 'mit leerzeichen', 'label' => 'x'}].to_json)[1])
+        assert_match(/Zeile 2: »TR-07« gibt es schon/, LernAppRows.parse([FILE[2], FILE[2]].to_json)[1])
+        assert_match(/Zeile 1: »label«/, LernAppRows.parse([{'key' => 'a'}].to_json)[1])
+        assert_match(/Zeile 1: »label«/, LernAppRows.parse([{'key' => 'a', 'label' => 'x' * 101}].to_json)[1])
+        assert_match(/mehr als/, LernAppRows.parse(Array.new(LernAppRows::MAX_ROWS + 1) { |i| {'key' => "k#{i}", 'label' => 'x'} }.to_json)[1])
+    end
+
+    def test_rows_of_an_assignment
+        declared = LernAppManifest.public_part(manifest(GRID), 2)
+        read = ->(path) { path == 'raster.json' ? FILE : nil }
+        # the items of the setting the file has, in the setting's order
+        filled = LernAppRows.fill(declared, {'aufgaben' => ['TR-07', 'unbekannt', '10-01-trigonometrie/TR-03', 'TR-07'], 'bis' => 10}, read)
+        assert_equal [{'key' => 'TR-07', 'label' => 'TR-07: Tangens'}, {'key' => '10-01-trigonometrie/TR-03', 'label' => 'TR-03: Sinus'}],
+                     filled['results'][0]['rows']
+        assert_equal [], declared['results'][0]['rows']
+        # nothing chosen: no rows (the grid isn't shown, nothing to report)
+        assert_equal [], LernAppRows.fill(declared, {'aufgaben' => []}, read)['results'][0]['rows']
+        # the test mode: every row of the file, shown only where there are values
+        all = LernAppRows.fill(declared, nil, read)
+        assert_equal FILE, all['results'][0]['rows']
+        used = LernAppRows.used(all, [{'aufgaben' => {'TR-07' => 'geloest'}}, {}, nil])
+        assert_equal [FILE[2]], used['results'][0]['rows']
+        # at most GRID_ROWS_MAX
+        many = Array.new(50) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
+        assert_equal 40, LernAppRows.fill(declared, {'aufgaben' => many.map { |r| r['key'] }}, ->(_) { many })['results'][0]['rows'].size
+        # a missing file: no rows
+        assert_equal [], LernAppRows.fill(declared, {'aufgaben' => ['TR-07']}, ->(_) { nil })['results'][0]['rows']
+        # what is reported is checked against the assignment's rows
+        assert_nil LernAppReports.error({'aufgaben' => {'TR-07' => 'geloest'}}, filled['results'])
+        assert_match(/unbekannte Zeile »10-01-trigonometrie\/TR-05«/, LernAppReports.error({'aufgaben' => {'10-01-trigonometrie/TR-05' => 'offen'}}, filled['results']))
+        assert_match(/unbekannte Zeile/, LernAppReports.error({'aufgaben' => {'TR-07' => 'offen'}}, declared['results']))
+        # fixed rows stay as they are
+        fixed = {'results' => [{'key' => 'r', 'label' => 'R', 'type' => 'grid', 'rows' => [{'key' => 'a', 'label' => 'A'}], 'values' => []}]}
+        assert_same fixed, LernAppRows.fill(fixed, nil, read)
+    end
+end

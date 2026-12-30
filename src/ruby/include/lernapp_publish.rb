@@ -57,18 +57,19 @@ class Main < Sinatra::Base
         s.nil? ? default : (JSON.parse(s) rescue default)
     end
 
-    # checks one commit and keeps its files if it passes: [messages, manifest]
+    # checks one commit and keeps its files if it passes: [messages,
+    # manifest, digests of rows files]
     def self.lernapp_check_commit(id, commit)
         root = File.join(LernAppHosts.dir, 'tmp', "#{id}-#{commit}-#{SecureRandom.hex(4)}")
         entries = LernAppGit.tree(id, commit)
         unless entries && LernAppGit.export(id, commit, root)
-            return [[LernAppCheck.message('fehler', 'Der Commit konnte nicht gelesen werden.')], nil]
+            return [[LernAppCheck.message('fehler', 'Der Commit konnte nicht gelesen werden.')], nil, {}]
         end
         result = LernAppCheck.run(entries, root, id)
         if LernAppCheck.ok?(result[:messages])
             LernAppStore.install(id, commit, root, result[:dir], result[:files])
         end
-        [result[:messages], result[:manifest]]
+        [result[:messages], result[:manifest], result[:rows_digests] || {}]
     ensure
         FileUtils.rm_rf(root) if root
     end
@@ -117,8 +118,8 @@ class Main < Sinatra::Base
             # new, or failed under older rules: check (again)
             old = known[commit]
             if old.nil? || (old[:check] != 'ok' && old[:rules].to_i < LernAppCheck::RULES)
-                messages, manifest = lernapp_check_commit(id, commit)
-                manifest_values = manifest ? LernAppCheck.approval_values(manifest) : nil
+                messages, manifest, rows_digests = lernapp_check_commit(id, commit)
+                manifest_values = manifest ? LernAppCheck.approval_values(manifest, rows_digests) : nil
                 version = manifest.is_a?(Hash) && manifest['version'].is_a?(String) ? manifest['version'] : nil
                 values.merge!(:check => LernAppCheck.ok?(messages) ? 'ok' : 'fehler', :messages => messages.to_json,
                               :values => manifest_values&.to_json, :version => version)

@@ -1151,6 +1151,36 @@ class Main < Sinatra::Base
         LernAppManifest.public_part(manifest, 2)
     end
 
+    # the rows of a grid with rows per assignment (LernAppRows), from the
+    # served folder of a version (dir: LernAppStore.path or live_path);
+    # versions don't change, so the parsed file is kept a while
+    LERNAPP_ROWS_CACHE = {}
+    LERNAPP_ROWS_CACHE_MAX = 20
+    LERNAPP_ROWS_LOCK = Mutex.new
+
+    def lernapp_rows_reader(dir)
+        lambda do |rel|
+            next nil unless LernAppManifest.rows_file(rel) && File.file?(File.join(dir, rel))
+            path = File.realpath(File.join(dir, rel))
+            next nil unless path.start_with?(File.realpath(dir) + '/')
+            key = "#{path}:#{File.mtime(path).to_i}"
+            LERNAPP_ROWS_LOCK.synchronize do
+                unless LERNAPP_ROWS_CACHE.key?(key)
+                    LERNAPP_ROWS_CACHE.shift while LERNAPP_ROWS_CACHE.size >= LERNAPP_ROWS_CACHE_MAX
+                    LERNAPP_ROWS_CACHE[key] = LernAppRows.read(path)
+                end
+                LERNAPP_ROWS_CACHE[key]
+            end
+        end
+    end
+
+    # declared with the rows of this assignment's grids; test: every row
+    # of the file (the test assignment has no settings)
+    def lernapp_declared_for(declared, x, dir, test: false)
+        settings = test ? nil : LernAppSettings.effective(declared['settings'] || [], lernapp_assignment_settings(x))
+        LernAppRows.fill(declared, settings, lernapp_rows_reader(dir))
+    end
+
     def lernapp_reached(x)
         LernAppTargets.reached(x, {:schueler_for_lesson => @@schueler_for_lesson, :schueler_for_klasse => @@schueler_for_klasse})
     end
@@ -1269,7 +1299,8 @@ class Main < Sinatra::Base
             x = lernapp_assignment_for_student(data[:freischaltung], t[:app][:id], t[:email])
         end
         halt 403 if x.nil?
-        declared = lernapp_declared(t)['results']
+        dir = t[:test] ? LernAppStore.path(t[:app][:id], t[:commit]) : LernAppStore.live_path(t[:app][:id])
+        declared = lernapp_declared_for(lernapp_declared(t), x, dir, :test => t[:test])['results']
         erledigt = data[:ergebnis]['erledigt']
         halt 422, 'erledigt' unless erledigt == true || erledigt == false
         error = LernAppReports.error(data[:ergebnis], declared, ['erledigt'])
@@ -1291,13 +1322,16 @@ class Main < Sinatra::Base
     # one student
     # declared, data_app: for the test mode (the tested version's values,
     # the test data)
-    def lernapp_feedback(x, a, only = nil, declared: nil, data_app: nil)
+    # test_dir: the served folder of the tested version (the test mode)
+    def lernapp_feedback(x, a, only = nil, declared: nil, data_app: nil, test_dir: nil)
         declared ||= lernapp_values_declared(a[:id])
         data_app ||= a[:id]
         emails = only ? [only] : lernapp_reached(x).sort_by do |e|
             [@@klassen_order.index((@@user_info[e] || {})[:klasse]) || 999, LernAppRules.sort_key(lernapp_student_name(e))]
         end
         results = lernapp_results_of(x[:id], data_app)
+        declared = lernapp_declared_for(declared, x, test_dir || LernAppStore.live_path(a[:id]), :test => !test_dir.nil?)
+        declared = LernAppRows.used(declared, results.values.map { |r| r[:werte] }) if test_dir
         weeks = LernAppReports.weeks(Time.at(x[:created].to_i).to_date, Date.today, LERNAPP_REPORT_WEEKS)
         reports = lernapp_reports_of(data_app, emails, weeks)
         students = emails.map do |email|

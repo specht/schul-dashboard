@@ -654,8 +654,9 @@ Ergebnis steht in `status.json` (siehe „Veröffentlichen“).
    ersetzt. Fehlt ein Beispielstand für eine `version`, die eine frühere
    Version gespeichert hat, scheitert sie ebenfalls.
 4. **Vergleich mit der Freigabe:** `level`, `capabilities`, `purpose`,
-   `teacher_view` und `results` (auch `class_total`) werden mit der zuletzt
-   von der Administration freigegebenen Version verglichen. Weicht etwas
+   `teacher_view` und `results` (auch `class_total` und die Datei aus
+   `rows_from`) werden mit der zuletzt von der Administration
+   freigegebenen Version verglichen. Weicht etwas
    ab, braucht die Version eine neue Freigabe (`needs_approval` in
    `status.json`, siehe „Veröffentlichen“).
 5. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
@@ -904,8 +905,8 @@ Eingaben und gibt sie über `ready()` an die App:
   App nicht unter `settings` angibt, fallen weg, Werte prüft der Server
   wie sonst. Öffne den Link auf einen Klick hin, mit `target="_top"` oder
   in einem neuen Tab (nicht im Rahmen der App), halte ihn unter 6 KB, und
-  zeige den Knopf nur Lehrkräften (`role` aus `ready()` ist `'teacher'`). Die Lehrkraft muss im
-  Dashboard angemeldet sein.
+  zeige den Knopf nur Lehrkräften (`role` aus `ready()` ist `'teacher'`).
+  Die Lehrkraft muss im Dashboard angemeldet sein.
 
 #### Was die Lehrkraft sieht (Stufe 2)
 
@@ -990,6 +991,48 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 - Die App legt selbst fest, wann eine Aufgabe erledigt ist, und sagt es
   der Schüler:in in der App.
 - Keine Zeitpunkte, keine einzelnen Antworten.
+
+#### Zeilen je Zuweisung (nur in `results`)
+
+Hat die App mehr mögliche Zeilen, als in ein Raster passen (etwa jede
+Aufgabe oder jedes Thema), wählt die Lehrkraft sie beim Zuweisen aus: in
+einer Einstellung vom Typ `lines`. Das Raster nennt statt `rows` diese
+Einstellung und eine Datei mit allen Zeilen:
+
+```json
+"settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "lines", "max_items": 40, "max_length": 60 } ],
+"results": [
+  { "key": "aufgaben", "label": "Aufgaben", "type": "grid",
+    "rows_from": "raster.json", "rows_setting": "aufgaben",
+    "values": [ { "key": "offen", "label": "noch offen" }, { "key": "geloest", "label": "gelöst" } ] }
+]
+```
+
+```json
+[ { "key": "10-01-trigonometrie/TR-03", "label": "TR-03: Sinus im rechtwinkligen Dreieck" },
+  { "key": "10-01-trigonometrie/TR-05", "label": "TR-05: Kosinus" } ]
+```
+
+```js
+LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'geloest' } });
+```
+
+- Die Zeilen einer Zuweisung sind die Einträge der Einstellung, die es in
+  der Datei gibt, in der Reihenfolge der Einstellung, höchstens 40. Hat
+  die Lehrkraft nichts eingetragen, hat das Raster keine Zeilen: Das
+  Dashboard zeigt es nicht, melden lässt sich dafür nichts.
+- Die App meldet nur die Schlüssel; die Namen der Zeilen kommen allein
+  aus der Datei. Das Dashboard prüft jede Meldung gegen die Zeilen der
+  Zuweisung.
+- Die Datei liegt im ausgelieferten Ordner (`rows_from`, relativ zu ihm),
+  ist eine Liste von `{ key, label }`, höchstens 10 000 Zeilen und 2 MB.
+  Ein `key` hat bis zu 100 Zeichen aus A–Z, a–z, 0–9 und `_ . / : -`,
+  ein `label` ist eine Zeile, höchstens 100 Zeichen. Erzeuge sie mit
+  einem Skript aus denselben Daten wie die App.
+- Ändert sich die Datei (eine Zeile mehr, ein anderer Name), braucht die
+  Version eine neue Freigabe, wie bei jeder Änderung an `results`.
+- Im Testmodus zählt jede Zeile der Datei; gezeigt werden die, zu denen
+  es Testdaten gibt.
 
 #### Gemeinsames Ziel ohne Namen (nur Stufe 2)
 
@@ -1344,6 +1387,10 @@ der `AGENTS.md` der App kam.
     Lehrkraft“).
   - Die Übersicht der Lehrkraft zeigt bei Zahlen nur noch die Summe des
     Kurses, keinen Mittelwert.
+  - Raster mit Zeilen je Zuweisung (`rows_from`, `rows_setting`, siehe
+    „Zeilen je Zuweisung“): Die Lehrkraft wählt die Zeilen beim Zuweisen,
+    die Namen kommen aus einer Datei der App. Übernimm die aktuelle
+    `_lernapp/lernapp-1.js`, wenn du das nutzt.
 - **2026-12-22**
   - `LernApp.opened(start)`: Wechselt die App selbst zu einem Einstieg aus
     `starts`, ruft sie das auf; die Lehrkraft sieht unter „Nutzung“, wie

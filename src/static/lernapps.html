@@ -1350,7 +1350,10 @@ function la_show_feedback(title, sub, f, mine) {
     var body = document.getElementById('lernapp_feedback_body');
     body.textContent = '';
     var names = f.students.map(function (st) { return mine ? st.name : st.name + (st.klasse ? ' (' + st.klasse + ')' : ''); });
-    var grids = f.teacher_view.concat(f.results).filter(function (d) { return d.type === 'grid'; });
+    // a grid with rows per assignment that has none here (nothing chosen
+    // in its setting) isn't shown
+    f.results = f.results.filter(function (d) { return d.type !== 'grid' || d.rows.length > 0; });
+    var grids =f.teacher_view.concat(f.results).filter(function (d) { return d.type === 'grid'; });
 
     // the assignment: status and the declared numbers
     var part = lernapps.el('section', 'pv-la-feedback-part');

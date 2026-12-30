@@ -3,6 +3,7 @@
 # the repository's address, tiers, capabilities and the subject list. Used by
 # include/lernapps.rb and tested on their own (test/unit/lernapp_rules_test.rb).
 require 'date'
+require 'digest'
 require 'fileutils'
 require 'json'
 require 'uri'
@@ -465,17 +466,39 @@ module LernAppManifest
         end.compact
     end
 
-    def self.values(list)
+    # a file with the rows of a grid (»rows_from«): a JSON file in the
+    # served folder, relative, no ».« or »..«
+    ROWS_FILE = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.json\z/
+
+    def self.rows_file(x)
+        x.is_a?(String) && x.size <= 200 && x =~ ROWS_FILE ? x : nil
+    end
+
+    # settings: the declared ones (settings()), or nil for teacher_view –
+    # rows per assignment (»rows_from«, »rows_setting«) only in results,
+    # where they come from a »lines« setting of the assignment; such a grid
+    # has no rows here, LernAppRows.fill() adds them per assignment
+    def self.values(list, settings = nil)
         keyed(list, KEY, VALUES_MAX).map do |v|
             next nil unless label(v['label'])
             out = {'key' => v['key'], 'label' => label(v['label'])}
             out['class_total'] = true if v['class_total'] == true
             if v['type'] == 'grid'
-                rows = keyed(v['rows'], KEY, GRID_ROWS_MAX).select { |r| label(r['label']) }
                 values = keyed(v['values'], KEY, GRID_VALUES_MAX).select { |r| label(r['label']) }
-                next nil if rows.empty? || values.empty?
+                next nil if values.empty?
                 out['type'] = 'grid'
-                out['rows'] = rows.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+                if v.key?('rows_from') || v.key?('rows_setting')
+                    from = rows_file(v['rows_from'])
+                    setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' }
+                    next nil unless from && setting && !v.key?('rows')
+                    out['rows_from'] = from
+                    out['rows_setting'] = setting['key']
+                    out['rows'] = []
+                else
+                    rows = keyed(v['rows'], KEY, GRID_ROWS_MAX).select { |r| label(r['label']) }
+                    next nil if rows.empty?
+                    out['rows'] = rows.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+                end
                 out['values'] = values.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
             end
             out
@@ -499,7 +522,7 @@ module LernAppManifest
             'starts' => starts(m['starts']),
             'settings' => settings(m['settings']),
             'teacher_view' => level == 2 ? values(m['teacher_view']) : [],
-            'results' => level == 2 ? values(m['results']) : [],
+            'results' => level == 2 ? values(m['results'], settings(m['settings'])) : [],
         }
     end
 end
@@ -661,6 +684,80 @@ module LernAppReports
             sum = values_list.sum { |v| x = v[d['key']]; x.is_a?(Numeric) ? x : 0 }
             [d['key'], sum]
         end
+    end
+end
+
+# The rows of a grid per assignment (doc/Lern-Apps.md, »Zeilen je
+# Zuweisung«): the file »rows_from« lists every row the app knows as
+# {key, label}; an assignment's rows are the items of its »lines« setting
+# »rows_setting« that the file has, in the setting's order, at most
+# GRID_ROWS_MAX. The labels come only from the file (checked and approved
+# with the version), the app reports keys.
+module LernAppRows
+    KEY = /\A[A-Za-z0-9][A-Za-z0-9_.\/:-]{0,99}\z/
+    MAX_BYTES = 2 * 1024 * 1024
+    MAX_ROWS = 10_000
+
+    # [rows, nil] or [nil, what is wrong]
+    def self.parse(text)
+        data = begin
+            JSON.parse(text)
+        rescue JSON::ParserError
+            return [nil, 'ist kein gültiges JSON']
+        end
+        return [nil, 'ist keine Liste'] unless data.is_a?(Array)
+        return [nil, "hat mehr als #{MAX_ROWS} Zeilen"] if data.size > MAX_ROWS
+        seen = {}
+        rows = data.each_with_index.map do |r, i|
+            ok = r.is_a?(Hash) && r['key'].is_a?(String) && r['key'] =~ KEY
+            return [nil, "Zeile #{i + 1}: »key« fehlt oder passt nicht (A–Z, a–z, 0–9, _ . / : -, höchstens 100 Zeichen)"] unless ok
+            return [nil, "Zeile #{i + 1}: »#{r['key']}« gibt es schon"] if seen[r['key']]
+            seen[r['key']] = true
+            label = LernAppManifest.label(r['label'])
+            return [nil, "Zeile #{i + 1}: »label« fehlt (eine Zeile, höchstens #{LernAppManifest::LABEL_MAX} Zeichen)"] unless label
+            {'key' => r['key'], 'label' => label}
+        end
+        [rows, nil]
+    end
+
+    # the rows of the file a server folder keeps, or nil
+    def self.read(path)
+        return nil unless File.file?(path) && File.size(path) <= MAX_BYTES
+        parse(File.read(path, :encoding => 'UTF-8'))[0]
+    rescue StandardError
+        nil
+    end
+
+    def self.digest(rows)
+        Digest::SHA256.hexdigest(rows.to_json)
+    end
+
+    # items: of the setting, or nil (the test mode: every row of the file)
+    def self.for_items(rows, items)
+        return rows if items.nil?
+        by_key = rows.to_h { |r| [r['key'], r] }
+        (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }.first(LernAppManifest::GRID_ROWS_MAX)
+    end
+
+    # declared (public_part) with the rows of one assignment: settings
+    # are its effective settings (nil: every row of the file); read: path
+    # in the served folder -> rows or nil
+    def self.fill(declared, settings, read)
+        return declared unless (declared['results'] || []).any? { |d| d['rows_from'] }
+        declared.merge('results' => declared['results'].map do |d|
+            next d unless d['rows_from']
+            d.merge('rows' => for_items(read.(d['rows_from']) || [], settings ? settings[d['rows_setting']] : nil))
+        end)
+    end
+
+    # what is shown when every row counts (the test mode): only rows with
+    # values, at most GRID_ROWS_MAX
+    def self.used(declared, values_list)
+        declared.merge('results' => (declared['results'] || []).map do |d|
+            next d unless d['rows_from']
+            used = values_list.flat_map { |v| v.is_a?(Hash) && v[d['key']].is_a?(Hash) ? v[d['key']].keys.map(&:to_s) : [] }.uniq
+            d.merge('rows' => d['rows'].select { |r| used.include?(r['key']) }.first(LernAppManifest::GRID_ROWS_MAX))
+        end)
     end
 end
 

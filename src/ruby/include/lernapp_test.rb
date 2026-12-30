@@ -186,7 +186,8 @@ class Main < Sinatra::Base
         x = {:id => lernapp_test_assignment_id(app[:id]), :created => Time.now.to_i - LERNAPP_TEST_DAYS * 86400}
         feedback = lernapp_feedback(x, app, @session_user[:email],
                                     :declared => LernAppManifest.public_part(found[1], 2),
-                                    :data_app => lernapp_test_key(app[:id]))
+                                    :data_app => lernapp_test_key(app[:id]),
+                                    :test_dir => LernAppStore.path(app[:id], row['commit']))
         respond(:ok => true, :feedback => feedback)
     end
 

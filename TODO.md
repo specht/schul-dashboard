@@ -73,6 +73,12 @@ hierher übernehmen, wenn sie angegangen werden.
       (»No resource with given identifier«). Der Test sollte auf die Antwort
       warten, bevor die Seite weiterlädt, und nicht vom Stand anderer Tests
       abhängen.
+- [ ] E2E, einmal am Desktop: `design-preview-tests.spec.ts` »Klassenarbeiten
+      für eine Lehrkraft ohne Unterricht in der Klasse« (30.12.2026, voller
+      Lauf bei hoher Last; einzeln danach viermal ohne Fehler). Der Klick auf
+      den ersten Tag im Kalender öffnet den Dialog »Keine Berechtigung« nicht
+      (`#__template_modal` bleibt verborgen). Der Test sollte warten, bis der
+      Kalender seine Termine geladen hat, bevor er klickt.
 
 ## 2. UI/UX
 

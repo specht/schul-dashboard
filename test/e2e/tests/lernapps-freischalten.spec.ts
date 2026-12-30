@@ -517,3 +517,56 @@ test('Lern-Apps freischalten: Einstellungen der App, mit Beispielbild, kommen be
     await removeApp(app);
   }
 });
+
+// from an app: a teacher chose topics or tasks there; the link opens the
+// assign dialog with these settings filled in, the rest as always
+test('Lern-Apps zuweisen über einen Link der App: die Einstellungen sind eingetragen, der Rest wie immer', async ({ page, baseURL }, testInfo) => {
+  const AUFGABEN = { key: 'aufgaben', label: 'Nur diese Aufgaben', type: 'lines', max_items: 50, max_length: 60, default: [] };
+  const app = await activeApp(baseURL, testInfo, 'link', {
+    manifest: { settings: [SUBTRAKTION, { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 }, AUFGABEN] },
+    files: { 'einstellungen/uebertrag.png': PNG, 'einstellungen/entbuendeln.png': PNG },
+  });
+  try {
+    await login(page, FR);
+    const einstellungen = { subtraktion: 'entbuendeln', bis: 12, aufgaben: ['10-01-trigonometrie/TR-03', '10-01-trigonometrie/TR-05'], unbekannt: 'x' };
+    await page.goto(`/lernapps?zuweisen=${app.id}&einstellungen=${encodeURIComponent(JSON.stringify(einstellungen))}`);
+    const m = page.locator('#lernappAssignModal');
+    await expect(m).toBeVisible();
+    await expect(m.locator('#lernapp_assign_title')).toHaveText('App zuweisen');
+    await expect(m.locator('#lernapp_assign_app')).toHaveText(app.title);
+    const settings = m.getByTestId('lernapp_assign_settings');
+    await expect(settings.locator('fieldset[data-key="subtraktion"]').getByLabel(/Mit Entbündeln/)).toBeChecked();
+    await expect(settings.locator('#ti_lernapp_setting_bis')).toHaveValue('12');
+    await expect(settings.locator('#ti_lernapp_setting_aufgaben')).toHaveValue('10-01-trigonometrie/TR-03\n10-01-trigonometrie/TR-05');
+    await expect(m.locator('#lernapp_assign_error')).toBeHidden();
+    // the address no longer carries it: reloading doesn't open it again
+    expect(new URL(page.url()).search).toBe('');
+    // who, as always
+    await m.locator('#ti_lernapp_course').selectOption(COURSE);
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m).toBeHidden();
+    const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
+    const summary = given.locator('.pv-la-setting-summary');
+    await expect(summary).toHaveCount(3);
+    await expect(summary.nth(0)).toHaveText('Schriftliche Subtraktion: Mit Entbündeln');
+    await expect(summary.nth(1)).toHaveText('Größter Faktor: 12');
+    await expect(summary.nth(2)).toContainText('Nur diese Aufgaben');
+    await page.reload();
+    await expect(m).toBeHidden();
+
+    // settings that can't be read: the defaults, and the dialog says so
+    await page.goto(`/lernapps?zuweisen=${app.id}&einstellungen=%7Bkaputt`);
+    await expect(m).toBeVisible();
+    await expect(m.locator('#lernapp_assign_error')).toHaveText('Die Einstellungen aus dem Link ließen sich nicht lesen. Eingetragen sind die Standardwerte der App.');
+    await expect(settings.locator('#ti_lernapp_setting_bis')).toHaveValue('10');
+    await page.keyboard.press('Escape');
+    await expect(m).toBeHidden();
+
+    // an app that isn't under »Alle Apps«
+    await page.goto('/lernapps?zuweisen=gibt-es-nicht');
+    await expect(dashboardDialog(page)).toContainText('Die App »gibt-es-nicht« steht nicht unter »Alle Apps«.');
+    await expect(m).toBeHidden();
+  } finally {
+    await removeApp(app);
+  }
+});

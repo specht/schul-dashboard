@@ -988,7 +988,9 @@ function la_assign_error(text) {
     if (text) p.scrollIntoView({ block: 'nearest' });
 }
 
-function la_assign_open(app, x) {
+// preset: settings to fill in for a new assignment (from a link, see
+// la_assign_from_link)
+function la_assign_open(app, x, preset) {
     la_assigning = { app_id: app.id, id: x ? x.id : null };
     document.getElementById('lernapp_assign_title').textContent = x ? 'Zuweisung ändern' : 'App zuweisen';
     document.getElementById('lernapp_assign_app').textContent = app.title || (x ? x.app_title : '');
@@ -1016,10 +1018,35 @@ function la_assign_open(app, x) {
     document.getElementById('ti_lernapp_due').value = x && x.due ? x.due : '';
     document.getElementById('ti_lernapp_start_page').checked = x ? x.start_page === true : false;
     document.getElementById('ti_lernapp_assign_note').value = x && x.note ? x.note : '';
-    la_settings_render(app.settings || [], x && x.settings ? x.settings : {});
+    la_settings_render(app.settings || [], x && x.settings ? x.settings : (preset || {}));
     document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Zuweisen';
     la_assign_error(null);
     $('#lernappAssignModal').modal('show');
+}
+
+// from an app (a teacher chose topics or tasks in it):
+// /lernapps?zuweisen=<id>&einstellungen=<JSON object> opens the assign
+// dialog with these settings filled in; who, the date and the note are
+// chosen here, and the server checks everything as always (keys the app
+// doesn't declare are left out)
+function la_assign_from_link(id, json) {
+    var app = LA.catalog.find(function (a) { return a.id === id; });
+    if (!app) {
+        dashboardAlert('Die App »' + id + '« steht nicht unter »Alle Apps«. Zuweisen kannst du nur veröffentlichte Apps.', 'App zuweisen');
+        return;
+    }
+    var preset = {};
+    var unreadable = false;
+    if (json) {
+        try {
+            var v = JSON.parse(json);
+            if (v && typeof v === 'object' && !Array.isArray(v)) preset = v; else unreadable = true;
+        } catch (e) {
+            unreadable = true;
+        }
+    }
+    la_assign_open(app, null, preset);
+    if (unreadable) la_assign_error('Die Einstellungen aus dem Link ließen sich nicht lesen. Eingetragen sind die Standardwerte der App.');
 }
 
 // ---------- the app's settings in the dialog ----------
@@ -1544,6 +1571,15 @@ function la_init_teacher() {
         history.replaceState(null, '', location.pathname + '#meine');
         la_tab('meine');
         if (la_find(tested)) la_show_test_feedback(la_find(tested));
+    }
+    // from an app: ?zuweisen=<id>&einstellungen=<JSON>, the assign dialog
+    // filled in (la_assign_from_link); the address loses it, so reloading
+    // doesn't open it again
+    var link = new URLSearchParams(location.search);
+    if (link.get('zuweisen')) {
+        history.replaceState(null, '', location.pathname + '#alle');
+        la_tab('alle');
+        la_assign_from_link(link.get('zuweisen'), link.get('einstellungen'));
     }
     window.addEventListener('hashchange', function () { la_tab((location.hash || '').replace(/^#/, '')); });
     // also when the address already names the part (after a dialog)

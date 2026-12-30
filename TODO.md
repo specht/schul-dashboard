@@ -345,6 +345,14 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
       veröffentlicht ist (die Tests in `lernapps-freischalten.spec.ts`
       melden Apps an, ohne zu veröffentlichen – vorher einen Helfer, der
       über Git veröffentlicht).
+- [ ] Lern-Apps, `result()`/`report()`: Lehnt der Server eine Meldung ab
+      (422, etwa eine Zeile, die die Zuweisung nicht hat), geht die ganze
+      Meldung verloren, auch die Zahlen; die Schüler:in bleibt bei „nicht
+      begonnen“, und weder App noch Lehrkraft erfahren davon
+      (`lernapp-1.js` wartet die Antwort nicht ab). Besser: nur die
+      unbekannten Zeilen weglassen, oder die Ablehnung bei der Version der
+      App zeigen (wie die Meldungen aus dem Betrieb). Vorschlag aus der
+      Karo-Arbeit, 31.12.2026.
 
 - [ ] Kurslisten (wer in welchem Kurs der 11/12 ist) aktuell halten: Sie
       kommen noch aus dem Kurswahl-Export von Untis

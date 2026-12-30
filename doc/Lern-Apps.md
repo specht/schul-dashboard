@@ -894,6 +894,18 @@ Eingaben und gibt sie über `ready()` an die App:
   `default`-Wert; Schlüssel, die es nicht mehr gibt, fallen weg.
 - Einstellungen sind Material, keine Schülerdaten. Die Schüler:innen sehen
   sie im Info-Knopf.
+- **Zuweisen aus der App:** Lässt deine App die Lehrkraft etwas auswählen
+  (etwa Themen oder Aufgaben), kann sie das Zuweisen mit diesen
+  Einstellungen öffnen:
+  `https://<dashboard>/lernapps?zuweisen=<id>&einstellungen=<JSON>`, das
+  JSON-Objekt URL-kodiert (`encodeURIComponent`). Das Dashboard trägt die
+  Einstellungen ein, wen, das Datum und die Notiz wählt die Lehrkraft dort
+  wie immer, gespeichert wird erst mit ihrem Klick. Schlüssel, die deine
+  App nicht unter `settings` angibt, fallen weg, Werte prüft der Server
+  wie sonst. Öffne den Link auf einen Klick hin, mit `target="_top"` oder
+  in einem neuen Tab (nicht im Rahmen der App), halte ihn unter 6 KB, und
+  zeige den Knopf nur Lehrkräften (`role` aus `ready()` ist `'teacher'`). Die Lehrkraft muss im
+  Dashboard angemeldet sein.
 
 #### Was die Lehrkraft sieht (Stufe 2)
 
@@ -1326,6 +1338,12 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2026-12-30**
+  - Zuweisen aus der App: `/lernapps?zuweisen=<id>&einstellungen=<JSON>`
+    öffnet das Zuweisen mit diesen Einstellungen (siehe „Einstellungen der
+    Lehrkraft“).
+  - Die Übersicht der Lehrkraft zeigt bei Zahlen nur noch die Summe des
+    Kurses, keinen Mittelwert.
 - **2026-12-22**
   - `LernApp.opened(start)`: Wechselt die App selbst zu einem Einstieg aus
     `starts`, ruft sie das auf; die Lehrkraft sieht unter „Nutzung“, wie

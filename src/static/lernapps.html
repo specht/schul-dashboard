@@ -1285,11 +1285,11 @@ function la_feedback_table(names, columns, totals, testid) {
             if (v instanceof Node) td.appendChild(v); else td.textContent = v;
         });
     });
-    // the course: sums and means of the numbers
+    // the course: the sum of each number (no mean: the overview is for
+    // teaching, it shouldn't read like a grade)
     if (totals && names.length > 1) {
         var foot = table.createTFoot();
-        [['Summe', function (xs) { return xs.reduce(function (a, b) { return a + b; }, 0); }],
-         ['Mittelwert', function (xs) { return xs.reduce(function (a, b) { return a + b; }, 0) / xs.length; }]].forEach(function (agg) {
+        [['Summe', function (xs) { return xs.reduce(function (a, b) { return a + b; }, 0); }]].forEach(function (agg) {
             var tr = foot.insertRow();
             tr.insertCell().textContent = agg[0];
             columns.forEach(function (c) {

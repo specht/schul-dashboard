@@ -121,7 +121,10 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     await expect(results).toContainText(/0 erledigt, 1 begonnen, \d+ nicht begonnen/);
     const resultRow = results.locator('tbody tr', { hasText: name });
     await expect(resultRow.locator('td')).toHaveText([`${name} (5a)`, 'begonnen', '2']);
+    // the sum for the course, no mean (it shouldn't read like a grade)
+    await expect(results.locator('tfoot tr')).toHaveCount(1);
     await expect(results.locator('tfoot tr').first()).toContainText('Summe');
+    await expect(modal).not.toContainText('Mittelwert');
     // this week: the numbers and the grid, per student and for the course
     const weeks = modal.getByTestId('la_feedback_weeks');
     await expect(weeks.locator('#ti_lernapp_feedback_week option').first()).toHaveText(/^Diese Woche ab /);

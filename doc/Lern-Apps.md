@@ -903,7 +903,8 @@ Die App fasst zusammen, das Dashboard zeigt an:
    deklarierten Werte aus und meldet sie: `report()` je Woche, `result()`
    je Zuweisung.
 2. Das Dashboard baut daraus die Übersicht für die Lehrkraft, mit Namen,
-   und rechnet Summen und Mittelwerte für den Kurs aus.
+   und rechnet Summen für den Kurs aus (keine Mittelwerte: Die Übersicht
+   ist zum Üben da, nicht für Noten).
 3. Die Schüler:in sieht ihre eigene Zeile genauso.
 
 Die App bekommt dafür nie die Daten anderer Schüler:innen und nie Namen.

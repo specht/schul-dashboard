@@ -238,6 +238,15 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/Zeile 1: »label«/, texts.(app.call(grid, [{'key' => 'TR-03'}].to_json)))
         assert_match(/»rows_setting« ist der »key« einer Einstellung vom Typ »lines«/, texts.(app.call(grid.merge('rows_setting' => 'bis'), rows.to_json)))
         assert_match(/»rows_from« ist der Pfad einer JSON-Datei/, texts.(app.call(grid.merge('rows_from' => '../raster.json'), rows.to_json)))
+        # the number of tasks per student: a number setting
+        assert_equal [], errors(app.call(grid.merge('count_setting' => 'bis'), rows.to_json))
+        assert_match(/»count_setting« ist der »key« einer Einstellung vom Typ »number«/, texts.(app.call(grid.merge('count_setting' => 'aufgaben'), rows.to_json)))
+        # group, tasks, minutes: checked, part of the digest
+        more = [rows[0].merge('group' => 'Trigonometrie', 'tasks' => 4, 'minutes' => 12.5), rows[1]]
+        result = app.call(grid, more.to_json)
+        assert_equal [], errors(result)
+        assert_equal LernAppRows.digest(more), result[:rows_digests]['aufgaben']
+        assert_match(/Zeile 1: »tasks« ist eine ganze Zahl ab 1/, texts.(app.call(grid, [rows[0].merge('tasks' => 0)].to_json)))
         # the rows come from a setting chosen per assignment
         settings[0] = settings[0].merge('scope' => 'teacher')
         assert_match(/die je Zuweisung gewählt wird/, texts.(app.call(grid, rows.to_json)))

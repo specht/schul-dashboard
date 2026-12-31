@@ -493,6 +493,12 @@ module LernAppManifest
                     from = rows_file(v['rows_from'])
                     setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
                     next nil unless from && setting && !v.key?('rows')
+                    # how many tasks each student does (for the time in »Zuweisen«)
+                    if v.key?('count_setting')
+                        count = settings.find { |s| s['key'] == v['count_setting'] && s['type'] == 'number' && s['scope'] != 'teacher' }
+                        next nil unless count
+                        out['count_setting'] = count['key']
+                    end
                     out['rows_from'] = from
                     out['rows_setting'] = setting['key']
                     out['rows'] = []
@@ -715,14 +721,19 @@ end
 
 # The rows of a grid per assignment (doc/Lern-Apps.md, »Zeilen je
 # Zuweisung«): the file »rows_from« lists every row the app knows as
-# {key, label}; an assignment's rows are the items of its »lines« setting
-# »rows_setting« that the file has, in the setting's order, at most
-# GRID_ROWS_MAX. The labels come only from the file (checked and approved
-# with the version), the app reports keys.
+# {key, label} (and, for the list in »Zuweisen«, group, tasks, minutes);
+# an assignment's rows are the items of its »lines« setting »rows_setting«
+# that the file has, in the setting's order, at most ASSIGNMENT_MAX. The
+# labels come only from the file (checked and approved with the version),
+# the app reports keys.
 module LernAppRows
     KEY = /\A[A-Za-z0-9][A-Za-z0-9_.\/:-]{0,99}\z/
     MAX_BYTES = 2 * 1024 * 1024
     MAX_ROWS = 10_000
+    ASSIGNMENT_MAX = 100
+    TASKS_MAX = 100_000
+    MINUTES_MAX = 100_000
+    IN_MAX = 50
 
     # [rows, nil] or [nil, what is wrong]
     def self.parse(text)
@@ -741,7 +752,36 @@ module LernAppRows
             seen[r['key']] = true
             label = LernAppManifest.label(r['label'])
             return [nil, "Zeile #{i + 1}: »label« fehlt (eine Zeile, höchstens #{LernAppManifest::LABEL_MAX} Zeichen)"] unless label
-            {'key' => r['key'], 'label' => label}
+            row = {'key' => r['key'], 'label' => label}
+            # for the list in »Zuweisen«: a heading, how many tasks the row
+            # stands for, how many minutes they take (estimated; null: unknown)
+            if r.key?('group')
+                group = LernAppManifest.label(r['group'])
+                return [nil, "Zeile #{i + 1}: »group« ist eine Zeile, höchstens #{LernAppManifest::LABEL_MAX} Zeichen"] unless group
+                row['group'] = group
+            end
+            if r.key?('tasks')
+                return [nil, "Zeile #{i + 1}: »tasks« ist eine ganze Zahl ab 1"] unless r['tasks'].is_a?(Integer) && r['tasks'].between?(1, TASKS_MAX)
+                row['tasks'] = r['tasks']
+            end
+            if r.key?('minutes') && !r['minutes'].nil?
+                m = r['minutes']
+                return [nil, "Zeile #{i + 1}: »minutes« ist eine Zahl ab 0 oder null"] unless m.is_a?(Numeric) && m.finite? && m >= 0 && m <= MINUTES_MAX
+                row['minutes'] = m
+            end
+            # the rows this one is part of (chosen together, it doesn't count again)
+            if r.key?('in')
+                list = r['in']
+                ok = list.is_a?(Array) && list.size <= IN_MAX && list.all? { |k| k.is_a?(String) && k =~ KEY } && list.uniq.size == list.size
+                return [nil, "Zeile #{i + 1}: »in« ist eine Liste von höchstens #{IN_MAX} verschiedenen »key«"] unless ok
+                return [nil, "Zeile #{i + 1}: »in« nennt die Zeile selbst"] if list.include?(r['key'])
+                row['in'] = list
+            end
+            row
+        end
+        rows.each_with_index do |row, i|
+            missing = (row['in'] || []).find { |k| !seen[k] }
+            return [nil, "Zeile #{i + 1}: »in« nennt »#{missing}«, das gibt es in der Datei nicht"] if missing
         end
         [rows, nil]
     end
@@ -762,7 +802,16 @@ module LernAppRows
     def self.for_items(rows, items)
         return rows if items.nil?
         by_key = rows.to_h { |r| [r['key'], r] }
-        (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }.first(LernAppManifest::GRID_ROWS_MAX)
+        (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }.first(ASSIGNMENT_MAX)
+    end
+
+    # for the list in »Zuweisen«: the rows the items name, how many items
+    # the file doesn't have, how many rows are beyond ASSIGNMENT_MAX
+    def self.preview(rows, items)
+        by_key = rows.to_h { |r| [r['key'], r] }
+        items = (items.is_a?(Array) ? items : []).uniq
+        known = items.filter_map { |k| by_key[k] }
+        {:rows => known.first(ASSIGNMENT_MAX), :unknown => items.size - known.size, :beyond => [known.size - ASSIGNMENT_MAX, 0].max}
     end
 
     # declared (public_part) with the rows of one assignment: settings
@@ -782,7 +831,7 @@ module LernAppRows
         declared.merge('results' => (declared['results'] || []).map do |d|
             next d unless d['rows_from']
             used = values_list.flat_map { |v| v.is_a?(Hash) && v[d['key']].is_a?(Hash) ? v[d['key']].keys.map(&:to_s) : [] }.uniq
-            d.merge('rows' => d['rows'].select { |r| used.include?(r['key']) }.first(LernAppManifest::GRID_ROWS_MAX))
+            d.merge('rows' => d['rows'].select { |r| used.include?(r['key']) }.first(ASSIGNMENT_MAX))
         end)
     end
 end

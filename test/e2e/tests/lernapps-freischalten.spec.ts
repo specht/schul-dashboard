@@ -663,6 +663,76 @@ test('Lern-Apps zuweisen über einen Link der App: die Einstellungen sind einget
   }
 });
 
+// the rows a »lines« setting names, as a list in »Zuweisen«: per group the
+// number of tasks and the estimated time, together, and per student with
+// the app's »count_setting«; from the app's file (group, tasks, minutes)
+test('Lern-Apps zuweisen: die gewählten Zeilen als Liste mit Aufgaben und geschätzter Zeit', async ({ page, baseURL }, testInfo) => {
+  const AUFGABEN = { key: 'aufgaben', label: 'Nur diese Aufgaben', type: 'lines', max_items: 100, max_length: 60, default: [] };
+  const ANZAHL = { key: 'anzahl', label: 'Anzahl der Aufgaben', type: 'number', min: 1, max: 50, default: 10 };
+  const RASTER = [
+    { key: 'tr', label: 'Trigonometrie: alles', group: 'Trigonometrie', tasks: 10, minutes: 30 },
+    { key: 'tr/TR-03', label: 'TR-03: Sinus', group: 'Trigonometrie', tasks: 2, minutes: 5, in: ['tr'] },
+    { key: 'br/BR-01', label: 'Brüche erweitern', group: 'Brüche', tasks: 4, minutes: null },
+    { key: 'pz', label: 'Prozent', tasks: 1, minutes: 3 },
+  ];
+  const app = await activeApp(baseURL, testInfo, 'zeit', {
+    manifest: {
+      level: 2, purpose: 'Deine Lehrkraft sieht, welche Aufgaben du gelöst hast.', capabilities: [], settings: [ANZAHL, AUFGABEN],
+      results: [{ key: 'themen', label: 'Themen', type: 'grid', rows_from: 'raster.json', rows_setting: 'aufgaben', count_setting: 'anzahl',
+        values: [{ key: 'offen', label: 'noch offen' }, { key: 'geloest', label: 'gelöst' }] }],
+    },
+    files: { 'raster.json': Buffer.from(JSON.stringify(RASTER)) },
+  });
+  const student = await playwrightRequest.newContext({ baseURL });
+  try {
+    await login(page, FR);
+    const einstellungen = { aufgaben: ['tr/TR-03', 'br/BR-01', 'fehlt'], anzahl: 4 };
+    await page.goto(`/lernapps?zuweisen=${app.id}&einstellungen=${encodeURIComponent(JSON.stringify(einstellungen))}`);
+    const m = page.locator('#lernappAssignModal');
+    await expect(m).toBeVisible();
+    const field = m.locator('.pv-la-setting[data-key="aufgaben"]');
+    const list = field.getByTestId('lernapp_rows_list');
+    // per group; a row without minutes counts as the others per task (2.5)
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 2 Aufgaben, etwa 5 Minuten', 'Brüche: 4 Aufgaben, etwa 10 Minuten']);
+    await expect(list.locator('.pv-la-rows-total').nth(0)).toHaveText('Zusammen: 6 Aufgaben, etwa 15 Minuten');
+    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (4 Aufgaben): etwa 10 Minuten');
+    await expect(list).toContainText('1 Eintrag kennt die App nicht, er zählt nicht.');
+    await expect(list).toContainText('Die Zeiten schätzt die App.');
+    // the number per student changes the time at once
+    await m.locator('#ti_lernapp_setting_anzahl').fill('2');
+    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (2 Aufgaben): etwa 5 Minuten');
+    // the text stays editable; the list follows it
+    const text = field.locator('#ti_lernapp_setting_aufgaben');
+    await expect(text).toBeHidden();
+    await field.getByRole('button', { name: 'Als Text bearbeiten' }).click();
+    await expect(text).toBeVisible();
+    await expect(text).toHaveValue('tr/TR-03\nbr/BR-01\nfehlt');
+    // a row part of another chosen one (»in«) counts there only
+    await text.fill('tr\ntr/TR-03\npz');
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 10 Aufgaben, etwa 30 Minuten', 'Prozent: 1 Aufgabe, etwa 3 Minuten']);
+    await expect(list.locator('.pv-la-rows-total').nth(0)).toHaveText('Zusammen: 11 Aufgaben, etwa 35 Minuten');
+    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (2 Aufgaben): etwa 6 Minuten');
+    await expect(list).not.toContainText('kennt die App nicht');
+    await text.fill('');
+    await expect(list).toHaveText('Noch nichts ausgewählt.');
+    await text.fill('pz');
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Prozent: 1 Aufgabe, etwa 3 Minuten']);
+    // saved as always
+    await m.locator('#ti_lernapp_course').selectOption(COURSE);
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m).toBeHidden();
+    const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
+    await expect(given.locator('.pv-la-setting-summary')).toHaveText(['Anzahl der Aufgaben: 2', 'Nur diese Aufgaben: 1 Eintrag']);
+
+    // for teachers only
+    await apiLogin(student, ACCOUNTS.schueler);
+    expect((await student.post('/api/lernapp_rows_list', { data: { app_id: app.id, key: 'aufgaben', items: ['tr'] } })).status()).not.toBe(200);
+  } finally {
+    await student.dispose();
+    await removeApp(app);
+  }
+});
+
 // level 2, a grid with rows per assignment (doc/Lern-Apps.md, »Zeilen je
 // Zuweisung«): the rows are the tasks the teacher chose in the assignment's
 // settings, the labels come from the app's file; the app reports keys only
@@ -753,6 +823,70 @@ test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der
     const f = (await feedback.json()).feedback;
     expect(f.results[0].rows).toEqual([RASTER[2], RASTER[0]]);
     expect(f.students).toEqual([{ name: 'Du', klasse: '5a', status: 'begonnen', ergebnis: { aufgaben: { 'TR-07': 'geloest', '10-01-trigonometrie/TR-03': 'offen' } } }]);
+  } finally {
+    await fr.dispose();
+    await removeApp(app);
+  }
+});
+
+// up to 100 rows per assignment: the server takes the first 100 chosen,
+// the overview folds a long grid (per value how many rows have it, every
+// chip on request)
+test('Lern-Apps Raster je Zuweisung: bis zu 100 Zeilen, in der Übersicht eingeklappt', async ({ page, newUserPage, request, baseURL }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ELLI : ACCOUNTS.schueler;
+  const name = testInfo.project.name === 'mobile' ? 'Elli Mustermann' : 'Max Mustermann';
+  const RASTER = Array.from({ length: 101 }, (_, i) => ({ key: `e/T-${String(i + 1).padStart(3, '0')}`, label: `T-${String(i + 1).padStart(3, '0')}: Brüche` }));
+  const app = await activeApp(baseURL, testInfo, 'r100', {
+    manifest: {
+      level: 2, purpose: 'Deine Lehrkraft sieht, welche Aufgaben du gelöst hast.', capabilities: [],
+      settings: [{ key: 'aufgaben', label: 'Nur diese Aufgaben', type: 'lines', max_items: 200, max_length: 60, default: [] }],
+      results: [{ key: 'themen', label: 'Themen', type: 'grid', rows_from: 'raster.json', rows_setting: 'aufgaben',
+        values: [{ key: 'neu', label: 'neu' }, { key: 'arbeit', label: 'in Arbeit' }, { key: 'klappt', label: 'klappt' }] }],
+    },
+    files: { 'raster.json': Buffer.from(JSON.stringify(RASTER)) },
+  });
+  const fr = await playwrightRequest.newContext({ baseURL });
+  await apiLogin(fr, FR);
+  try {
+    const r = await fr.post('/api/lernapp_assign', { data: { app_id: app.id, kind: 'course', lesson_key: COURSE, due: '', note: '', settings: { aufgaben: RASTER.map((x) => x.key) } } });
+    const chosen = ((await r.json()).assignments as any[]).find((x) => x.app_id === app.id).id as string;
+    await login(page, student);
+    const origin = new URL(app.url).origin;
+    await page.goto(`${app.url}?freischaltung=${chosen}`);
+    await expect.poll(async () => {
+      try {
+        return new URL(page.url()).origin === origin && (await page.evaluate(() => (window as any).LernApp.ready())) !== null;
+      } catch (e) {
+        return false;
+      }
+    }, { timeout: 20000 }).toBe(true);
+    const token = await page.evaluate((key: string) => sessionStorage.getItem(key), `lernapp:${app.id}:token`);
+    const put = (themen: object) => request.put('/api/lernapp/v1/result', {
+      headers: { Authorization: `Bearer ${token}`, Origin: origin },
+      data: { freischaltung: chosen, ergebnis: { erledigt: false, themen } },
+    });
+    // the 101st isn't a row of the assignment
+    expect((await put({ 'e/T-101': 'neu' })).status()).toBe(422);
+    const values: Record<string, string> = {};
+    RASTER.slice(0, 90).forEach((x, i) => { values[x.key] = ['neu', 'arbeit', 'klappt'][i % 3]; });
+    expect((await put(values)).status()).toBe(200);
+
+    const teacher = await newUserPage();
+    await login(teacher, FR);
+    await teacher.goto('/lernapps#freigeschaltet');
+    await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${chosen}"]`), 'Rückmeldungen');
+    const modal = teacher.locator('#lernappFeedbackModal');
+    await expect(modal).toBeVisible();
+    const line = modal.getByTestId('la_feedback_results').locator('tbody tr', { hasText: name });
+    await expect(line.getByTestId('la_grid_counts').locator('.pv-la-chip')).toHaveText(['neu: 30', 'in Arbeit: 30', 'klappt: 30', 'keine Angabe: 10']);
+    const chips = line.locator('.pv-la-grid:not([data-testid]) .pv-la-chip');
+    await expect(chips.first()).toBeHidden();
+    await line.getByRole('button', { name: 'Alle 100 zeigen' }).click();
+    await expect(chips).toHaveCount(100);
+    await expect(chips.nth(0)).toHaveText('T-001: Brüche');
+    await expect(chips.nth(99)).toHaveAttribute('data-level', 'none');
+    await line.getByRole('button', { name: 'Weniger zeigen' }).click();
+    await expect(chips.first()).toBeHidden();
   } finally {
     await fr.dispose();
     await removeApp(app);

@@ -671,6 +671,44 @@ class LernAppRowsTest < Minitest::Test
         assert_match(/mehr als/, LernAppRows.parse(Array.new(LernAppRows::MAX_ROWS + 1) { |i| {'key' => "k#{i}", 'label' => 'x'} }.to_json)[1])
     end
 
+    # for the list in »Zuweisen«: a heading, the number of tasks, the minutes
+    def test_groups_tasks_and_minutes
+        file = [{'key' => 'nz', 'label' => 'Natürliche Zahlen: alles', 'group' => 'Natürliche Zahlen', 'tasks' => 12, 'minutes' => 40.5},
+                {'key' => 'nz/NZ-01', 'label' => 'Große Zahlen', 'group' => 'Natürliche Zahlen', 'tasks' => 3, 'minutes' => nil},
+                {'key' => 'br/BR-01', 'label' => 'Brüche', 'extra' => 1}]
+        rows, error = LernAppRows.parse(file.to_json)
+        assert_nil error
+        assert_equal [file[0], file[1].reject { |k, _| k == 'minutes' }, {'key' => 'br/BR-01', 'label' => 'Brüche'}], rows
+        # a file with key and label only keeps its digest
+        assert_equal LernAppRows.digest(FILE), LernAppRows.digest(LernAppRows.parse(FILE.to_json)[0])
+        refute_equal LernAppRows.digest(rows), LernAppRows.digest(rows.map { |r| r.slice('key', 'label') })
+        {
+            {'group' => ''} => /Zeile 1: »group«/, {'group' => "zwei\nZeilen"} => /Zeile 1: »group«/,
+            {'tasks' => 0} => /Zeile 1: »tasks«/, {'tasks' => 1.5} => /Zeile 1: »tasks«/, {'tasks' => '3'} => /Zeile 1: »tasks«/,
+            {'minutes' => -1} => /Zeile 1: »minutes«/, {'minutes' => '5'} => /Zeile 1: »minutes«/,
+            {'in' => 'b'} => /Zeile 1: »in« ist eine Liste/, {'in' => %w(b b)} => /Zeile 1: »in« ist eine Liste/,
+            {'in' => ['a']} => /Zeile 1: »in« nennt die Zeile selbst/, {'in' => ['fehlt']} => /Zeile 1: »in« nennt »fehlt«, das gibt es in der Datei nicht/,
+        }.each do |extra, expected|
+            assert_match expected, LernAppRows.parse([{'key' => 'a', 'label' => 'A'}.merge(extra)].to_json)[1], extra.inspect
+        end
+        # part of other rows: kept (the list counts it once)
+        nested = [{'key' => 'u', 'label' => 'U: alles'}, {'key' => 'u/t', 'label' => 'T', 'in' => ['u']}, {'key' => 'u/t/a', 'label' => 'A', 'in' => %w(u u/t)}]
+        assert_equal nested, LernAppRows.parse(nested.to_json)[0]
+        # the rows the items name, what the file doesn't have, what is beyond 100
+        p = LernAppRows.preview(rows, ['br/BR-01', 'fehlt', 'nz', 'br/BR-01'])
+        assert_equal({:rows => [rows[2], rows[0]], :unknown => 1, :beyond => 0}, p)
+        many = Array.new(120) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
+        p = LernAppRows.preview(many, many.map { |r| r['key'] })
+        assert_equal [100, 0, 20], [p[:rows].size, p[:unknown], p[:beyond]]
+        # how many tasks each student does: a number setting per assignment
+        grid = GRID.merge('count_setting' => 'bis')
+        assert_equal 'bis', LernAppManifest.public_part(manifest(grid), 2)['results'][0]['count_setting']
+        assert_equal [], LernAppManifest.public_part(manifest(grid.merge('count_setting' => 'aufgaben')), 2)['results']
+        assert_equal [], LernAppManifest.public_part(manifest(grid.merge('count_setting' => 'fehlt')), 2)['results']
+        per_teacher = {'settings' => [SETTINGS[0], SETTINGS[1].merge('scope' => 'teacher')], 'results' => [grid]}
+        assert_equal [], LernAppManifest.public_part(per_teacher, 2)['results']
+    end
+
     def test_rows_of_an_assignment
         declared = LernAppManifest.public_part(manifest(GRID), 2)
         read = ->(path) { path == 'raster.json' ? FILE : nil }
@@ -686,9 +724,10 @@ class LernAppRowsTest < Minitest::Test
         assert_equal FILE, all['results'][0]['rows']
         used = LernAppRows.used(all, [{'aufgaben' => {'TR-07' => 'geloest'}}, {}, nil])
         assert_equal [FILE[2]], used['results'][0]['rows']
-        # at most GRID_ROWS_MAX
-        many = Array.new(50) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
-        assert_equal 40, LernAppRows.fill(declared, {'aufgaben' => many.map { |r| r['key'] }}, ->(_) { many })['results'][0]['rows'].size
+        # at most ASSIGNMENT_MAX (100)
+        many = Array.new(130) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
+        assert_equal 100, LernAppRows.fill(declared, {'aufgaben' => many.map { |r| r['key'] }}, ->(_) { many })['results'][0]['rows'].size
+        assert_equal 100, LernAppRows.used(LernAppRows.fill(declared, nil, ->(_) { many }), [{'aufgaben' => many.to_h { |r| [r['key'], 'offen'] }}])['results'][0]['rows'].size
         # a missing file: no rows
         assert_equal [], LernAppRows.fill(declared, {'aufgaben' => ['TR-07']}, ->(_) { nil })['results'][0]['rows']
         # what is reported is checked against the assignment's rows

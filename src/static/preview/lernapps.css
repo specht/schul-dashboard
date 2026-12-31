@@ -489,7 +489,8 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
     font-size: 0.78rem;
     line-height: 1.4;
     text-align: center;
-    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .ui-preview .pv-la-chip[data-level="none"] {
@@ -1001,4 +1002,52 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
 
 .ui-preview .pv-la-my-settings-hint {
     margin: 0 0 0.8em 0;
+}
+
+/* a »lines« setting whose items are rows of a grid: the rows per group,
+   with the number of tasks and the estimated time */
+.ui-preview .pv-la-rows-list {
+    margin: 0.2em 0 0.5em 0;
+}
+
+.ui-preview .pv-la-rows-groups {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ui-preview .pv-la-rows-group {
+    padding: 0.15em 0;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-rows-name {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-rows-total {
+    margin: 0.4em 0 0 0;
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-rows-each {
+    margin-top: 0.1em;
+}
+
+.ui-preview .pv-la-rows-edit {
+    margin-bottom: 0.5em;
+}
+
+/* a grid with many rows: the counts per value, the chips on request */
+.ui-preview .pv-la-grid-fold {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 9rem;
+}
+
+.ui-preview .pv-la-grid-fold .pv-la-grid-toggle {
+    padding: 0 6px;
+    font-size: 0.78rem;
 }

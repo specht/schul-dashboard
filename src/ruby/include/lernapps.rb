@@ -305,9 +305,14 @@ class Main < Sinatra::Base
 
     # the same for the dialog: example pictures as addresses of the dashboard
     # (the app's own address needs its own login)
+    # (a »lines« setting whose items are the rows of a grid shows them as a
+    # list, »rows_list«: lernapp_rows_list)
     def lernapp_settings_for_page(app_id)
         version = LernAppStore.live_commit(app_id) || 'x'
+        grids = (lernapp_values_declared(app_id)['results'] || []).select { |d| d['rows_from'] }
         lernapp_live_settings(app_id).map do |s|
+            grid = grids.find { |d| d['rows_setting'] == s['key'] }
+            s = s.merge('rows_list' => {'count_setting' => grid['count_setting']}.compact) if grid
             next s unless s['options']
             s.merge('options' => s['options'].each_with_index.map do |o, i|
                 o['example'] ? o.merge('example' => "/api/lernapp_beispielbild/#{app_id}/#{s['key']}/#{i}?v=#{version[0, 12]}") : o
@@ -1562,6 +1567,23 @@ class Main < Sinatra::Base
             RETURN x.id;
         END_OF_QUERY
         respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    # the list in »Zuweisen«: the rows the items of a »lines« setting name
+    # (LernAppRows.preview), from the live version's file
+    post '/api/lernapp_rows_list' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:app_id, :key, :items], :types => {:items => Array},
+                                  :max_body_length => 64 * 1024, :max_value_lengths => {:app_id => 100, :key => 100})
+        app = lernapp_with_owner(data[:app_id])
+        assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
+        assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
+        assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
+        grid = (lernapp_values_declared(app[0][:id])['results'] || []).find { |d| d['rows_from'] && d['rows_setting'] == data[:key] }
+        assert(grid, 'no rows for this setting')
+        items = data[:items].select { |x| x.is_a?(String) && x.size <= 200 }.map(&:strip).first(1000)
+        rows = lernapp_rows_reader(LernAppStore.live_path(app[0][:id])).(grid['rows_from']) || []
+        respond(LernAppRows.preview(rows, items))
     end
 
     # »Deine Einstellungen«: what the teacher chooses once for all her

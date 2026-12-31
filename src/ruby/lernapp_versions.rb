@@ -592,6 +592,10 @@ module LernAppCheck
                     messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«, die je Zuweisung gewählt wird (ohne »scope«).", 'lernapp.json')
                     next
                 end
+                if v.key?('count_setting') && settings.none? { |s| s['key'] == v['count_setting'] && s['type'] == 'number' && s['scope'] != 'teacher' }
+                    messages << message('fehler', "#{name}: »count_setting« ist der »key« einer Einstellung vom Typ »number«, die je Zuweisung gewählt wird.", 'lernapp.json')
+                    next
+                end
                 path = LernAppManifest.rows_file(v['rows_from'])
                 e = served[path] if path
                 if path.nil?

@@ -957,7 +957,7 @@ für den Kurs zusammengezählt:
 LernApp.report({ minuten: 23, intervalle: { terz: 'sicher', quinte: 'unsicher' } });
 ```
 
-Ein Raster hat höchstens 40 Zeilen und 4 Werte und zählt als ein Wert.
+Ein Raster hat höchstens 40 Zeilen (mit Zeilen je Zuweisung bis 100) und 4 Werte und zählt als ein Wert.
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
@@ -1019,7 +1019,7 @@ einer Einstellung vom Typ `lines`. Das Raster nennt statt `rows` diese
 Einstellung und eine Datei mit allen Zeilen:
 
 ```json
-"settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "lines", "max_items": 40, "max_length": 60 } ],
+"settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "lines", "max_items": 100, "max_length": 60 } ],
 "results": [
   { "key": "aufgaben", "label": "Aufgaben", "type": "grid",
     "rows_from": "raster.json", "rows_setting": "aufgaben",
@@ -1037,19 +1037,51 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
 ```
 
 - Die Zeilen einer Zuweisung sind die Einträge der Einstellung, die es in
-  der Datei gibt, in der Reihenfolge der Einstellung, höchstens 40. Hat
+  der Datei gibt, in der Reihenfolge der Einstellung, höchstens 100. Hat
   die Lehrkraft nichts eingetragen, hat das Raster keine Zeilen: Das
   Dashboard zeigt es nicht, melden lässt sich dafür nichts.
 - Die App meldet nur die Schlüssel; die Namen der Zeilen kommen allein
   aus der Datei. Das Dashboard prüft jede Meldung gegen die Zeilen der
   Zuweisung.
+- Hat ein Raster mehr als 12 Zeilen, zeigt die Übersicht es eingeklappt:
+  je Wert, wie viele Zeilen ihn haben, alle Zeilen auf einen Klick.
 - Die Datei liegt im ausgelieferten Ordner (`rows_from`, relativ zu ihm),
   ist eine Liste von `{ key, label }`, höchstens 10 000 Zeilen und 2 MB.
   Ein `key` hat bis zu 100 Zeichen aus A–Z, a–z, 0–9 und `_ . / : -`,
   ein `label` ist eine Zeile, höchstens 100 Zeichen. Erzeuge sie mit
   einem Skript aus denselben Daten wie die App.
-- Ändert sich die Datei (eine Zeile mehr, ein anderer Name), braucht die
-  Version eine neue Freigabe, wie bei jeder Änderung an `results`.
+- **Liste mit Zeit beim Zuweisen** (freiwillig): Jede Zeile der Datei
+  kann zusätzlich `group` (eine Überschrift, etwa die Einheit, eine
+  Zeile, höchstens 100 Zeichen), `tasks` (wie viele Aufgaben die Zeile
+  umfasst, ganze Zahl ab 1, ohne Angabe 1) und `minutes` (geschätzte
+  Minuten für diese Aufgaben zusammen, Zahl ab 0 oder `null`) haben.
+  Statt des Textfelds zeigt das Zuweisen dann die gewählten Zeilen als
+  Liste: je Gruppe die Zahl der Aufgaben und etwa die Zeit, dazu die
+  Summe; das Textfeld lässt sich aufklappen. Zeilen ohne `minutes`
+  zählen mit dem Schnitt je Aufgabe der anderen; ohne jede Angabe zeigt
+  es keine Zeit. Gerundet wird grob (ab 10 Minuten auf 5, ab zwei
+  Stunden auf halbe Stunden).
+- `in` (freiwillig): die Liste der Zeilen, in denen diese Zeile steckt,
+  etwa bei einer Aufgabe ihre Einheit und ihre Themen (höchstens 50,
+  jede muss es in der Datei geben, nicht die Zeile selbst). Ist eine
+  davon mitgewählt, zählt die Zeile in der Liste nicht noch einmal; im
+  Raster bleibt sie eine eigene Zeile. Nenne alle umfassenden Zeilen
+  direkt, das Dashboard folgt `in` nicht weiter.
+- `count_setting` (freiwillig, am Raster): der `key` einer Einstellung
+  vom Typ `number`, je Zuweisung, die sagt, wie viele Aufgaben jede
+  Schüler:in löst. Dann zeigt das Zuweisen auch die Zeit je Schüler:in:
+  Minuten je Aufgabe mal diese Zahl (höchstens alle Aufgaben der
+  Auswahl).
+
+```json
+[ { "key": "10-01-trigonometrie", "label": "Trigonometrie: alles", "group": "Trigonometrie", "tasks": 24, "minutes": 95.5 },
+  { "key": "10-01-trigonometrie/TR-03", "label": "TR-03: Sinus", "group": "Trigonometrie", "tasks": 3, "minutes": 10,
+    "in": [ "10-01-trigonometrie" ] } ]
+```
+
+- Ändert sich die Datei (eine Zeile mehr, ein anderer Name, andere
+  `group`, `tasks`, `minutes` oder `in`), braucht die Version eine neue
+  Freigabe, wie bei jeder Änderung an `results`.
 - Im Testmodus zählt jede Zeile der Datei; gezeigt werden die, zu denen
   es Testdaten gibt.
 
@@ -1401,6 +1433,11 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2026-12-31**
+  - Zeilen je Zuweisung: höchstens 100 statt 40; ab 13 Zeilen zeigt die
+    Übersicht das Raster eingeklappt.
+  - Liste mit Zeit beim Zuweisen: `group`, `tasks`, `minutes` und `in` in der
+    Datei von `rows_from`, `count_setting` am Raster (siehe „Zeilen je
+    Zuweisung“).
   - Einstellungen je Lehrkraft: `"scope": "teacher"` bei einer Einstellung
     in `settings` (siehe „Einstellungen der Lehrkraft“). Die Lehrkraft
     wählt sie einmal für alle ihre Zuweisungen der App, `ready()` liefert

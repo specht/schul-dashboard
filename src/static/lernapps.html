@@ -1204,12 +1204,162 @@ function la_settings_form(root, settings, values, prefix) {
                 input.value = value === null || value === undefined ? '' : String(value);
             }
             input.id = id;
-            group.appendChild(input);
+            if (s.type === 'lines' && s.rows_list) {
+                la_rows_list_field(group, s, input, prefix);
+            } else {
+                group.appendChild(input);
+            }
             if (s.description) group.appendChild(lernapps.el('p', 'pv-la-hint', s.description));
         }
         group.setAttribute('data-key', s.key);
         root.appendChild(group);
     });
+    root.querySelectorAll('.pv-la-rows-list').forEach(function (list) { la_rows_list_update(list); });
+}
+
+// ---------- the rows a »lines« setting names, as a list with the time ----------
+
+// a »lines« setting whose items are the rows of a grid (»rows_list«): the
+// rows as a list, per group with the number of tasks and the estimated
+// time; the text stays editable (»Als Text bearbeiten«)
+function la_rows_list_field(group, s, input, prefix) {
+    var list = lernapps.el('div', 'pv-la-rows-list');
+    list.setAttribute('data-testid', 'lernapp_rows_list');
+    list.setAttribute('aria-live', 'polite');
+    list.la_setting = s;
+    list.la_input = input;
+    list.la_count = s.rows_list.count_setting ? prefix + s.rows_list.count_setting : null;
+    group.appendChild(list);
+    var edit = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn pv-la-rows-edit', 'Als Text bearbeiten');
+    edit.type = 'button';
+    edit.setAttribute('aria-expanded', 'false');
+    edit.setAttribute('aria-controls', input.id);
+    edit.addEventListener('click', function (e) {
+        var open = input.hidden;
+        input.hidden = !open;
+        e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) input.focus();
+    });
+    group.appendChild(edit);
+    input.hidden = true;
+    group.appendChild(input);
+    var timer = null;
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { la_rows_list_update(list); }, 500);
+    });
+}
+
+function la_rows_list_items(list) {
+    return list.la_input.value.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
+}
+
+function la_rows_list_update(list) {
+    var items = la_rows_list_items(list);
+    if (items.length === 0 || !la_assigning) {
+        list.la_data = { rows: [], unknown: 0, beyond: 0 };
+        la_rows_list_render(list);
+        return;
+    }
+    var asked = items.join('\n');
+    list.la_asked = asked;
+    api_call('/api/lernapp_rows_list', { app_id: la_assigning.app_id, key: list.la_setting.key, items: items }, function (data) {
+        if (!data.success || list.la_asked !== asked) return;
+        list.la_data = data;
+        la_rows_list_render(list);
+    });
+}
+
+// »4 Minuten«, from 10 on in fives, from two hours on in half hours: the
+// estimate isn't more exact
+function la_minutes_text(m) {
+    if (m < 9.5) {
+        var n = Math.max(1, Math.round(m));
+        return n + (n === 1 ? ' Minute' : ' Minuten');
+    }
+    var r = Math.round(m / 5) * 5;
+    if (r < 120) return r + ' Minuten';
+    return String(Math.round(m / 30) / 2).replace('.', ',') + ' Stunden';
+}
+
+function la_tasks_text(n) {
+    return n === 1 ? '1 Aufgabe' : n + ' Aufgaben';
+}
+
+function la_rows_list_render(list) {
+    var data = list.la_data || { rows: [], unknown: 0, beyond: 0 };
+    list.textContent = '';
+    if (data.rows.length === 0 && data.unknown === 0) {
+        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-rows-empty', 'Noch nichts ausgewählt.'));
+        return;
+    }
+    // minutes per task: over the rows that say (a row without stands for
+    // as many tasks of the same length)
+    var groups = [];
+    var by_name = {};
+    var tasks = 0, known_minutes = 0, known_tasks = 0;
+    // a row part of another chosen row (»in«) is counted there
+    var chosen = {};
+    data.rows.forEach(function (row) { chosen[row.key] = true; });
+    data.rows.forEach(function (row) {
+        if ((row['in'] || []).some(function (k) { return chosen[k]; })) return;
+        var n = typeof row.tasks === 'number' ? row.tasks : 1;
+        var name = row.group || row.label;
+        if (!by_name[name]) {
+            by_name[name] = { name: name, tasks: 0, minutes: 0, unknown: 0 };
+            groups.push(by_name[name]);
+        }
+        var g = by_name[name];
+        g.tasks += n;
+        tasks += n;
+        if (typeof row.minutes === 'number') {
+            g.minutes += row.minutes;
+            known_minutes += row.minutes;
+            known_tasks += n;
+        } else {
+            g.unknown += n;
+        }
+    });
+    var per_task = known_tasks > 0 ? known_minutes / known_tasks : null;
+    var lines = lernapps.el('ul', 'pv-la-rows-groups');
+    groups.forEach(function (g) {
+        var text = la_tasks_text(g.tasks);
+        if (per_task !== null) text += ', etwa ' + la_minutes_text(g.minutes + g.unknown * per_task);
+        var li = lernapps.el('li', 'pv-la-rows-group');
+        li.appendChild(lernapps.el('span', 'pv-la-rows-name', g.name + ': '));
+        li.appendChild(lernapps.el('span', null, text));
+        lines.appendChild(li);
+    });
+    if (groups.length > 0) list.appendChild(lines);
+    if (groups.length > 1 || list.la_count) {
+        var total = 'Zusammen: ' + la_tasks_text(tasks);
+        if (per_task !== null) total += ', etwa ' + la_minutes_text(per_task * tasks);
+        list.appendChild(lernapps.el('p', 'pv-la-rows-total', total));
+    }
+    var count = list.la_count ? document.getElementById(list.la_count) : null;
+    if (count && per_task !== null && tasks > 0) {
+        var each = lernapps.el('p', 'pv-la-rows-total pv-la-rows-each');
+        list.appendChild(each);
+        var show = function () {
+            var v = Number(count.value);
+            each.hidden = !(v > 0);
+            if (v > 0) each.textContent = 'Je Schüler:in (' + la_tasks_text(Math.min(v, tasks)) + '): etwa ' + la_minutes_text(per_task * Math.min(v, tasks));
+        };
+        show();
+        if (!count.la_rows_listener) {
+            count.la_rows_listener = true;
+            count.addEventListener('input', function () { la_rows_list_render(list); });
+        }
+    }
+    if (data.unknown > 0) {
+        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', data.unknown === 1
+            ? '1 Eintrag kennt die App nicht, er zählt nicht.'
+            : data.unknown + ' Einträge kennt die App nicht, sie zählen nicht.'));
+    }
+    if (data.beyond > 0) {
+        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', 'Es zählen nur die ersten ' + data.rows.length + ' Einträge, ' + data.beyond + ' weitere nicht.'));
+    }
+    if (per_task !== null) list.appendChild(lernapps.el('p', 'pv-la-hint', 'Die Zeiten schätzt die App.'));
 }
 
 // what the form holds: {key: value}; the server checks it
@@ -1353,9 +1503,57 @@ function la_number(x) {
     return (Math.round(x * 10) / 10).toLocaleString('de-DE');
 }
 
+// from this many rows on, a grid is folded: per value how many rows have
+// it, the chips one click away (rows per assignment go up to 100)
+var LA_GRID_FOLD = 12;
+
 // a grid value as chips, one per row: the lowest value outlined, the
 // highest filled, the ones between soft; the row's name in each chip
 function la_grid_chips(d, value) {
+    if (d.rows.length > LA_GRID_FOLD) return la_grid_folded(d, value);
+    return la_grid_all(d, value);
+}
+
+function la_grid_folded(d, value) {
+    var box = lernapps.el('div', 'pv-la-grid-fold');
+    var counts = d.values.map(function () { return 0; });
+    var none = 0;
+    d.rows.forEach(function (row) {
+        var v = value ? value[row.key] : undefined;
+        var i = d.values.findIndex(function (x) { return x.key === v; });
+        if (i < 0) none += 1; else counts[i] += 1;
+    });
+    var sums = lernapps.el('div', 'pv-la-grid');
+    sums.setAttribute('data-testid', 'la_grid_counts');
+    var last = d.values.length - 1;
+    d.values.forEach(function (v, i) {
+        if (counts[i] === 0) return;
+        var chip = lernapps.el('span', 'pv-la-chip', v.label + ': ' + counts[i]);
+        chip.setAttribute('data-level', i === 0 ? 'low' : (i === last ? 'high' : 'mid'));
+        sums.appendChild(chip);
+    });
+    if (none > 0) {
+        var chip = lernapps.el('span', 'pv-la-chip', 'keine Angabe: ' + none);
+        chip.setAttribute('data-level', 'none');
+        sums.appendChild(chip);
+    }
+    box.appendChild(sums);
+    var all = la_grid_all(d, value);
+    all.hidden = true;
+    var toggle = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn pv-la-grid-toggle', 'Alle ' + d.rows.length + ' zeigen');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', function (e) {
+        all.hidden = !all.hidden;
+        e.currentTarget.setAttribute('aria-expanded', all.hidden ? 'false' : 'true');
+        e.currentTarget.textContent = all.hidden ? 'Alle ' + d.rows.length + ' zeigen' : 'Weniger zeigen';
+    });
+    box.appendChild(toggle);
+    box.appendChild(all);
+    return box;
+}
+
+function la_grid_all(d, value) {
     var box = lernapps.el('div', 'pv-la-grid');
     var last = d.values.length - 1;
     d.rows.forEach(function (row) {

@@ -282,6 +282,12 @@ kannst das jederzeit ändern.
   die Einstellungen nur für sie. Öffnen die Schüler:innen die App direkt,
   gilt die neueste Zuweisung, die sie erreicht. Was du einträgst, sehen die
   Schüler:innen; trage nichts Persönliches ein.
+- **Deine Einstellungen:** Manches wählst du nur einmal für die App, zum
+  Beispiel, wie du schriftlich subtrahieren lässt. Das stellst du unter
+  „Alle Apps“ bei der App mit „Deine Einstellungen“ ein, oder beim
+  Zuweisen mit „Ändern“. Es gilt für alle deine Zuweisungen dieser App,
+  auch für die bestehenden, und wenn du die App selbst öffnest. Andere
+  Lehrkräfte wählen für ihre Zuweisungen selbst.
 - **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
   mit deinem Namen, deiner Notiz und dem Datum. Wählst du „Auch auf der
   Startseite zeigen“, steht sie auch dort, einmal je App: bis zum Datum
@@ -886,10 +892,22 @@ Eingaben und gibt sie über `ready()` an die App:
   versteht, und fehlende oder zu große Bilder als Fehler.
 - Die App muss mit den `default`-Werten allein funktionieren (ohne
   Zuweisung, ohne Dashboard). Prüfe jede Einstellung trotzdem selbst.
+- `"scope": "teacher"` (freiwillig, bei jeder Einstellung): Die
+  Lehrkraft wählt sie einmal für alle ihre Zuweisungen der App, nicht je
+  Zuweisung (unter „Alle Apps“ → „Deine Einstellungen“). Nimm das für
+  das, was eine Lehrkraft immer gleich macht, etwa ein Rechenverfahren
+  oder eine Schreibweise; was zu einer Aufgabe gehört (Anzahl, Themen,
+  Tipps), bleibt je Zuweisung. Andere Werte als `"teacher"` meldet die
+  Prüfung als Fehler. Eine Einstellung für `rows_setting` muss je
+  Zuweisung gelten.
 - Wird die App über eine Zuweisung geöffnet, gelten deren
   Einstellungen. Wird sie direkt geöffnet, gelten die der neuesten
-  Zuweisung für diese Schüler:in, sonst die `default`-Werte. Lehrkräfte
-  und der Testmodus bekommen die `default`-Werte.
+  Zuweisung für diese Schüler:in, sonst die `default`-Werte. Einstellungen
+  mit `"scope": "teacher"` kommen von der Lehrkraft dieser Zuweisung
+  (hat sie nichts gewählt: was die Zuweisung noch enthält, sonst der
+  `default`-Wert). Lehrkräfte bekommen die `default`-Werte, bei
+  `"scope": "teacher"` ihre eigene Wahl; der Testmodus bekommt die
+  `default`-Werte.
 - Ändert eine neue Version die Einstellungen, bekommt die App für jede
   Einstellung den gespeicherten Wert, wenn er noch passt, sonst den
   `default`-Wert; Schlüssel, die es nicht mehr gibt, fallen weg.
@@ -902,7 +920,8 @@ Eingaben und gibt sie über `ready()` an die App:
   JSON-Objekt URL-kodiert (`encodeURIComponent`). Das Dashboard trägt die
   Einstellungen ein, wen, das Datum und die Notiz wählt die Lehrkraft dort
   wie immer, gespeichert wird erst mit ihrem Klick. Schlüssel, die deine
-  App nicht unter `settings` angibt, fallen weg, Werte prüft der Server
+  App nicht unter `settings` angibt oder die `"scope": "teacher"` haben,
+  fallen weg, Werte prüft der Server
   wie sonst. Öffne den Link auf einen Klick hin, mit `target="_top"` oder
   in einem neuen Tab (nicht im Rahmen der App), halte ihn unter 6 KB, und
   zeige den Knopf nur Lehrkräften (`role` aus `ready()` ist `'teacher'`).
@@ -1381,6 +1400,11 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2026-12-31**
+  - Einstellungen je Lehrkraft: `"scope": "teacher"` bei einer Einstellung
+    in `settings` (siehe „Einstellungen der Lehrkraft“). Die Lehrkraft
+    wählt sie einmal für alle ihre Zuweisungen der App, `ready()` liefert
+    ihre Wahl wie sonst in `settings`. An der App ändert sich nichts.
 - **2026-12-30**
   - Zuweisen aus der App: `/lernapps?zuweisen=<id>&einstellungen=<JSON>`
     öffnet das Zuweisen mit diesen Einstellungen (siehe „Einstellungen der

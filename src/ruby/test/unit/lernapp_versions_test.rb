@@ -205,6 +205,10 @@ class LernAppCheckTest < Minitest::Test
         texts = errors(fetch_and_check(new_app('settings' => [{'key' => 'ziel', 'label' => 'Ziel', 'type' => 'number', 'description' => 'x' * 301}]))).map { |m| m['text'] }.join
         assert_match(/»description« ist ein Text/, texts)
         assert_match(/»settings« ist eine Liste/, errors(fetch_and_check(new_app('settings' => {'a' => 1}))).map { |m| m['text'] }.join)
+        # chosen once by each teacher
+        assert_equal [], errors(fetch_and_check(new_app('settings' => [choice.call('bild.png')[0].merge('scope' => 'teacher')])))
+        texts = errors(fetch_and_check(new_app('settings' => [choice.call('bild.png')[0].merge('scope' => 'schule')]))).map { |m| m['text'] }.join
+        assert_match(/»subtraktion«: »scope« ist "teacher"/, texts)
     end
 
     # a grid with rows per assignment: the file is served, readable, small
@@ -234,6 +238,10 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/Zeile 1: »label«/, texts.(app.call(grid, [{'key' => 'TR-03'}].to_json)))
         assert_match(/»rows_setting« ist der »key« einer Einstellung vom Typ »lines«/, texts.(app.call(grid.merge('rows_setting' => 'bis'), rows.to_json)))
         assert_match(/»rows_from« ist der Pfad einer JSON-Datei/, texts.(app.call(grid.merge('rows_from' => '../raster.json'), rows.to_json)))
+        # the rows come from a setting chosen per assignment
+        settings[0] = settings[0].merge('scope' => 'teacher')
+        assert_match(/die je Zuweisung gewählt wird/, texts.(app.call(grid, rows.to_json)))
+        settings[0] = settings[0].reject { |k, _| k == 'scope' }
         assert_match(/entweder »rows« oder »rows_from«/, texts.(app.call(grid.merge('rows' => rows), rows.to_json)))
         work = new_app('level' => 2, 'purpose' => 'Üben.', 'settings' => settings, 'teacher_view' => [grid])
         assert_match(/gibt es nur in »results«/, texts.(fetch_and_check(work)))

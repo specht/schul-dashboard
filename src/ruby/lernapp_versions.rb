@@ -544,6 +544,9 @@ module LernAppCheck
             if s.key?('description') && !k['description']
                 messages << message('fehler', "#{name}: »description« ist ein Text, höchstens #{LernAppManifest::DESCRIPTION_MAX} Zeichen, eine Zeile.", 'lernapp.json')
             end
+            if s.key?('scope') && s['scope'] != 'teacher'
+                messages << message('fehler', "#{name}: »scope« ist \"teacher\" (jede Lehrkraft wählt einmal für alle ihre Zuweisungen) oder fehlt (gewählt wird je Zuweisung).", 'lernapp.json')
+            end
             next unless s['options'].is_a?(Array)
             s['options'].each do |o|
                 next unless o.is_a?(Hash)
@@ -585,8 +588,8 @@ module LernAppCheck
                     messages << message('fehler', "#{name}: entweder »rows« oder »rows_from«, nicht beides.", 'lernapp.json')
                     next
                 end
-                unless settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' }
-                    messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«.", 'lernapp.json')
+                unless settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
+                    messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«, die je Zuweisung gewählt wird (ohne »scope«).", 'lernapp.json')
                     next
                 end
                 path = LernAppManifest.rows_file(v['rows_from'])

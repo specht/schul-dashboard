@@ -439,6 +439,8 @@ module LernAppManifest
         keyed(list, KEY, SETTINGS_MAX).map do |s|
             next nil unless SETTING_TYPES.include?(s['type']) && label(s['label'])
             out = {'key' => s['key'], 'label' => label(s['label']), 'type' => s['type'], 'description' => description(s['description'])}
+            # chosen once by each teacher for all her assignments, not per assignment
+            out['scope'] = 'teacher' if s['scope'] == 'teacher'
             case s['type']
             when 'number'
                 out['min'] = number(s['min'])
@@ -489,7 +491,7 @@ module LernAppManifest
                 out['type'] = 'grid'
                 if v.key?('rows_from') || v.key?('rows_setting')
                     from = rows_file(v['rows_from'])
-                    setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' }
+                    setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
                     next nil unless from && setting && !v.key?('rows')
                     out['rows_from'] = from
                     out['rows_setting'] = setting['key']
@@ -592,20 +594,44 @@ module LernAppSettings
         [out, nil]
     end
 
+    # »scope": "teacher"«: each teacher chooses once for all her
+    # assignments of the app (»Deine Einstellungen«); the others are chosen
+    # per assignment
+    def self.teacher?(s)
+        s['scope'] == 'teacher'
+    end
+
+    def self.per_assignment(declared)
+        declared.reject { |s| teacher?(s) }
+    end
+
+    def self.per_teacher(declared)
+        declared.select { |s| teacher?(s) }
+    end
+
     # what the app gets: every declared setting, the stored value if it
-    # still fits, else the default
-    def self.effective(declared, stored)
-        stored = {} unless stored.is_a?(Hash)
+    # still fits, else the default; teacher: the teacher's own choices,
+    # which come first for the settings chosen per teacher (an assignment
+    # made before a setting was one of them may still hold a value)
+    def self.effective(declared, stored, teacher = nil)
+        sources = [stored, teacher].map { |h| h.is_a?(Hash) ? h : {} }
         declared.to_h do |s|
-            v, message = stored.key?(s['key']) ? value(s, stored[s['key']]) : [nil, true]
-            [s['key'], message ? s['default'] : v]
+            v = nil
+            found = (teacher?(s) ? sources.reverse : sources.first(1)).any? do |h|
+                next false unless h.key?(s['key'])
+                v, message = value(s, h[s['key']])
+                message.nil?
+            end
+            [s['key'], found ? v : s['default']]
         end
     end
 
-    # the settings that differ from the default, for the teacher's list:
-    # [[label, value as text]]
+    # the settings of an assignment that differ from the default, for the
+    # teacher's list: [[label, value as text]] (the ones chosen per teacher
+    # aren't part of an assignment)
     def self.summary(declared, stored)
         return [] unless stored.is_a?(Hash)
+        declared = per_assignment(declared)
         effective(declared, stored).filter_map do |key, v|
             s = declared.find { |d| d['key'] == key }
             next nil if v == s['default'] || (v.is_a?(Array) && v.empty? && s['default'].nil?)

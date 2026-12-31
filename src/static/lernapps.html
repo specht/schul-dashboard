@@ -269,6 +269,27 @@
     </div>
 </div>
 
+<!-- the settings a teacher chooses once for an app (»scope": "teacher« in lernapp.json) -->
+<div class='modal' id='lernappMySettingsModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_my_settings_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_my_settings_title'>Deine Einstellungen</h5>
+                <div class='pv-la-sub' id='lernapp_my_settings_app'></div>
+            </div>
+            <div class='modal-body'>
+                <p class='pv-la-hint pv-la-my-settings-hint'>Du wählst sie einmal. Sie gelten für alle deine Zuweisungen dieser App, auch für die bestehenden, und wenn du die App selbst öffnest.</p>
+                <div id='lernapp_my_settings' data-testid='lernapp_my_settings'></div>
+                <p class='pv-la-error' id='lernapp_my_settings_error' role='alert' hidden></p>
+            </div>
+            <div class='modal-footer'>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_my_settings' data-dismiss='modal'>Abbrechen</button>
+                <button type='button' class='btn btn-primary' id='bu_save_lernapp_my_settings'>Speichern</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 var LA = #{lernapps_page_json(false)};
 var la_assigning = null;    // {app_id, id (when changing)} in the assign dialog
@@ -806,6 +827,12 @@ function la_render_catalog(root, o) {
                         give.type = 'button';
                         give.addEventListener('click', function () { la_assign_open(app, null); });
                         buttons.appendChild(give);
+                        if (la_my_settings_declared(app).length > 0) {
+                            var mine = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn bu_lernapp_my_settings', 'Deine Einstellungen');
+                            mine.type = 'button';
+                            mine.addEventListener('click', function () { la_my_settings_open(app, false); });
+                            buttons.appendChild(mine);
+                        }
                     }
                     extra.appendChild(buttons);
                     var row = pv_list.row({
@@ -1018,7 +1045,7 @@ function la_assign_open(app, x, preset) {
     document.getElementById('ti_lernapp_due').value = x && x.due ? x.due : '';
     document.getElementById('ti_lernapp_start_page').checked = x ? x.start_page === true : false;
     document.getElementById('ti_lernapp_assign_note').value = x && x.note ? x.note : '';
-    la_settings_render(app.settings || [], x && x.settings ? x.settings : (preset || {}));
+    la_settings_render(app, x && x.settings ? x.settings : (preset || {}));
     document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Zuweisen';
     la_assign_error(null);
     $('#lernappAssignModal').modal('show');
@@ -1051,21 +1078,79 @@ function la_assign_from_link(id, json) {
 
 // ---------- the app's settings in the dialog ----------
 
-var la_settings_shown = [];   // the settings of the app in the dialog
+var la_settings_shown = [];   // the settings of the assignment in the dialog
+var la_my_settings_app = null; // {app, back} in »Deine Einstellungen«
 
 function la_setting_value(s, values) {
     return Object.prototype.hasOwnProperty.call(values, s.key) ? values[s.key] : s['default'];
 }
 
-function la_settings_render(settings, values) {
+// »scope": "teacher«: chosen once by each teacher, not per assignment
+function la_my_settings_declared(app) {
+    return (app.settings || []).filter(function (s) { return s.scope === 'teacher'; });
+}
+
+// a value as the teacher reads it
+function la_setting_text(s, v) {
+    if (s.type === 'choice') {
+        var o = s.options.find(function (x) { return x.value === v; });
+        return o ? o.label : '';
+    }
+    if (s.type === 'lines') {
+        var n = Array.isArray(v) ? v.length : 0;
+        return n === 1 ? '1 Eintrag' : n + ' Einträge';
+    }
+    return v === null || v === undefined ? '' : String(v);
+}
+
+// the assign dialog: the settings of the assignment as a form, those the
+// teacher chooses once as lines with »Ändern«
+function la_settings_render(app, values) {
     var root = document.getElementById('lernapp_assign_settings');
     root.textContent = '';
-    la_settings_shown = settings;
-    root.hidden = settings.length === 0;
-    if (settings.length === 0) return;
+    var all = app.settings || [];
+    la_settings_shown = all.filter(function (s) { return s.scope !== 'teacher'; });
+    root.hidden = all.length === 0;
+    if (all.length === 0) return;
     root.appendChild(lernapps.el('h6', 'pv-la-settings-title', 'Einstellungen der App'));
+    if (la_my_settings_declared(app).length > 0) {
+        var mine = lernapps.el('div', 'pv-la-my-settings');
+        mine.id = 'lernapp_assign_my_settings';
+        mine.setAttribute('data-testid', 'lernapp_assign_my_settings');
+        root.appendChild(mine);
+        la_render_my_settings_lines(app);
+    }
+    la_settings_form(root, la_settings_shown, values, 'ti_lernapp_setting_');
+}
+
+function la_render_my_settings_lines(app) {
+    var box = document.getElementById('lernapp_assign_my_settings');
+    if (!box) return;
+    box.textContent = '';
+    var values = app.my_settings || {};
+    var lines = lernapps.el('div', 'pv-la-my-settings-lines');
+    la_my_settings_declared(app).forEach(function (s) {
+        var line = lernapps.el('div', 'pv-la-my-settings-line');
+        line.appendChild(lernapps.el('span', 'pv-la-my-settings-label', s.label + ': '));
+        line.appendChild(lernapps.el('span', null, la_setting_text(s, la_setting_value(s, values))));
+        lines.appendChild(line);
+    });
+    lines.appendChild(lernapps.el('p', 'pv-la-hint', 'Deine Einstellungen: Sie gelten für alle deine Zuweisungen dieser App.'));
+    box.appendChild(lines);
+    var change = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Ändern');
+    change.type = 'button';
+    change.id = 'bu_lernapp_assign_my_settings';
+    change.addEventListener('click', function () {
+        $('#lernappAssignModal').one('hidden.bs.modal', function () { la_my_settings_open(app, true); });
+        $('#lernappAssignModal').modal('hide');
+    });
+    box.appendChild(change);
+}
+
+// the fields of settings into root; prefix: of the ids
+function la_settings_form(root, settings, values, prefix) {
     settings.forEach(function (s) {
-        var id = 'ti_lernapp_setting_' + s.key;
+        var id = prefix + s.key;
         var value = la_setting_value(s, values);
         var group;
         if (s.type === 'choice') {
@@ -1127,12 +1212,11 @@ function la_settings_render(settings, values) {
     });
 }
 
-// what the teacher chose: {key: value}; the server checks it
-function la_settings_values() {
-    if (la_settings_shown.length === 0) return null;
+// what the form holds: {key: value}; the server checks it
+function la_settings_read(settings, prefix) {
     var out = {};
-    la_settings_shown.forEach(function (s) {
-        var id = 'ti_lernapp_setting_' + s.key;
+    settings.forEach(function (s) {
+        var id = prefix + s.key;
         if (s.type === 'choice') {
             var checked = document.querySelector('input[name=' + id + ']:checked');
             out[s.key] = checked ? checked.value : s['default'];
@@ -1146,6 +1230,45 @@ function la_settings_values() {
         }
     });
     return out;
+}
+
+// what the teacher chose for the assignment, or null if it has no settings
+function la_settings_values() {
+    return la_settings_shown.length === 0 ? null : la_settings_read(la_settings_shown, 'ti_lernapp_setting_');
+}
+
+// »Deine Einstellungen« of an app; back: from the assign dialog, which
+// opens again afterwards (with what was filled in)
+function la_my_settings_open(app, back) {
+    la_my_settings_app = { app: app, back: back };
+    document.getElementById('lernapp_my_settings_app').textContent = app.title || '';
+    var root = document.getElementById('lernapp_my_settings');
+    root.textContent = '';
+    la_settings_form(root, la_my_settings_declared(app), app.my_settings || {}, 'ti_lernapp_my_setting_');
+    la_my_settings_error(null);
+    $('#lernappMySettingsModal').modal('show');
+}
+
+function la_my_settings_error(text) {
+    var p = document.getElementById('lernapp_my_settings_error');
+    p.textContent = text || '';
+    p.hidden = !text;
+    if (text) p.scrollIntoView({ block: 'nearest' });
+}
+
+function la_my_settings_submit() {
+    var shown = la_my_settings_app;
+    if (!shown) return;
+    var button = document.getElementById('bu_save_lernapp_my_settings');
+    button.disabled = true;
+    var settings = la_settings_read(la_my_settings_declared(shown.app), 'ti_lernapp_my_setting_');
+    api_call('/api/lernapp_teacher_settings', { app_id: shown.app.id, settings: settings }, function (result) {
+        button.disabled = false;
+        if (!result.success) return;
+        if (!result.ok) { la_my_settings_error(result.message); return; }
+        shown.app.my_settings = result.my_settings;
+        $('#lernappMySettingsModal').modal('hide');
+    });
 }
 
 function la_assign_submit() {
@@ -1594,6 +1717,15 @@ function la_init_teacher() {
     document.getElementById('ti_lernapp_repo').addEventListener('input', la_repo_input);
     document.getElementById('bu_save_lernapp').addEventListener('click', la_submit);
     document.getElementById('bu_save_lernapp_assign').addEventListener('click', la_assign_submit);
+    document.getElementById('bu_save_lernapp_my_settings').addEventListener('click', la_my_settings_submit);
+    // from the assign dialog: back there, with the new choices
+    $('#lernappMySettingsModal').on('hidden.bs.modal', function () {
+        var shown = la_my_settings_app;
+        la_my_settings_app = null;
+        if (!shown || !shown.back) return;
+        la_render_my_settings_lines(shown.app);
+        $('#lernappAssignModal').modal('show');
+    });
     document.getElementById('ti_lernapp_student_filter').addEventListener('input', la_student_filter);
     document.getElementById('bu_edit_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);

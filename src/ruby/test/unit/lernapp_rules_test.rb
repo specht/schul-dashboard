@@ -457,6 +457,33 @@ class LernAppManifestTest < Minitest::Test
         assert_equal [], LernAppSettings.summary(SETTINGS, nil)
     end
 
+    # »scope": "teacher«: each teacher chooses once for all her assignments
+    def test_settings_chosen_per_teacher
+        list = [SETTINGS[0], SETTINGS[1].merge('scope' => 'teacher'), SETTINGS[2].merge('scope' => 'klasse')]
+        part = LernAppManifest.public_part({'settings' => list}, 0)['settings']
+        assert_equal 'teacher', part[1]['scope']
+        # anything else: chosen per assignment (the check reports it)
+        assert_nil part[0]['scope']
+        assert_nil part[2]['scope']
+        assert_equal %w(art), LernAppSettings.per_teacher(part).map { |s| s['key'] }
+        assert_equal %w(ziel titel), LernAppSettings.per_assignment(part).map { |s| s['key'] }
+        # the teacher's choice first, then what an older assignment holds,
+        # then the default; per assignment only the assignment counts
+        assert_equal 'entbuendeln', LernAppSettings.effective(part, {'art' => 'uebertrag'}, {'art' => 'entbuendeln'})['art']
+        assert_equal 'entbuendeln', LernAppSettings.effective(part, {'art' => 'entbuendeln'}, {})['art']
+        assert_equal 'entbuendeln', LernAppSettings.effective(part, {'art' => 'entbuendeln'}, {'art' => 'borgen'})['art']
+        assert_equal 'uebertrag', LernAppSettings.effective(part, nil, nil)['art']
+        assert_equal 15, LernAppSettings.effective(part, {}, {'ziel' => 30})['ziel']
+        assert_equal 30, LernAppSettings.effective(part, {'ziel' => 30}, {'ziel' => 40})['ziel']
+        # the list of assignments leaves them out
+        assert_equal [], LernAppSettings.summary(part, {'art' => 'entbuendeln'})
+        # a grid's rows come from a setting chosen per assignment
+        rows = [{'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'lines', 'scope' => 'teacher'}]
+        grid = {'key' => 'g', 'label' => 'G', 'type' => 'grid', 'rows_from' => 'raster.json', 'rows_setting' => 'aufgaben',
+                'values' => [{'key' => 'a', 'label' => 'A'}]}
+        assert_equal [], LernAppManifest.public_part({'settings' => rows, 'results' => [grid]}, 2)['results']
+    end
+
     def test_values_only_at_level_2
         manifest = {
             'teacher_view' => [

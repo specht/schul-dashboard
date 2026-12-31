@@ -975,3 +975,30 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     border: 1px solid var(--pv-line);
     background: #ffffff;
 }
+
+/* »Deine Einstellungen« in »Zuweisen«: what the teacher chose once for the
+   app, one line each, »Ändern« level with the first line */
+.ui-preview .pv-la-my-settings {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 1em;
+}
+
+.ui-preview .pv-la-my-settings-lines {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-my-settings-label {
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-my-settings .pv-la-btn {
+    flex: none;
+}
+
+.ui-preview .pv-la-my-settings-hint {
+    margin: 0 0 0.8em 0;
+}

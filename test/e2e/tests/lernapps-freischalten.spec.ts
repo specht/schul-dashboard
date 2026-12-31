@@ -518,6 +518,98 @@ test('Lern-Apps freischalten: Einstellungen der App, mit Beispielbild, kommen be
   }
 });
 
+// »scope": "teacher«: a setting each teacher chooses once for all her
+// assignments of the app (»Deine Einstellungen«), not per assignment; the
+// student gets the choice of the teacher who gave the app, a teacher
+// opening the app her own
+test('Lern-Apps: Einstellungen je Lehrkraft gelten für alle ihre Zuweisungen der App', async ({ page, newUserPage, baseURL }, testInfo) => {
+  const app = await activeApp(baseURL, testInfo, 'jelk', {
+    manifest: { settings: [{ ...SUBTRAKTION, scope: 'teacher' }, { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 }] },
+    files: { 'einstellungen/uebertrag.png': PNG, 'einstellungen/entbuendeln.png': PNG },
+  });
+  const other = await playwrightRequest.newContext({ baseURL });
+  try {
+    const settingsInApp = async (p: Page) => {
+      await p.goto(app.url);
+      let info: any = null;
+      await expect.poll(async () => {
+        try {
+          info = await p.evaluate(() => (window as any).LernApp.ready());
+        } catch (e) {
+          info = null;
+        }
+        return info !== null && new URL(p.url()).hostname.startsWith(app.id);
+      }, { timeout: 20000 }).toBe(true);
+      return info.settings;
+    };
+    const max = await newUserPage();
+    await login(max, ACCOUNTS.schueler);
+    expect(await settingsInApp(max)).toEqual({ subtraktion: 'uebertrag', bis: 10 });
+    // another teacher's choice doesn't count for Fachraum's assignments
+    await apiLogin(other, ACCOUNTS.teacher);
+    const r = await other.post('/api/lernapp_teacher_settings', { data: { app_id: app.id, settings: { subtraktion: 'entbuendeln' } } });
+    expect((await r.json()).ok).toBe(true);
+
+    await login(page, FR);
+    await page.goto('/lernapps');
+    const m = await assignDialog(page, app.id);
+    const settings = m.getByTestId('lernapp_assign_settings');
+    const mine = settings.getByTestId('lernapp_assign_my_settings');
+    // not a field of the assignment: a line with »Ändern«
+    await expect(mine).toContainText('Schriftliche Subtraktion: Mit Übertrag');
+    await expect(mine).toContainText('Sie gelten für alle deine Zuweisungen dieser App.');
+    await expect(settings.locator('fieldset[data-key="subtraktion"]')).toHaveCount(0);
+    await m.locator('#ti_lernapp_course').selectOption(COURSE);
+    await settings.locator('#ti_lernapp_setting_bis').fill('12');
+    await mine.locator('#bu_lernapp_assign_my_settings').click();
+    const d = page.locator('#lernappMySettingsModal');
+    await expect(d).toBeVisible();
+    await expect(m).toBeHidden();
+    await expect(d.locator('#lernapp_my_settings_app')).toHaveText(app.title);
+    const group = d.locator('fieldset[data-key="subtraktion"]');
+    await expect(group.getByLabel(/Mit Übertrag/)).toBeChecked();
+    await group.locator('.pv-la-choice').nth(1).click();
+    await d.locator('#bu_save_lernapp_my_settings').click();
+    await expect(d).toBeHidden();
+    // back in the dialog, with what was filled in
+    await expect(m).toBeVisible();
+    await expect(mine).toContainText('Schriftliche Subtraktion: Mit Entbündeln');
+    await expect(m.locator('#ti_lernapp_course')).toHaveValue(COURSE);
+    await expect(settings.locator('#ti_lernapp_setting_bis')).toHaveValue('12');
+    await m.locator('#bu_save_lernapp_assign').click();
+    await expect(m).toBeHidden();
+    // the assignment's list names what belongs to the assignment only
+    const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
+    await expect(given.locator('.pv-la-setting-summary')).toHaveText(['Größter Faktor: 12']);
+
+    expect(await settingsInApp(max)).toEqual({ subtraktion: 'entbuendeln', bis: 12 });
+
+    // changed under »Alle Apps«: counts for the assignment already given
+    await page.locator('#bu_lernapps_tab_alle').click();
+    await page.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"] .bu_lernapp_my_settings`).click();
+    await expect(d).toBeVisible();
+    await expect(group.getByLabel(/Mit Entbündeln/)).toBeChecked();
+    await group.locator('.pv-la-choice').nth(0).click();
+    await d.locator('#bu_save_lernapp_my_settings').click();
+    await expect(d).toBeHidden();
+    await expect(page.locator('#lernappAssignModal')).toBeHidden();
+    expect(await settingsInApp(max)).toEqual({ subtraktion: 'uebertrag', bis: 12 });
+
+    // a teacher opening the app: her own choice, the rest the defaults
+    const torstenson = await newUserPage();
+    await login(torstenson, ACCOUNTS.teacher);
+    expect(await settingsInApp(torstenson)).toEqual({ subtraktion: 'entbuendeln', bis: 10 });
+
+    // checked on the server; for teachers only
+    const bad = await page.request.post('/api/lernapp_teacher_settings', { data: { app_id: app.id, settings: { subtraktion: 'borgen' } } });
+    expect(await bad.json()).toMatchObject({ ok: false, message: '»Schriftliche Subtraktion«: Bitte wähle eine der Möglichkeiten.' });
+    expect((await max.request.post('/api/lernapp_teacher_settings', { data: { app_id: app.id, settings: {} } })).status()).not.toBe(200);
+  } finally {
+    await other.dispose();
+    await removeApp(app);
+  }
+});
+
 // from an app: a teacher chose topics or tasks there; the link opens the
 // assign dialog with these settings filled in, the rest as always
 test('Lern-Apps zuweisen über einen Link der App: die Einstellungen sind eingetragen, der Rest wie immer', async ({ page, baseURL }, testInfo) => {

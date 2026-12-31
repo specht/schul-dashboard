@@ -40,6 +40,15 @@
 # teacher's settings as JSON (LernAppSettings), nil if the app has none; the
 # app gets them in ready(): those of the assignment it was opened through,
 # else of the newest assignment that reaches the student, else the defaults.
+#
+# Settings with »scope": "teacher« each teacher chooses once for all her
+# assignments of the app (»Deine Einstellungen«), not per assignment:
+#
+#   (:LernAppTeacherSettings {app, json, updated})-[:OF]->(:User)
+#
+# A student gets those of the teacher of the assignment found above (then
+# what an older assignment holds, then the default); a teacher opening the
+# app gets her own. Deleting an app deletes them.
 
 # where the apps live, each at https://<id>.<LERNAPPS_DOMAIN>/ (optional
 # setting in credentials.rb; scheme and port as in WEB_ROOT)
@@ -282,6 +291,8 @@ class Main < Sinatra::Base
                 :teacher => info[:display_name_official] || info[:display_name] || '',
                 # the form in »Zuweisen«
                 :settings => teacher_logged_in? ? lernapp_settings_for_page(a[:id]) : nil,
+                # what the teacher chose once for the app (»Deine Einstellungen«)
+                :my_settings => teacher_logged_in? ? lernapp_my_teacher_settings(a[:id]) : nil,
             }.compact
         end.compact.sort_by { |a| [LernAppRules.sort_key(a[:subject]), LernAppRules.sort_key(a[:title]), a[:id]] }
     end
@@ -302,6 +313,29 @@ class Main < Sinatra::Base
                 o['example'] ? o.merge('example' => "/api/lernapp_beispielbild/#{app_id}/#{s['key']}/#{i}?v=#{version[0, 12]}") : o
             end)
         end
+    end
+
+    # the settings a teacher chose once for an app (»scope": "teacher«),
+    # as stored: {app id => Hash}
+    def lernapp_teacher_settings_of(email)
+        @lernapp_teacher_settings_of ||= {}
+        @lernapp_teacher_settings_of[email] ||= neo4j_query(<<~END_OF_QUERY, :email => email).to_h do |row|
+            MATCH (s:LernAppTeacherSettings)-[:OF]->(:User {email: $email})
+            RETURN s.app AS app, s.json AS json
+            ORDER BY s.updated;
+        END_OF_QUERY
+            v = JSON.parse(row['json'].to_s) rescue nil
+            [row['app'], v.is_a?(Hash) ? v : {}]
+        end
+    end
+
+    # the logged-in teacher's choices for the settings chosen per teacher:
+    # {key => value} (the default where she hasn't chosen), nil if the app
+    # has none
+    def lernapp_my_teacher_settings(app_id)
+        declared = LernAppSettings.per_teacher(lernapp_live_settings(app_id))
+        return nil if declared.empty?
+        LernAppSettings.effective(declared, {}, lernapp_teacher_settings_of(@session_user[:email])[app_id])
     end
 
     # the stored settings of an assignment (a Hash) or nil
@@ -822,7 +856,7 @@ class Main < Sinatra::Base
             DETACH DELETE t;
         END_OF_QUERY
         neo4j_query(<<~END_OF_QUERY, :id => data[:id])
-            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion OR r:LernAppFeedback OR r:LernAppFehler OR r:LernAppNutzung) AND r.app = $id
+            MATCH (r) WHERE (r:LernAppReport OR r:LernAppResult OR r:LernAppVersion OR r:LernAppFeedback OR r:LernAppFehler OR r:LernAppNutzung OR r:LernAppTeacherSettings) AND r.app = $id
             DETACH DELETE r;
         END_OF_QUERY
         lernapp_test_delete(data[:id])
@@ -1071,7 +1105,13 @@ class Main < Sinatra::Base
         # how many students open it, and through which start (include/lernapp_nutzung.rb)
         lernapp_nutzung_merken(t, params['start'])
         mode = Main.dark_mode_of(t[:user_node])
-        settings = t[:test] || t[:as_teacher] ? nil : lernapp_settings_for_student(params['freischaltung'], t[:app][:id], t[:email])
+        settings = if t[:test]
+                       nil
+                   elsif t[:as_teacher]
+                       lernapp_settings_for_teacher(t[:app][:id], t[:email])
+                   else
+                       lernapp_settings_for_student(params['freischaltung'], t[:app][:id], t[:email])
+                   end
         assignment = nil
         if t[:level] == 2 && !t[:as_teacher]
             if t[:test]
@@ -1206,7 +1246,24 @@ class Main < Sinatra::Base
             x = rows.map { |row| row['x'] }.find { |y| LernAppTargets.applies?(y, email, info[:klasse], keys) }
         end
         return nil unless x
-        LernAppSettings.effective(declared, lernapp_assignment_settings(x))
+        # the settings chosen per teacher: those of the assignment's teacher
+        teacher = nil
+        unless LernAppSettings.per_teacher(declared).empty?
+            row = neo4j_query(<<~END_OF_QUERY, :id => x[:id]).first
+                MATCH (:LernAppAssignment {id: $id})-[:BY]->(u:User)
+                RETURN u.email AS email;
+            END_OF_QUERY
+            teacher = row && lernapp_teacher_settings_of(row['email'])[app_id]
+        end
+        LernAppSettings.effective(declared, lernapp_assignment_settings(x), teacher)
+    end
+
+    # a teacher opening the app: the defaults, with her own choices for the
+    # settings chosen per teacher; nil if the app has none of those
+    def lernapp_settings_for_teacher(app_id, email)
+        declared = lernapp_live_settings(app_id)
+        return nil if LernAppSettings.per_teacher(declared).empty?
+        LernAppSettings.effective(declared, {}, lernapp_teacher_settings_of(email)[app_id])
     end
 
     # the assignment of this app that reaches the student, or nil
@@ -1443,8 +1500,9 @@ class Main < Sinatra::Base
         return [nil, {:field => 'note', :message => message}] if message
         start_page = data.key?(:start_page) ? data[:start_page] : !due.empty?
         assert([true, false].include?(start_page), 'start_page: true or false')
-        # the teacher's settings, as the live version declares them
-        declared = lernapp_live_settings(app_id)
+        # the teacher's settings, as the live version declares them (those
+        # chosen per teacher aren't part of an assignment)
+        declared = LernAppSettings.per_assignment(lernapp_live_settings(app_id))
         settings, message = LernAppSettings.clean(declared, data[:settings])
         return [nil, {:field => 'settings', :message => message}] if message
         settings = declared.empty? ? nil : settings.to_json
@@ -1504,6 +1562,33 @@ class Main < Sinatra::Base
             RETURN x.id;
         END_OF_QUERY
         respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    # »Deine Einstellungen«: what the teacher chooses once for all her
+    # assignments of an app (the settings with »scope": "teacher«)
+    post '/api/lernapp_teacher_settings' do
+        require_teacher!
+        data = parse_request_data(:required_keys => [:app_id, :settings], :types => {:settings => Hash},
+                                  :max_body_length => 32 * 1024, :max_value_lengths => {:app_id => 100})
+        app = lernapp_with_owner(data[:app_id])
+        assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
+        assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
+        assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
+        declared = LernAppSettings.per_teacher(lernapp_live_settings(app[0][:id]))
+        assert(!declared.empty?, 'Lern-App has no settings per teacher')
+        settings, message = LernAppSettings.clean(declared, data[:settings])
+        if message
+            respond(:ok => false, :field => 'settings', :message => message)
+            return
+        end
+        neo4j_query_expect_one(<<~END_OF_QUERY, :app => app[0][:id], :email => @session_user[:email], :json => settings.to_json, :ts => Time.now.to_i)
+            MATCH (u:User {email: $email})
+            MERGE (s:LernAppTeacherSettings {app: $app})-[:OF]->(u)
+            SET s.json = $json, s.updated = $ts
+            RETURN s.app;
+        END_OF_QUERY
+        @lernapp_teacher_settings_of = nil
+        respond(:ok => true, :my_settings => lernapp_my_teacher_settings(app[0][:id]))
     end
 
     post '/api/lernapp_assignment_delete' do

@@ -48,7 +48,9 @@ legt die App selbst fest. Auf Stufe 0 bleibt so etwas im Browser des
 Geräts und fehlt auf einem anderen Gerät oder nach dem Löschen der
 Browserdaten. Auf Stufe 1 liegt es im Dashboard, gehört zur Anmeldung der
 Schüler:in und ist auf jedem Gerät da; die App selbst sieht nur den Stand
-der Person, die gerade angemeldet ist.
+der Person, die gerade angemeldet ist. Ist eine App auf zwei Geräten
+gleichzeitig offen, überschreibt das ältere nicht den neueren Stand: Die
+App sagt es und lädt auf Wunsch neu.
 
 **In keiner Stufe:** persönliche Daten in der App (einzige Ausnahme: Ab
 Stufe 1 darf die App den Vornamen der angemeldeten Person anzeigen, sie
@@ -854,6 +856,7 @@ Das Skript stellt das Objekt `LernApp` bereit:
 | `load()` | den Lernstand holen, `null`, wenn es keinen gibt | ab 1 |
 | `save(stand)` | den Lernstand speichern | ab 1 |
 | `reset()` | den Lernstand löschen | ab 1 |
+| `merge(funktion)` | freiwillig: zwei Stände zusammenführen, wenn auf zwei Geräten geübt wurde | ab 1 |
 | `report(werte)` | die Werte aus `teacher_view` für diese Woche melden | 2 |
 | `result(ergebnis)` | das Ergebnis der Zuweisung melden (`erledigt` und die Werte aus `results`) | 2 |
 
@@ -929,7 +932,7 @@ const info = await LernApp.ready();
 - Mehr erfährt die App nicht: keine Nachnamen, E-Mail-Adressen, Klassen
   oder Kennungen. Frage auch nicht danach, und lass keine Namen eingeben.
 
-#### `LernApp.load()`, `LernApp.save(stand)` und `LernApp.reset()` (ab Stufe 1)
+#### `LernApp.load()`, `LernApp.save(stand)`, `LernApp.reset()` und `LernApp.merge(funktion)` (ab Stufe 1)
 
 ```js
 let stand = (await LernApp.load()) || { version: 1, intervalle: {} };
@@ -944,9 +947,40 @@ LernApp.save(stand);
   dass der Stand angenommen ist, nicht, dass er schon im Dashboard liegt.
 - **`load()` kann scheitern**, wenn das Dashboard gerade nicht erreichbar
   ist: Dann wird das Promise abgelehnt. Das ist etwas anderes als `null`
-  (es gibt keinen Stand). Fang den Fehler ab, sag es der Schüler:in und
-  rufe `save()` erst auf, wenn `load()` gelungen ist, sonst überschreibt
-  ein leerer Stand den gespeicherten.
+  (es gibt noch keinen Stand). Fang den Fehler ab, sag es der Schüler:in,
+  versuch es noch einmal und fang erst an, wenn `load()` gelungen ist.
+- **Kein Stand überschreibt einen neueren.** `save()` schickt immer den
+  ganzen Stand. Das Dashboard nimmt ihn nur an, wenn der gespeicherte noch
+  der ist, den diese Seite geladen oder selbst gespeichert hat. Wurde
+  inzwischen auf einem anderen Gerät oder in einem anderen Fenster geübt,
+  oder hat die App den Stand nie geladen, bleibt der gespeicherte erhalten:
+  Das Skript speichert und meldet auf dieser Seite nichts mehr, sagt es der
+  Schüler:in und bietet „Neu laden“ an (und „Stand von hier
+  herunterladen“). Dafür muss die App nichts tun. `save()` wird dabei nicht
+  abgelehnt. Ohne Dashboard gibt es diese Prüfung nicht.
+- **`merge()` (freiwillig):** Kann die App zwei Stände sinnvoll
+  zusammenführen, etwa weil sie je Aufgabe ein Ergebnis führt, gib ihr
+  dafür eine Funktion. Dann geht es ohne Neuladen weiter:
+
+  ```js
+  LernApp.merge((meiner, gespeicherter) => {
+    stand = zusammen(meiner, gespeicherter); // die App macht selbst damit weiter
+    return stand;                            // das Dashboard speichert ihn
+  });
+  ```
+
+  Ruf es einmal beim Start auf. Die Funktion gibt den gemeinsamen Stand
+  sofort zurück (kein Promise), und die App arbeitet mit ihm weiter, sonst
+  fehlt beim nächsten `save()` wieder etwas. Zähle nichts doppelt: Beide
+  Stände haben einen gemeinsamen Anfang, nimm also je Aufgabe den
+  neueren oder größeren Wert, statt zu addieren. Ist der gespeicherte Stand
+  gelöscht oder hat er eine höhere `version`, ruft das Skript sie nicht
+  auf, dann lädt die Schüler:in neu.
+- **So probierst du es aus:** Die Lehrkraft öffnet die App mit „Testen“ in
+  zwei Fenstern (siehe „Im Dashboard testen“), übt im ersten und dann im
+  zweiten. Im zweiten erscheint „Es gibt einen neueren Stand“, oder
+  `merge()` führt beide zusammen. Lokal geht das nicht; die Funktion für
+  `merge()` selbst prüfst du mit `node --test`.
 - Speichere den Lernstand und kein Protokoll einzelner Versuche mit
   Zeitpunkten. Freitexte der Schüler:in (Entwürfe, Notizen) dürfen in den
   Stand, denn ihn sieht nur sie selbst; in `report()` und `result()` nie. Erlaubt sind Tage, die die
@@ -1553,6 +1587,8 @@ Kurz:
   Dashboard gestaltet, dann Navigation in der eigenen Fläche; mit Leiste
   links oder unten, dann eigene Farben und Name der App in der Leiste.
   Nie nach Zugangsdaten fragen.
+- Scheitert LernApp.load(), nicht mit leerem Stand anfangen (null heißt:
+  noch kein Stand; abgelehnt heißt: gerade nicht erreichbar).
 - Alte Stände immer laden und umwandeln; je Stand-version ein Beispiel
   unter lernapp-tests/staende/, nie löschen.
 - Pushen, dann https://<dashboard>/lernapps/<id>/status.json lesen.
@@ -1578,7 +1614,8 @@ Kurz:
 - [ ] alte Stände (auch im Browser gespeicherte) werden geladen und
       umgewandelt; für jede `version` ein Beispielstand unter
       `lernapp-tests/staende/`, keiner gelöscht
-- [ ] scheitert `load()`, speichert die App nichts über den alten Stand
+- [ ] scheitert `load()`, sagt die App es und fängt nicht mit leerem Stand
+      an
 - [ ] Stufe 2: nur deklarierte Werte, immer alle; `result()` nur bei
       `assignment`; Raster je Zuweisung: nur Zeilen dieser Zuweisung
 - [ ] Namen und Quellen stehen in der App, wo die Lizenz es verlangt
@@ -1607,14 +1644,18 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-01**
-  - Die Anleitung ist mit der Plattform abgeglichen. An der Schnittstelle
-    und an `lernapp.json` ändert sich nichts, `_lernapp/lernapp-1.js` ist
-    dieselbe. Neu beschrieben: alle Aufrufe auf einen Blick („Die
+  - Ein älterer Stand überschreibt keinen neueren mehr, etwa wenn jemand
+    auf zwei Geräten übt: Das Skript sagt es und bietet „Neu laden“ an. An
+    der App ändert sich dafür nichts. Neu und freiwillig:
+    `LernApp.merge()`, damit die App zwei Stände selbst zusammenführt
+    (siehe „`LernApp.load()`“). Übernimm die aktuelle
+    `_lernapp/lernapp-1.js`.
+  - Die Anleitung ist mit der Plattform abgeglichen, sonst ändert sich an
+    der Schnittstelle und an `lernapp.json` nichts. Neu beschrieben: alle Aufrufe auf einen Blick („Die
     Schnittstelle“), wann eine Version eine neue Freigabe braucht, die
     Grenzen bei `settings` und die Regeln für `key` und `label`.
   - Sieh bei deiner App zwei Dinge nach, die vorher nicht hier standen:
-    Scheitert `load()`, darf kein leerer Stand gespeichert werden (siehe
-    „`LernApp.load()`“). Und `report()` und `result()` ersetzen die vorige
+    Scheitert `load()`, fängt die App nicht mit leerem Stand an. Und `report()` und `result()` ersetzen die vorige
     Meldung ganz.
   - Berichtigt: Der Info-Knopf zeigt die Quellen noch nicht; wo die Lizenz
     es verlangt (etwa CC BY), nennt die App Name und Quelle selbst.

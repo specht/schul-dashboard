@@ -652,6 +652,25 @@ module LernAppSettings
     end
 end
 
+# The revisions of a learning state (include/lernapps.rb): each save names
+# the new one itself (rev) and what may be saved now (revs: the one it
+# loaded, and its own saves it got no answer for).
+module LernAppStateRev
+    # nothing is saved
+    NONE = ''
+    # saved before there were revisions
+    UNNAMED = '0'
+    REVS_MAX = 20
+
+    # both, or neither (a page still open from before)
+    def self.valid?(rev, revs)
+        return true if rev.nil? && revs.nil?
+        rev.is_a?(String) && rev.match?(/\A[0-9A-Za-z]{8,32}\z/) &&
+            revs.is_a?(Array) && revs.size.between?(1, REVS_MAX) &&
+            revs.all? { |r| r.is_a?(String) && r.match?(/\A[0-9A-Za-z]{0,32}\z/) }
+    end
+end
+
 # What a level 2 app tells teachers (doc/Lern-Apps.md, »Was die Lehrkraft
 # sieht«): report() each week, result() each assignment. Only declared keys,
 # numbers or grids with declared rows and values – the same checks as in

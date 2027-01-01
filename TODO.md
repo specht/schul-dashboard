@@ -358,6 +358,10 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
       fallen ohne Meldung weg. Bei `settings` meldet die Prüfung es schon;
       hier ebenso. Danach den Hinweis „Achtung“ unter „lernapp.json“ in
       doc/Lern-Apps.md streichen.
+- [ ] Lern-Apps, `lernapp-1.js`: Beim Verlassen der Seite speichert das
+      Skript mit `keepalive`; Browser nehmen dafür höchstens 64 KB an, ein
+      Stand darf 100 KB haben. Bei größeren Ständen könnte also die letzte
+      Sekunde vor dem Schließen fehlen. Nachstellen und beheben.
 - [ ] Lern-Apps: Was die Anleitung bis zum 31.12.2026 beschrieb, es aber
       nicht gibt: öffentliche Seite für Eltern mit Stufen und Verzeichnis
       der Apps (`/lernapps/info`), Quellen und Lizenzen im Info-Knopf,

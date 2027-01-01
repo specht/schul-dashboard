@@ -406,6 +406,104 @@
     var saveTimer = null;
     var wiped = false;       // the state was reset, the page reloads: keep nothing more
 
+    // The dashboard names what is saved (a revision, '' for nothing) and
+    // takes a new state only from a page that knows the saved one: the
+    // revision it loaded, or one it wrote itself (also one it got no answer
+    // for). Otherwise the state changed elsewhere – another device, another
+    // window – or never loaded; then the app combines both (merge()) or
+    // this page stops saving and asks to reload.
+    var REVS_MAX = 20;
+    var MERGES_MAX = 3;
+    var stateRevs = [''];
+    var stateLoaded = false;
+    var stateSent = 0;       // the number of the last save on its way
+    var stateQueue = Promise.resolve();
+    var merging = false;
+    var merges = 0;          // in a row, without a save that arrived
+    var mergeStates = null;  // the app's function
+    var stopped = false;     // this page saves and reports nothing more
+
+    function newRev() {
+        return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(10)), function (b) {
+            return ('0' + b.toString(16)).slice(-2);
+        }).join('');
+    }
+
+    // one request about the state after the other
+    function queued(f) {
+        var p = stateQueue.then(f);
+        stateQueue = p.catch(function () { /* whoever asked hears about it */ });
+        return p;
+    }
+
+    function knowRev(r) {
+        stateRevs = [r && typeof r.rev === 'string' ? r.rev : ''];
+    }
+
+    function putState(stand, keepalive) {
+        var n = ++stateSent;
+        var rev = newRev();
+        var body = { stand: stand, rev: rev, revs: stateRevs.slice() };
+        stateRevs.push(rev);
+        if (stateRevs.length > REVS_MAX) stateRevs.splice(1, 1);
+        return api('PUT', 'state', body, keepalive).then(function () {
+            merges = 0;
+            if (n === stateSent) stateRevs = [rev];
+        }, function (error) {
+            // a later save is on its way: that one decides
+            if (n !== stateSent) return;
+            if (error.status === 409) return changedElsewhere(stand);
+            // keep it for the next try
+            if (pendingState === undefined) pendingState = stand;
+        });
+    }
+
+    function changedElsewhere(mine) {
+        if (wiped || stopped) return;
+        if (pendingState === undefined) pendingState = mine;
+        if (!mergeStates || !stateLoaded || merges >= MERGES_MAX) return stopSaving();
+        merging = true;
+        return api('GET', 'state').then(function (r) {
+            merging = false;
+            if (wiped || stopped) return;
+            var saved = r && isPlainObject(r.stand) ? r.stand : null;
+            // deleted elsewhere, or saved by a newer version of the app
+            if (!saved || Number(saved.version || 0) > Number(pendingState.version || 0)) return stopSaving();
+            var both;
+            try {
+                both = JSON.parse(JSON.stringify(mergeStates(JSON.parse(JSON.stringify(pendingState)), saved)));
+            } catch (e) {
+                noteError('merge(): ' + (e && e.message ? e.message : String(e)), '');
+                return stopSaving();
+            }
+            if (!isPlainObject(both) || new Blob([JSON.stringify(both)]).size > STATE_MAX) return stopSaving();
+            merges += 1;
+            pendingState = undefined;
+            knowRev(r);
+            return putState(both, false);
+        }, function () {
+            // not reachable: the next save asks again
+            merging = false;
+        });
+    }
+
+    function stopSaving() {
+        stopped = true;
+        pendingReport = null;
+        askToReload();
+    }
+
+    // two states of this app that grew apart become one: f(mine, saved)
+    // gives the state both go on with, and the app goes on with it as well
+    function merge(f) {
+        return readyPromise.then(function () {
+            var e = levelAtLeast(1, 'merge()');
+            if (e) return fail(e);
+            if (typeof f !== 'function') return fail('merge() erwartet eine Funktion.');
+            mergeStates = f;
+        });
+    }
+
     function levelAtLeast(n, what) {
         if (level !== null && level < n) return what + ' gibt es erst ab Stufe ' + n + ' (lernapp.json: "level": ' + level + ').';
         return null;
@@ -414,17 +512,23 @@
     function flushState(keepalive) {
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         if (pendingState === undefined) return Promise.resolve();
-        var stand = pendingState;
-        pendingState = undefined;
         if (!app) {
-            storageSet('localStorage', prefix + 'stand', JSON.stringify(stand));
+            storageSet('localStorage', prefix + 'stand', JSON.stringify(pendingState));
+            pendingState = undefined;
             return Promise.resolve();
         }
-        if (!token) return Promise.resolve();
-        return api('PUT', 'state', { stand: stand }, keepalive).catch(function () {
-            // keep it for the next try
-            if (pendingState === undefined) pendingState = stand;
-        });
+        if (!token) {
+            pendingState = undefined;
+            return Promise.resolve();
+        }
+        function send() {
+            if (pendingState === undefined || merging || stopped || wiped) return;
+            var stand = pendingState;
+            pendingState = undefined;
+            return putState(stand, keepalive);
+        }
+        // the page goes: at once, without waiting for an answer
+        return keepalive ? Promise.resolve(send()) : queued(send);
     }
 
     window.addEventListener('pagehide', function () { flushState(true); });
@@ -436,13 +540,27 @@
         return readyPromise.then(function () {
             var e = levelAtLeast(1, 'load()');
             if (e) return fail(e);
-            if (pendingState !== undefined) return JSON.parse(JSON.stringify(pendingState));
-            if (!app) {
-                var raw = storageGet('localStorage', prefix + 'stand');
-                try { return raw ? JSON.parse(raw) : null; } catch (x) { return null; }
-            }
-            if (!token) return null;
-            return api('GET', 'state').then(function (r) { return r && isPlainObject(r.stand) ? r.stand : null; });
+            return readState(true);
+        });
+    }
+
+    // forApp: the app goes on with what it gets, so it may replace it
+    // (not for the download, which changes nothing in the app)
+    function readState(forApp) {
+        if (pendingState !== undefined) return Promise.resolve(JSON.parse(JSON.stringify(pendingState)));
+        if (!app) {
+            var raw = storageGet('localStorage', prefix + 'stand');
+            try { return Promise.resolve(raw ? JSON.parse(raw) : null); } catch (x) { return Promise.resolve(null); }
+        }
+        if (!token) return Promise.resolve(null);
+        return queued(function () {
+            return api('GET', 'state').then(function (r) {
+                if (forApp) {
+                    knowRev(r);
+                    stateLoaded = true;
+                }
+                return r && isPlainObject(r.stand) ? r.stand : null;
+            });
         });
     }
 
@@ -455,7 +573,7 @@
             try { json = JSON.stringify(stand); } catch (x) { return fail('save(): Der Stand lässt sich nicht als JSON speichern.'); }
             if (new Blob([json]).size > STATE_MAX) return fail('save(): Der Stand ist größer als 100 KB.');
             if (stand.version === undefined) console.warn('LernApp: Der Stand hat keine »version« (siehe »Alte Stände«).');
-            if (wiped) return;
+            if (wiped || stopped) return;
             pendingState = JSON.parse(json);
             if (saveTimer) clearTimeout(saveTimer);
             saveTimer = setTimeout(function () { flushState(false); }, 1000);
@@ -472,7 +590,15 @@
                 storageSet('localStorage', prefix + 'stand', null);
                 return;
             }
-            if (token) return api('DELETE', 'state').then(function () {});
+            if (token) {
+                return queued(function () {
+                    return api('DELETE', 'state').then(function () {
+                        stateSent += 1;
+                        stateRevs = [''];
+                        stateLoaded = true;
+                    });
+                });
+            }
         });
     }
 
@@ -483,7 +609,7 @@
 
     function sendReport(keepalive) {
         if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
-        if (!pendingReport) return;
+        if (!pendingReport || stopped) return;
         var body = pendingReport;
         pendingReport = null;
         api('PUT', body.kind, body.data, keepalive).catch(function () {});
@@ -557,7 +683,7 @@
 
     // the same format as the samples in lernapp-tests/staende/
     function exportState() {
-        if (level >= 1) return load().then(function (stand) { return { stand: stand }; });
+        if (level >= 1) return readState(false).then(function (stand) { return { stand: stand }; });
         return Promise.resolve({ localStorage: ownLocalStorage() });
     }
 
@@ -582,7 +708,11 @@
         if (!isPlainObject(data)) return fail('Die Datei enthält keinen Stand.');
         if (level >= 1) {
             if (!isPlainObject(data.stand)) return fail('Die Datei enthält keinen Stand dieser App.');
-            return save(data.stand).then(function () { return flushState(false); });
+            // on purpose: it replaces whatever is saved now
+            return (app && token ? queued(function () { return api('GET', 'state').then(knowRev); }) : Promise.resolve()).then(function () {
+                stopped = false;
+                return save(data.stand);
+            }).then(function () { return flushState(false); });
         }
         if (!isPlainObject(data.localStorage)) return fail('Die Datei enthält keinen Stand dieser App.');
         try {
@@ -611,6 +741,9 @@
         '.panel { position: fixed; z-index: 2147483001; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.25); }',
         '.panel[hidden] { display: none; }',
         '@media (max-width: 480px) { .panel { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 12px 12px 0 0; max-height: 85vh; } }',
+        '.stopp { box-sizing: border-box; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }',
+        '.stopp::backdrop { background: rgba(0,0,0,.45); }',
+        '.stopp h2 { margin: 0; font-size: 17px; }',
         '.kopf { display: flex; align-items: flex-start; gap: 8px; }',
         '.kopf h2 { flex: 1; margin: 0; font-size: 17px; }',
         '.zu { width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: none; color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }',
@@ -723,16 +856,7 @@
 
         var knoepfe = el('div', { 'class': 'knoepfe' });
         var down = el('button', { type: 'button', 'data-testid': 'lernapp_herunterladen' }, 'Stand herunterladen');
-        down.addEventListener('click', function () {
-            exportState().then(function (data) {
-                var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-                var a = el('a', { download: (app ? app.id : 'lernapp') + '-stand.json' });
-                a.href = URL.createObjectURL(blob);
-                panel.appendChild(a);
-                a.click();
-                setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-            });
-        });
+        down.addEventListener('click', function () { downloadState(panel); });
         knoepfe.appendChild(down);
         var file = el('input', { type: 'file', accept: '.json,application/json', hidden: '' });
         var up = el('button', { type: 'button', 'data-testid': 'lernapp_laden' }, 'Stand laden');
@@ -803,6 +927,42 @@
             label: 'Stand zurücksetzen', ok: 'Zurücksetzen', testid: 'lernapp_zuruecksetzen', danger: true,
             text: text,
             action: resetState
+        });
+    }
+
+    // the saved state isn't the one this page knows: nothing is saved here
+    // any more; the page reloads with the saved one. What is only here can
+    // be downloaded first.
+    function askToReload() {
+        var made = makeHost(document.body);
+        var box = el('dialog', { 'class': 'stopp', 'aria-labelledby': 'lernapp-stopp-titel', 'data-testid': 'lernapp_neuer_stand' });
+        box.addEventListener('cancel', function (e) { e.preventDefault(); });
+        box.appendChild(el('h2', { id: 'lernapp-stopp-titel' }, stateLoaded ? 'Es gibt einen neueren Stand' : 'Dein Stand ist nicht geladen'));
+        box.appendChild(el('p', {}, stateLoaded
+            ? 'Dein Lernstand wurde inzwischen an anderer Stelle geändert, zum Beispiel auf einem anderen Gerät oder in einem anderen Fenster. Damit er erhalten bleibt, speichert die App hier nichts mehr.'
+            : 'Für dich ist schon ein Lernstand gespeichert, aber die App hat ihn beim Start nicht geladen. Damit er erhalten bleibt, speichert die App hier nichts mehr.'));
+        box.appendChild(el('p', {}, 'Lade neu, dann machst du mit dem gespeicherten Stand weiter. Was du hier zuletzt gemacht hast, ist darin nicht enthalten.'));
+        var knoepfe = el('div', { 'class': 'knoepfe' });
+        var down = el('button', { type: 'button', 'data-testid': 'lernapp_neuer_stand_herunterladen' }, 'Stand von hier herunterladen');
+        down.addEventListener('click', function () { downloadState(box); });
+        var again = el('button', { type: 'button', 'data-testid': 'lernapp_neuer_stand_laden' }, 'Neu laden');
+        again.addEventListener('click', function () { location.reload(); });
+        knoepfe.appendChild(down);
+        knoepfe.appendChild(again);
+        box.appendChild(knoepfe);
+        made.shadow.appendChild(box);
+        if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+        again.focus();
+    }
+
+    function downloadState(parent) {
+        return exportState().then(function (data) {
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var a = el('a', { download: (app ? app.id : 'lernapp') + '-stand.json' });
+            a.href = URL.createObjectURL(blob);
+            parent.appendChild(a);
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
         });
     }
 
@@ -994,7 +1154,7 @@
 
     function updateDebugBar() {
         if (!debugOut || debugOut.hidden) return;
-        load().catch(function () { return undefined; }).then(function (stand) {
+        readState(false).catch(function () { return undefined; }).then(function (stand) {
             debugOut.textContent = JSON.stringify({
                 stand: level >= 1 ? stand : undefined,
                 localStorage: level >= 1 ? undefined : ownLocalStorage(),
@@ -1107,6 +1267,7 @@
         load: load,
         save: save,
         reset: reset,
+        merge: merge,
         report: report,
         result: result,
         opened: opened,

@@ -927,7 +927,12 @@ class Main < Sinatra::Base
     # requests from other sites gain nothing (main.rb lets them through).
     #
     #   (:LernAppToken {token, app, created, expires})-[:FOR]->(:User)
-    #   (:LernAppState {app, json, updated})-[:OF]->(:User)
+    #   (:LernAppState {app, json, rev, updated})-[:OF]->(:User)
+    #
+    # rev: names what is saved, a new one with each save. A page may only
+    # replace the state it knows (LernAppStateRev in lernapp_rules.rb), so an
+    # older copy on another device, or an app that couldn't load the state,
+    # doesn't overwrite a newer one.
 
     LERNAPP_TOKEN_SECONDS = 12 * 3600
     LERNAPP_STATE_MAX = 100 * 1024
@@ -1053,14 +1058,46 @@ class Main < Sinatra::Base
         END_OF_QUERY
     end
 
-    # the JSON of one person's state of an app, or nil
-    def lernapp_state_json(email, app_id)
+    # one person's state of an app: [json, rev]; without one [nil, NONE]
+    def lernapp_state_with_rev(email, app_id)
         lernapp_drop_old_states(email)
-        row = neo4j_query(<<~END_OF_QUERY, :email => email, :app => app_id).first
+        row = neo4j_query(<<~END_OF_QUERY, :email => email, :app => app_id, :unnamed => LernAppStateRev::UNNAMED).first
             MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
-            RETURN s.json AS json;
+            RETURN s.json AS json, coalesce(s.rev, $unnamed) AS rev;
         END_OF_QUERY
-        row && row['json']
+        row ? [row['json'], row['rev']] : [nil, LernAppStateRev::NONE]
+    end
+
+    def lernapp_state_json(email, app_id)
+        lernapp_state_with_rev(email, app_id)[0]
+    end
+
+    # saves a state if what is saved now is one of revs (nil: a page still
+    # open from before there were revisions, always); false: it isn't.
+    # Setting a property first locks the state, so of two saves at the same
+    # moment the second one sees what the first one wrote.
+    def lernapp_save_state(email, app_id, json, rev, revs)
+        lernapp_drop_old_states(email)
+        values = {:email => email, :app => app_id, :json => json, :rev => rev, :revs => revs, :ts => Time.now.to_i,
+                  :school_year => lernapp_school_year, :unnamed => LernAppStateRev::UNNAMED}
+        rows = neo4j_query(<<~END_OF_QUERY, values)
+            MATCH (s:LernAppState {app: $app})-[:OF]->(:User {email: $email})
+            SET s.checked = $ts
+            WITH s
+            WHERE $revs IS NULL OR coalesce(s.rev, $unnamed) IN $revs
+            SET s.json = $json, s.rev = $rev, s.updated = $ts, s.school_year = $school_year
+            RETURN s.rev;
+        END_OF_QUERY
+        return true unless rows.empty?
+        return false unless revs.nil? || revs.include?(LernAppStateRev::NONE)
+        # none saved yet: another page may be making it right now
+        row = neo4j_query_expect_one(<<~END_OF_QUERY, values)
+            MATCH (u:User {email: $email})
+            MERGE (s:LernAppState {app: $app})-[:OF]->(u)
+            ON CREATE SET s.json = $json, s.rev = $rev, s.updated = $ts, s.school_year = $school_year
+            RETURN coalesce(s.rev, $unnamed) AS rev;
+        END_OF_QUERY
+        row['rev'] == rev
     end
 
     # »Deine gespeicherten Daten« on /lernapps: what apps keep for the person
@@ -1140,27 +1177,24 @@ class Main < Sinatra::Base
     get '/api/lernapp/v1/state' do
         t = lernapp_token!
         require_lernapp_level!(t, 1)
-        json = lernapp_state_json(t[:email], t[:data_app])
+        json, rev = lernapp_state_with_rev(t[:email], t[:data_app])
         stand = json ? (JSON.parse(json) rescue nil) : nil
         content_type 'application/json'
-        respond(:stand => stand)
+        respond(:stand => stand, :rev => rev)
     end
 
     put '/api/lernapp/v1/state' do
         t = lernapp_token!
         require_lernapp_level!(t, 1)
         halt 413 if request.content_length.to_i > LERNAPP_STATE_MAX + 1024
-        data = parse_request_data(:required_keys => [:stand], :types => {:stand => Hash},
+        data = parse_request_data(:required_keys => [:stand], :optional_keys => [:rev, :revs],
+                                  :types => {:stand => Hash, :revs => Array},
                                   :max_body_length => LERNAPP_STATE_MAX + 1024)
         json = data[:stand].to_json
         halt 413 if json.bytesize > LERNAPP_STATE_MAX
-        values = {:email => t[:email], :app => t[:data_app], :json => json, :ts => Time.now.to_i, :school_year => lernapp_school_year}
-        neo4j_query_expect_one(<<~END_OF_QUERY, values)
-            MATCH (u:User {email: $email})
-            MERGE (s:LernAppState {app: $app})-[:OF]->(u)
-            SET s.json = $json, s.updated = $ts, s.school_year = $school_year
-            RETURN s.app;
-        END_OF_QUERY
+        halt 422, 'rev' unless LernAppStateRev.valid?(data[:rev], data[:revs])
+        # not what the page knows: it must load first (lernapp-1.js says so)
+        halt 409 unless lernapp_save_state(t[:email], t[:data_app], json, data[:rev] || RandomTag.generate(20), data[:revs])
         content_type 'application/json'
         respond(:ok => true)
     end

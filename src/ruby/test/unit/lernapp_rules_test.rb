@@ -739,3 +739,16 @@ class LernAppRowsTest < Minitest::Test
         assert_same fixed, LernAppRows.fill(fixed, nil, read)
     end
 end
+
+# the revisions of a learning state
+class LernAppStateRevTest < Minitest::Test
+    def test_valid
+        assert LernAppStateRev.valid?(nil, nil)
+        assert LernAppStateRev.valid?('abcdef0123', [''])
+        assert LernAppStateRev.valid?('abcdef0123', ['0', 'abcdef0122'])
+        [[nil, ['']], ['abcdef0123', nil], ['kurz', ['']], ["abcdef0123\n", ['']], ['a' * 33, ['']], [7, ['']],
+         ['abcdef0123', []], ['abcdef0123', [nil]], ['abcdef0123', ['a b']], ['abcdef0123', [''] * 21], ['abcdef0123', '']].each do |rev, revs|
+            refute LernAppStateRev.valid?(rev, revs), [rev, revs].inspect
+        end
+    end
+end

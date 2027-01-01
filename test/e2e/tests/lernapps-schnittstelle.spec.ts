@@ -348,6 +348,146 @@ test('Lern-Apps Schnittstelle: »Stand zurücksetzen« im Info-Knopf löscht den
   expect(await page.evaluate(() => localStorage.getItem('einmaleins'))).toBeNull();
 });
 
+// saves and waits for the dashboard's answer: its status
+async function saveState(page: any, stand: any) {
+  const [answer] = await Promise.all([stateSaved(page), page.evaluate((s: any) => (window as any).LernApp.save(s), stand)]);
+  return answer.status();
+}
+
+// the state as the dashboard has it, seen by a fresh page
+async function savedState(page: any) {
+  const token = await tokenOf(page, 'beispiel-stufe-1');
+  const answer = await page.request.get(`${DASHBOARD}/api/lernapp/v1/state`, { headers: { Authorization: `Bearer ${token}` } });
+  return (await answer.json()).stand;
+}
+
+const stateOf = (beste: number) => ({ version: 1, beste, reihen: {} });
+
+test('Lern-Apps Schnittstelle: Stufe 1 – ein älterer Stand auf einem anderen Gerät ersetzt den neueren nicht', async ({ page, newUserPage }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler;
+  await login(page, student);
+  await openApp(page, `${STUFE_1}/`);
+  await page.evaluate(() => (window as any).LernApp.reset());
+  expect(await saveState(page, stateOf(1))).toBe(200);
+  const other = await newUserPage();
+  await login(other, student);
+  await openApp(other, `${STUFE_1}/`);
+  await expect(other.locator('#beste')).toHaveText('1');
+
+  // the first device goes on, more than once; then the other one saves
+  expect(await saveState(page, stateOf(20))).toBe(200);
+  expect(await saveState(page, stateOf(21))).toBe(200);
+  // looking at the download doesn't make the old copy the newer one
+  await other.getByTestId('lernapp_info').click();
+  await Promise.all([other.waitForEvent('download'), other.getByTestId('lernapp_herunterladen').click()]);
+  await other.keyboard.press('Escape');
+  expect(await saveState(other, stateOf(2))).toBe(409);
+  const stop = other.getByTestId('lernapp_neuer_stand');
+  await expect(stop).toBeVisible();
+  await expect(stop).toContainText('Es gibt einen neueren Stand');
+  await expect(stop.getByRole('button', { name: 'Neu laden' })).toBeFocused();
+  // Escape doesn't send anyone back into a page that no longer saves
+  await other.keyboard.press('Escape');
+  await expect(stop).toBeVisible();
+  expect(await savedState(page)).toEqual(stateOf(21));
+  // what is only here can be kept
+  const [file] = await Promise.all([other.waitForEvent('download'), stop.getByTestId('lernapp_neuer_stand_herunterladen').click()]);
+  const text = await (await file.createReadStream()).toArray();
+  expect(JSON.parse(Buffer.concat(text).toString())).toEqual({ stand: stateOf(2) });
+  // it saves nothing more, and doesn't fail
+  const puts: string[] = [];
+  other.on('request', (r: any) => { if (r.method() === 'PUT') puts.push(r.url()); });
+  expect(await other.evaluate(() => (window as any).LernApp.save({ version: 1, beste: 3 }).then(() => 'ok'))).toBe('ok');
+  await other.waitForTimeout(1500);
+  expect(puts).toEqual([]);
+  // »Neu laden«: on with the newer one, and it saves again
+  await stop.getByRole('button', { name: 'Neu laden' }).click();
+  await expect(other.locator('#beste')).toHaveText('21');
+  await expect(stop).toHaveCount(0);
+  expect(await saveState(other, stateOf(22))).toBe(200);
+
+  // deleted on one device: the other one doesn't bring it back
+  await other.evaluate(() => (window as any).LernApp.reset());
+  expect(await saveState(page, stateOf(23))).toBe(409);
+  await expect(page.getByTestId('lernapp_neuer_stand')).toBeVisible();
+  expect(await savedState(other)).toBeNull();
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 – LernApp.merge() führt zwei Stände zusammen', async ({ page, newUserPage }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler;
+  await login(page, student);
+  await openApp(page, `${STUFE_1}/`);
+  await page.evaluate(() => (window as any).LernApp.reset());
+  expect(await saveState(page, { version: 1, beste: 1, reihen: {} })).toBe(200);
+  const other = await newUserPage();
+  await login(other, student);
+  await openApp(other, `${STUFE_1}/`);
+  expect(await other.evaluate(() => (window as any).LernApp.merge('keine').catch((e: Error) => e.message))).toContain('erwartet eine Funktion');
+  await other.evaluate(() => (window as any).LernApp.merge((mine: any, saved: any) => {
+    (window as any).merged = { mine, saved };
+    return { version: 1, beste: Math.max(mine.beste, saved.beste), reihen: { ...saved.reihen, ...mine.reihen } };
+  }));
+  expect(await saveState(page, { version: 1, beste: 9, reihen: { 7: { richtig: 1, falsch: 0 } } })).toBe(200);
+  expect(await saveState(other, { version: 1, beste: 4, reihen: { 3: { richtig: 2, falsch: 0 } } })).toBe(409);
+  const both = { version: 1, beste: 9, reihen: { 3: { richtig: 2, falsch: 0 }, 7: { richtig: 1, falsch: 0 } } };
+  await expect.poll(() => savedState(page)).toEqual(both);
+  expect(await other.evaluate(() => (window as any).merged.saved.beste)).toBe(9);
+  await expect(other.getByTestId('lernapp_neuer_stand')).toHaveCount(0);
+  // the other device goes on; the first one (no merge()) is the older one now
+  expect(await saveState(other, { ...both, beste: 10 })).toBe(200);
+  // saved by a newer version of the app: this page can't read it, no merge()
+  await page.reload();
+  await expect(page.locator('#beste')).toHaveText('10');
+  expect(await saveState(page, { version: 2, neu: true })).toBe(200);
+  expect(await saveState(other, { ...both, beste: 11 })).toBe(409);
+  await expect(other.getByTestId('lernapp_neuer_stand')).toBeVisible();
+  expect(await savedState(page)).toEqual({ version: 2, neu: true });
+  await page.evaluate(() => (window as any).LernApp.reset());
+});
+
+test('Lern-Apps Schnittstelle: Stufe 1 – konnte die App den Stand nicht laden, überschreibt sie ihn nicht', async ({ page }, testInfo) => {
+  const student = testInfo.project.name === 'mobile' ? ROLE_ACCOUNTS.sv : ACCOUNTS.schueler;
+  const url = '**/api/lernapp/v1/state';
+  await login(page, student);
+  await openApp(page, `${STUFE_1}/`);
+  await page.evaluate(() => (window as any).LernApp.reset());
+  expect(await saveState(page, stateOf(12))).toBe(200);
+
+  // an answer that gets lost: the page still knows its own state
+  await page.route(url, async (route: any) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  const lost = page.waitForEvent('requestfailed', (r: any) => r.method() === 'PUT');
+  await page.evaluate((s: any) => (window as any).LernApp.save(s), stateOf(13));
+  await lost;
+  await page.unroute(url);
+  expect(await savedState(page)).toEqual(stateOf(13));
+  expect(await saveState(page, stateOf(14))).toBe(200);
+  await expect(page.getByTestId('lernapp_neuer_stand')).toHaveCount(0);
+
+  // the dashboard doesn't answer at the start, the app begins anew and saves
+  await page.route(url, (route: any) => (route.request().method() === 'GET' ? route.abort() : route.continue()));
+  // (an app that takes the error for »no state yet«)
+  await page.route(`${STUFE_1}/`, async (route: any) => {
+    const answer = await route.fetch();
+    const body = await answer.text();
+    expect(body).toContain('LernApp.load()]');
+    await route.fulfill({ response: answer, body: body.replace('LernApp.load()]', 'LernApp.load().catch(function () { return null; })]') });
+  });
+  await page.goto(`${STUFE_1}/`);
+  await expect(page.locator('#beste')).toHaveText('0');
+  expect((await ready(page)).online).toBe(true);
+  expect(await saveState(page, stateOf(1))).toBe(409);
+  const stop = page.getByTestId('lernapp_neuer_stand');
+  await expect(stop).toContainText('Dein Stand ist nicht geladen');
+  await page.unroute(url);
+  await page.unroute(`${STUFE_1}/`);
+  await stop.getByRole('button', { name: 'Neu laden' }).click();
+  await expect(page.locator('#beste')).toHaveText('14');
+});
+
 test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer Adresse', async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
   const student = ACCOUNTS.schueler_oberstufe;
@@ -381,7 +521,28 @@ test('Lern-Apps Schnittstelle: Stufe 1 – nur mit dem Token der App, von ihrer 
   expect(big.status()).toBe(413);
   const saved = await request.put(url, { headers: { ...bearer, Origin: STUFE_1 }, data: { stand: { version: 1, beste: 3 } } });
   expect(saved.status()).toBe(200);
-  expect(await (await request.get(url, { headers: bearer })).json()).toEqual({ stand: { version: 1, beste: 3 } });
+  const now = await (await request.get(url, { headers: bearer })).json();
+  expect(now.stand).toEqual({ version: 1, beste: 3 });
+
+  // it is replaced only by who knows it (its revision)
+  const put = (data: any) => request.put(url, { headers: { ...bearer, Origin: STUFE_1 }, data });
+  expect((await put({ stand: { version: 1, beste: 0 }, rev: 'aaaaaaaa1', revs: [''] })).status(), 'there is one').toBe(409);
+  expect((await put({ stand: { version: 1, beste: 0 }, rev: 'aaaaaaaa1', revs: ['andere00'] })).status(), 'another one').toBe(409);
+  expect((await put({ stand: { version: 1, beste: 4 }, rev: 'aaaaaaaa2', revs: ['andere00', now.rev] })).status()).toBe(200);
+  expect(await (await request.get(url, { headers: bearer })).json()).toEqual({ stand: { version: 1, beste: 4 }, rev: 'aaaaaaaa2' });
+  for (const bad of [{ rev: 'aaaaaaaa3' }, { revs: [''] }, { rev: 'kurz', revs: [''] }, { rev: 'aaaaaaaa3', revs: [] }, { rev: 'aaaaaaaa3', revs: [7] }]) {
+    expect((await put({ stand: { version: 1 }, ...bad })).status(), JSON.stringify(bad)).toBe(422);
+  }
+  // deleted: a page that still knows the old one doesn't bring it back
+  expect((await request.delete(url, { headers: { ...bearer, Origin: STUFE_1 } })).status()).toBe(200);
+  expect((await put({ stand: { version: 1, beste: 4 }, rev: 'aaaaaaaa4', revs: ['aaaaaaaa2'] })).status()).toBe(409);
+  // of several first saves at the same moment one counts
+  const first = await Promise.all([1, 2, 3, 4, 5].map((n) => put({ stand: { version: 1, beste: n }, rev: `bbbbbbbb${n}`, revs: [''] })));
+  expect(first.map((r) => r.status()).sort()).toEqual([200, 409, 409, 409, 409]);
+  // and of several on the same revision as well
+  const { rev } = await (await request.get(url, { headers: bearer })).json();
+  const next = await Promise.all([1, 2, 3, 4, 5].map((n) => put({ stand: { version: 1, beste: n }, rev: `cccccccc${n}`, revs: [rev] })));
+  expect(next.map((r) => r.status()).sort()).toEqual([200, 409, 409, 409, 409]);
 
   // the login sends back to the app's own address only, and only for apps that need it
   const back = await page.request.get(`${DASHBOARD}/lernapp/login?app=beispiel-stufe-1&path=${encodeURIComponent('//andere.example.org/')}`, { maxRedirects: 0 });

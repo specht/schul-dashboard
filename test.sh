@@ -145,6 +145,15 @@ run_unit() {
             return 1
         fi
     done
+    # the guide shows the app hosts' rules for apps' own tests – the current ones
+    local rule
+    while IFS= read -r rule; do
+        if ! grep -qF -- "$rule" doc/Lern-Apps.md; then
+            echo "doc/Lern-Apps.md lacks a rule of config.rb (lernapps_csp, lernapps_permissions): $rule" >&2
+            return 1
+        fi
+    done < <(sed -n -e '/^    lernapps_csp = \[/,/^    \]/s/^ *"\(.*\)",$/\1/p' -e "s/^ *lernapps_permissions = '\(.*\)'$/\1/p" config.rb \
+        | sed 's/#{lernapps_dashboard}/https:\/\/<dashboard>/')
     [ -d .test-stack/input ] || prepare_input
     compose build ruby
     compose run --rm --no-deps -T --entrypoint "ruby test/run_unit.rb" ruby

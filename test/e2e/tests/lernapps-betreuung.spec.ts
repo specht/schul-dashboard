@@ -87,6 +87,18 @@ test('Lern-Apps: was der Browser blockiert, geht an die Lehrkraft, nur mit dem N
     const list = await errors(owner, id);
     expect(list[0].count, 'once per page view').toBe(1);
     expect(JSON.stringify(list)).not.toContain('geheim');
+    // the app's own blob: address: fine for a picture, not for fetch()
+    const blob = errorSent(page);
+    await page.evaluate(async () => {
+      const address = URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], { type: 'image/svg+xml' }));
+      const img = document.createElement('img');
+      img.src = address;
+      await img.decode();
+      await fetch(address).catch(() => null);
+    });
+    expect((await blob).status()).toBe(200);
+    expect((await errors(owner, id)).map((f: any) => f.text).sort()).toEqual([
+      'Vom Browser blockiert: blob (connect-src)', 'Zugriff auf einen anderen Server blockiert: https://bilder.example.org (img-src)']);
   } finally {
     await clear();
     await owner.dispose();

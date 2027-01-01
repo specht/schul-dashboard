@@ -686,6 +686,11 @@ Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
   scheitern, auch `fetch`, WebSockets, Schriften und Bilder. Nur
   `lernapp-1.js` spricht mit dem Dashboard.
 - `fetch` auf eigene Dateien (zum Beispiel `aufgaben.json`) funktioniert.
+  `fetch` auf `blob:`- und `data:`-Adressen scheitert, auch wenn die App sie
+  selbst erzeugt hat. Nimm gleich das `Blob`-Objekt (`blob.text()`,
+  `blob.arrayBuffer()`) oder die Daten, aus denen es entstand. In `<img>`,
+  `<audio>` und `<video>` gehen beide, in `<script>`, `<iframe>` und für
+  Worker keine; Schriften nur als `data:`.
 - Inline-`<script>` und `<style>` sind erlaubt.
 - Die App kann nicht in andere Seiten eingebettet werden.
 - Formulare werden nicht abgeschickt; behandle Eingaben in JavaScript.
@@ -693,6 +698,20 @@ Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
   in die Seite ein.
 - Mikrofon, Kamera und MIDI nur mit Eintrag unter `capabilities`. Audio verlässt das
   Gerät nicht.
+
+Ein lokaler Webserver kennt diese Regeln nicht: Was sie verletzt, geht
+lokal und scheitert erst im Dashboard. Darum gehören sie in die Tests (siehe
+„Automatische Tests“). Das sind die Kopfzeilen im Betrieb:
+
+```
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://<dashboard>; form-action 'none'; frame-ancestors 'none'; base-uri 'none'
+Permissions-Policy: camera=(), microphone=(), midi=(), geolocation=(), usb=(), serial=(), hid=(), payment=()
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Cross-Origin-Opener-Policy: same-origin
+```
+
+Freigegebene `capabilities` stehen in `Permissions-Policy` mit `(self)`.
 
 ### So prüft die Plattform
 
@@ -1458,6 +1477,22 @@ und die Lehrkraft merkt es sonst erst im Unterricht.
   ohne seitliches Scrollen; je eine Aufgabe richtig und falsch
   beantworten. Lass jede Anfrage an einen anderen Server den Test
   scheitern, so wie die Prüfung der Plattform.
+- **Mit den Regeln des Betriebs:** Der lokale Webserver schickt sie nicht
+  mit. Setz sie in Playwright selbst und lass jeden Verstoß den Test
+  scheitern, auch beim Bedienen der Werkzeuge, nicht nur beim Öffnen:
+
+  ```js
+  const CSP = "default-src 'self'; …"; // die Zeile aus „Technische Rahmenbedingungen“
+  const verstoesse = [];
+  page.on('console', (m) => { if (/Content Security Policy/.test(m.text())) verstoesse.push(m.text()); });
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    const antwort = await route.fetch();
+    await route.fulfill({ response: antwort, headers: { ...antwort.headers(), 'content-security-policy': CSP } });
+  });
+  // … die App öffnen und bedienen …
+  expect(verstoesse).toEqual([]);
+  ```
 - **Alte Stände (ab Stufe 1):** Starte die App mit jedem Beispielstand aus
   `lernapp-tests/staende/`. Lokal liegt der Stand im `localStorage` unter
   `lernapp:<id>:stand`; schreib ihn dort hinein, bevor die Seite lädt,
@@ -1692,6 +1727,10 @@ der `AGENTS.md` der App kam.
   - Was der Browser blockiert, etwa ein Bild von einem anderen Server,
     meldet `lernapp-1.js` der Lehrkraft wie einen Programmfehler. An der App
     ändert sich nichts. Übernimm die aktuelle `_lernapp/lernapp-1.js`.
+  - Neu beschrieben: die genauen Regeln des Browsers im Betrieb („Technische
+    Rahmenbedingungen“) und wie du sie in deine Tests nimmst („Automatische
+    Tests“). Sieh nach, ob deine App `fetch` auf eine `blob:`- oder
+    `data:`-Adresse aufruft: Das geht lokal, scheitert aber im Dashboard.
   - Berichtigt: Der Info-Knopf zeigt die Quellen nicht; wo die Lizenz
     es verlangt (etwa CC BY), nennt die App Name und Quelle selbst.
     `assignment.start` ist zurzeit immer `null`.

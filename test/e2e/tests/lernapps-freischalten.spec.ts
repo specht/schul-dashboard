@@ -554,16 +554,38 @@ test('Lern-Apps Schüleransicht: Stufe 0 mit den Einstellungen der Zuweisung, wa
     await page.goto(app.url);
     expect(await ready(page)).toMatchObject({ role: 'teacher', settings: { bis: 10 } });
     await page.evaluate(() => localStorage.setItem('meins', 'bleibt'));
+    await page.getByTestId('lernapp_info').click();
+    await page.getByTestId('lernapp_farben').getByRole('button', { name: 'dunkel' }).click();
 
     const view = await page.context().newPage();
     await view.goto(twelve.ansicht_url);
     expect(await ready(view)).toMatchObject({ level: 0, role: 'student', first_name: null, assignment: null, settings: { bis: 12 } });
     await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
     expect(await view.evaluate(() => localStorage.getItem('meins'))).toBeNull();
+    // (the colours she chose for this device count there too)
+    await expect(view.locator('html')).toHaveAttribute('data-theme', 'dark');
     await view.evaluate(() => localStorage.setItem('meins', 'ausprobiert'));
     await view.reload();
     await ready(view);
     expect(await view.evaluate(() => localStorage.getItem('meins'))).toBe('ausprobiert');
+    // starting over, by the app itself or in the info panel, stays in the view
+    await view.evaluate(() => localStorage.clear());
+    await view.reload();
+    expect(await ready(view)).toMatchObject({ role: 'student', settings: { bis: 12 } });
+    expect(await view.evaluate(() => localStorage.getItem('meins'))).toBeNull();
+    await view.evaluate(() => localStorage.setItem('meins', 'noch einmal'));
+    await view.getByTestId('lernapp_info').click();
+    await view.getByTestId('lernapp_zuruecksetzen').click();
+    await Promise.all([view.waitForEvent('load'), view.getByTestId('lernapp_zuruecksetzen_ok').click()]);
+    expect(await ready(view)).toMatchObject({ role: 'student', settings: { bis: 12 } });
+    await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
+    expect(await view.evaluate(() => localStorage.getItem('meins'))).toBeNull();
+    // the login ran out: back in the same view
+    await view.evaluate(() => Object.keys(sessionStorage).filter((k) => k.endsWith(':token')).forEach((k) => sessionStorage.removeItem(k)));
+    await view.context().clearCookies({ name: 'lernapp_zugang' });
+    await view.reload();
+    expect(await ready(view)).toMatchObject({ role: 'student', settings: { bis: 12 } });
+    await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
     // another assignment in the same tab: its settings, from the beginning
     await view.goto(seven.ansicht_url);
     expect((await ready(view)).settings).toEqual({ bis: 7 });

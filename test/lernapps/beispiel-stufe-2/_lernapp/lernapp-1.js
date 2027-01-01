@@ -110,19 +110,40 @@
     function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
     }
+    // light or dark: the debug bar's choice, the one made in the info panel
+    // (for this app on this device), the dashboard's, else the device's
+    var THEME_KEY = 'lernapp:farben';
+    var sessionTheme = null;
+    function chosenTheme() {
+        try {
+            var t = deviceStorage.getItem(THEME_KEY);
+            return t === 'light' || t === 'dark' ? t : null;
+        } catch (e) { return null; }
+    }
+    function currentTheme() {
+        return debugTheme || chosenTheme() || sessionTheme || systemTheme();
+    }
+    // while the app is open; an app sees it at data-theme
+    function applyTheme() {
+        info.theme = currentTheme();
+        setTheme(info.theme);
+        document.querySelectorAll('lernapp-info').forEach(function (host) {
+            host.classList.toggle('dark', info.theme === 'dark');
+        });
+    }
+    function chooseTheme(theme) {
+        try {
+            if (theme) deviceStorage.setItem(THEME_KEY, theme);
+            else deviceStorage.removeItem(THEME_KEY);
+        } catch (e) { /* storage off: it can't be kept */ }
+        applyTheme();
+    }
     // the device switches between light and dark while the app is open (some
-    // do in the evening): only if the dashboard or the debug bar doesn't say
-    // which; an app sees it at data-theme
+    // do in the evening)
     function followSystemTheme() {
         if (!window.matchMedia) return;
         var query = window.matchMedia('(prefers-color-scheme: dark)');
-        var changed = function () {
-            info.theme = systemTheme();
-            setTheme(info.theme);
-            document.querySelectorAll('lernapp-info').forEach(function (host) {
-                host.classList.toggle('dark', info.theme === 'dark');
-            });
-        };
+        var changed = applyTheme;
         // (older Safari only has addListener)
         if (query.addEventListener) query.addEventListener('change', changed);
         else if (query.addListener) query.addListener(changed);
@@ -135,7 +156,7 @@
     // or reported, everything stays in this tab until she ends it. Known
     // before the app's own scripts run, so that an app that keeps something in
     // localStorage starts empty too and doesn't touch what is there.
-    var VIEW_KEY = 'lernapp-ansicht';
+    var VIEW_KEY = 'lernapp:ansicht';
     var studentView = (function () {
         var old = storageGet('sessionStorage', VIEW_KEY);
         var h = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -146,12 +167,23 @@
         if (now) storageSet('sessionStorage', VIEW_KEY, now);
         return now;
     })();
+    // what this browser keeps also while the student view is on
+    var deviceStorage = null;
+    try { deviceStorage = window.localStorage; } catch (e) { /* storage off */ }
     function clearView() {
-        try { sessionStorage.clear(); } catch (e) { /* storage off */ }
+        try {
+            Object.keys(sessionStorage).forEach(function (k) { sessionStorage.removeItem(k); });
+        } catch (e) { /* storage off */ }
     }
     if (studentView) {
         try {
             Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return window.sessionStorage; } });
+            // an app that empties it (»Von vorn beginnen«) stays in the
+            // view: what this script keeps isn't the app's
+            Storage.prototype.clear = function () {
+                var store = this;
+                Object.keys(store).forEach(function (k) { if (k.indexOf('lernapp:') !== 0) store.removeItem(k); });
+            };
         } catch (e) { /* the browser doesn't allow it: the app sees its own */ }
     }
 
@@ -249,7 +281,7 @@
 
     // as early as possible, so the page doesn't flash in the wrong colours
     var debugTheme = debug ? storageGet('sessionStorage', 'lernapp-debug:theme') : null;
-    setTheme(debugTheme || systemTheme());
+    setTheme(currentTheme());
 
     // ---------- what the app declares ----------
 
@@ -490,18 +522,19 @@
         var known = manifest.starts.map(function (s) { return s.id; });
         if (!start || (known.length > 0 ? known.indexOf(start) < 0 : !START_PATTERN.test(start))) start = null;
         var assignment = level === 2 || level === null ? (session.assignment || null) : null;
+        sessionTheme = session.theme === 'dark' || session.theme === 'light' ? session.theme : null;
         info = {
             level: level === null ? 0 : level,
             role: session.role || 'guest',
             first_name: session.first_name || null,
-            theme: session.theme === 'dark' ? 'dark' : (session.theme === 'light' ? 'light' : systemTheme()),
+            theme: null,
             online: !!app,
             start: start,
             assignment: assignment,
             settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest)
         };
-        setTheme(info.theme);
-        if (session.theme !== 'dark' && session.theme !== 'light') followSystemTheme();
+        applyTheme();
+        followSystemTheme();
         // what went wrong before
         sendErrors();
         whenBodyReady(function () {
@@ -903,6 +936,9 @@
         'ul { margin: 4px 0 8px; padding-left: 20px; }',
         '.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }',
         '.knoepfe button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--fg); font: inherit; cursor: pointer; }',
+        '.auswahl { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--soft); }',
+        '.auswahl button { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--fg); font: inherit; cursor: pointer; }',
+        '.auswahl button[aria-pressed="true"] { background: var(--bg); border-color: var(--muted); font-weight: 600; }',
         '.hinweis { background: var(--soft); border-radius: 8px; padding: 8px 10px; }',
         '.frage { margin-top: 12px; }',
         '.knoepfe button:disabled { opacity: .5; cursor: default; }',
@@ -1016,6 +1052,9 @@
             panel.appendChild(su);
         }
 
+        // (the debug bar has its own)
+        if (!debugTheme) panel.appendChild(themeChoice());
+
         var knoepfe = el('div', { 'class': 'knoepfe' });
         var down = el('button', { type: 'button', 'data-testid': 'lernapp_herunterladen' }, 'Stand herunterladen');
         down.addEventListener('click', function () { downloadState(panel); });
@@ -1039,6 +1078,24 @@
         wipe.addEventListener('click', function () { askToReset(panel); });
         knoepfe.appendChild(wipe);
         panel.appendChild(knoepfe);
+    }
+
+    // light or dark for this app on this device, whatever the dashboard and
+    // the device say (the projector, a bright room); at once
+    function themeChoice() {
+        var box = el('div', { role: 'group', 'aria-labelledby': 'lernapp-farben', 'data-testid': 'lernapp_farben' });
+        box.appendChild(el('p', { id: 'lernapp-farben' }, 'Farben auf diesem Gerät:'));
+        var row = el('div', { 'class': 'auswahl' });
+        [[null, app ? 'wie im Dashboard' : 'wie das Gerät'], ['light', 'hell'], ['dark', 'dunkel']].forEach(function (o) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(chosenTheme() === o[0]), 'data-farben': o[0] || 'auto' }, o[1]);
+            b.addEventListener('click', function () {
+                chooseTheme(o[0]);
+                row.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+            });
+            row.appendChild(b);
+        });
+        box.appendChild(row);
+        return box;
     }
 
     // a question in the panel before the state changes: »Abbrechen« has

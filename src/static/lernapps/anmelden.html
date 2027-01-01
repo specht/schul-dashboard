@@ -105,7 +105,7 @@
                 url = dashboard + '/lernapp/login?app=' + encodeURIComponent(first);
                 // the student view of an assignment (lernapp-1.js): again as that
                 try {
-                    var view = sessionStorage.getItem('lernapp-ansicht');
+                    var view = sessionStorage.getItem('lernapp:ansicht');
                     if (/^[0-9A-Za-z]{8,64}$/.test(view || '')) url += '&ansicht=' + view;
                 } catch (e) { /* nothing kept */ }
             }

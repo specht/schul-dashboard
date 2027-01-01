@@ -164,6 +164,54 @@ test('Lern-Apps Schnittstelle: Einstiege über ?start=, hell und dunkel', async 
   await expect(host).toHaveClass(/dark/);
 });
 
+test('Lern-Apps Schnittstelle: hell oder dunkel im Info-Knopf gewählt, für diese App auf diesem Gerät', async ({ page }) => {
+  const html = page.locator('html');
+  const choice = page.getByTestId('lernapp_farben');
+  const pick = (name: string) => choice.getByRole('button', { name, exact: true });
+  const twoFrames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // on the platform: over the dashboard's choice (this account: light)
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
+  await page.getByTestId('lernapp_info').click();
+  await expect(pick('wie im Dashboard')).toHaveAttribute('aria-pressed', 'true');
+  await pick('dunkel').click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('lernapp-info').first()).toHaveClass(/dark/);
+  await expect(pick('dunkel')).toHaveAttribute('aria-pressed', 'true');
+  await expect(pick('wie im Dashboard')).toHaveAttribute('aria-pressed', 'false');
+  expect((await ready(page)).theme).toBe('dark');
+  // kept, and from the first moment on
+  await page.reload();
+  expect((await ready(page)).theme).toBe('dark');
+  await page.getByTestId('lernapp_info').click();
+  await expect(pick('dunkel')).toHaveAttribute('aria-pressed', 'true');
+  // it isn't part of the app's state
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('lernapp_herunterladen').click()]);
+  expect(fs.readFileSync((await download.path()) as string, 'utf-8')).not.toContain('farben');
+  await pick('wie im Dashboard').click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  expect((await ready(page)).theme).toBe('light');
+
+  // light on a device set to dark, also when it switches meanwhile
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`${LOKAL_0}/`);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.getByTestId('lernapp_info').click();
+  await expect(pick('wie das Gerät')).toHaveAttribute('aria-pressed', 'true');
+  await pick('hell').click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('lernapp-info').first()).not.toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await twoFrames();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  expect((await ready(page)).theme).toBe('light');
+  await page.getByTestId('lernapp_info').click();
+  await pick('wie das Gerät').click();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+});
+
 test('Lern-Apps Schnittstelle: Stand herunterladen und einen alten Stand laden', async ({ page }) => {
   await login(page, ACCOUNTS.schueler);
   await openApp(page, `${STUFE_0}/`);

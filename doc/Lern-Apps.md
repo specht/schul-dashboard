@@ -109,7 +109,7 @@ davon liest niemand.
 
 **Ohne dass du danach fragst**, hat jede App den Info-Knopf (Stufe, Zweck,
 Einstellungen, Stand herunterladen, laden und zurücksetzen), Hell und
-Dunkel wie im Dashboard, die Anmeldung, die „Nutzung“ (wie viele
+Dunkel wie im Dashboard oder im Info-Knopf für dieses Gerät gewählt, die Anmeldung, die „Nutzung“ (wie viele
 Schüler:innen sie je Woche öffnen, auch je Einstieg) und die Meldung von
 Programmfehlern an dich.
 
@@ -834,9 +834,10 @@ freigegeben hat.
   eigenen Bereich. Bedienelemente sind mit dem Finger gut zu treffen
   (mindestens 44 px). Nichts setzt Hover voraus.
 - Hell und dunkel: Richte dich nach `LernApp.ready()` (`theme`). Das Skript
-  setzt außerdem `data-theme` auf `<html>` und ändert es, wenn das Gerät
-  umschaltet, während die App offen ist (manche tun das abends von
-  selbst). Gestalte deshalb mit `:root[data-theme="dark"]` in CSS. Zeichnet
+  setzt außerdem `data-theme` auf `<html>` und ändert es, während die App
+  offen ist: wenn jemand im Info-Knopf hell oder dunkel wählt oder das
+  Gerät umschaltet (manche tun das abends von selbst). Baue dafür keinen
+  eigenen Schalter. Gestalte deshalb mit `:root[data-theme="dark"]` in CSS. Zeichnet
   die App selbst, etwa auf ein `canvas`, zeichnet sie dann neu:
 
   ```js
@@ -969,9 +970,10 @@ const info = await LernApp.ready();
 - `role`: `'student'` oder `'teacher'`, auf jeder Stufe. `'guest'` ohne
   Dashboard (lokal, anderer Server) und wenn das Dashboard beim Start
   nicht erreichbar ist; die App läuft dann mit den `default`-Werten.
-- `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt, sonst wie
-  im Gerät. Schaltet das Gerät später um, ändert sich `data-theme` auf
-  `<html>` (siehe „Gestaltung“).
+- `theme`: `'light'` oder `'dark'`: wie im Info-Knopf der App gewählt, sonst
+  wie im Dashboard eingestellt, sonst wie im Gerät. Ändert es sich, während
+  die App offen ist, ändert sich `data-theme` auf `<html>` (siehe
+  „Gestaltung“).
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
   solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
@@ -1791,6 +1793,9 @@ der `AGENTS.md` der App kam.
     ihre Schüler:innen sie sehen (siehe „Einstellungen der Lehrkraft“). An
     der App ändert sich nichts; prüfe, dass sie als Schüler:in auch ohne
     Vornamen (`first_name` ist `null`) gut aussieht.
+  - Hell oder dunkel lässt sich im Info-Knopf wählen, für diese App auf
+    diesem Gerät. Folgt deine App `data-theme`, ist nichts zu tun; einen
+    eigenen Schalter nimm heraus.
 - **2027-01-01**
   - Mehr Rückmeldung für die Lehrkraft in Stufe 2: **Tabellen** (`"type":
     "table"`, etwa welche Fehler bei welchem Thema) und hervorgehobene

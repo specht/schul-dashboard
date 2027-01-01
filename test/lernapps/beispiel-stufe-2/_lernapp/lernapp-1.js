@@ -110,6 +110,23 @@
     function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
     }
+    // the device switches between light and dark while the app is open (some
+    // do in the evening): only if the dashboard or the debug bar doesn't say
+    // which; an app sees it at data-theme
+    function followSystemTheme() {
+        if (!window.matchMedia) return;
+        var query = window.matchMedia('(prefers-color-scheme: dark)');
+        var changed = function () {
+            info.theme = systemTheme();
+            setTheme(info.theme);
+            document.querySelectorAll('lernapp-info').forEach(function (host) {
+                host.classList.toggle('dark', info.theme === 'dark');
+            });
+        };
+        // (older Safari only has addListener)
+        if (query.addEventListener) query.addEventListener('change', changed);
+        else if (query.addListener) query.addListener(changed);
+    }
 
     // no flicker at the start: included in <head> (as the guide says), the
     // page's content stays hidden until ready() is settled – or the browser
@@ -395,7 +412,7 @@
         return Promise.resolve({
             role: ['guest', 'student', 'teacher'].indexOf(role) >= 0 ? role : 'guest',
             first_name: null,
-            theme: debugTheme || systemTheme(),
+            theme: debugTheme,
             assignment: withAssignment ? { id: 'lokal', start: null, class_totals: null } : null
         });
     }
@@ -455,6 +472,7 @@
             settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest)
         };
         setTheme(info.theme);
+        if (session.theme !== 'dark' && session.theme !== 'light') followSystemTheme();
         // what went wrong before
         sendErrors();
         whenBodyReady(function () {
@@ -1398,7 +1416,8 @@
 
     window.LernApp = Object.freeze({
         version: VERSION,
-        ready: function () { return readyPromise; },
+        // (the theme as it is now: followSystemTheme)
+        ready: function () { return readyPromise.then(function (i) { i.theme = info.theme; return i; }); },
         load: load,
         save: save,
         reset: reset,

@@ -139,9 +139,29 @@ test('Lern-Apps Schnittstelle: Einstiege über ?start=, hell und dunkel', async 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`${STUFE_0}/`);
   expect((await ready(page)).theme).toBe('light');
+  // the device switches while the app is open: the dashboard's choice stays …
+  const html = page.locator('html');
+  const switchTo = async (colorScheme: 'light' | 'dark') => {
+    await page.emulateMedia({ colorScheme });
+    // (the page has heard of it)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  await switchTo('light');
+  await switchTo('dark');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  // … without one the app follows, the info button too
   await page.goto(`${LOKAL_0}/`);
   expect((await ready(page)).theme).toBe('dark');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  const host = page.locator('lernapp-info').first();
+  await expect(host).toHaveClass(/dark/);
+  await switchTo('light');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(host).not.toHaveClass(/dark/);
+  expect((await ready(page)).theme).toBe('light');
+  await switchTo('dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(host).toHaveClass(/dark/);
 });
 
 test('Lern-Apps Schnittstelle: Stand herunterladen und einen alten Stand laden', async ({ page }) => {
@@ -205,6 +225,11 @@ test('Lern-Apps Schnittstelle: ohne Plattform läuft die App für sich, mit Test
   await expect(bar).toBeVisible();
   // each choice reloads the page
   await Promise.all([page.waitForEvent('load'), bar.getByLabel('Farben').selectOption('dark')]);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // chosen there, it stays whatever the device does
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await Promise.all([page.waitForEvent('load'), bar.getByLabel('Rolle').selectOption('student')]);
   expect((await ready(page)).role).toBe('student');

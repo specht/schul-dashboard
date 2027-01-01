@@ -821,7 +821,14 @@ freigegeben hat.
   eigenen Bereich. Bedienelemente sind mit dem Finger gut zu treffen
   (mindestens 44 px). Nichts setzt Hover voraus.
 - Hell und dunkel: Richte dich nach `LernApp.ready()` (`theme`). Das Skript
-  setzt außerdem `data-theme` auf `<html>`.
+  setzt außerdem `data-theme` auf `<html>` und ändert es, wenn das Gerät
+  umschaltet, während die App offen ist (manche tun das abends von
+  selbst). Gestalte deshalb mit `:root[data-theme="dark"]` in CSS. Zeichnet
+  die App selbst, etwa auf ein `canvas`, zeichnet sie dann neu:
+
+  ```js
+  new MutationObserver(neuZeichnen).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  ```
 - Ruhig: wenige Farben, große Schaltflächen, keine Animationen, die vom Üben
   ablenken. Schrift aus dem System (`system-ui`) oder als `woff2` im
   Repository.
@@ -950,7 +957,8 @@ const info = await LernApp.ready();
   Dashboard (lokal, anderer Server) und wenn das Dashboard beim Start
   nicht erreichbar ist; die App läuft dann mit den `default`-Werten.
 - `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt, sonst wie
-  im Gerät.
+  im Gerät. Schaltet das Gerät später um, ändert sich `data-theme` auf
+  `<html>` (siehe „Gestaltung“).
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
   solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
@@ -1770,6 +1778,11 @@ der `AGENTS.md` der App kam.
     ganze Meldung abzulehnen, und meldet es der Lehrkraft der App.
   - Die Prüfung meldet unbrauchbare Einträge in `starts`, `teacher_view`
     und `results` jetzt als Fehler. Bisher fielen sie still weg.
+  - Hell und dunkel: Schaltet das Gerät um, während die App offen ist, folgt
+    `data-theme` jetzt von selbst, außer jemand hat es im Dashboard fest
+    eingestellt. Hat deine App dafür schon etwas Eigenes, nimm es heraus.
+    Zeichnet sie selbst (`canvas`), sieh unter „Gestaltung“ nach. Übernimm
+    die aktuelle `_lernapp/lernapp-1.js`.
   - Kommt beim Laden eine Skriptdatei der App nicht an, lädt
     `lernapp-1.js` die Seite einmal neu und zeigt sonst eine Meldung mit
     „Neu laden“ (siehe „Wenn eine Datei nicht ankommt“). Übernimm die

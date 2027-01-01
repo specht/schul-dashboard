@@ -29,9 +29,8 @@ dort ihre eigene Subdomain, zum Beispiel `https://kopfrechnen.apps.example.de/`.
 ### Die drei Stufen
 
 Jede App gehört zu genau einer Stufe. Die Stufe steht mit ihrem Namen an
-jeder App im Dashboard, in der App selbst (Info-Knopf) und im öffentlichen
-Verzeichnis aller Apps, damit Schüler:innen, Eltern und Lehrkräfte dasselbe
-lesen.
+jeder App im Dashboard und in der App selbst (Info-Knopf), damit
+Schüler:innen und Lehrkräfte dasselbe lesen.
 
 | | **Stufe 0: Nur auf dem Gerät** | **Stufe 1: Lernstand im Dashboard** | **Stufe 2: Lernstand und Zahlen für die Lehrkraft** |
 |---|---|---|---|
@@ -75,16 +74,55 @@ gedacht, etwa wenn du sehen musst, ob jemand regelmäßig übt, oder wenn du
 eine Übung aufgibst und sehen willst, wer sie erledigt hat.
 
 Daten aus Lern-Apps dienen dem Üben. Sie werden **nicht zur
-Leistungsbewertung** verwendet. In Stufe 2 sieht die Schüler:in genau
-dieselbe Übersicht wie du, mit dem Hinweis „Das sieht deine Lehrkraft“,
-und wird beim ersten Öffnen der App darauf hingewiesen. Wechselt eine App
-mit einer neuen Version in eine höhere Stufe, wird sie neu freigegeben und
-die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
+Leistungsbewertung** verwendet. In Stufe 2 sieht die Schüler:in ihre
+eigene Zeile genau so wie du, bei der zugewiesenen App unter „Was deine
+Lehrkraft sieht“; welche Werte es sind, steht auch im Info-Knopf der App.
+Wechselt eine App mit einer neuen Version in eine andere Stufe, wird sie
+neu freigegeben.
+
+### Was deine App alles kann
+
+Deine KI baut nur ein, was du dir wünschst. Die Tabelle zeigt, was es
+gibt, ab welcher Stufe und wie du danach fragen kannst. Wie es gebaut
+wird, steht im Teil „Für die KI“.
+
+| Was es bringt | Ab Stufe | Sag deiner KI zum Beispiel |
+|---|---|---|
+| **Einstiege:** ein Link führt direkt zu einer bestimmten Übung, etwa als QR-Code an der Tafel | 0 | „Mach aus jeder Übung einen Einstieg, damit ich sie einzeln verlinken kann.“ |
+| **Mikrofon, Kamera, MIDI:** singen, klatschen, fotografieren, ein Keyboard anschließen; nichts davon verlässt das Gerät | 0 | „Die Schüler:innen sollen die Töne auf einem MIDI-Keyboard spielen.“ |
+| **Einstellungen beim Zuweisen:** Anzahl, Schwierigkeit, eigene Wörter oder Themen, für jede Zuweisung anders, auf Wunsch mit Beispielbildern | 0 | „Beim Zuweisen möchte ich die Zahl der Aufgaben und eine eigene Wortliste eintragen.“ |
+| **Deine Einstellungen:** was du immer gleich machst, wählst du nur einmal; andere Lehrkräfte wählen für sich | 0 | „Jede Lehrkraft soll einmal wählen, wie schriftlich subtrahiert wird.“ |
+| **Zuweisen aus der App:** du stellst in der App etwas zusammen, ein Knopf öffnet das Zuweisen mit dieser Auswahl | 0 | „Lehrkräfte sollen in der App Themen ankreuzen und sie mit einem Knopf zuweisen können.“ |
+| **Fehler melden:** Schüler:innen und Lehrkräfte schicken dir Fehler und Ideen aus der App | 0 | „Bau einen Knopf »Fehler melden« ein.“ |
+| **Weitermachen auf jedem Gerät:** der Lernstand liegt im Dashboard, schwierige Aufgaben kommen öfter dran | 1 | „Die App soll sich merken, was schon sitzt, auch auf einem anderen Gerät.“ |
+| **Anrede mit Vornamen** | 1 | „Begrüß die Schüler:innen mit ihrem Vornamen.“ |
+| **Zahlen je Woche:** zum Beispiel Übungszeit oder gelöste Aufgaben, je Schüler:in | 2 | „Ich möchte sehen, wie lange jede:r in der Woche geübt hat.“ |
+| **Ergebnis je Aufgabe:** nicht begonnen, begonnen oder erledigt, dazu Zahlen | 2 | „Ich möchte bei jeder Zuweisung sehen, wer fertig ist und wie viele Aufgaben gelöst sind.“ |
+| **Raster:** wer kann was, farbig je Schüler:in, zum Beispiel jedes Intervall „neu“, „unsicher“ oder „sicher“ | 2 | „Zeig mir als Raster, welche Intervalle jede:r schon sicher erkennt.“ |
+| **Raster aus deiner Auswahl:** du wählst beim Zuweisen Themen oder Aufgaben (bis zu 100), das Raster zeigt genau diese; beim Zuweisen siehst du sie als Liste mit Zahl der Aufgaben und geschätzter Zeit | 2 | „Das Raster soll die Themen zeigen, die ich zuweise, und beim Zuweisen möchte ich sehen, wie lange das ungefähr dauert.“ |
+| **Gemeinsames Ziel der Klasse:** alle sehen nur die Summe, ohne Namen und erst ab fünf Schüler:innen | 2 | „Zeig der Klasse, wie viele Aufgaben sie zusammen gelöst hat.“ |
+
+Stufe 2 erlaubt zusammen höchstens 5 Werte je Woche und 5 je Zuweisung,
+ein Raster zählt als einer.
+
+**Ohne dass du danach fragst**, hat jede App den Info-Knopf (Stufe, Zweck,
+Einstellungen, Stand herunterladen, laden und zurücksetzen), Hell und
+Dunkel wie im Dashboard, die Anmeldung, die „Nutzung“ (wie viele
+Schüler:innen sie je Woche öffnen, auch je Einstieg) und die Meldung von
+Programmfehlern an dich.
+
+**Noch nicht möglich, aber geplant** sind Abgaben an dich, Live-Abfragen im
+Unterricht, KI in der App, Üben ohne Verbindung und die Farben, die jemand
+im Dashboard eingestellt hat (siehe „Geplante Funktionen der Plattform“).
+Brauchst du etwas davon, sag es der Dashboard-Administration: Gebaut wird
+es, wenn eine App es braucht.
 
 ### Für Schüler:innen und Eltern
 
-- Im Dashboard unter „Profil“, „Meine Lern-App-Daten“: je App die Stufe,
-  was gespeichert ist, was die Lehrkraft sieht, und „Löschen“.
+- Im Dashboard unter „Lern-Apps“, „Deine gespeicherten Daten“: je App, was
+  sie für dich gespeichert hat („Ansehen“), und „Löschen“. Was die Lehrkraft
+  sieht (Stufe 2), steht dort bei der zugewiesenen App unter „Was deine
+  Lehrkraft sieht“.
 - Der Info-Knopf in jeder App zeigt Stufe und Zweck und bietet „Stand
   herunterladen“, „Stand laden“ und „Stand zurücksetzen“ an. Zurücksetzen
   löscht nach einer Rückfrage den eigenen Stand dieser App, sie fängt dann
@@ -92,9 +130,8 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Die Lehrkraft, die die App gemacht hat, sieht, wie viele Schüler:innen
   sie je Woche geöffnet haben (erst ab fünf, ohne Namen), und
   Programmfehler, die beim Benutzen auftreten (ohne Namen).
-- Eltern finden ohne Anmeldung unter `https://<dashboard>/lernapps/info`
-  diese Stufen und ein Verzeichnis aller freigegebenen Apps mit Stufe,
-  Zweck, Quellcode und Lizenz.
+- Öffnen können die Apps Schüler:innen und Lehrkräfte. Eltern haben dafür
+  keinen eigenen Zugang; was die Stufen bedeuten, steht auf dieser Seite.
 
 ### Was nicht geht
 
@@ -104,9 +141,9 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
   besteht nur aus Dateien, die der Browser lädt; gespeichert wird im
   Browser oder über das Dashboard (ab Stufe 1).
 - Eine eigene Benutzerverwaltung: keine Konten, Passwörter, Rollen oder
-  Gruppen in der App. Wer jemand ist und ob Schüler:in oder Lehrkraft,
-  sagt das Dashboard (ab Stufe 1); wer eine App bekommt, legst du im
-  Dashboard beim Zuweisen fest.
+  Gruppen in der App. Ob jemand Schüler:in oder Lehrkraft ist, sagt das
+  Dashboard, ab Stufe 1 auch den Vornamen; wer eine App bekommt, legst du
+  im Dashboard beim Zuweisen fest.
 - Mehrere Geräte zusammen: kein Spielen gegeneinander, kein gemeinsames
   Arbeiten in Echtzeit, keine Nachrichten zwischen Schüler:innen, keine
   Daten, die sich Apps untereinander teilen.
@@ -124,7 +161,7 @@ die Schüler:innen sehen beim nächsten Öffnen einen Hinweis.
 - Bestenlisten und alles, worin Schüler:innen Inhalte oder Ergebnisse
   anderer sehen (gemeinsame Tafeln, gegenseitiges Bewerten). Erlaubt ist
   ein gemeinsames Ziel ohne Namen, etwa „Eure Klasse hat diese Woche 500
-  Aufgaben gelöst“ (siehe „Für die KI“).
+  Aufgaben gelöst“ (siehe „Was deine App alles kann“).
 - Abgaben an dich (Texte, Bilder, Aufnahmen), Live-Abfragen im Unterricht
   und KI-Dienste baut die App nicht selbst. Dafür sind Funktionen der
   Plattform geplant (siehe „Geplante Funktionen der Plattform“).
@@ -157,8 +194,9 @@ dabei, wer sie gemacht hat und unter welcher Lizenz sie steht.
   Ausgabe (der Notensatz) geschützt sein.
 - Die KI legt die Lizenzangaben in einem festen Format an (siehe „Für die
   KI“). Die Plattform prüft, dass zu jeder Datei eine erlaubte Lizenz
-  angegeben ist, und die Angaben erscheinen in der App unter dem
-  Info-Knopf und im öffentlichen Verzeichnis.
+  angegeben ist. Verlangt eine Lizenz, dass Name und Quelle genannt werden
+  (etwa CC BY), nennt die App sie selbst; im Info-Knopf stehen sie noch
+  nicht.
 
 ### Wie die Plattform prüft
 
@@ -171,15 +209,20 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    geöffnet, am Handy und am Rechner, hell und dunkel, mit jedem Einstieg.
    Jeder Versuch, einen anderen Server zu erreichen, wird festgestellt.
    Die Bildschirmfotos sieht, wer freigibt oder veröffentlicht.
+   (Noch im Aufbau.)
 3. Jede neue Version wird mit gespeicherten Ständen früherer Versionen
-   geöffnet: Ein Update darf keinen Lernstand verlieren.
+   geöffnet: Ein Update darf keinen Lernstand verlieren. (Noch im Aufbau.)
 4. Weicht eine Version von dem ab, was freigegeben wurde (Stufe,
    Berechtigungen, Zahlen für Lehrkräfte, Zweck), braucht sie wieder eine
    Freigabe.
 5. Im Betrieb verhindert der Browser jeden Zugriff auf andere Server
-   ohnehin, und die Plattform erfährt davon.
-6. Die Plattform selbst hat Tests, die all das bei jeder Änderung
+   ohnehin.
+6. Die Plattform selbst hat Tests, die ihre Regeln bei jeder Änderung
    überprüfen.
+
+Bis die Schritte 2 und 3 laufen, probiert die Administration das bei der
+Freigabe von Hand aus. Neue Versionen ohne Freigabe probierst du selbst in
+der Vorschau aus, bevor du sie veröffentlichst.
 
 ### Was du brauchst
 
@@ -253,9 +296,11 @@ schickt, prüft die Plattform selbst, nicht du und nicht deine KI:
    Version kannst du jederzeit zurück („Wieder veröffentlichen“); die
    letzten fünf veröffentlichten bleiben dafür erhalten, auch wenn kein
    Branch oder Tag mehr auf sie zeigt.
-   - Ändert eine Version, was freigegeben wurde (Stufe, `capabilities`,
-     die Zahlen für Lehrkräfte, den Zweck), gibst du sie vorher wieder
-     zur Freigabe.
+   - Ändert eine Version, was freigegeben wurde (Stufe, Berechtigungen,
+     Zweck oder was Lehrkräfte sehen), gibst du sie vorher wieder zur
+     Freigabe. Das Dashboard sagt es dir mit dem Grund. Neue Übungen,
+     Einstiege oder Einstellungen brauchen keine; die ganze Liste steht
+     unter „Wann eine Version eine neue Freigabe braucht“.
    - Die Administration sieht jede veröffentlichte Version, schaut sie
      sich stichprobenartig an und kann eine App auf eine frühere Version
      zurückstellen oder wieder jede Version selbst freigeben.
@@ -271,8 +316,9 @@ kannst das jederzeit ändern.
   App zu: einem deiner Kurse, eine Klasse, die du unterrichtest oder
   leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
   zur Förderung). Dazu kannst du ein Datum wählen, bis wann geübt werden
-  soll, eine kurze Notiz und ob die App auch auf ihrer Startseite steht;
-  später auch einen Einstieg (etwa „Nur Terzen“).
+  soll, eine kurze Notiz und ob die App auch auf ihrer Startseite steht.
+  Einen Einstieg (etwa „Nur Terzen“) wählst du hier noch nicht; dafür
+  verschickst du den Link zum Einstieg.
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
   Zuweisen aus, zum Beispiel ein Tagesziel, eine Stufe, eine eigene
   Wortliste oder wie im Unterricht gerechnet wird (etwa schriftlich
@@ -288,24 +334,35 @@ kannst das jederzeit ändern.
   Zuweisen mit „Ändern“. Es gilt für alle deine Zuweisungen dieser App,
   auch für die bestehenden, und wenn du die App selbst öffnest. Andere
   Lehrkräfte wählen für ihre Zuweisungen selbst.
+- **Auswahl mit Zeit:** Wählst du beim Zuweisen Themen oder Aufgaben aus,
+  zeigen manche Apps sie dort als Liste: je Thema die Zahl der Aufgaben und
+  etwa die Zeit, dazu die Summe und die Zeit je Schüler:in. Die Zeiten
+  schätzt die App.
+- **Aus der App heraus:** Manche Apps haben für Lehrkräfte einen Knopf, der
+  das Zuweisen mit dem öffnet, was du in der App ausgewählt hast. Für wen
+  und bis wann, wählst du im Dashboard.
 - **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
   mit deinem Namen, deiner Notiz und dem Datum. Wählst du „Auch auf der
-  Startseite zeigen“, steht sie auch dort, einmal je App: bis zum Datum
-  oder, ohne Datum, bis du es wieder abwählst. Gehört die
-  Zuweisung zu einer Stunde, steht sie auch in der Stundeninfo, neben
-  Stundenthema und Hausaufgaben.
+  Startseite zeigen“, steht sie auch dort: bis zum Datum oder, ohne Datum,
+  bis du es wieder abwählst. Erreichen mehrere Zuweisungen derselben App
+  eine Schüler:in, steht die App nur einmal da, mit der Zuweisung, deren
+  Datum am nächsten liegt; ohne Datum mit der neuesten.
 - **Unter „Lern-Apps“** im Dashboard: erst die zugewiesenen Apps, dann
   alle nach Fach. Schüler:innen sehen den Eintrag „Lern-Apps“ erst, wenn
   ihnen eine App zugewiesen ist oder eine App Daten für sie speichert.
 - **Als Link:** Die Adresse der App funktioniert auch so, zum Beispiel im
-  Chat, in der Nextcloud oder als QR-Code an der Tafel. Wo eine Anmeldung
-  nötig ist, führt der Link über das Dashboard und zurück.
+  Chat, in der Nextcloud oder als QR-Code an der Tafel. Ist jemand noch
+  nicht angemeldet, führt der Link über das Dashboard und zurück. Mit
+  `?start=` und dem Namen eines Einstiegs führt er direkt dorthin. Ob eine
+  Aufgabe erledigt ist (Stufe 2), erfährst du nur, wenn die Schüler:innen
+  die App im Dashboard über die Zuweisung öffnen, nicht über so einen Link.
 
 Öffnen kann jede:r eine veröffentlichte App, auch ohne Zuweisung. Die
 Zuweisung sorgt dafür, dass die Schüler:innen sie finden, und legt
 fest, was du siehst: Bei Stufe 2 siehst du die Rückmeldungen nur der
 Schüler:innen, denen du die App zugewiesen hast, und erst ab der
-Zuweisung. Sie sehen genau dasselbe, mit deinem Namen.
+Zuweisung; Werte je Woche für die letzten acht Wochen. Jede Schüler:in
+sieht ihre eigene Zeile genau so, mit deinem Namen.
 
 ### Meldungen aus der App
 
@@ -528,8 +585,9 @@ welcher Lizenz sie steht.
 - Prüfen kannst du lokal mit dem Werkzeug `reuse lint`. Die Plattform
   prüft dieselben Angaben (Kopfzeilen, `.license`-Dateien, `REUSE.toml`)
   und dazu, dass nur erlaubte Kennungen vorkommen.
-- Die Plattform erzeugt daraus die Seite mit den Quellen, die der
-  Info-Knopf anzeigt. Eine eigene Seite dafür brauchst du nicht.
+- Der Info-Knopf zeigt diese Angaben noch nicht. Verlangt eine Lizenz,
+  dass Name und Quelle genannt werden (etwa CC BY oder CC BY-SA), nenne sie
+  in der App, zum Beispiel auf einer Seite „Quellen“.
 
 ### lernapp.json
 
@@ -557,23 +615,33 @@ welcher Lizenz sie steht.
 | Feld | Bedeutung |
 |---|---|
 | `id` | Kleinbuchstaben, Ziffern, Bindestriche; 3–40 Zeichen; dieselbe wie bei der Anmeldung im Dashboard, bleibt über alle Versionen gleich; zugleich der Name ihrer Adresse (`https://<id>.<app-domain>/`) |
-| `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt |
+| `title`, `description` | kurz, auf Deutsch, Schüler:innen werden geduzt; das Dashboard zeigt vom Titel höchstens 60 Zeichen |
 | `subject` | freiwillig: Fach, ausgeschrieben; ohne steht die App unter „Ohne Fach“ |
 | `version` | freiwillig, frei wählbar (höchstens 40 Zeichen), zum Beispiel `1.2.0`; das Dashboard zeigt sie bei der Version an |
 | `level` | `0`, `1` oder `2` (siehe oben) |
 | `entry` | die HTML-Datei, mit der die App startet, relativ zu `dir` |
 | `dir` | der Ordner, der ausgeliefert wird (Standard `"."`) |
-| `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird |
-| `starts` | optional: Einstiege, die Lehrkräfte beim Verlinken wählen können; `id` wie bei `id` oben, `label` kurz und auf Deutsch |
+| `purpose` | ab Stufe 1 Pflicht: ein Satz für Schüler:innen, wozu gespeichert wird, höchstens 300 Zeichen |
+| `starts` | optional: Einstiege, auf die ein Link direkt führt (`?start=<id>`); `id` aus Kleinbuchstaben, Ziffern und Bindestrichen, höchstens 40 Zeichen, `label` kurz und auf Deutsch (siehe „`LernApp.ready()`“ und „`LernApp.opened()`“) |
 | `capabilities` | was die App über das Übliche hinaus braucht: `"microphone"`, `"camera"`, `"midi"`; nur, wenn die App es wirklich braucht; wird bei der Freigabe genehmigt und erscheint mit der Stufe als Symbol an der App (siehe unten) |
-| `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen (siehe unten) |
-| `teacher_view` | nur Stufe 2: die Zahlen je Woche, die Lehrkräfte sehen (siehe unten) |
-| `results` | nur Stufe 2: die Zahlen je zugewiesener Aufgabe, die Lehrkräfte sehen (siehe unten) |
+| `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen, oder mit `"scope": "teacher"` einmal für alle ihre Zuweisungen (siehe „Einstellungen der Lehrkraft“) |
+| `teacher_view` | nur Stufe 2: die Zahlen und Raster je Woche, die Lehrkräfte sehen, höchstens 5; mit `"class_total": true` bekommt die App die Summe der Klasse (siehe „Was die Lehrkraft sieht“ und „Gemeinsames Ziel ohne Namen“) |
+| `results` | nur Stufe 2: dasselbe je Zuweisung, höchstens 5; ein Raster kann seine Zeilen beim Zuweisen bekommen, mit `rows_from` (Datei mit allen Zeilen), `rows_setting` (Einstellung mit der Auswahl) und `count_setting` (Aufgaben je Schüler:in) (siehe „Zeilen je Zuweisung“) |
 | `feedback` | optional, alle Stufen: `"mit_namen"` (Standard) oder `"anonym"`; ob die Lehrkraft bei Meldungen aus der App (`LernApp.feedback()`, siehe unten) sieht, wer sie geschickt hat; entscheidet die Lehrkraft |
 
-Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen, einzelne
-Stunden), legen Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher immer auch für
-sich allein funktionieren, wenn jemand nur ihre Adresse öffnet.
+Jeder `key` (in `settings`, `teacher_view`, `results` und den Zeilen und
+Werten eines Rasters) besteht aus Kleinbuchstaben a–z, Ziffern und `_`,
+beginnt mit einem Buchstaben und hat höchstens 40 Zeichen; nur die
+Schlüssel in der Datei aus `rows_from` dürfen mehr. Ein `label` ist eine
+Zeile mit höchstens 100 Zeichen. **Achtung:** Einen Eintrag in `starts`,
+`teacher_view` oder `results`, der nicht dazu passt, lässt das Dashboard
+weg, ohne dass die Prüfung es meldet, ebenso den sechsten Wert. Fehlt dir
+etwas, sieh zuerst dort nach.
+
+Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen), legen
+Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher
+immer auch für sich allein funktionieren, wenn jemand nur ihre Adresse
+öffnet.
 
 ### Ohne Dashboard lauffähig
 
@@ -659,15 +727,11 @@ Ergebnis steht in `status.json` (siehe „Veröffentlichen“).
    App den Stand durch einen ohne `version` oder mit kleinerer `version`
    ersetzt. Fehlt ein Beispielstand für eine `version`, die eine frühere
    Version gespeichert hat, scheitert sie ebenfalls.
-4. **Vergleich mit der Freigabe:** `level`, `capabilities`, `purpose`,
-   `teacher_view` und `results` (auch `class_total` und die Datei aus
-   `rows_from`) werden mit der zuletzt von der Administration
-   freigegebenen Version verglichen. Weicht etwas
-   ab, braucht die Version eine neue Freigabe (`needs_approval` in
-   `status.json`, siehe „Veröffentlichen“).
-5. **Im Betrieb** meldet der Browser jeden blockierten Zugriff an die
-   Plattform. Wiederholte Meldungen führen zur erneuten Prüfung der App,
-   und die Administration erfährt davon.
+4. **Vergleich mit der Freigabe:** Was die Administration freigegeben hat,
+   wird mit der neuen Version verglichen (siehe „Wann eine Version eine
+   neue Freigabe braucht“).
+5. **Im Betrieb** blockiert der Browser jeden Zugriff auf andere Server
+   (siehe „Technische Rahmenbedingungen“).
 
 Die Schritte 2 und 3 (Browser ohne Netz, alte Stände) sind noch im
 Aufbau. Bis sie laufen, probiert die Administration das beim Freigeben
@@ -675,6 +739,27 @@ selbst aus; halte dich trotzdem schon jetzt an alle Regeln.
 
 Umgehe keine dieser Prüfungen. Lässt sich etwas ohne andere Server nicht
 bauen, sag es der Lehrkraft.
+
+### Wann eine Version eine neue Freigabe braucht
+
+Verglichen wird mit der Version, die die Administration zuletzt
+freigegeben hat.
+
+| Neue Freigabe nötig | Keine neue Freigabe |
+|---|---|
+| `level` | `settings`, auch `"scope"`, Beispielbilder und Standardwerte |
+| `capabilities` (die Reihenfolge ist egal) | `starts` |
+| `purpose` (ab Stufe 1), jede Änderung am Wortlaut | `feedback` |
+| `teacher_view` und `results`: jede Änderung an den Einträgen, auch an `label`, Reihenfolge, Zeilen und Werten eines Rasters, `class_total`, `rows_from`, `rows_setting` und `count_setting` | `title`, `description`, `subject`, `version`, `entry`, `dir` |
+| die Datei aus `rows_from`: eine Zeile mehr oder weniger, eine andere Reihenfolge, ein anderes `label`, `group`, `tasks`, `minutes` oder `in` | alles andere in der App: Code, Aufgaben, Gestaltung, Bilder, Klänge |
+
+- Die erste Version einer App braucht immer eine Freigabe.
+- Die Administration kann für eine App einstellen, dass sie jede Version
+  selbst freigibt.
+- Ob es nötig ist und warum, steht in `status.json` unter `needs_approval`
+  und `approval_reasons` (siehe „Veröffentlichen“). Sag es der Lehrkraft
+  gleich mit, und sammle solche Änderungen lieber in einer Version, als
+  mehrmals hintereinander eine Freigabe zu brauchen.
 
 ### Gestaltung
 
@@ -759,13 +844,35 @@ aus. Für lokale Tests lade die Datei einmal von
 `lernapp-1.js` und diese Vorgaben stehen unter freien Lizenzen (MIT und
 CC BY). Die Datei darf in Apps unter jeder Lizenz mitgeliefert werden.
 
-Das Skript stellt das Objekt `LernApp` bereit. Alle Methoden geben Promises
-zurück.
+Das Skript stellt das Objekt `LernApp` bereit:
+
+| Aufruf | Wozu | Stufe |
+|---|---|---|
+| `ready()` | anmelden und erfahren, wer da ist: Rolle, Vorname, Farben, Einstieg, Einstellungen, Zuweisung; immer zuerst | alle |
+| `opened(start)` | die App ist selbst zu einem Einstieg gewechselt (für „Nutzung“) | alle |
+| `feedback({ text, view, details })` | Fehler oder Idee an die Lehrkraft der App schicken; ohne `text` öffnet sich das Formular der Plattform | alle |
+| `load()` | den Lernstand holen, `null`, wenn es keinen gibt | ab 1 |
+| `save(stand)` | den Lernstand speichern | ab 1 |
+| `reset()` | den Lernstand löschen | ab 1 |
+| `report(werte)` | die Werte aus `teacher_view` für diese Woche melden | 2 |
+| `result(ergebnis)` | das Ergebnis der Zuweisung melden (`erledigt` und die Werte aus `results`) | 2 |
+
+- Alle Aufrufe geben Promises zurück und warten selbst auf `ready()`. Auf
+  einer zu niedrigen Stufe, mit falschen Werten oder nicht deklarierten
+  Schlüsseln werden sie mit einem `Error` abgelehnt, der sagt, was nicht
+  stimmt.
+- `LernApp.version` ist kein Aufruf, sondern die Version der Schnittstelle
+  (die 1 in `lernapp-1.js`), nicht die der App. Die App braucht sie nicht.
+- Anderes gibt es nicht. Namen und Adressen, die das Skript intern
+  verwendet (etwa `/api/lernapp/v1/…` oder Einträge mit `lernapp:` im
+  Speicher des Browsers), können sich jederzeit ändern: Nutze sie in der
+  App nicht.
 
 #### Info-Knopf
 
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
-die Version, die Einstellungen der Lehrkraft,
+die Version (den Namen des veröffentlichten Tags oder Branches), die
+Einstellungen der Lehrkraft,
 bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
 (wenn jemand angemeldet ist), „Stand herunterladen“, „Stand laden“ und
 „Stand zurücksetzen“ (löscht nach einer Rückfrage dasselbe, was der
@@ -782,15 +889,20 @@ Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 1, role: 'student', first_name: 'Anna', theme: 'dark', online: true, start: 'terzen', assignment: null }
+// info = { level: 2, role: 'student', first_name: 'Anna', theme: 'dark', online: true, start: 'terzen',
+//          settings: { ziel: 15, woerter: [] },
+//          assignment: { id: 'k3x9…', start: null, class_totals: null } }
 ```
 
 - Auf der Plattform meldet das Skript die Person beim ersten Aufruf über
   das Dashboard an (alle Stufen; eine kurze Weiterleitung, meist
   unsichtbar) und kehrt zurück. Rufe `ready()` vor allem anderen auf.
-- `role`: `'student'` oder `'teacher'`; `'guest'` nur ohne Dashboard
-  (lokal, anderer Server).
-- `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt.
+- `level`: die Stufe der App.
+- `role`: `'student'` oder `'teacher'`, auf jeder Stufe. `'guest'` ohne
+  Dashboard (lokal, anderer Server) und wenn das Dashboard beim Start
+  nicht erreichbar ist; die App läuft dann mit den `default`-Werten.
+- `theme`: `'light'` oder `'dark'`, wie im Dashboard eingestellt, sonst wie
+  im Gerät.
 - `online`: `false` beim lokalen Testen (siehe unten).
 - `start`: die `id` eines Einstiegs aus `starts`, wenn die App über einen
   solchen Link geöffnet wurde (`https://<id>.<app-domain>/?start=terzen`),
@@ -798,13 +910,15 @@ const info = await LernApp.ready();
   das Dashboard behält den Einstieg bei. Ohne Einstieg zeigt die App ihren
   normalen Anfang; mit Einstieg geht sie direkt zu dieser Übung, lässt aber
   den Wechsel zu anderen Übungen zu.
-- `assignment`: nur Stufe 2, wenn die App über eine Zuweisung mit
-  Rückmeldung geöffnet wurde: `{ id: 'k3x9…', start: 'terzen' }`, sonst
-  `null`. `id` kennzeichnet die Zuweisung; damit merkt sich die App im
-  Stand, wie weit die Schüler:in mit dieser Aufgabe ist (lokal mit
-  `?lernapp-debug` ist sie `'lokal'`). `start` ist der Einstieg der
-  Zuweisung oder `null`. Die App meldet dann ihr Ergebnis mit
-  `LernApp.result()`.
+- `assignment`: nur Stufe 2 und nur für Schüler:innen, wenn die App im
+  Dashboard über eine Zuweisung geöffnet wurde:
+  `{ id: 'k3x9…', start: null, class_totals: null }`, sonst `null`. `id`
+  kennzeichnet die Zuweisung; damit merkt sich die App im Stand, wie weit
+  die Schüler:in mit dieser Aufgabe ist (lokal mit `?lernapp-debug` ist
+  sie `'lokal'`). `start` ist für den Einstieg der Zuweisung vorgesehen
+  und zurzeit immer `null`. `class_totals` sind die Summen der Klasse
+  (siehe „Gemeinsames Ziel ohne Namen“). Die App meldet dann ihr Ergebnis
+  mit `LernApp.result()`.
 - `settings`: die Einstellungen der Lehrkraft aus `settings` in
   `lernapp.json`, sonst deren `default`-Werte (siehe unten).
 - `first_name`: ab Stufe 1 der Vorname der angemeldeten Person, sonst
@@ -815,7 +929,7 @@ const info = await LernApp.ready();
 - Mehr erfährt die App nicht: keine Nachnamen, E-Mail-Adressen, Klassen
   oder Kennungen. Frage auch nicht danach, und lass keine Namen eingeben.
 
-#### `LernApp.load()` und `LernApp.save(stand)` (ab Stufe 1)
+#### `LernApp.load()`, `LernApp.save(stand)` und `LernApp.reset()` (ab Stufe 1)
 
 ```js
 let stand = (await LernApp.load()) || { version: 1, intervalle: {} };
@@ -826,7 +940,13 @@ LernApp.save(stand);
 
 - Ein JSON-Objekt je App und Schüler:in, höchstens 100 KB.
 - `save()` darf oft aufgerufen werden. Das Skript fasst Aufrufe zusammen und
-  speichert spätestens, wenn die Seite verlassen wird.
+  speichert spätestens, wenn die Seite verlassen wird. Das Promise sagt,
+  dass der Stand angenommen ist, nicht, dass er schon im Dashboard liegt.
+- **`load()` kann scheitern**, wenn das Dashboard gerade nicht erreichbar
+  ist: Dann wird das Promise abgelehnt. Das ist etwas anderes als `null`
+  (es gibt keinen Stand). Fang den Fehler ab, sag es der Schüler:in und
+  rufe `save()` erst auf, wenn `load()` gelungen ist, sonst überschreibt
+  ein leerer Stand den gespeicherten.
 - Speichere den Lernstand und kein Protokoll einzelner Versuche mit
   Zeitpunkten. Freitexte der Schüler:in (Entwürfe, Notizen) dürfen in den
   Stand, denn ihn sieht nur sie selbst; in `report()` und `result()` nie. Erlaubt sind Tage, die die
@@ -874,9 +994,18 @@ Eingaben und gibt sie über `ready()` an die App:
 ]
 ```
 
-- Typen: `number` (mit `min`, `max`), `choice` (mit `options`), `text`
-  (eine Zeile, `max_length`), `lines` (eine Liste, `max_items`,
-  `max_length`). Alles zusammen höchstens 20 KB.
+- Typen:
+  - `number`: eine Zahl, auf Wunsch mit `min` und `max`. Auch Kommazahlen
+    sind möglich; braucht die App ganze Zahlen, rundet sie selbst.
+  - `choice`: eine von mehreren Möglichkeiten (`options`, höchstens 20).
+  - `text`: eine Zeile, `max_length` (ohne Angabe 200).
+  - `lines`: eine Liste, `max_items` (ohne Angabe 200) und `max_length` je
+    Eintrag (ohne Angabe 200).
+- Höchstens 20 Einstellungen; was eine Lehrkraft einträgt, zusammen
+  höchstens 20 KB.
+- Ein leeres Feld bedeutet den `default`-Wert. Fehlt `default`, ist es bei
+  `number` `null`, bei `text` ein leerer Text, bei `lines` eine leere Liste
+  und bei `choice` die erste Möglichkeit.
 - `description` (freiwillig, bei jeder Einstellung und bei jeder Wahl von
   `choice`): ein, zwei Sätze, höchstens 300 Zeichen, eine Zeile. Sag
   genau, was sich in der App ändert, in den Wörtern des Fachs.
@@ -900,9 +1029,10 @@ Eingaben und gibt sie über `ready()` an die App:
   Tipps), bleibt je Zuweisung. Andere Werte als `"teacher"` meldet die
   Prüfung als Fehler. Eine Einstellung für `rows_setting` muss je
   Zuweisung gelten.
-- Wird die App über eine Zuweisung geöffnet, gelten deren
-  Einstellungen. Wird sie direkt geöffnet, gelten die der neuesten
-  Zuweisung für diese Schüler:in, sonst die `default`-Werte. Einstellungen
+- Wird eine App der Stufe 2 über eine Zuweisung geöffnet, gelten deren
+  Einstellungen. Wird sie direkt geöffnet, und immer auf Stufe 0 und 1,
+  gelten die der neuesten Zuweisung für diese Schüler:in, sonst die
+  `default`-Werte. Einstellungen
   mit `"scope": "teacher"` kommen von der Lehrkraft dieser Zuweisung
   (hat sie nichts gewählt: was die Zuweisung noch enthält, sonst der
   `default`-Wert). Lehrkräfte bekommen die `default`-Werte, bei
@@ -944,8 +1074,9 @@ Eine eigene Lehrkräfte-Ansicht in der App mit den Daten aller gibt es
 nicht; was die Lehrkraft sieht, steht vollständig in `lernapp.json`.
 
 Neben Zahlen kann ein Wert ein **Raster** sein, etwa wie sicher jemand
-welche Intervalle kann. Das Dashboard zeigt es je Schüler:in farbig und
-für den Kurs zusammengezählt:
+welche Intervalle kann. Das Dashboard zeigt es je Schüler:in farbig, in
+`teacher_view` auch für den Kurs zusammengezählt (wie viele Schüler:innen
+je Zeile welchen Wert haben):
 
 ```json
 { "key": "intervalle", "label": "Intervalle", "type": "grid",
@@ -957,7 +1088,13 @@ für den Kurs zusammengezählt:
 LernApp.report({ minuten: 23, intervalle: { terz: 'sicher', quinte: 'unsicher' } });
 ```
 
-Ein Raster hat höchstens 40 Zeilen (mit Zeilen je Zuweisung bis 100) und 4 Werte und zählt als ein Wert.
+- Ein Raster hat höchstens 40 Zeilen (mit Zeilen je Zuweisung bis 100) und
+  4 Werte und zählt als ein Wert.
+- Nenne die Werte vom niedrigsten zum höchsten: Der erste erscheint nur
+  umrandet, der letzte kräftig gefüllt, die dazwischen hell gefüllt.
+- Zeilen, die die App nicht meldet, erscheinen als „keine Angabe“.
+- Bei mehr als 12 Zeilen ist das Raster eingeklappt: je Wert, wie viele
+  Zeilen ihn haben, alle Zeilen auf einen Klick.
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
@@ -982,6 +1119,14 @@ LernApp.report({ minuten: 23, stufe: 4 });
 - Höchstens 5 Werte. Wähle Werte, die beim Fördern helfen (Übungszeit,
   Stufe), keine, die wie eine Note wirken (Fehlerquote einer einzelnen
   Übung).
+- `report()` geht auch ohne Zuweisung; eine Lehrkraft sieht die Werte erst,
+  wenn sie der Schüler:in die App zugewiesen hat, ab dieser Woche.
+- Gesendet wird nur für Schüler:innen, nicht, wenn eine Lehrkraft die App
+  ausprobiert. Jede Meldung ersetzt die vorige ganz: Melde immer alle
+  Werte, nicht nur die geänderten (zusammen höchstens 16 KB).
+- Das Promise sagt nur, dass die Werte zu `lernapp.json` passen. Ob sie im
+  Dashboard angekommen sind, erfährt die App nicht. Das gilt auch für
+  `result()`.
 
 #### `LernApp.result(ergebnis)` (nur Stufe 2)
 
@@ -1005,8 +1150,11 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 
 - `erledigt` (`true`/`false`) und nur deklarierte Zahlen oder Raster,
   höchstens 5.
-- Es gilt der zuletzt gemeldete Wert. Ohne Meldung steht dort „nicht
-  begonnen“, nach der ersten „begonnen“.
+- Nur, wenn `assignment` aus `ready()` nicht `null` ist; sonst wird der
+  Aufruf abgelehnt.
+- Es gilt die letzte Meldung, sie ersetzt die vorige ganz: Melde immer
+  alle Werte. Ohne Meldung steht dort „nicht begonnen“, nach der ersten
+  „begonnen“.
 - Die App legt selbst fest, wann eine Aufgabe erledigt ist, und sagt es
   der Schüler:in in der App.
 - Keine Zeitpunkte, keine einzelnen Antworten.
@@ -1043,8 +1191,9 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
 - Die App meldet nur die Schlüssel; die Namen der Zeilen kommen allein
   aus der Datei. Das Dashboard prüft jede Meldung gegen die Zeilen der
   Zuweisung.
-- Hat ein Raster mehr als 12 Zeilen, zeigt die Übersicht es eingeklappt:
-  je Wert, wie viele Zeilen ihn haben, alle Zeilen auf einen Klick.
+- Melde nur Zeilen dieser Zuweisung, also nur Einträge der Einstellung,
+  die auch in der Datei stehen. Ist eine andere dabei, lehnt das Dashboard
+  die ganze Meldung ab, auch die Zahlen, und die App erfährt es nicht.
 - Die Datei liegt im ausgelieferten Ordner (`rows_from`, relativ zu ihm),
   ist eine Liste von `{ key, label }`, höchstens 10 000 Zeilen und 2 MB.
   Ein `key` hat bis zu 100 Zeichen aus A–Z, a–z, 0–9 und `_ . / : -`,
@@ -1079,9 +1228,9 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
     "in": [ "10-01-trigonometrie" ] } ]
 ```
 
-- Ändert sich die Datei (eine Zeile mehr, ein anderer Name, andere
-  `group`, `tasks`, `minutes` oder `in`), braucht die Version eine neue
-  Freigabe, wie bei jeder Änderung an `results`.
+- Jede Änderung an dieser Datei braucht eine neue Freigabe, wie jede
+  Änderung an `results` (siehe „Wann eine Version eine neue Freigabe
+  braucht“).
 - Im Testmodus zählt jede Zeile der Datei; gezeigt werden die, zu denen
   es Testdaten gibt.
 
@@ -1104,6 +1253,12 @@ const info = await LernApp.ready();
 - `class_totals` gibt es nur, wenn die App über eine Zuweisung
   geöffnet wurde, und erst ab fünf Schüler:innen in der Zuweisung
   (sonst `null`), damit niemand auf einzelne schließen kann.
+- `class_total` gibt es für Zahlen, nicht für Raster. Ein Wert aus
+  `teacher_view` ist die Summe der laufenden Woche, einer aus `results` die
+  der ganzen Zuweisung. Nimm verschiedene `key`, wenn du beides brauchst.
+- Die Summe stammt vom Start der App und ändert sich danach nicht von
+  selbst. Im Testmodus zählen nur die eigenen Testdaten, ohne die Grenze
+  von fünf; lokal ist `class_totals` `null`.
 - Zeige die Summe als gemeinsames Ziel, nie als Vergleich zwischen
   Schüler:innen.
 
@@ -1144,7 +1299,9 @@ await LernApp.feedback({ text: 'Bei Terzen kommt kein Ton.', view: 'Intervalle h
   Seite, Browser, Fenstergröße und die letzten Fehlermeldungen der Seite.
   Das Formular nennt sie, am besten mit einem Kästchen, das die Person
   abwählen kann.
-- Das Promise ist erfüllt, sobald die Meldung angekommen ist. Sonst wird
+- Das Promise ist erfüllt, sobald die Meldung angekommen ist (mit `true`;
+  mit `false`, wenn die Person das Formular der Plattform ohne Senden
+  schließt). Sonst wird
   es mit einem `Error` abgelehnt, dessen Text die App der Person zeigen
   kann (etwa nach zehn Meldungen am Tag zu einer App).
 - Ohne `text` zeigt die Plattform ihr eigenes Formular, mit genau dem,
@@ -1182,7 +1339,13 @@ Lehrkraft, dass die App darauf wartet.
 | Live im Unterricht | Abfragen mit dem Bildschirm der Lehrkraft und den Geräten der Klasse | ein Raum mit Code, Vornamen aus der Anmeldung, Antworten zusammengefasst, nichts gespeichert |
 | KI | Rückmeldung zu Texten, Erklärungen, Hilfen | über das Dashboard bei einem Anbieter mit Vertrag der Schule, ohne Namen, mit Grenzen, je App freigegeben; erst nach einer Entscheidung der Schule |
 | Offline | Üben ohne Verbindung, etwa Vokabeln am Handy | ein Service Worker der Plattform, der die freigegebene Fassung zwischenspeichert |
+| Einstieg je Zuweisung | Die Lehrkraft weist nur eine Übung zu, etwa „Nur Terzen“ | Auswahl aus `starts` beim Zuweisen; `assignment.start` nennt den Einstieg |
 | Farbschema und Muster | Apps, die es wollen, übernehmen, was jemand im Dashboard eingestellt hat, statt fest eingebauter Farben | `LernApp.ready()` liefert die Farben des gewählten Schemas und das gewählte Muster als CSS-Variablen; die App entscheidet selbst, ob und wie weit sie sie nutzt; ohne Dashboard gelten ihre eigenen Farben |
+
+An der Plattform selbst fehlen noch, ohne dass eine App darauf warten muss:
+die Prüfung im Browser ohne Netz und mit alten Ständen (siehe „So prüft die
+Plattform“), die Quellen im Info-Knopf und ein öffentliches Verzeichnis der
+Apps für Eltern.
 
 ### Lokal testen
 
@@ -1198,11 +1361,17 @@ Ebene höher und öffne die App in ihrem Unterordner (zum Beispiel
 einem Unterordner. Liefert die App nur einen Ordner aus (`"dir"`), starte
 den Server im Repository und öffne diesen Ordner: Das Skript findet
 `lernapp.json` dann darüber, wenn ihr `"dir"` genau dieser Ordner ist. Lokal meldet das Skript niemanden an,
-speichert im `localStorage` des Browsers und gibt `report()` in der Konsole
-aus. Mit `?lernapp-debug` an der Adresse erscheint eine kleine Leiste:
-Rolle und Hell/Dunkel umschalten, gespeicherten Stand ansehen und löschen,
+speichert im `localStorage` des Browsers und gibt `report()` und
+`result()` in der Konsole aus. Mit `?lernapp-debug` an der Adresse
+erscheint eine kleine Leiste: Rolle und Hell/Dunkel umschalten, auf Stufe 2
+die App wie über eine Zuweisung öffnen (sonst ist `assignment` `null` und
+`result()` wird abgelehnt), gespeicherten Stand ansehen und löschen,
 gemeldete Werte sehen. Die App muss sich lokal genauso verhalten wie auf
 dem Server.
+
+Lokal und im Testmodus gelten die `default`-Werte der Einstellungen. Andere
+probierst du, indem du sie zum Testen in `lernapp.json` änderst; mit
+automatischen Tests geht das für jede Einstellung.
 
 ### Automatische Tests (empfohlen)
 
@@ -1314,10 +1483,12 @@ des Repositorys im Dashboard angemeldet.
 
    Nur Versionen, die die Prüfung bestehen, haben eine Vorschau unter
    `preview`: genau dieser Commit, in einem Unterordner, ohne Dashboard
-   (wie lokal). Öffnen können sie nur die Lehrkraft und die
-   Administration, mit ihrer Anmeldung; du selbst testest lokal.
+   (wie lokal). Ab Stufe 1 steht unter `test` die Adresse zum „Testen“ mit
+   Anmeldung (siehe „Im Dashboard testen“). Öffnen können beide nur die
+   Lehrkraft und die Administration, mit ihrer Anmeldung; du selbst
+   testest lokal.
 
-   `status` einer Version:
+   `status` einer Version (`null`, solange sie die Prüfung nicht besteht):
 
    | Status | Bedeutung |
    |---|---|
@@ -1407,7 +1578,10 @@ Kurz:
 - [ ] alte Stände (auch im Browser gespeicherte) werden geladen und
       umgewandelt; für jede `version` ein Beispielstand unter
       `lernapp-tests/staende/`, keiner gelöscht
-- [ ] Stufe 2: nur deklarierte Zahlen; `result()` nur bei `assignment`
+- [ ] scheitert `load()`, speichert die App nichts über den alten Stand
+- [ ] Stufe 2: nur deklarierte Werte, immer alle; `result()` nur bei
+      `assignment`; Raster je Zuweisung: nur Zeilen dieser Zuweisung
+- [ ] Namen und Quellen stehen in der App, wo die Lizenz es verlangt
 - [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
       Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,
       direkt aufgerufen und mit jedem Einstieg aus `starts` (`?start=…`)
@@ -1432,6 +1606,19 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2027-01-01**
+  - Die Anleitung ist mit der Plattform abgeglichen. An der Schnittstelle
+    und an `lernapp.json` ändert sich nichts, `_lernapp/lernapp-1.js` ist
+    dieselbe. Neu beschrieben: alle Aufrufe auf einen Blick („Die
+    Schnittstelle“), wann eine Version eine neue Freigabe braucht, die
+    Grenzen bei `settings` und die Regeln für `key` und `label`.
+  - Sieh bei deiner App zwei Dinge nach, die vorher nicht hier standen:
+    Scheitert `load()`, darf kein leerer Stand gespeichert werden (siehe
+    „`LernApp.load()`“). Und `report()` und `result()` ersetzen die vorige
+    Meldung ganz.
+  - Berichtigt: Der Info-Knopf zeigt die Quellen noch nicht; wo die Lizenz
+    es verlangt (etwa CC BY), nennt die App Name und Quelle selbst.
+    `assignment.start` ist zurzeit immer `null`.
 - **2026-12-31**
   - Zeilen je Zuweisung: höchstens 100 statt 40; ab 13 Zeilen zeigt die
     Übersicht das Raster eingeklappt.

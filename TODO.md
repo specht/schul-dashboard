@@ -353,6 +353,18 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
       unbekannten Zeilen weglassen, oder die Ablehnung bei der Version der
       App zeigen (wie die Meldungen aus dem Betrieb). Vorschlag aus der
       Karo-Arbeit, 31.12.2026.
+- [ ] Lern-Apps, Prüfung: Ungültige Einträge in `starts`, `teacher_view`
+      und `results` (falscher `key`, fehlendes `label`) und der sechste Wert
+      fallen ohne Meldung weg. Bei `settings` meldet die Prüfung es schon;
+      hier ebenso. Danach den Hinweis „Achtung“ unter „lernapp.json“ in
+      doc/Lern-Apps.md streichen.
+- [ ] Lern-Apps: Was die Anleitung bis zum 31.12.2026 beschrieb, es aber
+      nicht gibt: öffentliche Seite für Eltern mit Stufen und Verzeichnis
+      der Apps (`/lernapps/info`), Quellen und Lizenzen im Info-Knopf,
+      Hinweis beim ersten Öffnen einer App der Stufe 2 und nach einem
+      Wechsel in eine höhere Stufe, Meldung blockierter Zugriffe an die
+      Plattform (CSP-Berichte), Zuweisung zu einer Stunde (Stundeninfo),
+      Einstieg je Zuweisung. Entscheiden, was davon gebaut wird.
 
 - [ ] Kurslisten (wer in welchem Kurs der 11/12 ist) aktuell halten: Sie
       kommen noch aus dem Kurswahl-Export von Untis

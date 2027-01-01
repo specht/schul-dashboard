@@ -513,6 +513,76 @@ body.dark.ui-preview .modal-footer .pv-la-danger {
     background: var(--acc);
 }
 
+/* what the teacher should notice: an icon and a strong outline, not red */
+.ui-preview .pv-la-chip[data-level="attention"] {
+    color: var(--pv-ink);
+    border: 1px solid var(--pv-ink);
+    font-weight: 600;
+}
+
+.ui-preview .pv-la-chip .ti,
+.ui-preview .pv-la-class th .ti {
+    margin-right: 3px;
+    vertical-align: -0.1em;
+}
+
+/* the class as a whole, above the students */
+.ui-preview .pv-la-class-part .pv-la-table-wrap {
+    margin-bottom: 1.25rem;
+}
+
+.ui-preview .pv-la-class td:first-child {
+    overflow-wrap: anywhere;
+}
+
+/* how many, and on request who */
+.ui-preview .pv-la-who {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--acc-text);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.ui-preview .pv-la-table td.pv-la-names {
+    color: var(--pv-muted);
+    padding-left: 1rem;
+}
+
+/* a student's grids and tables: the whole width, below the numbers */
+.ui-preview .pv-la-table:not(.pv-la-class) tbody tr:not(:last-child) td {
+    border-bottom: 0;
+}
+
+.ui-preview .pv-la-table td.pv-la-wide {
+    padding-top: 0;
+    padding-bottom: 10px;
+}
+
+.ui-preview .pv-la-wide-part + .pv-la-wide-part {
+    margin-top: 6px;
+}
+
+.ui-preview .pv-la-wide-label {
+    font-size: 0.78rem;
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-line-name {
+    color: var(--pv-muted);
+}
+
+.ui-preview .pv-la-more {
+    padding: 0 6px;
+    font-size: 0.78rem;
+    margin-top: 4px;
+}
+
 .ui-preview .pv-la-feedback-legend {
     display: flex;
     flex-wrap: wrap;
@@ -1047,7 +1117,3 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     min-width: 9rem;
 }
 
-.ui-preview .pv-la-grid-fold .pv-la-grid-toggle {
-    padding: 0 6px;
-    font-size: 0.78rem;
-}

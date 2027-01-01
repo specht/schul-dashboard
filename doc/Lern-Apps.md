@@ -31,7 +31,7 @@ Schüler:innen und Lehrkräfte dasselbe lesen.
 
 | | **Stufe 0: Nur auf dem Gerät** | **Stufe 1: Lernstand im Dashboard** | **Stufe 2: Lernstand und Zahlen für die Lehrkraft** |
 |---|---|---|---|
-| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu höchstens 5 Zahlen je Woche oder je zugewiesener Aufgabe (zum Beispiel Übungszeit, gelöste Aufgaben) |
+| Was gespeichert wird | nichts, oder nur im Browser des Geräts | der Lernstand der App, im Dashboard | wie Stufe 1, dazu, was die App je Woche oder je zugewiesener Aufgabe zusammenzählt (zum Beispiel Übungszeit, gelöste Aufgaben, welche Themen klappen, welche Fehler oft vorkommen), keine einzelnen Antworten |
 | Wer es sieht | niemand | nur die Schüler:in selbst | die Schüler:in und die Lehrkräfte, die ihr die App zugewiesen haben |
 | Anmeldung | über das Dashboard | über das Dashboard | über das Dashboard |
 | Wie lange | solange der Browser es behält | bis zum Ende des Schuljahres | bis zum Ende des Schuljahres |
@@ -98,11 +98,14 @@ wird, steht im Teil „Für die KI“.
 | **Zahlen je Woche:** zum Beispiel Übungszeit oder gelöste Aufgaben, je Schüler:in | 2 | „Ich möchte sehen, wie lange jede:r in der Woche geübt hat.“ |
 | **Ergebnis je Aufgabe:** nicht begonnen, begonnen oder erledigt, dazu Zahlen | 2 | „Ich möchte bei jeder Zuweisung sehen, wer fertig ist und wie viele Aufgaben gelöst sind.“ |
 | **Raster:** wer kann was, farbig je Schüler:in, zum Beispiel jedes Intervall „neu“, „unsicher“ oder „sicher“ | 2 | „Zeig mir als Raster, welche Intervalle jede:r schon sicher erkennt.“ |
-| **Raster aus deiner Auswahl:** du wählst beim Zuweisen Themen oder Aufgaben (bis zu 100), das Raster zeigt genau diese; beim Zuweisen siehst du sie als Liste mit Zahl der Aufgaben und geschätzter Zeit | 2 | „Das Raster soll die Themen zeigen, die ich zuweise, und beim Zuweisen möchte ich sehen, wie lange das ungefähr dauert.“ |
+| **Was noch schwerfällt:** ein Wert im Raster, etwa „noch schwierig“, wird hervorgehoben; du siehst zuerst, bei welchen Themen er in der Klasse oft vorkommt und bei wem | 2 | „Heb im Raster hervor, was noch schwierig ist, damit ich es in der nächsten Stunde aufgreifen kann.“ |
+| **Tabelle:** wie oft etwas vorkommt, zum Beispiel welche Fehler bei welchem Thema; für die Klasse steht oben, was die meisten betrifft | 2 | „Zeig mir, welche typischen Fehler bei welchem Thema noch vorkommen und wie viele Schüler:innen das betrifft.“ |
+| **Raster aus deiner Auswahl:** du wählst beim Zuweisen Themen oder Aufgaben, das Raster zeigt genau diese; beim Zuweisen siehst du sie als Liste mit Zahl der Aufgaben und geschätzter Zeit | 2 | „Das Raster soll die Themen zeigen, die ich zuweise, und beim Zuweisen möchte ich sehen, wie lange das ungefähr dauert.“ |
 | **Gemeinsames Ziel der Klasse:** alle sehen nur die Summe, ohne Namen und erst ab fünf Schüler:innen | 2 | „Zeig der Klasse, wie viele Aufgaben sie zusammen gelöst hat.“ |
 
-Stufe 2 erlaubt zusammen höchstens 5 Werte je Woche und 5 je Zuweisung,
-ein Raster zählt als einer.
+Wie viele Zahlen, Raster und Tabellen eine App der Stufe 2 zeigt, ist nicht
+begrenzt. Nimm das, was dir hilft, die nächste Stunde zu planen; zu viel
+davon liest niemand.
 
 **Ohne dass du danach fragst**, hat jede App den Info-Knopf (Stufe, Zweck,
 Einstellungen, Stand herunterladen, laden und zurücksetzen), Hell und
@@ -626,18 +629,17 @@ welcher Lizenz sie steht.
 | `starts` | optional: Einstiege, auf die ein Link direkt führt (`?start=<id>`); `id` aus Kleinbuchstaben, Ziffern und Bindestrichen, höchstens 40 Zeichen, `label` kurz und auf Deutsch (siehe „`LernApp.ready()`“ und „`LernApp.opened()`“) |
 | `capabilities` | was die App über das Übliche hinaus braucht: `"microphone"`, `"camera"`, `"midi"`; nur, wenn die App es wirklich braucht; wird bei der Freigabe genehmigt und erscheint mit der Stufe als Symbol an der App (siehe unten) |
 | `settings` | optional, alle Stufen: Einstellungen, die Lehrkräfte beim Zuweisen ausfüllen, oder mit `"scope": "teacher"` einmal für alle ihre Zuweisungen (siehe „Einstellungen der Lehrkraft“) |
-| `teacher_view` | nur Stufe 2: die Zahlen und Raster je Woche, die Lehrkräfte sehen, höchstens 5; mit `"class_total": true` bekommt die App die Summe der Klasse (siehe „Was die Lehrkraft sieht“ und „Gemeinsames Ziel ohne Namen“) |
-| `results` | nur Stufe 2: dasselbe je Zuweisung, höchstens 5; ein Raster kann seine Zeilen beim Zuweisen bekommen, mit `rows_from` (Datei mit allen Zeilen), `rows_setting` (Einstellung mit der Auswahl) und `count_setting` (Aufgaben je Schüler:in) (siehe „Zeilen je Zuweisung“) |
+| `teacher_view` | nur Stufe 2: die Zahlen, Raster und Tabellen je Woche, die Lehrkräfte sehen; mit `"class_total": true` bekommt die App die Summe der Klasse (siehe „Was die Lehrkraft sieht“ und „Gemeinsames Ziel ohne Namen“) |
+| `results` | nur Stufe 2: dasselbe je Zuweisung; Raster und Tabellen können ihre Zeilen beim Zuweisen bekommen, mit `rows_from` (Datei mit allen Zeilen), `rows_setting` (Einstellung mit der Auswahl) und `count_setting` (Aufgaben je Schüler:in) (siehe „Zeilen je Zuweisung“) |
 | `feedback` | optional, alle Stufen: `"mit_namen"` (Standard) oder `"anonym"`; ob die Lehrkraft bei Meldungen aus der App (`LernApp.feedback()`, siehe unten) sieht, wer sie geschickt hat; entscheidet die Lehrkraft |
 
-Jeder `key` (in `settings`, `teacher_view`, `results` und den Zeilen und
-Werten eines Rasters) besteht aus Kleinbuchstaben a–z, Ziffern und `_`,
+Jeder `key` (in `settings`, `teacher_view`, `results` und den Zeilen,
+Werten und Spalten von Rastern und Tabellen) besteht aus Kleinbuchstaben a–z, Ziffern und `_`,
 beginnt mit einem Buchstaben und hat höchstens 40 Zeichen; nur die
 Schlüssel in der Datei aus `rows_from` dürfen mehr. Ein `label` ist eine
-Zeile mit höchstens 100 Zeichen. **Achtung:** Einen Eintrag in `starts`,
-`teacher_view` oder `results`, der nicht dazu passt, lässt das Dashboard
-weg, ohne dass die Prüfung es meldet, ebenso den sechsten Wert. Fehlt dir
-etwas, sieh zuerst dort nach.
+Zeile mit höchstens 100 Zeichen. Passt ein Eintrag in `starts`,
+`settings`, `teacher_view` oder `results` nicht dazu, meldet die Prüfung
+einen Fehler und sagt, welcher es ist.
 
 Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen), legen
 Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher
@@ -771,7 +773,7 @@ freigegeben hat.
 | `level` | `settings`, auch `"scope"`, Beispielbilder und Standardwerte |
 | `capabilities` (die Reihenfolge ist egal) | `starts` |
 | `purpose` (ab Stufe 1), jede Änderung am Wortlaut | `feedback` |
-| `teacher_view` und `results`: jede Änderung an den Einträgen, auch an `label`, Reihenfolge, Zeilen und Werten eines Rasters, `class_total`, `rows_from`, `rows_setting` und `count_setting` | `title`, `description`, `subject`, `version`, `entry`, `dir` |
+| `teacher_view` und `results`: jede Änderung an den Einträgen, auch an `label`, Reihenfolge, Zeilen, Werten und Spalten von Rastern und Tabellen, `mark`, `class_total`, `rows_from`, `rows_setting` und `count_setting` | `title`, `description`, `subject`, `version`, `entry`, `dir` |
 | die Datei aus `rows_from`: eine Zeile mehr oder weniger, eine andere Reihenfolge, ein anderes `label`, `group`, `tasks`, `minutes` oder `in` | alles andere in der App: Code, Aufgaben, Gestaltung, Bilder, Klänge |
 
 - Die erste Version einer App braucht immer eine Freigabe.
@@ -1150,33 +1152,78 @@ Die App bekommt dafür nie die Daten anderer Schüler:innen und nie Namen.
 Eine eigene Lehrkräfte-Ansicht in der App mit den Daten aller gibt es
 nicht; was die Lehrkraft sieht, steht vollständig in `lernapp.json`.
 
-Neben Zahlen kann ein Wert ein **Raster** sein, etwa wie sicher jemand
-welche Intervalle kann. Das Dashboard zeigt es je Schüler:in farbig, in
-`teacher_view` auch für den Kurs zusammengezählt (wie viele Schüler:innen
-je Zeile welchen Wert haben):
+Ein Wert ist eine **Zahl** (ohne `type`), ein **Raster** oder eine
+**Tabelle**. Oben in der Übersicht steht, was die ganze Klasse betrifft,
+darunter jede Schüler:in mit ihren Werten.
+
+**Raster** (`"type": "grid"`): je Zeile einer von mehreren Werten, etwa wie
+sicher jemand welche Intervalle kann. Das Dashboard zeigt es je Schüler:in
+farbig und zählt für die Klasse, wie viele Schüler:innen je Zeile welchen
+Wert haben:
 
 ```json
 { "key": "intervalle", "label": "Intervalle", "type": "grid",
   "rows": [ { "key": "terz", "label": "Terzen" }, { "key": "quinte", "label": "Quinten" } ],
-  "values": [ { "key": "neu", "label": "neu" }, { "key": "unsicher", "label": "unsicher" }, { "key": "sicher", "label": "sicher" } ] }
+  "values": [ { "key": "neu", "label": "neu" },
+              { "key": "schwierig", "label": "noch schwierig", "mark": "attention" },
+              { "key": "unsicher", "label": "unsicher" }, { "key": "sicher", "label": "sicher" } ] }
 ```
 
 ```js
-LernApp.report({ minuten: 23, intervalle: { terz: 'sicher', quinte: 'unsicher' } });
+LernApp.report({ minuten: 23, intervalle: { terz: 'sicher', quinte: 'schwierig' } });
 ```
 
-- Ein Raster hat höchstens 40 Zeilen (mit Zeilen je Zuweisung bis 100) und
-  4 Werte und zählt als ein Wert.
 - Nenne die Werte vom niedrigsten zum höchsten: Der erste erscheint nur
   umrandet, der letzte kräftig gefüllt, die dazwischen hell gefüllt.
+- `"mark": "attention"` (freiwillig, an einem Wert) hebt ihn mit einem
+  Symbol hervor: für das, was die Lehrkraft aufgreifen soll. Bei mehr als
+  10 Zeilen stehen in der Klasse die Zeilen oben, in denen er am häufigsten
+  vorkommt, und ein Klick auf die Anzahl zeigt, bei wem.
 - Zeilen, die die App nicht meldet, erscheinen als „keine Angabe“.
-- Bei mehr als 12 Zeilen ist das Raster eingeklappt: je Wert, wie viele
-  Zeilen ihn haben, alle Zeilen auf einen Klick.
+- Bei mehr als 12 Zeilen ist das Raster je Schüler:in eingeklappt: die
+  hervorgehobenen Zeilen und je Wert, wie viele Zeilen ihn haben, alle
+  Zeilen auf einen Klick.
+
+**Tabelle** (`"type": "table"`): je Zeile und Spalte eine Anzahl, etwa wie
+oft welcher Fehler bei welchem Thema vorkam:
+
+```json
+{ "key": "fehler", "label": "Daran üben wir noch", "type": "table",
+  "rows": [ { "key": "gleichungen", "label": "Gleichungen lösen" }, { "key": "terme", "label": "Terme umformen" } ],
+  "columns": [ { "key": "vorzeichen", "label": "Vorzeichen" }, { "key": "klammern", "label": "Klammern" } ] }
+```
+
+```js
+LernApp.report({ fehler: { gleichungen: { vorzeichen: 3, klammern: 1 } } });
+```
+
+- In den Feldern stehen ganze Zahlen ab 0. Was 0 ist oder fehlt, zeigt das
+  Dashboard nicht; lass es einfach weg.
+- Für die Klasse zählt das Dashboard nicht die Fehler, sondern die
+  Schüler:innen: „9 von 24“ heißt, dass es bei 9 von 24 Schüler:innen, die
+  etwas gemeldet haben, vorkam. Das Häufigste steht oben, ein Klick zeigt,
+  bei wem.
+- Je Schüler:in stehen Zeile, Spalte und Anzahl, zum Beispiel
+  „Gleichungen lösen: Vorzeichen 3, Klammern 1“.
+- Zähle, was beim Üben hilft, und fasse zusammen (Art des Fehlers, nicht
+  die Antwort). Zähle nur, was noch nicht klappt: Hat jemand etwas
+  inzwischen verstanden, nimm es wieder heraus.
+
+**Zeilen aus einer Datei:** Hat ein Raster oder eine Tabelle viele Zeilen,
+nenne statt `rows` eine Datei im ausgelieferten Ordner: `"rows_from":
+"themen.json"`, eine Liste von `{ key, label }` (Regeln siehe „Zeilen je
+Zuweisung“). Ohne `rows_setting` zählt jede Zeile der Datei; das Dashboard
+zeigt die Zeilen, zu denen jemand etwas gemeldet hat. Das geht in
+`teacher_view` und in `results`.
+
+**Wie viel?** Wie viele Werte, Zeilen und Spalten es sind, ist nicht
+begrenzt; eine Meldung darf 100 KB groß sein. Die Freigabe prüft, ob alles
+zum Fördern gebraucht wird.
 
 #### `LernApp.report(werte)` (nur Stufe 2)
 
 Lehrkräfte, die einer Schüler:in die App zugewiesen haben, sehen je
-Woche nur die Zahlen, die in `lernapp.json` unter `teacher_view` stehen:
+Woche nur die Werte, die in `lernapp.json` unter `teacher_view` stehen:
 
 ```json
 "teacher_view": [
@@ -1189,28 +1236,33 @@ Woche nur die Zahlen, die in `lernapp.json` unter `teacher_view` stehen:
 LernApp.report({ minuten: 23, stufe: 4 });
 ```
 
-- Nur Zahlen (oder Raster, siehe oben), nur deklarierte Schlüssel; alles
-  andere wird abgelehnt.
+- Nur Zahlen, Raster und Tabellen (siehe oben), nur deklarierte Schlüssel.
+  Passt etwas nicht zu `lernapp.json`, lehnt `lernapp-1.js` den Aufruf
+  ab, damit es beim Entwickeln auffällt.
 - Es gilt der zuletzt gemeldete Wert der laufenden Woche. Melde also
   Wochensummen oder den aktuellen Stand, keine einzelnen Ereignisse.
-- Höchstens 5 Werte. Wähle Werte, die beim Fördern helfen (Übungszeit,
-  Stufe), keine, die wie eine Note wirken (Fehlerquote einer einzelnen
-  Übung).
+- Wähle Werte, die beim Fördern helfen (Übungszeit, was klappt, was noch
+  schwierig ist), keine, die wie eine Note wirken (Fehlerquote, Punktzahl).
 - `report()` geht auch ohne Zuweisung; eine Lehrkraft sieht die Werte erst,
   wenn sie der Schüler:in die App zugewiesen hat, ab dieser Woche.
 - Gesendet wird nur für Schüler:innen, nicht, wenn eine Lehrkraft die App
   ausprobiert. Jede Meldung ersetzt die vorige ganz: Melde immer alle
-  Werte, nicht nur die geänderten (zusammen höchstens 16 KB).
-- Das Promise sagt nur, dass die Werte zu `lernapp.json` passen. Ob sie im
-  Dashboard angekommen sind, erfährt die App nicht. Das gilt auch für
-  `result()`.
+  Werte, nicht nur die geänderten (zusammen höchstens 100 KB).
+- Gesendet wird zwei Sekunden nach dem Aufruf, mehrere Meldungen in dieser
+  Zeit nur einmal (die letzte). Ist das Netz weg, versucht es das Skript
+  wieder, solange die App offen ist.
+- Das Dashboard prüft jede Meldung noch einmal. Was es nicht kennt, etwa
+  eine Zeile, die nicht zur Zuweisung gehört, lässt es weg, der Rest
+  zählt; du bekommst dazu eine Meldung wie bei einem Programmfehler.
+- Das Promise sagt nur, dass die Werte zu `lernapp.json` passen, nicht, ob
+  sie im Dashboard angekommen sind. Das alles gilt auch für `result()`.
 
 #### `LernApp.result(ergebnis)` (nur Stufe 2)
 
 Wurde die App über eine Zuweisung geöffnet (`assignment` aus
 `ready()`), meldet sie dazu ein Ergebnis. Die Lehrkraft dieser
 Zuweisung sieht je Schüler:in: nicht begonnen, begonnen oder erledigt,
-und die Zahlen, die in `lernapp.json` unter `results` stehen:
+und die Werte, die in `lernapp.json` unter `results` stehen:
 
 ```json
 "results": [
@@ -1225,8 +1277,8 @@ LernApp.result({ erledigt: false, geloest: 3, von: 10 });
 LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 ```
 
-- `erledigt` (`true`/`false`) und nur deklarierte Zahlen oder Raster,
-  höchstens 5.
+- `erledigt` (`true`/`false`) und nur deklarierte Zahlen, Raster oder
+  Tabellen.
 - Nur, wenn `assignment` aus `ready()` nicht `null` ist; sonst wird der
   Aufruf abgelehnt.
 - Es gilt die letzte Meldung, sie ersetzt die vorige ganz: Melde immer
@@ -1238,10 +1290,10 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 
 #### Zeilen je Zuweisung (nur in `results`)
 
-Hat die App mehr mögliche Zeilen, als in ein Raster passen (etwa jede
-Aufgabe oder jedes Thema), wählt die Lehrkraft sie beim Zuweisen aus: in
-einer Einstellung vom Typ `lines`. Das Raster nennt statt `rows` diese
-Einstellung und eine Datei mit allen Zeilen:
+Soll ein Raster oder eine Tabelle genau das zeigen, was die Lehrkraft
+zuweist (etwa bestimmte Aufgaben oder Themen), wählt sie die Zeilen beim
+Zuweisen aus: in einer Einstellung vom Typ `lines`. Das Raster nennt statt
+`rows` diese Einstellung und eine Datei mit allen Zeilen:
 
 ```json
 "settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "lines", "max_items": 100, "max_length": 60 } ],
@@ -1262,15 +1314,15 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
 ```
 
 - Die Zeilen einer Zuweisung sind die Einträge der Einstellung, die es in
-  der Datei gibt, in der Reihenfolge der Einstellung, höchstens 100. Hat
-  die Lehrkraft nichts eingetragen, hat das Raster keine Zeilen: Das
-  Dashboard zeigt es nicht, melden lässt sich dafür nichts.
+  der Datei gibt, in der Reihenfolge der Einstellung. Hat die Lehrkraft
+  nichts eingetragen, hat das Raster keine Zeilen: Das Dashboard zeigt es
+  nicht.
 - Die App meldet nur die Schlüssel; die Namen der Zeilen kommen allein
   aus der Datei. Das Dashboard prüft jede Meldung gegen die Zeilen der
   Zuweisung.
 - Melde nur Zeilen dieser Zuweisung, also nur Einträge der Einstellung,
-  die auch in der Datei stehen. Ist eine andere dabei, lehnt das Dashboard
-  die ganze Meldung ab, auch die Zahlen, und die App erfährt es nicht.
+  die auch in der Datei stehen. Andere lässt das Dashboard weg, der Rest
+  der Meldung zählt.
 - Die Datei liegt im ausgelieferten Ordner (`rows_from`, relativ zu ihm),
   ist eine Liste von `{ key, label }`, höchstens 10 000 Zeilen und 2 MB.
   Ein `key` hat bis zu 100 Zeichen aus A–Z, a–z, 0–9 und `_ . / : -`,
@@ -1293,7 +1345,7 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
   davon mitgewählt, zählt die Zeile in der Liste nicht noch einmal; im
   Raster bleibt sie eine eigene Zeile. Nenne alle umfassenden Zeilen
   direkt, das Dashboard folgt `in` nicht weiter.
-- `count_setting` (freiwillig, am Raster): der `key` einer Einstellung
+- `count_setting` (freiwillig, am Raster oder an der Tabelle): der `key` einer Einstellung
   vom Typ `number`, je Zuweisung, die sagt, wie viele Aufgaben jede
   Schüler:in löst. Dann zeigt das Zuweisen auch die Zeit je Schüler:in:
   Minuten je Aufgabe mal diese Zahl (höchstens alle Aufgaben der
@@ -1306,7 +1358,7 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
 ```
 
 - Jede Änderung an dieser Datei braucht eine neue Freigabe, wie jede
-  Änderung an `results` (siehe „Wann eine Version eine neue Freigabe
+  Änderung an `teacher_view` und `results` (siehe „Wann eine Version eine neue Freigabe
   braucht“).
 - Im Testmodus zählt jede Zeile der Datei; gezeigt werden die, zu denen
   es Testdaten gibt.
@@ -1330,7 +1382,7 @@ const info = await LernApp.ready();
 - `class_totals` gibt es nur, wenn die App über eine Zuweisung
   geöffnet wurde, und erst ab fünf Schüler:innen in der Zuweisung
   (sonst `null`), damit niemand auf einzelne schließen kann.
-- `class_total` gibt es für Zahlen, nicht für Raster. Ein Wert aus
+- `class_total` gibt es nur für Zahlen. Ein Wert aus
   `teacher_view` ist die Summe der laufenden Woche, einer aus `results` die
   der ganzen Zuweisung. Nimm verschiedene `key`, wenn du beides brauchst.
 - Die Summe stammt vom Start der App und ändert sich danach nicht von
@@ -1706,6 +1758,18 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-01**
+  - Mehr Rückmeldung für die Lehrkraft in Stufe 2: **Tabellen** (`"type":
+    "table"`, etwa welche Fehler bei welchem Thema) und hervorgehobene
+    Werte im Raster (`"mark": "attention"`); oben in der Übersicht steht,
+    was die Klasse betrifft (siehe „Was die Lehrkraft sieht“). Übernimm die
+    aktuelle `_lernapp/lernapp-1.js`, wenn du das nutzt.
+  - Die Grenzen fallen weg: beliebig viele Werte, Zeilen und Spalten, eine
+    Meldung bis 100 KB. `rows_from` geht auch in `teacher_view` und ohne
+    `rows_setting`.
+  - Was das Dashboard in einer Meldung nicht kennt, lässt es weg, statt die
+    ganze Meldung abzulehnen, und meldet es der Lehrkraft der App.
+  - Die Prüfung meldet unbrauchbare Einträge in `starts`, `teacher_view`
+    und `results` jetzt als Fehler. Bisher fielen sie still weg.
   - Kommt beim Laden eine Skriptdatei der App nicht an, lädt
     `lernapp-1.js` die Seite einmal neu und zeigt sonst eine Meldung mit
     „Neu laden“ (siehe „Wenn eine Datei nicht ankommt“). Übernimm die
@@ -1717,8 +1781,7 @@ der `AGENTS.md` der App kam.
     `LernApp.merge()`, damit die App zwei Stände selbst zusammenführt
     (siehe „`LernApp.load()`“). Übernimm die aktuelle
     `_lernapp/lernapp-1.js`.
-  - Die Anleitung ist mit der Plattform abgeglichen, sonst ändert sich an
-    der Schnittstelle und an `lernapp.json` nichts. Neu beschrieben: alle Aufrufe auf einen Blick („Die
+  - Die Anleitung ist mit der Plattform abgeglichen. Neu beschrieben: alle Aufrufe auf einen Blick („Die
     Schnittstelle“), wann eine Version eine neue Freigabe braucht, die
     Grenzen bei `settings` und die Regeln für `key` und `label`.
   - Sieh bei deiner App zwei Dinge nach, die vorher nicht hier standen:

@@ -19,7 +19,6 @@
     // starts already counted for »Nutzung« on this page (opened())
     var sentStarts = {};
     var STATE_MAX = 100 * 1024;
-    var VALUES_MAX = 5;
     var KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
     var START_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$|^[a-z0-9]$/;
     var LEVEL_NAMES = {
@@ -229,7 +228,7 @@
             if (Array.isArray(m[k])) {
                 out[k] = m[k].filter(function (v) {
                     return isPlainObject(v) && typeof v.key === 'string' && KEY_PATTERN.test(v.key);
-                }).slice(0, VALUES_MAX);
+                });
             }
         });
         return out;
@@ -245,27 +244,37 @@
         return settings;
     }
 
-    // the numbers of report() and result(): only declared keys, numbers or
-    // grids with declared rows and values (rows per assignment, »rows_from«:
-    // the dashboard knows them and checks them)
+    // the values of report() and result(): only declared keys; numbers,
+    // grids with declared rows and values, tables with declared rows and
+    // columns and whole numbers (rows from a file, »rows_from«: the dashboard
+    // knows them and leaves out others)
     function checkValues(values, declared, extra) {
         if (!isPlainObject(values)) return 'erwartet ein Objekt';
         var byKey = {};
         declared.forEach(function (d) { byKey[d.key] = d; });
         var keys = Object.keys(values).filter(function (k) { return !(extra && k in extra); });
-        if (keys.length > VALUES_MAX) return 'höchstens ' + VALUES_MAX + ' Werte';
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
             var d = byKey[key];
             if (!d) return '»' + key + '« ist in lernapp.json nicht deklariert';
             var v = values[key];
-            if (d.type === 'grid') {
-                if (!isPlainObject(v)) return '»' + key + '« ist ein Raster';
+            if (d.type === 'grid' || d.type === 'table') {
+                var word = d.type === 'grid' ? 'Raster' : 'Tabelle';
+                if (!isPlainObject(v)) return '»' + key + '« ist ein Objekt mit den Zeilen (' + word + ')';
                 var rows = (d.rows || []).map(function (r) { return r.key; });
-                var allowed = (d.values || []).map(function (r) { return r.key; });
+                var allowed = (d.values || d.columns || []).map(function (r) { return r.key; });
                 for (var row in v) {
-                    if (!d.rows_from && rows.indexOf(row) < 0) return 'Raster »' + key + '«: unbekannte Zeile »' + row + '«';
-                    if (allowed.indexOf(v[row]) < 0) return 'Raster »' + key + '«: unbekannter Wert in »' + row + '«';
+                    if (!d.rows_from && rows.indexOf(row) < 0) return word + ' »' + key + '«: unbekannte Zeile »' + row + '«';
+                    if (d.type === 'grid') {
+                        if (allowed.indexOf(v[row]) < 0) return 'Raster »' + key + '«: unbekannter Wert in »' + row + '«';
+                        continue;
+                    }
+                    if (!isPlainObject(v[row])) return 'Tabelle »' + key + '«: »' + row + '« ist ein Objekt mit den Spalten';
+                    for (var column in v[row]) {
+                        if (allowed.indexOf(column) < 0) return 'Tabelle »' + key + '«: unbekannte Spalte »' + column + '« in »' + row + '«';
+                        var n = v[row][column];
+                        if (typeof n !== 'number' || !isFinite(n) || n < 0 || Math.floor(n) !== n) return 'Tabelle »' + key + '«: »' + row + '«, »' + column + '« ist keine ganze Zahl ab 0';
+                    }
                 }
             } else if (typeof v !== 'number' || !isFinite(v)) {
                 return '»' + key + '« ist keine Zahl';
@@ -554,7 +563,7 @@
 
     function stopSaving() {
         stopped = true;
-        pendingReport = null;
+        pendingReports = {};
         askToReload();
     }
 
@@ -669,17 +678,49 @@
 
     // ---------- what the teacher sees (level 2) ----------
 
+    // the latest report and the latest result wait here for two seconds (a
+    // newer one takes its place), then go out; without an answer they wait
+    // for the next try, unless there is a newer one by then
+    var REPORT_AFTER = 2000;
+    var REPORT_AGAIN = 30000;
+    // browsers send at most 64 KB while a page goes away
+    var KEEPALIVE_MAX = 60 * 1024;
     var reportTimer = null;
-    var pendingReport = null;
+    var pendingReports = {};
 
-    function sendReport(keepalive) {
-        if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
-        if (!pendingReport || stopped) return;
-        var body = pendingReport;
-        pendingReport = null;
-        api('PUT', body.kind, body.data, keepalive).catch(function () {});
+    function queueReport(kind, data) {
+        pendingReports[kind] = data;
+        scheduleReports(REPORT_AFTER);
     }
-    window.addEventListener('pagehide', function () { sendReport(true); });
+
+    function scheduleReports(delay) {
+        if (!reportTimer) reportTimer = setTimeout(function () { sendReports(false); }, delay);
+    }
+
+    function sendReports(leaving) {
+        if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
+        if (stopped) return;
+        var waiting = pendingReports;
+        pendingReports = {};
+        Object.keys(waiting).forEach(function (kind) {
+            var data = waiting[kind];
+            var small = leaving && new Blob([JSON.stringify(data)]).size <= KEEPALIVE_MAX;
+            api('PUT', kind, data, small).then(function (answer) {
+                // only what lernapp.json or the assignment doesn't know
+                var left = answer && answer.weggelassen;
+                if (left) noteError(kind + '(): nicht gezählt, weil lernapp.json oder die Zuweisung es nicht kennt: ' + left.was.join('; ') + (left.n > left.was.length ? ' und ' + (left.n - left.was.length) + ' mehr' : ''), '');
+            }, function (e) {
+                if (e.status && e.status < 500 && e.status !== 429) {
+                    if (e.status !== 401 && e.status !== 403) noteError(kind + '(): nicht angenommen (' + e.status + ')', '');
+                    return;
+                }
+                if (pendingReports[kind] === undefined) pendingReports[kind] = data;
+                scheduleReports(REPORT_AGAIN);
+            });
+        });
+    }
+    window.addEventListener('pagehide', function () { sendReports(true); });
+    window.addEventListener('online', function () { if (Object.keys(pendingReports).length) sendReports(false); });
 
     // the app went to one of its starts by itself (a menu, the next unit):
     // counts for »Nutzung« like a link with ?start=; each start once per page
@@ -706,9 +747,7 @@
                 return;
             }
             if (!token || info.role !== 'student') return;
-            sendReport(false);
-            pendingReport = { kind: 'report', data: { werte: reported.report } };
-            reportTimer = setTimeout(function () { sendReport(false); }, 2000);
+            queueReport('report', { werte: reported.report });
         });
     }
 
@@ -727,9 +766,7 @@
                 return;
             }
             if (!token || info.role !== 'student') return;
-            sendReport(false);
-            pendingReport = { kind: 'result', data: { freischaltung: info.assignment.id, ergebnis: reported.result } };
-            reportTimer = setTimeout(function () { sendReport(false); }, 2000);
+            queueReport('result', { freischaltung: info.assignment.id, ergebnis: reported.result });
         });
     }
 
@@ -900,7 +937,11 @@
             if (shown.length > 0) {
                 panel.appendChild(el('p', {}, 'Deine Lehrkraft sieht davon nur diese Werte:'));
                 var ul = el('ul', { 'data-testid': 'lernapp_werte' });
-                shown.forEach(function (v) { ul.appendChild(el('li', {}, v.label || v.key)); });
+                shown.forEach(function (v) {
+                    // a table: also what is counted per row
+                    var columns = v.type === 'table' ? ' (' + (v.columns || []).map(function (c) { return c.label || c.key; }).join(', ') + ')' : '';
+                    ul.appendChild(el('li', {}, (v.label || v.key) + columns));
+                });
                 panel.appendChild(ul);
             }
         }

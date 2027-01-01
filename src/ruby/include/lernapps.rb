@@ -309,10 +309,11 @@ class Main < Sinatra::Base
     # list, »rows_list«: lernapp_rows_list)
     def lernapp_settings_for_page(app_id)
         version = LernAppStore.live_commit(app_id) || 'x'
-        grids = (lernapp_values_declared(app_id)['results'] || []).select { |d| d['rows_from'] }
+        grids = (lernapp_values_declared(app_id)['results'] || []).select { |d| d['rows_setting'] }
         lernapp_live_settings(app_id).map do |s|
-            grid = grids.find { |d| d['rows_setting'] == s['key'] }
-            s = s.merge('rows_list' => {'count_setting' => grid['count_setting']}.compact) if grid
+            # (a grid and a table may share it)
+            same = grids.select { |d| d['rows_setting'] == s['key'] }
+            s = s.merge('rows_list' => {'count_setting' => same.filter_map { |d| d['count_setting'] }.first}.compact) unless same.empty?
             next s unless s['options']
             s.merge('options' => s['options'].each_with_index.map do |o, i|
                 o['example'] ? o.merge('example' => "/api/lernapp_beispielbild/#{app_id}/#{s['key']}/#{i}?v=#{version[0, 12]}") : o
@@ -1230,7 +1231,7 @@ class Main < Sinatra::Base
         LernAppManifest.public_part(manifest, 2)
     end
 
-    # the rows of a grid with rows per assignment (LernAppRows), from the
+    # the rows of a grid or table with »rows_from« (LernAppRows), from the
     # served folder of a version (dir: LernAppStore.path or live_path);
     # versions don't change, so the parsed file is kept a while
     LERNAPP_ROWS_CACHE = {}
@@ -1253,10 +1254,10 @@ class Main < Sinatra::Base
         end
     end
 
-    # declared with the rows of this assignment's grids; test: every row
-    # of the file (the test assignment has no settings)
+    # declared with the rows from files: those of this assignment; x nil or
+    # test: every row of the file (the test assignment has no settings)
     def lernapp_declared_for(declared, x, dir, test: false)
-        settings = test ? nil : LernAppSettings.effective(declared['settings'] || [], lernapp_assignment_settings(x))
+        settings = test || x.nil? ? nil : LernAppSettings.effective(declared['settings'] || [], lernapp_assignment_settings(x))
         LernAppRows.fill(declared, settings, lernapp_rows_reader(dir))
     end
 
@@ -1364,15 +1365,27 @@ class Main < Sinatra::Base
         halt 403 if t[:as_teacher]
     end
 
+    # the served folder of the version a token belongs to
+    def lernapp_token_dir(t)
+        t[:test] ? LernAppStore.path(t[:app][:id], t[:commit]) : LernAppStore.live_path(t[:app][:id])
+    end
+
+    # what was left out of a report (LernAppReports.accept): the app's page
+    # tells the app's teacher
+    def lernapp_report_answer(left_out)
+        content_type 'application/json'
+        respond({:ok => true, :weggelassen => left_out.empty? ? nil : {:n => left_out.size, :was => left_out.first(3)}}.compact)
+    end
+
     put '/api/lernapp/v1/report' do
         t = lernapp_token!
         lernapp_report_student!(t)
-        data = parse_request_data(:required_keys => [:werte], :types => {:werte => Hash}, :max_body_length => 16 * 1024)
-        declared = lernapp_declared(t)['teacher_view']
-        error = LernAppReports.error(data[:werte], declared)
-        halt 422, error if error
+        data = parse_request_data(:required_keys => [:werte], :types => {:werte => Hash}, :max_body_length => LernAppReports::MAX_BYTES)
+        declared = lernapp_declared_for(lernapp_declared(t), nil, lernapp_token_dir(t))['teacher_view']
+        werte, left_out = LernAppReports.accept(data[:werte], declared)
+        halt 422, 'werte' if werte.nil?
         values = {:email => t[:email], :app => t[:data_app], :week => LernAppReports.week(Date.today),
-                  :json => LernAppReports.clean(data[:werte], declared).to_json, :ts => Time.now.to_i,
+                  :json => werte.to_json, :ts => Time.now.to_i,
                   :school_year => lernapp_school_year}
         neo4j_query_expect_one(<<~END_OF_QUERY, values)
             MATCH (u:User {email: $email})
@@ -1380,29 +1393,26 @@ class Main < Sinatra::Base
             SET r.json = $json, r.updated = $ts, r.school_year = $school_year
             RETURN r.app;
         END_OF_QUERY
-        content_type 'application/json'
-        respond(:ok => true)
+        lernapp_report_answer(left_out)
     end
 
     put '/api/lernapp/v1/result' do
         t = lernapp_token!
         lernapp_report_student!(t)
         data = parse_request_data(:required_keys => [:freischaltung, :ergebnis], :types => {:ergebnis => Hash},
-                                  :max_body_length => 16 * 1024, :max_value_lengths => {:freischaltung => 64})
+                                  :max_body_length => LernAppReports::MAX_BYTES, :max_value_lengths => {:freischaltung => 64})
         if t[:test]
             x = data[:freischaltung] == lernapp_test_assignment_id(t[:app][:id]) ? {:id => data[:freischaltung]} : nil
         else
             x = lernapp_assignment_for_student(data[:freischaltung], t[:app][:id], t[:email])
         end
         halt 403 if x.nil?
-        dir = t[:test] ? LernAppStore.path(t[:app][:id], t[:commit]) : LernAppStore.live_path(t[:app][:id])
-        declared = lernapp_declared_for(lernapp_declared(t), x, dir, :test => t[:test])['results']
+        declared = lernapp_declared_for(lernapp_declared(t), x, lernapp_token_dir(t), :test => t[:test])['results']
         erledigt = data[:ergebnis]['erledigt']
         halt 422, 'erledigt' unless erledigt == true || erledigt == false
-        error = LernAppReports.error(data[:ergebnis], declared, ['erledigt'])
-        halt 422, error if error
+        ergebnis, left_out = LernAppReports.accept(data[:ergebnis], declared, ['erledigt'])
         values = {:email => t[:email], :app => t[:data_app], :id => x[:id], :erledigt => erledigt,
-                  :json => LernAppReports.clean(data[:ergebnis], declared).to_json, :ts => Time.now.to_i,
+                  :json => ergebnis.to_json, :ts => Time.now.to_i,
                   :school_year => lernapp_school_year}
         neo4j_query_expect_one(<<~END_OF_QUERY, values)
             MATCH (u:User {email: $email})
@@ -1410,8 +1420,7 @@ class Main < Sinatra::Base
             SET r.app = $app, r.json = $json, r.erledigt = $erledigt, r.updated = $ts, r.school_year = $school_year
             RETURN r.app;
         END_OF_QUERY
-        content_type 'application/json'
-        respond(:ok => true)
+        lernapp_report_answer(left_out)
     end
 
     # what the teacher of an assignment sees, or (only: email) the line of
@@ -1427,9 +1436,10 @@ class Main < Sinatra::Base
         end
         results = lernapp_results_of(x[:id], data_app)
         declared = lernapp_declared_for(declared, x, test_dir || LernAppStore.live_path(a[:id]), :test => !test_dir.nil?)
-        declared = LernAppRows.used(declared, results.values.map { |r| r[:werte] }) if test_dir
         weeks = LernAppReports.weeks(Time.at(x[:created].to_i).to_date, Date.today, LERNAPP_REPORT_WEEKS)
         reports = lernapp_reports_of(data_app, emails, weeks)
+        declared = LernAppRows.used(declared, {'results' => emails.filter_map { |e| results[e] && results[e][:werte] },
+                                               'teacher_view' => reports.values.flat_map(&:values)}, !test_dir.nil?)
         students = emails.map do |email|
             r = results[email]
             {
@@ -1615,7 +1625,7 @@ class Main < Sinatra::Base
         assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
         grid = (lernapp_values_declared(app[0][:id])['results'] || []).find { |d| d['rows_from'] && d['rows_setting'] == data[:key] }
         assert(grid, 'no rows for this setting')
-        items = data[:items].select { |x| x.is_a?(String) && x.size <= 200 }.map(&:strip).first(1000)
+        items = data[:items].select { |x| x.is_a?(String) && x.size <= 200 }.map(&:strip).first(LernAppSettings::LINES_MAX * 10)
         rows = lernapp_rows_reader(LernAppStore.live_path(app[0][:id])).(grid['rows_from']) || []
         respond(LernAppRows.preview(rows, items))
     end

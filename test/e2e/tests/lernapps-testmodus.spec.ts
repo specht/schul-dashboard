@@ -123,9 +123,9 @@ test('Lern-Apps Testmodus: die Lehrkraft probiert eine Version vor dem Freischal
     await page.goto(href!);
     const feedback = page.locator('#lernappFeedbackModal');
     await expect(feedback.locator('#lernapp_feedback_title')).toHaveText(`Einmaleins ${id} (Test)`);
-    const line = feedback.getByTestId('la_feedback_results').locator('tbody tr', { hasText: 'Du' });
+    const line = feedback.getByTestId('la_feedback_results').locator('tbody', { hasText: 'Du' });
     await expect(line.locator('td')).toHaveText(['Du', 'begonnen', '2']);
-    const week = feedback.getByTestId('la_feedback_weeks').getByTestId('la_feedback_week_table').locator('tbody tr', { hasText: 'Du' });
+    const week = feedback.getByTestId('la_feedback_weeks').getByTestId('la_feedback_week_table').locator('tbody', { hasText: 'Du' });
     await expect(week.locator('td').nth(1)).toHaveText('2');
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/lernapps#meine$/);
@@ -224,7 +224,9 @@ test('Lern-Apps Testmodus: nur die Lehrkraft der App und die Administration, nur
 
     // as a student only declared values, and the test assignment only
     expect((await api('put', 'report', testOrigin(id), { werte: { richtig: 3 } })).status()).toBe(200);
-    expect((await api('put', 'report', testOrigin(id), { werte: { geheim: 1 } })).status()).toBe(422);
+    const unknown = await api('put', 'report', testOrigin(id), { werte: { richtig: 3, geheim: 1 } });
+    expect(unknown.status()).toBe(200);
+    expect((await unknown.json()).weggelassen).toEqual({ n: 1, was: ['»geheim«'] });
     expect((await api('put', 'result', testOrigin(id), { freischaltung: 'abcdefgh1234', ergebnis: { erledigt: false, geloest: 1 } })).status()).toBe(403);
     // the role: schueler or lehrkraft; as the teacher no reports
     expect((await api('put', 'test/role', testOrigin(id), { rolle: 'chefin' })).status()).toBe(422);

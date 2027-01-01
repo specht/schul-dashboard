@@ -505,9 +505,36 @@ class LernAppManifestTest < Minitest::Test
         assert_equal [{'key' => 'geloest', 'label' => 'Gelöste Aufgaben', 'class_total' => true}], part['results']
     end
 
-    def test_at_most_five_values
-        values = (1..8).map { |i| {'key' => "w#{i}", 'label' => "Wert #{i}"} }
-        assert_equal %w(w1 w2 w3 w4 w5), LernAppManifest.public_part({'teacher_view' => values}, 2)['teacher_view'].map { |v| v['key'] }
+    # no limit on values, rows, a grid's values or a table's columns
+    def test_as_many_values_as_the_app_says
+        many = ->(n) { (1..n).map { |i| {'key' => "w#{i}", 'label' => "Wert #{i}"} } }
+        assert_equal 30, LernAppManifest.public_part({'teacher_view' => many.(30)}, 2)['teacher_view'].size
+        grid = {'key' => 'g', 'label' => 'G', 'type' => 'grid', 'rows' => many.(300), 'values' => many.(7)}
+        table = {'key' => 't', 'label' => 'T', 'type' => 'table', 'rows' => many.(300), 'columns' => many.(40)}
+        g, t = LernAppManifest.public_part({'results' => [grid, table]}, 2)['results']
+        assert_equal [300, 7], [g['rows'].size, g['values'].size]
+        assert_equal [300, 40], [t['rows'].size, t['columns'].size]
+    end
+
+    def test_tables_and_marked_values
+        columns = [{'key' => 'vorzeichen', 'label' => 'Vorzeichen', 'extra' => 1}]
+        rows = [{'key' => 'gl', 'label' => 'Gleichungen'}]
+        table = {'key' => 't', 'label' => 'Daran üben wir noch', 'type' => 'table', 'rows' => rows, 'columns' => columns}
+        expected = {'key' => 't', 'label' => 'Daran üben wir noch', 'type' => 'table', 'rows' => rows, 'columns' => [{'key' => 'vorzeichen', 'label' => 'Vorzeichen'}]}
+        part = ->(v) { LernAppManifest.public_part({'teacher_view' => [v]}, 2)['teacher_view'] }
+        assert_equal [expected], part.(table)
+        assert_equal [], part.(table.reject { |k, _| k == 'columns' })
+        assert_equal [], part.(table.reject { |k, _| k == 'rows' })
+        # an unknown type isn't taken for a number
+        assert_equal [], part.(table.merge('type' => 'liste'))
+        # every row of a file, also without an assignment; no setting there
+        from = table.reject { |k, _| k == 'rows' }.merge('rows_from' => 'raster.json')
+        assert_equal [expected.merge('rows' => [], 'rows_from' => 'raster.json')], part.(from)
+        assert_equal [], part.(from.merge('rows_setting' => 'aufgaben'))
+        # a value the teacher should notice
+        grid = {'key' => 'g', 'label' => 'G', 'type' => 'grid', 'rows' => rows,
+                'values' => [{'key' => 'neu', 'label' => 'neu', 'mark' => 'rot'}, {'key' => 'hakt', 'label' => 'noch schwierig', 'mark' => 'attention'}]}
+        assert_equal [{'key' => 'neu', 'label' => 'neu'}, {'key' => 'hakt', 'label' => 'noch schwierig', 'mark' => 'attention'}], part.(grid)[0]['values']
     end
 
     def test_nothing_usable
@@ -529,29 +556,45 @@ class LernAppReportsTest < Minitest::Test
         {'key' => 'reihen', 'label' => 'Reihen', 'type' => 'grid',
          'rows' => [{'key' => 'r2', 'label' => '2er'}, {'key' => 'r3', 'label' => '3er'}],
          'values' => [{'key' => 'neu', 'label' => 'neu'}, {'key' => 'sicher', 'label' => 'sicher'}]},
+        {'key' => 'fehler', 'label' => 'Fehler', 'type' => 'table', 'class_total' => true,
+         'rows' => [{'key' => 'gl', 'label' => 'Gleichungen'}, {'key' => 'te', 'label' => 'Terme'}],
+         'columns' => [{'key' => 'vorzeichen', 'label' => 'Vorzeichen'}, {'key' => 'klammer', 'label' => 'Klammern'}]},
     ])
 
-    def test_declared_numbers_and_grids
-        assert_nil LernAppReports.error({'minuten' => 23, 'stufe' => 2.5}, DECLARED)
-        assert_nil LernAppReports.error({'reihen' => {'r2' => 'sicher', 'r3' => 'neu'}}, DECLARED)
-        assert_nil LernAppReports.error({}, DECLARED)
+    def accept(values, extra = [])
+        LernAppReports.accept(values, DECLARED, extra)
     end
 
-    def test_refused
-        assert_match(/nicht deklariert/, LernAppReports.error({'name' => 1}, DECLARED))
-        assert_match(/keine Zahl/, LernAppReports.error({'minuten' => '23'}, DECLARED))
-        assert_match(/keine Zahl/, LernAppReports.error({'minuten' => 10**12}, DECLARED))
-        assert_match(/Raster/, LernAppReports.error({'reihen' => 3}, DECLARED))
-        assert_match(/unbekannte Zeile/, LernAppReports.error({'reihen' => {'r9' => 'neu'}}, DECLARED))
-        assert_match(/unbekannter Wert/, LernAppReports.error({'reihen' => {'r2' => 'super'}}, DECLARED))
-        assert_match(/Objekt/, LernAppReports.error([1], DECLARED))
-        assert_match(/höchstens 5/, LernAppReports.error((1..6).to_h { |i| ["k#{i}", i] }, DECLARED))
+    def test_declared_values_are_kept
+        [{'minuten' => 23, 'stufe' => 2.5}, {'reihen' => {'r2' => 'sicher', 'r3' => 'neu'}}, {},
+         {'fehler' => {'gl' => {'vorzeichen' => 2, 'klammer' => 1}}}].each { |v| assert_equal [v, []], accept(v) }
+        # nothing counted: not kept, nothing wrong with it
+        assert_equal [{'fehler' => {'gl' => {'klammer' => 1}}}, []], accept({'fehler' => {'gl' => {'vorzeichen' => 0, 'klammer' => 1}, 'te' => {'klammer' => 0}}})
+    end
+
+    # what isn't declared is left out (and named), the rest counts
+    def test_left_out
+        assert_nil accept([1])
+        assert_equal [{'stufe' => 1}, ['»name«']], accept({'name' => 1, 'stufe' => 1})
+        assert_equal [{}, ['»minuten«']], accept({'minuten' => '23'})
+        assert_equal [{}, ['»minuten«']], accept({'minuten' => 10**12})
+        assert_equal [{}, ['»reihen«']], accept({'reihen' => 3})
+        assert_equal [{'reihen' => {'r2' => 'neu'}}, ['»reihen«, Zeile »r9«', '»reihen«, Zeile »r3«']],
+                     accept({'reihen' => {'r9' => 'neu', 'r2' => 'neu', 'r3' => 'super'}})
+        assert_equal [{'fehler' => {'gl' => {'klammer' => 1}}},
+                      ['»fehler«, Zeile »gl«, Spalte »tippfehler«', '»fehler«, Zeile »te«', '»fehler«, Zeile »fehlt«']],
+                     accept({'fehler' => {'gl' => {'klammer' => 1, 'tippfehler' => 2}, 'te' => 4, 'fehlt' => {'klammer' => 1}}})
+        [-1, 1.5, '2', nil, true].each do |n|
+            assert_equal [{'fehler' => {}}, ['»fehler«, Zeile »gl«, Spalte »klammer«']], accept({'fehler' => {'gl' => {'klammer' => n}}}), n.inspect
+        end
+        # named on one line, short
+        assert_equal 102, accept({"zwei\nZeilen" + 'x' * 200 => 1})[1][0].size
+        refute_includes accept({"zwei\nZeilen" => 1})[1][0], "\n"
     end
 
     def test_extra_keys
-        assert_nil LernAppReports.error({'erledigt' => true, 'stufe' => 1}, DECLARED, ['erledigt'])
-        assert_match(/nicht deklariert/, LernAppReports.error({'erledigt' => true}, DECLARED))
-        assert_equal({'stufe' => 1}, LernAppReports.clean({'erledigt' => true, 'stufe' => 1}, DECLARED))
+        assert_equal [{'stufe' => 1}, []], accept({'erledigt' => true, 'stufe' => 1}, ['erledigt'])
+        assert_equal [{}, ['»erledigt«']], accept({'erledigt' => true})
     end
 
     def test_weeks
@@ -563,7 +606,7 @@ class LernAppReportsTest < Minitest::Test
     end
 
     def test_class_totals
-        values = [{'minuten' => 20, 'stufe' => 3}, {'minuten' => 5}, {}]
+        values = [{'minuten' => 20, 'stufe' => 3, 'fehler' => {'gl' => {'klammer' => 1}}}, {'minuten' => 5}, {}]
         assert_equal({'minuten' => 25}, LernAppReports.class_totals(DECLARED, values))
     end
 end
@@ -641,7 +684,7 @@ class LernAppRowsTest < Minitest::Test
         {'settings' => SETTINGS, 'results' => [grid]}
     end
 
-    def test_declared_only_in_results_with_a_lines_setting
+    def test_declared_with_a_lines_setting_only_in_results
         part = LernAppManifest.public_part(manifest(GRID), 2)
         assert_equal [{'key' => 'aufgaben', 'label' => 'Aufgaben', 'type' => 'grid', 'rows_from' => 'raster.json', 'rows_setting' => 'aufgaben',
                        'rows' => [], 'values' => GRID['values']}], part['results']
@@ -694,12 +737,12 @@ class LernAppRowsTest < Minitest::Test
         # part of other rows: kept (the list counts it once)
         nested = [{'key' => 'u', 'label' => 'U: alles'}, {'key' => 'u/t', 'label' => 'T', 'in' => ['u']}, {'key' => 'u/t/a', 'label' => 'A', 'in' => %w(u u/t)}]
         assert_equal nested, LernAppRows.parse(nested.to_json)[0]
-        # the rows the items name, what the file doesn't have, what is beyond 100
+        # the rows the items name, what the file doesn't have; all of them
         p = LernAppRows.preview(rows, ['br/BR-01', 'fehlt', 'nz', 'br/BR-01'])
-        assert_equal({:rows => [rows[2], rows[0]], :unknown => 1, :beyond => 0}, p)
+        assert_equal({:rows => [rows[2], rows[0]], :unknown => 1}, p)
         many = Array.new(120) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
         p = LernAppRows.preview(many, many.map { |r| r['key'] })
-        assert_equal [100, 0, 20], [p[:rows].size, p[:unknown], p[:beyond]]
+        assert_equal [120, 0], [p[:rows].size, p[:unknown]]
         # how many tasks each student does: a number setting per assignment
         grid = GRID.merge('count_setting' => 'bis')
         assert_equal 'bis', LernAppManifest.public_part(manifest(grid), 2)['results'][0]['count_setting']
@@ -722,21 +765,26 @@ class LernAppRowsTest < Minitest::Test
         # the test mode: every row of the file, shown only where there are values
         all = LernAppRows.fill(declared, nil, read)
         assert_equal FILE, all['results'][0]['rows']
-        used = LernAppRows.used(all, [{'aufgaben' => {'TR-07' => 'geloest'}}, {}, nil])
+        used = LernAppRows.used(all, {'results' => [{'aufgaben' => {'TR-07' => 'geloest'}}, {}, nil]}, true)
         assert_equal [FILE[2]], used['results'][0]['rows']
-        # at most ASSIGNMENT_MAX (100)
-        many = Array.new(130) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
-        assert_equal 100, LernAppRows.fill(declared, {'aufgaben' => many.map { |r| r['key'] }}, ->(_) { many })['results'][0]['rows'].size
-        assert_equal 100, LernAppRows.used(LernAppRows.fill(declared, nil, ->(_) { many }), [{'aufgaben' => many.to_h { |r| [r['key'], 'offen'] }}])['results'][0]['rows'].size
+        # the rows of an assignment stay, with values or without
+        assert_equal filled['results'], LernAppRows.used(filled, {'results' => []})['results']
+        many = Array.new(700) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
+        assert_equal 700, LernAppRows.fill(declared, {'aufgaben' => many.map { |r| r['key'] }}, ->(_) { many })['results'][0]['rows'].size
         # a missing file: no rows
         assert_equal [], LernAppRows.fill(declared, {'aufgaben' => ['TR-07']}, ->(_) { nil })['results'][0]['rows']
         # what is reported is checked against the assignment's rows
-        assert_nil LernAppReports.error({'aufgaben' => {'TR-07' => 'geloest'}}, filled['results'])
-        assert_match(/unbekannte Zeile »10-01-trigonometrie\/TR-05«/, LernAppReports.error({'aufgaben' => {'10-01-trigonometrie/TR-05' => 'offen'}}, filled['results']))
-        assert_match(/unbekannte Zeile/, LernAppReports.error({'aufgaben' => {'TR-07' => 'offen'}}, declared['results']))
+        assert_equal [{'aufgaben' => {'TR-07' => 'geloest'}}, ['»aufgaben«, Zeile »10-01-trigonometrie/TR-05«']],
+                     LernAppReports.accept({'aufgaben' => {'TR-07' => 'geloest', '10-01-trigonometrie/TR-05' => 'offen'}}, filled['results'])
+        # without »rows_setting« every row counts, shown are those with values
+        table = {'key' => 'fehler', 'label' => 'Fehler', 'type' => 'table', 'rows_from' => 'raster.json', 'columns' => [{'key' => 'k', 'label' => 'K'}]}
+        weekly = LernAppRows.fill(LernAppManifest.public_part({'teacher_view' => [table]}, 2), nil, read)
+        assert_equal FILE, weekly['teacher_view'][0]['rows']
+        assert_equal [FILE[1]], LernAppRows.used(weekly, {'teacher_view' => [{'fehler' => {FILE[1]['key'] => {'k' => 1}}}, nil]})['teacher_view'][0]['rows']
         # fixed rows stay as they are
         fixed = {'results' => [{'key' => 'r', 'label' => 'R', 'type' => 'grid', 'rows' => [{'key' => 'a', 'label' => 'A'}], 'values' => []}]}
         assert_same fixed, LernAppRows.fill(fixed, nil, read)
+        assert_equal fixed['results'], LernAppRows.used(fixed, {}, true)['results']
     end
 end
 

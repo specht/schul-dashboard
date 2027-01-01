@@ -35,7 +35,7 @@ module LernAppRules
     LEVELS = {
         0 => { :name => 'Nur auf dem Gerät', :hint => 'Die App speichert nichts im Dashboard. Was sie sich merkt, etwa Einstellungen oder Punkte, bleibt im Browser des Geräts und fehlt auf einem anderen Gerät. Angemeldet wird wie bei jeder App über das Dashboard, aber die App erfährt nicht, wer sie benutzt.' },
         1 => { :name => 'Lernstand im Dashboard', :hint => 'Die App speichert den Lernstand der Schüler:in im Dashboard, zum Beispiel welche Aufgaben schon sitzen. So geht es auf jedem Gerät dort weiter, wo sie aufgehört hat. Den Lernstand sieht nur die Schüler:in selbst; sie kann ihn jederzeit löschen, mit dem Schuljahr wird er gelöscht. Dafür meldet sie sich über das Dashboard an.' },
-        2 => { :name => 'Lernstand und Zahlen für die Lehrkraft', :hint => 'Wie Stufe 1. Dazu sieht die Lehrkraft, die die App zugewiesen hat, je Schüler:in höchstens 5 Zahlen je Woche oder je Aufgabe, zum Beispiel Übungszeit oder gelöste Aufgaben. Welche Zahlen das sind, steht an der App.' },
+        2 => { :name => 'Lernstand und Zahlen für die Lehrkraft', :hint => 'Wie Stufe 1. Dazu sieht die Lehrkraft, die die App zugewiesen hat, was die App je Schüler:in zusammenzählt, zum Beispiel Übungszeit, gelöste Aufgaben, welche Themen schon klappen und welche Fehler noch oft vorkommen. Einzelne Antworten sieht sie nicht. Was genau sie sieht, steht an der App, und die Schüler:in sieht ihre Zeile genauso.' },
     }.freeze
 
     CAPABILITIES = {
@@ -381,10 +381,7 @@ module LernAppManifest
     KEY = /\A[a-z][a-z0-9_]{0,39}\z/
     START = /\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
     LABEL_MAX = 100
-    VALUES_MAX = 5
     SETTINGS_MAX = 20
-    GRID_ROWS_MAX = 40
-    GRID_VALUES_MAX = 4
     SETTING_TYPES = %w(number choice text lines).freeze
     DESCRIPTION_MAX = 300
     EXAMPLE_TYPES = %w(png jpg jpeg webp svg).freeze
@@ -404,14 +401,19 @@ module LernAppManifest
         x.is_a?(String) && !x.strip.empty? && x.size <= LABEL_MAX && x !~ /[[:cntrl:]]/ ? x.strip : nil
     end
 
-    def self.keyed(list, pattern, max)
+    def self.keyed(list, pattern, max = nil)
         return [] unless list.is_a?(Array)
         seen = {}
         list.select do |x|
             ok = x.is_a?(Hash) && x['key'].is_a?(String) && x['key'] =~ pattern && !seen[x['key']]
             seen[x['key']] = true if ok
             ok
-        end.first(max)
+        end.first(max || list.size)
+    end
+
+    # the same, each with a label: [{'key' =>, 'label' =>}]
+    def self.labelled(list)
+        keyed(list, KEY).select { |x| label(x['label']) }.map { |x| {'key' => x['key'], 'label' => label(x['label'])} }
     end
 
     def self.starts(list)
@@ -476,41 +478,56 @@ module LernAppManifest
         x.is_a?(String) && x.size <= 200 && x =~ ROWS_FILE ? x : nil
     end
 
-    # settings: the declared ones (settings()), or nil for teacher_view –
-    # rows per assignment (»rows_from«, »rows_setting«) only in results,
-    # where they come from a »lines« setting of the assignment; such a grid
-    # has no rows here, LernAppRows.fill() adds them per assignment
+    # what teachers see: numbers, grids (one of »values« per row) and tables
+    # (a count per row and column). No limit on how many: an app says what
+    # helps, the review approves it, a report has a size (LernAppReports).
+    # settings: the declared ones (settings()), or nil for teacher_view
     def self.values(list, settings = nil)
-        keyed(list, KEY, VALUES_MAX).map do |v|
-            next nil unless label(v['label'])
+        keyed(list, KEY).map do |v|
+            next nil unless label(v['label']) && [nil, 'number', 'grid', 'table'].include?(v['type'])
             out = {'key' => v['key'], 'label' => label(v['label'])}
             out['class_total'] = true if v['class_total'] == true
-            if v['type'] == 'grid'
-                values = keyed(v['values'], KEY, GRID_VALUES_MAX).select { |r| label(r['label']) }
-                next nil if values.empty?
-                out['type'] = 'grid'
-                if v.key?('rows_from') || v.key?('rows_setting')
-                    from = rows_file(v['rows_from'])
-                    setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
-                    next nil unless from && setting && !v.key?('rows')
-                    # how many tasks each student does (for the time in »Zuweisen«)
-                    if v.key?('count_setting')
-                        count = settings.find { |s| s['key'] == v['count_setting'] && s['type'] == 'number' && s['scope'] != 'teacher' }
-                        next nil unless count
-                        out['count_setting'] = count['key']
-                    end
-                    out['rows_from'] = from
-                    out['rows_setting'] = setting['key']
-                    out['rows'] = []
-                else
-                    rows = keyed(v['rows'], KEY, GRID_ROWS_MAX).select { |r| label(r['label']) }
-                    next nil if rows.empty?
-                    out['rows'] = rows.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+            if %w(grid table).include?(v['type'])
+                part = v['type'] == 'grid' ? 'values' : 'columns'
+                cells = labelled(v[part])
+                rows = value_rows(v, settings)
+                next nil if cells.empty? || rows.nil?
+                if v['type'] == 'grid'
+                    # a value the teacher should notice
+                    marked = v['values'].select { |x| x.is_a?(Hash) && x['mark'] == 'attention' }.map { |x| x['key'] }
+                    cells = cells.map { |c| marked.include?(c['key']) ? c.merge('mark' => 'attention') : c }
                 end
-                out['values'] = values.map { |r| {'key' => r['key'], 'label' => label(r['label'])} }
+                out.merge!('type' => v['type'], part => cells).merge!(rows)
             end
             out
         end.compact
+    end
+
+    # the rows of a grid or table, or nil: »rows«, or a file with all of
+    # them (»rows_from«). With »rows_setting« (only in results) an assignment
+    # has those its »lines« setting names, without it every row counts and
+    # those with values are shown. From a file there are no rows here,
+    # LernAppRows.fill() adds them.
+    def self.value_rows(v, settings)
+        unless v.key?('rows_from') || v.key?('rows_setting')
+            rows = labelled(v['rows'])
+            return rows.empty? ? nil : {'rows' => rows}
+        end
+        from = rows_file(v['rows_from'])
+        return nil if from.nil? || v.key?('rows')
+        out = {'rows_from' => from, 'rows' => []}
+        if v.key?('rows_setting')
+            setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
+            return nil unless setting
+            out['rows_setting'] = setting['key']
+        end
+        # how many tasks each student does (for the time in »Zuweisen«)
+        if v.key?('count_setting')
+            count = (settings || []).find { |s| s['key'] == v['count_setting'] && s['type'] == 'number' && s['scope'] != 'teacher' }
+            return nil unless count && out['rows_setting']
+            out['count_setting'] = count['key']
+        end
+        out
     end
 
     # the part for /_lernapp/app.json; values only at level 2
@@ -673,42 +690,63 @@ end
 
 # What a level 2 app tells teachers (doc/Lern-Apps.md, »Was die Lehrkraft
 # sieht«): report() each week, result() each assignment. Only declared keys,
-# numbers or grids with declared rows and values – the same checks as in
-# lernapp-1.js, made again on the server.
+# numbers, grids and tables with declared rows, values and columns – checked
+# in lernapp-1.js (strictly, so mistakes show while building) and here.
 module LernAppReports
     CLASS_TOTAL_MIN = 5
     NUMBER_MAX = 1_000_000_000
 
-    # nil if the values fit the declaration (LernAppManifest.values), else
-    # what is wrong; extra: keys checked elsewhere (erledigt)
-    def self.error(values, declared, extra = [])
-        return 'erwartet ein Objekt' unless values.is_a?(Hash)
+    # a technical guard only: one report of one student
+    MAX_BYTES = 100 * 1024
+
+    # [what fits the declaration (LernAppManifest.values), what was left out]
+    # or nil (not an object); extra: keys checked elsewhere (erledigt). What
+    # doesn't fit is left out, the rest counts: a row the teacher took out of
+    # the assignment meanwhile shouldn't cost the whole report. The app's
+    # page hears what was left out and tells the app's teacher.
+    def self.accept(values, declared, extra = [])
+        return nil unless values.is_a?(Hash)
         by_key = declared.to_h { |d| [d['key'], d] }
-        keys = values.keys.map(&:to_s) - extra
-        return "höchstens #{LernAppManifest::VALUES_MAX} Werte" if keys.size > LernAppManifest::VALUES_MAX
-        keys.each do |key|
+        left_out = []
+        out = {}
+        values.each do |key, v|
+            key = key.to_s
+            next if extra.include?(key)
             d = by_key[key]
-            return "»#{key}« ist nicht deklariert" unless d
-            v = values[key] || values[key.to_sym]
-            if d['type'] == 'grid'
-                return "»#{key}« ist ein Raster" unless v.is_a?(Hash)
-                rows = d['rows'].map { |r| r['key'] }
-                allowed = d['values'].map { |r| r['key'] }
-                v.each do |row, value|
-                    return "Raster »#{key}«: unbekannte Zeile »#{row}«" unless rows.include?(row.to_s)
-                    return "Raster »#{key}«: unbekannter Wert in »#{row}«" unless allowed.include?(value)
-                end
+            if d.nil?
+                left_out << name(key)
+            elsif d['type'].nil?
+                if v.is_a?(Numeric) && v.finite? && v.abs <= NUMBER_MAX then out[key] = v else left_out << name(key) end
+            elsif !v.is_a?(Hash)
+                left_out << name(key)
             else
-                return "»#{key}« ist keine Zahl" unless v.is_a?(Numeric) && v.finite? && v.abs <= NUMBER_MAX
+                rows = d['rows'].to_h { |r| [r['key'], true] }
+                cells = (d['values'] || d['columns']).to_h { |c| [c['key'], true] }
+                out[key] = {}
+                v.each do |row, x|
+                    row = row.to_s
+                    if !rows[row]
+                        left_out << name(key, row)
+                    elsif d['type'] == 'grid'
+                        if x.is_a?(String) && cells[x] then out[key][row] = x else left_out << name(key, row) end
+                    elsif !x.is_a?(Hash)
+                        left_out << name(key, row)
+                    else
+                        bad, good = x.to_h { |c, n| [c.to_s, n] }.partition { |c, n| !cells[c] || !n.is_a?(Integer) || !n.between?(0, NUMBER_MAX) }
+                        bad.each { |c, _| left_out << name(key, row, c) }
+                        good = good.reject { |_, n| n == 0 }.to_h
+                        out[key][row] = good unless good.empty?
+                    end
+                end
             end
         end
-        nil
+        [out, left_out]
     end
 
-    # only the declared keys, as given (after error() said nil)
-    def self.clean(values, declared)
-        keys = declared.map { |d| d['key'] }
-        values.to_h { |k, v| [k.to_s, v] }.select { |k, _| keys.include?(k) }
+    # »themen«, Zeile »a/b«
+    def self.name(key, row = nil, column = nil)
+        [[nil, key], ['Zeile', row], ['Spalte', column]].select { |_, x| x }
+            .map { |word, x| [word, "»#{x.to_s.gsub(/[[:cntrl:]]/, ' ')[0, 100]}«"].compact.join(' ') }.join(', ')
     end
 
     # the ISO week of a date, »2026-W51«
@@ -729,9 +767,9 @@ module LernAppReports
     end
 
     # the sums of the numbers declared with class_total over everyone's
-    # values (a list of hashes); grids don't add up
+    # values (a list of hashes); grids and tables don't add up
     def self.class_totals(declared, values_list)
-        declared.select { |d| d['class_total'] && d['type'] != 'grid' }.to_h do |d|
+        declared.select { |d| d['class_total'] && d['type'].nil? }.to_h do |d|
             sum = values_list.sum { |v| x = v[d['key']]; x.is_a?(Numeric) ? x : 0 }
             [d['key'], sum]
         end
@@ -742,14 +780,14 @@ end
 # Zuweisung«): the file »rows_from« lists every row the app knows as
 # {key, label} (and, for the list in »Zuweisen«, group, tasks, minutes);
 # an assignment's rows are the items of its »lines« setting »rows_setting«
-# that the file has, in the setting's order, at most ASSIGNMENT_MAX. The
+# that the file has, in the setting's order (without »rows_setting«: every
+# row, shown are those with values). The
 # labels come only from the file (checked and approved with the version),
 # the app reports keys.
 module LernAppRows
     KEY = /\A[A-Za-z0-9][A-Za-z0-9_.\/:-]{0,99}\z/
     MAX_BYTES = 2 * 1024 * 1024
     MAX_ROWS = 10_000
-    ASSIGNMENT_MAX = 100
     TASKS_MAX = 100_000
     MINUTES_MAX = 100_000
     IN_MAX = 50
@@ -821,36 +859,46 @@ module LernAppRows
     def self.for_items(rows, items)
         return rows if items.nil?
         by_key = rows.to_h { |r| [r['key'], r] }
-        (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }.first(ASSIGNMENT_MAX)
+        (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }
     end
 
     # for the list in »Zuweisen«: the rows the items name, how many items
-    # the file doesn't have, how many rows are beyond ASSIGNMENT_MAX
+    # the file doesn't have
     def self.preview(rows, items)
         by_key = rows.to_h { |r| [r['key'], r] }
         items = (items.is_a?(Array) ? items : []).uniq
         known = items.filter_map { |k| by_key[k] }
-        {:rows => known.first(ASSIGNMENT_MAX), :unknown => items.size - known.size, :beyond => [known.size - ASSIGNMENT_MAX, 0].max}
+        {:rows => known, :unknown => items.size - known.size}
     end
 
-    # declared (public_part) with the rows of one assignment: settings
-    # are its effective settings (nil: every row of the file); read: path
-    # in the served folder -> rows or nil
+    PARTS = %w(teacher_view results).freeze
+
+    # declared (public_part) with the rows from files: with »rows_setting«
+    # those of one assignment (settings: its effective settings, nil: every
+    # row of the file), else every row; read: path in the served folder ->
+    # rows or nil
     def self.fill(declared, settings, read)
-        return declared unless (declared['results'] || []).any? { |d| d['rows_from'] }
-        declared.merge('results' => declared['results'].map do |d|
-            next d unless d['rows_from']
-            d.merge('rows' => for_items(read.(d['rows_from']) || [], settings ? settings[d['rows_setting']] : nil))
+        return declared unless PARTS.any? { |part| (declared[part] || []).any? { |d| d['rows_from'] } }
+        declared.merge(PARTS.to_h do |part|
+            [part, (declared[part] || []).map do |d|
+                next d unless d['rows_from']
+                items = d['rows_setting'] && settings ? settings[d['rows_setting']] : nil
+                d.merge('rows' => for_items(read.(d['rows_from']) || [], d['rows_setting'] && settings ? items || [] : nil))
+            end]
         end)
     end
 
-    # what is shown when every row counts (the test mode): only rows with
-    # values, at most GRID_ROWS_MAX
-    def self.used(declared, values_list)
-        declared.merge('results' => (declared['results'] || []).map do |d|
-            next d unless d['rows_from']
-            used = values_list.flat_map { |v| v.is_a?(Hash) && v[d['key']].is_a?(Hash) ? v[d['key']].keys.map(&:to_s) : [] }.uniq
-            d.merge('rows' => d['rows'].select { |r| used.include?(r['key']) }.first(ASSIGNMENT_MAX))
+    # where every row of a file counts (no »rows_setting«; all: also the
+    # others, the test mode), only the rows with values are shown;
+    # values: {part => [a student's values]}
+    def self.used(declared, values, all = false)
+        declared.merge(PARTS.to_h do |part|
+            [part, (declared[part] || []).map do |d|
+                next d unless d['rows_from'] && (all || !d['rows_setting'])
+                used = {}
+                (values[part] || []).each { |v| v[d['key']].each_key { |k| used[k.to_s] = true } if v.is_a?(Hash) && v[d['key']].is_a?(Hash) }
+                d.merge('rows' => d['rows'].select { |r| used[r['key']] })
+            end]
         end)
     end
 end

@@ -254,6 +254,34 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/entweder »rows« oder »rows_from«/, texts.(app.call(grid.merge('rows' => rows), rows.to_json)))
         work = new_app('level' => 2, 'purpose' => 'Üben.', 'settings' => settings, 'teacher_view' => [grid])
         assert_match(/gibt es nur in »results«/, texts.(fetch_and_check(work)))
+        # a table for the weeks: every row of the file, its own digest
+        table = {'key' => 'aufgaben', 'label' => 'Fehler', 'type' => 'table', 'rows_from' => 'raster.json', 'columns' => [{'key' => 'klammer', 'label' => 'Klammern'}]}
+        weekly = lambda do |t|
+            work = new_app('level' => 2, 'purpose' => 'Üben.', 'settings' => settings, 'teacher_view' => [t], 'results' => [grid])
+            write(work, 'raster.json', rows.to_json)
+            write(work, 'REUSE.toml', File.read(File.join(work, 'REUSE.toml')).sub('"*.png"', '"*.png", "raster.json"'))
+            commit(work, 'Zeilen')
+            fetch_and_check(work)
+        end
+        result = weekly.(table)
+        assert_equal [], errors(result), result[:messages].inspect
+        assert_equal({'teacher_view/aufgaben' => LernAppRows.digest(rows), 'aufgaben' => LernAppRows.digest(rows)}, result[:rows_digests])
+        assert_match(/»aufgaben« in »teacher_view« passt nicht/, texts.(weekly.(table.reject { |k, _| k == 'columns' })))
+    end
+
+    # entries the dashboard can't use are said, not just left out
+    def test_unusable_values_and_starts
+        texts = ->(extra) { errors(fetch_and_check(new_app({'level' => 2, 'purpose' => 'Üben.'}.merge(extra)))).map { |m| m['text'] }.join("\n") }
+        fine = {'key' => 'minuten', 'label' => 'Minuten'}
+        assert_equal '', texts.('teacher_view' => (1..9).map { |i| {'key' => "w#{i}", 'label' => "W#{i}"} }, 'starts' => [{'id' => 'a', 'label' => 'A'}])
+        assert_match(/»Minuten« in »teacher_view« passt nicht/, texts.('teacher_view' => [fine, fine.merge('key' => 'Minuten')]))
+        assert_match(/»von« in »results« passt nicht/, texts.('results' => [{'key' => 'von'}]))
+        assert_match(/»minuten« in »results« passt nicht/, texts.('results' => [fine.merge('type' => 'liste')]))
+        assert_match(/»minuten« in »results« gibt es schon/, texts.('results' => [fine, fine]))
+        assert_match(/Eintrag 2 in »starts« passt nicht/, texts.('starts' => [{'id' => 'a', 'label' => 'A'}, 'b']))
+        assert_match(/»teacher_view« ist eine Liste/, texts.('teacher_view' => {}))
+        grid = {'key' => 'g', 'label' => 'G', 'type' => 'grid', 'rows' => [{'key' => 'a', 'label' => 'A'}, {'key' => 'B', 'label' => 'B'}], 'values' => [{'key' => 'x', 'label' => 'X'}]}
+        assert_match(/»g« in »results«: In »rows« passt nicht jeder Eintrag/, texts.('results' => [grid]))
     end
 
     def test_served_folder

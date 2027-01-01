@@ -1257,7 +1257,7 @@ function la_rows_list_items(list) {
 function la_rows_list_update(list) {
     var items = la_rows_list_items(list);
     if (items.length === 0 || !la_assigning) {
-        list.la_data = { rows: [], unknown: 0, beyond: 0 };
+        list.la_data = { rows: [], unknown: 0 };
         la_rows_list_render(list);
         return;
     }
@@ -1287,7 +1287,7 @@ function la_tasks_text(n) {
 }
 
 function la_rows_list_render(list) {
-    var data = list.la_data || { rows: [], unknown: 0, beyond: 0 };
+    var data = list.la_data || { rows: [], unknown: 0 };
     list.textContent = '';
     if (data.rows.length === 0 && data.unknown === 0) {
         list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-rows-empty', 'Noch nichts ausgewählt.'));
@@ -1355,9 +1355,6 @@ function la_rows_list_render(list) {
         list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', data.unknown === 1
             ? '1 Eintrag kennt die App nicht, er zählt nicht.'
             : data.unknown + ' Einträge kennt die App nicht, sie zählen nicht.'));
-    }
-    if (data.beyond > 0) {
-        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', 'Es zählen nur die ersten ' + data.rows.length + ' Einträge, ' + data.beyond + ' weitere nicht.'));
     }
     if (per_task !== null) list.appendChild(lernapps.el('p', 'pv-la-hint', 'Die Zeiten schätzt die App.'));
 }
@@ -1503,84 +1500,145 @@ function la_number(x) {
     return (Math.round(x * 10) / 10).toLocaleString('de-DE');
 }
 
-// from this many rows on, a grid is folded: per value how many rows have
-// it, the chips one click away (rows per assignment go up to 100)
+// from this many rows on, a student's grid is folded: what the teacher
+// should notice by name, the rest as counts, every chip one click away
 var LA_GRID_FOLD = 12;
+// what a class shows at first of a long list, and a student of a table
+var LA_CLASS_FOLD = 10;
+var LA_TABLE_FOLD = 3;
 
-// a grid value as chips, one per row: the lowest value outlined, the
-// highest filled, the ones between soft; the row's name in each chip
-function la_grid_chips(d, value) {
-    if (d.rows.length > LA_GRID_FOLD) return la_grid_folded(d, value);
-    return la_grid_all(d, value);
+// how a grid's value looks: the lowest outlined, the highest filled, the
+// ones between soft, one declared with »mark": "attention« with an icon
+function la_level(d, i) {
+    if (i < 0) return 'none';
+    if (d.values[i].mark === 'attention') return 'attention';
+    return i === 0 ? 'low' : (i === d.values.length - 1 ? 'high' : 'mid');
 }
 
-function la_grid_folded(d, value) {
-    var box = lernapps.el('div', 'pv-la-grid-fold');
-    var counts = d.values.map(function () { return 0; });
-    var none = 0;
-    d.rows.forEach(function (row) {
-        var v = value ? value[row.key] : undefined;
-        var i = d.values.findIndex(function (x) { return x.key === v; });
-        if (i < 0) none += 1; else counts[i] += 1;
+function la_attention_icon() {
+    var i = lernapps.el('i', 'ti ti-alert-circle');
+    i.setAttribute('aria-hidden', 'true');
+    return i;
+}
+
+function la_chip(text, level) {
+    var chip = lernapps.el('span', 'pv-la-chip');
+    chip.setAttribute('data-level', level);
+    if (level === 'attention') chip.appendChild(la_attention_icon());
+    chip.appendChild(document.createTextNode(text));
+    return chip;
+}
+
+// every row of the file counts (»rows_from« without »rows_setting«): only
+// those with something to show
+function la_open_rows(d) {
+    return !!d.rows_from && !d.rows_setting;
+}
+
+function la_rows_with_values(d, values) {
+    if (!la_open_rows(d)) return d.rows;
+    return d.rows.filter(function (row) {
+        return values.some(function (v) { return v && v[d.key] && v[d.key][row.key] !== undefined; });
     });
-    var sums = lernapps.el('div', 'pv-la-grid');
-    sums.setAttribute('data-testid', 'la_grid_counts');
-    var last = d.values.length - 1;
-    d.values.forEach(function (v, i) {
-        if (counts[i] === 0) return;
-        var chip = lernapps.el('span', 'pv-la-chip', v.label + ': ' + counts[i]);
-        chip.setAttribute('data-level', i === 0 ? 'low' : (i === last ? 'high' : 'mid'));
-        sums.appendChild(chip);
-    });
-    if (none > 0) {
-        var chip = lernapps.el('span', 'pv-la-chip', 'keine Angabe: ' + none);
-        chip.setAttribute('data-level', 'none');
-        sums.appendChild(chip);
-    }
-    box.appendChild(sums);
-    var all = la_grid_all(d, value);
-    all.hidden = true;
-    var toggle = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn pv-la-grid-toggle', 'Alle ' + d.rows.length + ' zeigen');
+}
+
+// »Alle 57 zeigen«, »Weniger zeigen« for these nodes
+function la_toggle(n, nodes) {
+    var toggle = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn pv-la-more', 'Alle ' + n + ' zeigen');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'false');
+    nodes.forEach(function (x) { x.hidden = true; });
     toggle.addEventListener('click', function (e) {
-        all.hidden = !all.hidden;
-        e.currentTarget.setAttribute('aria-expanded', all.hidden ? 'false' : 'true');
-        e.currentTarget.textContent = all.hidden ? 'Alle ' + d.rows.length + ' zeigen' : 'Weniger zeigen';
+        var open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+        nodes.forEach(function (x) { x.hidden = !open; });
+        e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+        e.currentTarget.textContent = open ? 'Weniger zeigen' : 'Alle ' + n + ' zeigen';
     });
-    box.appendChild(toggle);
-    box.appendChild(all);
-    return box;
+    return toggle;
 }
 
-function la_grid_all(d, value) {
-    var box = lernapps.el('div', 'pv-la-grid');
-    var last = d.values.length - 1;
-    d.rows.forEach(function (row) {
-        var v = value ? value[row.key] : undefined;
+// one student's grid as chips, one per row, the row's name in each chip
+function la_grid_chips(d, value) {
+    var rows = la_rows_with_values(d, [(function () { var v = {}; v[d.key] = value; return v; })()]);
+    var all = lernapps.el('div', 'pv-la-grid');
+    var counts = d.values.map(function () { return 0; });
+    var none = 0;
+    var notice = [];
+    rows.forEach(function (row) {
+        var v = value[row.key];
         var i = d.values.findIndex(function (x) { return x.key === v; });
-        var chip = lernapps.el('span', 'pv-la-chip', row.label);
-        chip.setAttribute('data-level', i < 0 ? 'none' : (i === 0 ? 'low' : (i === last ? 'high' : 'mid')));
-        var label = i < 0 ? 'keine Angabe' : d.values[i].label;
-        chip.title = row.label + ': ' + label;
-        chip.setAttribute('aria-label', row.label + ': ' + label);
-        box.appendChild(chip);
+        var level = la_level(d, i);
+        if (i < 0) none += 1; else counts[i] += 1;
+        var label = row.label + ': ' + (i < 0 ? 'keine Angabe' : d.values[i].label);
+        var make = function () {
+            var chip = la_chip(row.label, level);
+            chip.title = label;
+            chip.setAttribute('aria-label', label);
+            return chip;
+        };
+        all.appendChild(make());
+        if (level === 'attention') notice.push(make);
     });
+    if (rows.length <= LA_GRID_FOLD) return all;
+
+    var box = lernapps.el('div', 'pv-la-grid-fold');
+    if (notice.length) {
+        var named = lernapps.el('div', 'pv-la-grid');
+        named.setAttribute('data-testid', 'la_grid_notice');
+        notice.forEach(function (make) { named.appendChild(make()); });
+        box.appendChild(named);
+    }
+    var sums = lernapps.el('div', 'pv-la-grid');
+    sums.setAttribute('data-testid', 'la_grid_counts');
+    d.values.forEach(function (v, i) {
+        var level = la_level(d, i);
+        if (counts[i] > 0 && level !== 'attention') sums.appendChild(la_chip(v.label + ': ' + counts[i], level));
+    });
+    if (none > 0) sums.appendChild(la_chip('keine Angabe: ' + none, 'none'));
+    box.appendChild(sums);
+    box.appendChild(la_toggle(rows.length, [all]));
+    box.appendChild(all);
     return box;
 }
 
 function la_grid_legend(d) {
     var box = lernapps.el('div', 'pv-la-grid pv-la-grid-legend');
-    var last = d.values.length - 1;
-    d.values.forEach(function (v, i) {
-        var chip = lernapps.el('span', 'pv-la-chip', v.label);
-        chip.setAttribute('data-level', i === 0 ? 'low' : (i === last ? 'high' : 'mid'));
-        box.appendChild(chip);
-    });
+    d.values.forEach(function (v, i) { box.appendChild(la_chip(v.label, la_level(d, i))); });
     return box;
 }
 
-// a table of students and values; columns: [{label, cell(i) -> node|text, number(i) -> number|null}]
+// one student's table: per row what was counted, the most first
+function la_table_lines(d, value) {
+    var lines = [];
+    d.rows.forEach(function (row) {
+        var cells = value[row.key];
+        if (!cells) return;
+        var found = d.columns.filter(function (c) { return cells[c.key] > 0; });
+        if (!found.length) return;
+        found.sort(function (a, b) { return cells[b.key] - cells[a.key]; });
+        lines.push({
+            label: row.label,
+            sum: found.reduce(function (n, c) { return n + cells[c.key]; }, 0),
+            text: found.map(function (c) { return c.label + ' ' + cells[c.key]; }).join(', '),
+        });
+    });
+    if (!lines.length) return '–';
+    lines.sort(function (a, b) { return b.sum - a.sum; });
+    var box = lernapps.el('div', 'pv-la-lines');
+    var nodes = lines.map(function (l) {
+        var p = lernapps.el('div', 'pv-la-line');
+        p.appendChild(lernapps.el('span', 'pv-la-line-name', l.label + ': '));
+        p.appendChild(document.createTextNode(l.text));
+        box.appendChild(p);
+        return p;
+    });
+    if (nodes.length > LA_TABLE_FOLD) box.appendChild(la_toggle(nodes.length, nodes.slice(LA_TABLE_FOLD)));
+    return box;
+}
+
+// a table of students and values; columns: [{label, cell(i) -> node|text, number(i) -> number|null}];
+// the wide ones (grids, tables) get the whole width, a line below the
+// student's numbers; a tbody per student
 function la_feedback_table(names, columns, totals, testid) {
     var wrap = lernapps.el('div', 'pv-la-table-wrap');
     var table = lernapps.el('table', 'pv-la-table');
@@ -1589,21 +1647,33 @@ function la_feedback_table(names, columns, totals, testid) {
     var th = document.createElement('th');
     th.textContent = 'Name';
     head.appendChild(th);
+    var wide = columns.filter(function (c) { return c.wide; });
+    columns = columns.filter(function (c) { return !c.wide; });
     columns.forEach(function (c) {
         var h = document.createElement('th');
         h.textContent = c.label;
         if (c.numeric) h.className = 'pv-la-num';
         head.appendChild(h);
     });
-    var body = table.createTBody();
     names.forEach(function (name, i) {
+        var body = table.createTBody();
         var tr = body.insertRow();
         tr.insertCell().textContent = name;
         columns.forEach(function (c) {
             var td = tr.insertCell();
             if (c.numeric) td.className = 'pv-la-num';
-            var v = c.cell(i);
-            if (v instanceof Node) td.appendChild(v); else td.textContent = v;
+            td.textContent = c.cell(i);
+        });
+        var parts = wide.map(function (c) { return { label: c.label, node: c.cell(i) }; }).filter(function (x) { return x.node instanceof Node; });
+        if (!parts.length) return;
+        var all = body.insertRow().insertCell();
+        all.colSpan = columns.length + 1;
+        all.className = 'pv-la-wide';
+        parts.forEach(function (x) {
+            var p = lernapps.el('div', 'pv-la-wide-part');
+            p.appendChild(lernapps.el('div', 'pv-la-wide-label', x.label));
+            p.appendChild(x.node);
+            all.appendChild(p);
         });
     });
     // the course: the sum of each number (no mean: the overview is for
@@ -1626,23 +1696,111 @@ function la_feedback_table(names, columns, totals, testid) {
     return wrap;
 }
 
-// per grid row of the course: how many students gave which value
-function la_grid_counts(d, values) {
-    var columns = d.values.map(function (v, j) {
-        return { label: v.label, numeric: true, cell: function (i) {
-            var row = d.rows[i].key;
-            return String(values.filter(function (x) { return x && x[d.key] && x[d.key][row] === v.key; }).length);
-        } };
+// for the class: a list of rows, each cell a text or {text, who: [names]}
+// (the names on request); long ones folded, and lines without anything
+// (only dashes) come last, on request
+function la_class_table(head, rows, testid) {
+    var empty = function (cells) { return cells.slice(1).every(function (c) { return c === '–'; }); };
+    rows = rows.filter(function (c) { return !empty(c); }).concat(rows.filter(empty));
+    var wrap = lernapps.el('div', 'pv-la-table-wrap');
+    wrap.setAttribute('data-testid', testid);
+    var table = lernapps.el('table', 'pv-la-table pv-la-class');
+    var tr = table.createTHead().insertRow();
+    head.forEach(function (h) {
+        var th = document.createElement('th');
+        if (h.numeric) th.className = 'pv-la-num';
+        if (h.attention) th.appendChild(la_attention_icon());
+        th.appendChild(document.createTextNode(h.label));
+        tr.appendChild(th);
     });
-    var wrap = la_feedback_table(d.rows.map(function (r) { return r.label; }), columns, false, 'la_grid_counts');
-    wrap.querySelector('th').textContent = d.label;
+    var body = table.createTBody();
+    var later = [];
+    rows.forEach(function (cells, i) {
+        var line = body.insertRow();
+        var names = null;
+        cells.forEach(function (c, j) {
+            var td = line.insertCell();
+            if (head[j].numeric) td.className = 'pv-la-num';
+            if (!c.who) { td.textContent = c; return; }
+            var b = lernapps.el('button', 'pv-la-who', c.text);
+            b.type = 'button';
+            b.setAttribute('aria-expanded', 'false');
+            b.title = 'Wer?';
+            b.addEventListener('click', function (e) {
+                if (names) { names.remove(); names = null; e.currentTarget.setAttribute('aria-expanded', 'false'); return; }
+                names = document.createElement('tr');
+                var all = names.insertCell();
+                all.colSpan = head.length;
+                all.className = 'pv-la-names';
+                all.textContent = c.who.join(', ');
+                line.after(names);
+                e.currentTarget.setAttribute('aria-expanded', 'true');
+            });
+            td.appendChild(b);
+        });
+        if (i >= LA_CLASS_FOLD || empty(cells)) later.push(line);
+    });
+    wrap.appendChild(table);
+    if (later.length) wrap.appendChild(la_toggle(rows.length, later));
     return wrap;
+}
+
+// a grid: per row how many students have which value; of a long one those
+// first where the most need attention
+function la_grid_counts(d, values, names) {
+    var notice = d.values.filter(function (v) { return v.mark === 'attention'; }).map(function (v) { return v.key; });
+    var has = function (row, keys) {
+        return names.filter(function (_, i) { var v = values[i]; return v && v[d.key] && keys.indexOf(v[d.key][row.key]) >= 0; });
+    };
+    var rows = la_rows_with_values(d, values).slice();
+    if (notice.length && rows.length > LA_CLASS_FOLD) {
+        rows.sort(function (a, b) { return has(b, notice).length - has(a, notice).length; });
+    }
+    var head = [{ label: d.label }].concat(d.values.map(function (v) { return { label: v.label, numeric: true, attention: v.mark === 'attention' }; }));
+    return la_class_table(head, rows.map(function (row) {
+        return [row.label].concat(d.values.map(function (v) {
+            var who = has(row, [v.key]);
+            if (!who.length) return '–';
+            return v.mark === 'attention' ? { text: String(who.length), who: who } : String(who.length);
+        }));
+    }), 'la_grid_counts');
+}
+
+// a table: per row and column how many of those who practised have it, the
+// most first
+function la_table_counts(d, values, names) {
+    var n = values.filter(function (v) { return !!v; }).length;
+    var found = [];
+    d.rows.forEach(function (row) {
+        d.columns.forEach(function (c) {
+            var who = names.filter(function (_, i) { var v = values[i]; return v && v[d.key] && v[d.key][row.key] && v[d.key][row.key][c.key] > 0; });
+            if (who.length) found.push({ row: row.label, column: c.label, who: who });
+        });
+    });
+    if (!found.length) return null;
+    found.sort(function (a, b) { return b.who.length - a.who.length; });
+    return la_class_table([{ label: d.label }, { label: '' }, { label: 'Schüler:innen', numeric: true }], found.map(function (x) {
+        return [x.row, x.column, { text: x.who.length + ' von ' + n, who: x.who }];
+    }), 'la_table_counts');
+}
+
+// the class as a whole: every table, then every grid
+function la_class_part(declared, values, names) {
+    var box = lernapps.el('div', 'pv-la-class-part');
+    [['table', la_table_counts], ['grid', la_grid_counts]].forEach(function (x) {
+        declared.forEach(function (d) {
+            var t = d.type === x[0] ? x[1](d, values, names) : null;
+            if (t) box.appendChild(t);
+        });
+    });
+    return box;
 }
 
 function la_values_columns(declared, values) {
     return declared.map(function (d) {
-        if (d.type === 'grid') {
-            return { label: d.label, cell: function (i) { return values[i] && values[i][d.key] ? la_grid_chips(d, values[i][d.key]) : '–'; } };
+        if (d.type === 'grid' || d.type === 'table') {
+            var make = d.type === 'grid' ? la_grid_chips : la_table_lines;
+            return { label: d.label, wide: true, cell: function (i) { return values[i] && values[i][d.key] ? make(d, values[i][d.key]) : '–'; } };
         }
         return {
             label: d.label, numeric: true,
@@ -1671,10 +1829,13 @@ function la_show_feedback(title, sub, f, mine) {
     var body = document.getElementById('lernapp_feedback_body');
     body.textContent = '';
     var names = f.students.map(function (st) { return mine ? st.name : st.name + (st.klasse ? ' (' + st.klasse + ')' : ''); });
-    // a grid with rows per assignment that has none here (nothing chosen
-    // in its setting) isn't shown
-    f.results = f.results.filter(function (d) { return d.type !== 'grid' || d.rows.length > 0; });
-    var grids =f.teacher_view.concat(f.results).filter(function (d) { return d.type === 'grid'; });
+    // a grid or table without rows here (nothing chosen in its setting,
+    // nothing reported) isn't shown
+    var with_rows = function (d) { return !d.rows || d.rows.length > 0; };
+    f.results = f.results.filter(with_rows);
+    f.teacher_view = f.teacher_view.filter(with_rows);
+    var of_type = function (type) { return f.teacher_view.concat(f.results).filter(function (d) { return d.type === type; }); };
+    var short_names = f.students.map(function (st) { return st.name; });
 
     // the assignment: status and the declared numbers
     var part = lernapps.el('section', 'pv-la-feedback-part');
@@ -1688,7 +1849,8 @@ function la_show_feedback(title, sub, f, mine) {
     if (f.students.length === 0) {
         part.appendChild(lernapps.el('p', 'pv-lempty', 'Diese Zuweisung erreicht gerade niemanden.'));
     } else {
-        var results = f.students.map(function (st) { return st.ergebnis; });
+        var results = f.students.map(function (st) { return st.status === 'offen' ? null : st.ergebnis; });
+        if (!mine && results.some(function (x) { return !!x; })) part.appendChild(la_class_part(f.results, results, short_names));
         var columns = [{ label: 'Stand', cell: function (i) { return LA_STATUS[f.students[i].status]; } }].concat(la_values_columns(f.results, results));
         part.appendChild(la_feedback_table(names, columns, !mine, 'la_feedback_results_table'));
     }
@@ -1719,19 +1881,21 @@ function la_show_feedback(title, sub, f, mine) {
                 table.appendChild(lernapps.el('p', 'pv-lempty', mine ? 'In dieser Woche hast du nicht geübt.' : 'In dieser Woche hat niemand geübt.'));
                 return;
             }
-            table.appendChild(la_feedback_table(names, la_values_columns(f.teacher_view, w.werte), !mine, 'la_feedback_week_table'));
             if (!mine) {
-                f.teacher_view.filter(function (d) { return d.type === 'grid'; }).forEach(function (d) {
-                    table.appendChild(la_grid_counts(d, w.werte));
-                });
+                table.appendChild(lernapps.el('p', 'pv-la-hint', w.werte.filter(function (x) { return !!x; }).length + ' von ' + names.length + ' haben geübt'));
+                table.appendChild(la_class_part(f.teacher_view, w.werte, short_names));
             }
+            table.appendChild(la_feedback_table(names, la_values_columns(f.teacher_view, w.werte), !mine, 'la_feedback_week_table'));
         };
         select.addEventListener('change', render);
         render();
         weekly.appendChild(lernapps.el('p', 'pv-la-hint', 'Es zählt, was die App zuletzt in der Woche gemeldet hat. Die Werte rechnet die App aus; sie sind eine Hilfe zum Fördern, keine Note.'));
         body.appendChild(weekly);
     }
-    grids.forEach(function (d) {
+    of_type('table').map(function (d) { return d.label; }).filter(function (x, i, all) { return all.indexOf(x) === i; }).forEach(function (label) {
+        body.appendChild(lernapps.el('p', 'pv-la-hint', label + ': Die Zahl hinter jedem Eintrag sagt, wie oft er ' + (mine ? 'bei dir ' : '') + 'vorkam.'));
+    });
+    of_type('grid').forEach(function (d) {
         var legend = lernapps.el('div', 'pv-la-feedback-legend');
         legend.appendChild(lernapps.el('span', 'pv-la-hint', d.label + ': '));
         legend.appendChild(la_grid_legend(d));

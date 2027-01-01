@@ -345,19 +345,6 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
       veröffentlicht ist (die Tests in `lernapps-freischalten.spec.ts`
       melden Apps an, ohne zu veröffentlichen – vorher einen Helfer, der
       über Git veröffentlicht).
-- [ ] Lern-Apps, `result()`/`report()`: Lehnt der Server eine Meldung ab
-      (422, etwa eine Zeile, die die Zuweisung nicht hat), geht die ganze
-      Meldung verloren, auch die Zahlen; die Schüler:in bleibt bei „nicht
-      begonnen“, und weder App noch Lehrkraft erfahren davon
-      (`lernapp-1.js` wartet die Antwort nicht ab). Besser: nur die
-      unbekannten Zeilen weglassen, oder die Ablehnung bei der Version der
-      App zeigen (wie die Meldungen aus dem Betrieb). Vorschlag aus der
-      Karo-Arbeit, 31.12.2026.
-- [ ] Lern-Apps, Prüfung: Ungültige Einträge in `starts`, `teacher_view`
-      und `results` (falscher `key`, fehlendes `label`) und der sechste Wert
-      fallen ohne Meldung weg. Bei `settings` meldet die Prüfung es schon;
-      hier ebenso. Danach den Hinweis „Achtung“ unter „lernapp.json“ in
-      doc/Lern-Apps.md streichen.
 - [ ] Lern-Apps, `lernapp-1.js`: Beim Verlassen der Seite speichert das
       Skript mit `keepalive`; Browser nehmen dafür höchstens 64 KB an, ein
       Stand darf 100 KB haben. Bei größeren Ständen könnte also die letzte

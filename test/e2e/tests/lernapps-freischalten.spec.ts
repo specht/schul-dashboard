@@ -780,12 +780,18 @@ test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der
       headers: { Authorization: `Bearer ${token}`, Origin: origin },
       data: { freischaltung, ergebnis: { erledigt: false, aufgaben } },
     });
-    // in the file, but not chosen; chosen, but no such value
-    expect((await put(chosen, { '10-01-trigonometrie/TR-05': 'offen' })).status()).toBe(422);
-    expect((await put(chosen, { 'TR-07': 'super' })).status()).toBe(422);
+    const left = async (freischaltung: string, aufgaben: object) => {
+      const r = await put(freischaltung, aufgaben);
+      expect(r.status()).toBe(200);
+      return (await r.json()).weggelassen?.was;
+    };
     // nothing chosen: no rows to report
-    expect((await put(none, { 'TR-07': 'geloest' })).status()).toBe(422);
-    expect((await put(chosen, { 'TR-07': 'geloest', '10-01-trigonometrie/TR-03': 'offen' })).status()).toBe(200);
+    expect(await left(none, { 'TR-07': 'geloest' })).toEqual(['»aufgaben«, Zeile »TR-07«']);
+    expect((await fr.post('/api/lernapp_feedback', { data: { id: none } })).status()).toBe(200);
+    // chosen, but no such value; in the file, but not chosen: left out
+    expect(await left(chosen, { 'TR-07': 'super' })).toEqual(['»aufgaben«, Zeile »TR-07«']);
+    expect(await left(chosen, { 'TR-07': 'geloest', '10-01-trigonometrie/TR-03': 'offen', '10-01-trigonometrie/TR-05': 'offen' }))
+      .toEqual(['»aufgaben«, Zeile »10-01-trigonometrie/TR-05«']);
 
     // the teacher: one chip per chosen task, in the order chosen, named from the file
     const teacher = await newUserPage();
@@ -794,7 +800,7 @@ test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der
     await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${chosen}"]`), 'Rückmeldungen');
     const modal = teacher.locator('#lernappFeedbackModal');
     await expect(modal).toBeVisible();
-    const chips = modal.getByTestId('la_feedback_results').locator('tbody tr', { hasText: name }).locator('.pv-la-chip');
+    const chips = modal.getByTestId('la_feedback_results').locator('tbody', { hasText: name }).locator('.pv-la-chip');
     await expect(chips).toHaveText(['TR-07: Tangens', 'TR-03: Sinus']);
     await expect(chips.nth(0)).toHaveAttribute('data-level', 'high');
     await expect(chips.nth(1)).toHaveAttribute('data-level', 'low');
@@ -829,13 +835,12 @@ test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der
   }
 });
 
-// up to 100 rows per assignment: the server takes the first 100 chosen,
-// the overview folds a long grid (per value how many rows have it, every
-// chip on request)
-test('Lern-Apps Raster je Zuweisung: bis zu 100 Zeilen, in der Übersicht eingeklappt', async ({ page, newUserPage, request, baseURL }, testInfo) => {
+// as many rows as the teacher chose: the overview folds a long grid (per
+// value how many rows have it, every chip on request)
+test('Lern-Apps Raster je Zuweisung: viele Zeilen, in der Übersicht eingeklappt', async ({ page, newUserPage, request, baseURL }, testInfo) => {
   const student = testInfo.project.name === 'mobile' ? ELLI : ACCOUNTS.schueler;
   const name = testInfo.project.name === 'mobile' ? 'Elli Mustermann' : 'Max Mustermann';
-  const RASTER = Array.from({ length: 101 }, (_, i) => ({ key: `e/T-${String(i + 1).padStart(3, '0')}`, label: `T-${String(i + 1).padStart(3, '0')}: Brüche` }));
+  const RASTER = Array.from({ length: 150 }, (_, i) => ({ key: `e/T-${String(i + 1).padStart(3, '0')}`, label: `T-${String(i + 1).padStart(3, '0')}: Brüche` }));
   const app = await activeApp(baseURL, testInfo, 'r100', {
     manifest: {
       level: 2, purpose: 'Deine Lehrkraft sieht, welche Aufgaben du gelöst hast.', capabilities: [],
@@ -865,10 +870,8 @@ test('Lern-Apps Raster je Zuweisung: bis zu 100 Zeilen, in der Übersicht eingek
       headers: { Authorization: `Bearer ${token}`, Origin: origin },
       data: { freischaltung: chosen, ergebnis: { erledigt: false, themen } },
     });
-    // the 101st isn't a row of the assignment
-    expect((await put({ 'e/T-101': 'neu' })).status()).toBe(422);
     const values: Record<string, string> = {};
-    RASTER.slice(0, 90).forEach((x, i) => { values[x.key] = ['neu', 'arbeit', 'klappt'][i % 3]; });
+    RASTER.slice(0, 141).forEach((x, i) => { values[x.key] = ['neu', 'arbeit', 'klappt'][i % 3]; });
     expect((await put(values)).status()).toBe(200);
 
     const teacher = await newUserPage();
@@ -877,16 +880,147 @@ test('Lern-Apps Raster je Zuweisung: bis zu 100 Zeilen, in der Übersicht eingek
     await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${chosen}"]`), 'Rückmeldungen');
     const modal = teacher.locator('#lernappFeedbackModal');
     await expect(modal).toBeVisible();
-    const line = modal.getByTestId('la_feedback_results').locator('tbody tr', { hasText: name });
-    await expect(line.getByTestId('la_grid_counts').locator('.pv-la-chip')).toHaveText(['neu: 30', 'in Arbeit: 30', 'klappt: 30', 'keine Angabe: 10']);
+    const line = modal.getByTestId('la_feedback_results').locator('tbody', { hasText: name });
+    await expect(line.getByTestId('la_grid_counts').locator('.pv-la-chip')).toHaveText(['neu: 47', 'in Arbeit: 47', 'klappt: 47', 'keine Angabe: 9']);
     const chips = line.locator('.pv-la-grid:not([data-testid]) .pv-la-chip');
     await expect(chips.first()).toBeHidden();
-    await line.getByRole('button', { name: 'Alle 100 zeigen' }).click();
-    await expect(chips).toHaveCount(100);
+    await line.getByRole('button', { name: 'Alle 150 zeigen' }).click();
+    await expect(chips).toHaveCount(150);
     await expect(chips.nth(0)).toHaveText('T-001: Brüche');
-    await expect(chips.nth(99)).toHaveAttribute('data-level', 'none');
+    await expect(chips.nth(149)).toHaveAttribute('data-level', 'none');
     await line.getByRole('button', { name: 'Weniger zeigen' }).click();
     await expect(chips.first()).toBeHidden();
+  } finally {
+    await fr.dispose();
+    await removeApp(app);
+  }
+});
+
+// what helps a teacher (doc/Lern-Apps.md, »Was die Lehrkraft sieht«): a
+// table counts per topic what went wrong, a grid's value may ask for
+// attention; for the class the most frequent first, and who
+test('Lern-Apps Auswertung: Tabelle und hervorgehobene Werte, für die Klasse und je Schüler:in', async ({ page, newUserPage, baseURL }) => {
+  const TOPICS = ['Terme aufstellen', 'Terme umformen', 'Gleichungen lösen', 'Gleichungen aufstellen', 'Brüche kürzen', 'Brüche addieren', 'Prozente',
+    'Zinsen', 'Dreiecke', 'Vierecke', 'Kreise', 'Körper', 'Daten', 'Zufall'];
+  const RASTER = TOPICS.map((label, i) => ({ key: `t/T-${i + 1}`, label }));
+  const T = (i: number) => `t/T-${i}`;
+  const SPALTEN = [{ key: 'vorzeichen', label: 'Vorzeichen' }, { key: 'klammer', label: 'Klammern' }, { key: 'einheit', label: 'Einheit' }];
+  const FEHLER = { key: 'fehler', label: 'Daran üben wir noch', type: 'table', rows_from: 'raster.json', columns: SPALTEN };
+  const app = await activeApp(baseURL, test.info(), 'tabelle', {
+    manifest: {
+      level: 2, purpose: 'Deine Lehrkraft sieht, was schon klappt.', capabilities: [],
+      settings: [{ key: 'themen', label: 'Themen', type: 'lines', max_items: 200, max_length: 60, default: [] }],
+      teacher_view: [{ key: 'geloest', label: 'Gelöste Aufgaben' }, FEHLER],
+      results: [
+        { key: 'geloest', label: 'Gelöste Aufgaben' }, { key: 'von', label: 'Verlangte Aufgaben' },
+        { key: 'themen', label: 'Themen', type: 'grid', rows_from: 'raster.json', rows_setting: 'themen',
+          values: [{ key: 'neu', label: 'noch nicht geübt' }, { key: 'hakt', label: 'noch schwierig', mark: 'attention' }, { key: 'arbeit', label: 'in Arbeit' }, { key: 'klappt', label: 'klappt' }] },
+        { ...FEHLER, rows_setting: 'themen' },
+      ],
+    },
+    files: { 'raster.json': Buffer.from(JSON.stringify(RASTER)) },
+  });
+  const fr = await playwrightRequest.newContext({ baseURL });
+  await apiLogin(fr, FR);
+  const origin = new URL(app.url).origin;
+  // a student opens the app through the assignment; it reports as apps do
+  const reports = async (p: Page, id: string, ergebnis: object, werte: object) => {
+    await p.goto(`${app.url}?freischaltung=${id}`);
+    await expect.poll(async () => {
+      try {
+        return new URL(p.url()).origin === origin && (await p.evaluate(() => (window as any).LernApp.ready())).assignment.id;
+      } catch (e) {
+        return false;
+      }
+    }, { timeout: 20000 }).toBe(id);
+    const answered = ['result', 'report'].map((kind) => p.waitForResponse((r) => r.url().endsWith(`/api/lernapp/v1/${kind}`) && r.request().method() === 'PUT'));
+    await p.evaluate(async ([e, w]) => {
+      const L = (window as any).LernApp;
+      // (the newest counts, both go out)
+      await L.result({ erledigt: false, geloest: 0, von: 10 });
+      await L.report({ geloest: 0 });
+      await L.result(e);
+      await L.report(w);
+    }, [ergebnis, werte]);
+    for (const r of await Promise.all(answered)) expect(r.status()).toBe(200);
+  };
+  try {
+    const r = await fr.post('/api/lernapp_assign', { data: { app_id: app.id, kind: 'course', lesson_key: COURSE, due: '', note: '', settings: { themen: RASTER.slice(0, 13).map((x) => x.key) } } });
+    expect(r.status()).toBe(200);
+    const id = ((await r.json()).assignments as any[]).find((x) => x.app_id === app.id).id as string;
+    await login(page, ACCOUNTS.schueler);
+    const reported = page.waitForRequest((q) => q.url().endsWith('/api/lernapp/v1/fehler') && q.method() === 'PUT');
+    await reports(page, id,
+      // topic 14 isn't part of the assignment: left out, the rest counts
+      { erledigt: false, geloest: 6, von: 10, themen: { [T(1)]: 'klappt', [T(2)]: 'hakt', [T(3)]: 'hakt', [T(4)]: 'arbeit' },
+        fehler: { [T(3)]: { vorzeichen: 3, klammer: 1 }, [T(2)]: { klammer: 2, einheit: 0 }, [T(14)]: { einheit: 1 } } },
+      { geloest: 8, fehler: { [T(3)]: { vorzeichen: 3 }, [T(14)]: { einheit: 1 } } });
+    // … and the app's teacher hears of it
+    expect((await reported).postDataJSON().text).toBe('result(): nicht gezählt, weil lernapp.json oder die Zuweisung es nicht kennt: »fehler«, Zeile »t/T-14«');
+    // what the app gets wrong itself is refused in the page
+    const refused = await page.evaluate(async (ergebnisse: object[]) => {
+      const out: string[] = [];
+      for (const e of ergebnisse) await (window as any).LernApp.result({ erledigt: false, ...e }).then(() => out.push('ok'), (x: Error) => out.push(x.message));
+      return out;
+    }, [{ fehler: { [T(1)]: { tippfehler: 1 } } }, { fehler: { [T(1)]: { klammer: 1.5 } } }, { fehler: 3 }]);
+    expect(refused[0]).toContain('unbekannte Spalte »tippfehler«');
+    expect(refused[1]).toContain('keine ganze Zahl ab 0');
+    expect(refused[2]).toContain('»fehler« ist ein Objekt mit den Zeilen');
+    // the info button: what the teacher sees, with the table's columns
+    await page.getByTestId('lernapp_info').click();
+    await expect(page.getByTestId('lernapp_werte')).toContainText('Daran üben wir noch (Vorzeichen, Klammern, Einheit)');
+
+    const elli = await newUserPage();
+    await login(elli, ELLI);
+    await reports(elli, id,
+      { erledigt: true, geloest: 10, von: 10, themen: { [T(1)]: 'klappt', [T(2)]: 'klappt', [T(3)]: 'hakt' }, fehler: { [T(3)]: { vorzeichen: 1 } } },
+      { geloest: 10, fehler: { [T(3)]: { vorzeichen: 1 } } });
+
+    const teacher = await newUserPage();
+    await login(teacher, FR);
+    await teacher.goto('/lernapps#freigeschaltet');
+    await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${id}"]`), 'Rückmeldungen');
+    const modal = teacher.locator('#lernappFeedbackModal');
+    await expect(modal).toBeVisible();
+    const part = modal.getByTestId('la_feedback_results');
+    // the class: of those who practised, the most frequent first; who
+    const common = part.getByTestId('la_table_counts');
+    await expect(common.locator('tbody tr').nth(0).locator('td')).toHaveText(['Gleichungen lösen', 'Vorzeichen', '2 von 2']);
+    await expect(common.locator('tbody tr').nth(1).locator('td')).toHaveText(['Terme umformen', 'Klammern', '1 von 2']);
+    await expect(common.locator('tbody tr')).toHaveCount(3);
+    await common.getByRole('button', { name: '1 von 2' }).first().click();
+    await expect(common.locator('.pv-la-names')).toHaveText('Max Mustermann');
+    await common.getByRole('button', { name: '1 von 2' }).first().click();
+    await expect(common.locator('.pv-la-names')).toHaveCount(0);
+    // the grid of the assignment for the class: first where it's still hard
+    const grid = part.locator('.pv-la-class-part').getByTestId('la_grid_counts');
+    await expect(grid.locator('tbody tr').nth(0).locator('td')).toHaveText(['Gleichungen lösen', '–', '2', '–', '–']);
+    await expect(grid.locator('tbody tr').nth(1).locator('td')).toHaveText(['Terme umformen', '–', '1', '–', '1']);
+    await expect(grid.locator('thead .ti-alert-circle')).toHaveCount(1);
+    // topics nobody practised: on request
+    await expect(grid.locator('tbody tr:visible')).toHaveCount(4);
+    await grid.getByRole('button', { name: 'Alle 13 zeigen' }).click();
+    await expect(grid.locator('tbody tr:visible')).toHaveCount(13);
+    // each student: what is still hard by name, the mistakes as text
+    const max = part.getByTestId('la_feedback_results_table').locator('tbody', { hasText: 'Max Mustermann' });
+    await expect(max.getByTestId('la_grid_notice').locator('.pv-la-chip')).toHaveText(['Terme umformen', 'Gleichungen lösen']);
+    await expect(max.getByTestId('la_grid_counts').locator('.pv-la-chip')).toHaveText(['in Arbeit: 1', 'klappt: 1', 'keine Angabe: 9']);
+    await expect(max.locator('.pv-la-line')).toHaveText(['Gleichungen lösen: Vorzeichen 3, Klammern 1', 'Terme umformen: Klammern 2']);
+    // the week: every topic counts, shown are those with something
+    const week = modal.getByTestId('la_feedback_weeks');
+    await expect(week).toContainText(/2 von \d+ haben geübt/);
+    await expect(week.getByTestId('la_table_counts').locator('tbody tr')).toHaveCount(2);
+    await expect(week.getByTestId('la_table_counts').locator('tbody tr').nth(1).locator('td')).toHaveText(['Zufall', 'Einheit', '1 von 2']);
+    await teacher.keyboard.press('Escape');
+
+    // the student: the same line, nothing about the class
+    await page.goto('/lernapps');
+    await page.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"] [data-testid="la_feedback"]`).click();
+    const mine = page.locator('#lernappFeedbackModal');
+    await expect(mine).toBeVisible();
+    await expect(mine.getByTestId('la_feedback_results').locator('.pv-la-line')).toHaveText(['Gleichungen lösen: Vorzeichen 3, Klammern 1', 'Terme umformen: Klammern 2']);
+    await expect(mine.locator('.pv-la-class-part')).toHaveCount(0);
+    await expect(mine).not.toContainText('Elli');
   } finally {
     await fr.dispose();
     await removeApp(app);

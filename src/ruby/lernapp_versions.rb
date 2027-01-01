@@ -511,6 +511,7 @@ module LernAppCheck
             end
         end
         check_settings(m['settings'], served.to_h, messages)
+        check_values(m, messages)
         result[:rows_digests] = check_rows(m, served.to_h, prefix.empty? ? root : File.join(root, dir), messages)
         unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
             messages << message('hinweis', 'Die Kopie der Schnittstelle fehlt (_lernapp/lernapp-1.js); ohne sie läuft die App nur im Dashboard.', "#{prefix}_lernapp/lernapp-1.js")
@@ -569,9 +570,44 @@ module LernAppCheck
         end
     end
 
-    # grids with rows per assignment (»rows_from«, »rows_setting«): only in
-    # »results«, the file served, readable and small, the setting a
-    # »lines« setting; {grid key => digest of the rows} for the approval
+    # »starts«, »teacher_view«, »results«: an entry the dashboard can't use
+    # is said here, not just left out
+    def self.check_values(m, messages)
+        kept = LernAppManifest.public_part(m, 2)
+        entry = ->(x, i, key) { x.is_a?(Hash) && x[key].is_a?(String) ? "»#{x[key][0, 40]}«" : "Eintrag #{i + 1}" }
+        %w(starts teacher_view results).each do |part|
+            list = m[part]
+            next if list.nil?
+            unless list.is_a?(Array)
+                messages << message('fehler', "»#{part}« ist eine Liste.", 'lernapp.json')
+                next
+            end
+            id = part == 'starts' ? 'id' : 'key'
+            seen = {}
+            list.each_with_index do |x, i|
+                name = "#{entry.(x, i, id)} in »#{part}«"
+                k = x.is_a?(Hash) ? kept[part].find { |y| y[id] == x[id] } : nil
+                if k && seen[x[id]]
+                    messages << message('fehler', "#{name} gibt es schon.", 'lernapp.json')
+                elsif k.nil? && part == 'starts'
+                    messages << message('fehler', "#{name} passt nicht: »id« (klein, a–z, 0–9, Bindestriche, höchstens 40 Zeichen) und »label« (eine Zeile, höchstens #{LernAppManifest::LABEL_MAX} Zeichen).", 'lernapp.json')
+                elsif k.nil? && !(x.is_a?(Hash) && (x.key?('rows_from') || x.key?('rows_setting')))
+                    # (with »rows_from«: check_rows says what is wrong)
+                    messages << message('fehler', "#{name} passt nicht: »key« (klein, a–z, 0–9, _) und »label«; bei »type« \"grid\" auch »rows« und »values«, bei \"table\" »rows« und »columns«.", 'lernapp.json')
+                elsif k
+                    %w(rows values columns).each do |list_name|
+                        next unless x[list_name].is_a?(Array) && k[list_name] && x[list_name].size != k[list_name].size
+                        messages << message('fehler', "#{name}: In »#{list_name}« passt nicht jeder Eintrag: »key« (klein, a–z, 0–9, _, jeder nur einmal) und »label« (eine Zeile, höchstens #{LernAppManifest::LABEL_MAX} Zeichen).", 'lernapp.json')
+                    end
+                end
+                seen[x[id]] = true if k
+            end
+        end
+    end
+
+    # grids and tables with their rows in a file (»rows_from«): the file
+    # served, readable and small, »rows_setting« (only in »results«) a
+    # »lines« setting; {key => digest of the rows} for the approval
     def self.check_rows(m, served, served_root, messages)
         digests = {}
         settings = LernAppManifest.settings(m['settings'])
@@ -580,16 +616,20 @@ module LernAppCheck
             m[part].each do |v|
                 next unless v.is_a?(Hash) && (v.key?('rows_from') || v.key?('rows_setting'))
                 name = v['key'].is_a?(String) ? "»#{v['key'][0, 40]}«" : 'Ein Raster'
-                if part == 'teacher_view'
-                    messages << message('fehler', "#{name}: Zeilen je Zuweisung (»rows_from«) gibt es nur in »results«.", 'lernapp.json')
+                if part == 'teacher_view' && (v.key?('rows_setting') || v.key?('count_setting'))
+                    messages << message('fehler', "#{name}: »rows_setting« und »count_setting« gibt es nur in »results«; in »teacher_view« zählt jede Zeile der Datei.", 'lernapp.json')
                     next
                 end
                 if v.key?('rows')
                     messages << message('fehler', "#{name}: entweder »rows« oder »rows_from«, nicht beides.", 'lernapp.json')
                     next
                 end
-                unless settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
+                unless !v.key?('rows_setting') || settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
                     messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«, die je Zuweisung gewählt wird (ohne »scope«).", 'lernapp.json')
+                    next
+                end
+                if v.key?('count_setting') && !v.key?('rows_setting')
+                    messages << message('fehler', "#{name}: »count_setting« gibt es nur zusammen mit »rows_setting«.", 'lernapp.json')
                     next
                 end
                 if v.key?('count_setting') && settings.none? { |s| s['key'] == v['count_setting'] && s['type'] == 'number' && s['scope'] != 'teacher' }
@@ -613,12 +653,19 @@ module LernAppCheck
                     messages << message('fehler', "Die Datei mit den Zeilen #{error}.", path)
                 elsif rows.empty?
                     messages << message('fehler', 'Die Datei mit den Zeilen ist leer.', path)
-                else
-                    digests[v['key']] = LernAppRows.digest(rows) if v['key'].is_a?(String)
+                elsif v['key'].is_a?(String)
+                    digests[digest_key(part, v['key'])] = LernAppRows.digest(rows)
+                    parsed = LernAppManifest.public_part(m, 2)[part].any? { |d| d['key'] == v['key'] }
+                    messages << message('fehler', "#{name} in »#{part}« passt nicht: »key« (klein, a–z, 0–9, _), »label«, »type« \"grid\" mit »values« oder \"table\" mit »columns«.", 'lernapp.json') unless parsed
                 end
             end
         end
         digests
+    end
+
+    # the same key may be in both parts
+    def self.digest_key(part, key)
+        part == 'results' ? key : "#{part}/#{key}"
     end
 
     def self.ok?(messages)
@@ -627,20 +674,20 @@ module LernAppCheck
 
     # what the review approves: stage, capabilities, purpose and what
     # teachers see
-    # rows_digests: of grids with rows per assignment (check_rows) – a new
+    # rows_digests: of grids and tables with rows from a file (check_rows) – a new
     # row or label in the file is a change of what teachers see
     def self.approval_values(manifest, rows_digests = {})
         m = manifest.is_a?(Hash) ? manifest : {}
         values = LernAppManifest.public_part(m, m['level'])
-        results = values['results'].map do |d|
-            d['rows_from'] ? d.merge('rows_digest' => (rows_digests || {})[d['key']]) : d
+        shown = lambda do |part|
+            values[part].map { |d| d['rows_from'] ? d.merge('rows_digest' => (rows_digests || {})[digest_key(part, d['key'])]) : d }
         end
         {
             'level' => m['level'],
             'capabilities' => (m['capabilities'].is_a?(Array) ? m['capabilities'] : []).sort,
             'purpose' => m['level'].to_i >= 1 && m['purpose'].is_a?(String) ? m['purpose'].strip : nil,
-            'teacher_view' => values['teacher_view'],
-            'results' => results,
+            'teacher_view' => shown.('teacher_view'),
+            'results' => shown.('results'),
             # what the dashboard shows (not part of the approval)
             'title' => m['title'].is_a?(String) ? m['title'].strip[0, LernAppRules::TITLE_MAX] : nil,
             'subject' => m['subject'].is_a?(String) && !m['subject'].strip.empty? ? m['subject'].strip[0, 100] : nil,

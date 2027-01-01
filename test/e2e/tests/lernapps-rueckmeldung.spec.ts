@@ -119,7 +119,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     await expect(modal.locator('#lernapp_feedback_title')).toHaveText('Einmaleins (Beispiel Stufe 2)');
     const results = modal.getByTestId('la_feedback_results');
     await expect(results).toContainText(/0 erledigt, 1 begonnen, \d+ nicht begonnen/);
-    const resultRow = results.locator('tbody tr', { hasText: name });
+    const resultRow = results.locator('tbody', { hasText: name });
     await expect(resultRow.locator('td')).toHaveText([`${name} (5a)`, 'begonnen', '2']);
     // the sum for the course, no mean (it shouldn't read like a grade)
     await expect(results.locator('tfoot tr')).toHaveCount(1);
@@ -128,7 +128,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     // this week: the numbers and the grid, per student and for the course
     const weeks = modal.getByTestId('la_feedback_weeks');
     await expect(weeks.locator('#ti_lernapp_feedback_week option').first()).toHaveText(/^Diese Woche ab /);
-    const weekRow = weeks.getByTestId('la_feedback_week_table').locator('tbody tr', { hasText: name });
+    const weekRow = weeks.getByTestId('la_feedback_week_table').locator('tbody', { hasText: name });
     await expect(weekRow.locator('td').nth(1)).toHaveText('2');
     await expect(weekRow.locator('.pv-la-chip')).toHaveCount(10);
     await expect(weekRow.locator('.pv-la-chip[data-level="mid"]')).not.toHaveCount(0);
@@ -142,7 +142,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     await expect(page.locator('#fortschritt')).toHaveText('Erledigt! Du kannst trotzdem weiter üben.');
     await teacher.reload();
     await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${id}"]`), 'Rückmeldungen');
-    await expect(modal.getByTestId('la_feedback_results').locator('tbody tr', { hasText: name }).locator('td'))
+    await expect(modal.getByTestId('la_feedback_results').locator('tbody', { hasText: name }).locator('td'))
       .toHaveText([`${name} (5a)`, 'erledigt', '10']);
 
     // the student sees her own line, the same way
@@ -154,7 +154,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     await expect(mine.getByTestId('la_feedback_results').locator('tbody tr')).toHaveCount(1);
     await expect(mine.getByTestId('la_feedback_results').locator('tbody tr td')).toHaveText(['Du', 'erledigt', '10']);
     await expect(mine.getByTestId('la_feedback_results')).not.toContainText('nicht begonnen');
-    await expect(mine.getByTestId('la_feedback_week_table').locator('tbody tr')).toHaveCount(1);
+    await expect(mine.getByTestId('la_feedback_week_table').locator('tbody')).toHaveCount(1);
     await expect(mine.getByTestId('la_feedback_week_table').locator('tbody tr td').nth(1)).toHaveText('10');
     await page.keyboard.press('Escape');
     await expect(mine).toBeHidden();
@@ -178,19 +178,20 @@ test('Lern-Apps Rückmeldung: nur deklarierte Zahlen, nur von Schüler:innen der
     const headers = { Authorization: `Bearer ${token}`, Origin: STUFE_2 };
     const put = (path: string, data: object) => request.put(`${DASHBOARD}/api/lernapp/v1/${path}`, { headers, data });
 
-    // report(): declared numbers and grids only
-    expect((await put('report', { werte: { name: 1 } })).status()).toBe(422);
-    expect((await put('report', { werte: { richtig: 'viele' } })).status()).toBe(422);
-    expect((await put('report', { werte: { reihen: { r11: 'sicher' } } })).status()).toBe(422);
-    expect((await put('report', { werte: { reihen: { r2: 'super' } } })).status()).toBe(422);
-    expect((await put('report', { werte: { richtig: 4, reihen: { r2: 'sicher', r3: 'neu' } } })).status()).toBe(200);
+    // report(): declared values only; what isn't is left out and named, the
+    // rest counts
+    const mixed = await put('report', { werte: { name: 1, richtig: 4, reihen: { r2: 'sicher', r3: 'neu', r4: 'super', r11: 'sicher' } } });
+    expect(mixed.status()).toBe(200);
+    expect(await mixed.json()).toMatchObject({ weggelassen: { n: 3, was: ['»name«', '»reihen«, Zeile »r4«', '»reihen«, Zeile »r11«'] } });
+    expect((await put('report', { werte: [1] })).status()).not.toBe(200);
 
     // result(): only for an assignment that reaches her, with »erledigt«
     expect((await put('result', { freischaltung: 'gibtesnicht123', ergebnis: { erledigt: false } })).status()).toBe(403);
     expect((await put('result', { freischaltung: forCourse, ergebnis: { erledigt: false } })).status()).toBe(403);
     expect((await put('result', { freischaltung: forClass, ergebnis: { geloest: 3 } })).status()).toBe(422);
-    expect((await put('result', { freischaltung: forClass, ergebnis: { erledigt: false, von: 3 } })).status()).toBe(422);
-    expect((await put('result', { freischaltung: forClass, ergebnis: { erledigt: false, geloest: 7 } })).status()).toBe(200);
+    const sent = await put('result', { freischaltung: forClass, ergebnis: { erledigt: false, geloest: 7 } });
+    expect(sent.status()).toBe(200);
+    expect((await sent.json()).weggelassen).toBeUndefined();
     // the sum, never single values
     await page.reload();
     expect((await ready(page)).assignment).toEqual({ id: forClass, start: null, class_totals: { geloest: 7 } });

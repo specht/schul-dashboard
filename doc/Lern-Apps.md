@@ -1,8 +1,5 @@
 # Lern-Apps im Dashboard
 
-> **Entwurf.** Diese Plattform ist noch nicht in Betrieb. Schnittstelle und
-> Ablauf können sich bis zum Start noch ändern.
-
 Lehrkräfte bauen kleine Übungs-Apps, oft mit Hilfe einer KI: Noten lesen,
 Intervalle hören, Vokabeln, Kopfrechnen. Das Dashboard bietet dafür einen
 festen Rahmen: Jede App läuft unter ihrer eigenen Adresse, die Anmeldung

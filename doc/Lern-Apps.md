@@ -130,7 +130,8 @@ es, wenn eine App es braucht.
   sie je Woche geöffnet haben (erst ab fünf, ohne Namen), und
   Programmfehler, die beim Benutzen auftreten (ohne Namen).
 - Öffnen können die Apps Schüler:innen und Lehrkräfte. Eltern haben dafür
-  keinen eigenen Zugang; was die Stufen bedeuten, steht auf dieser Seite.
+  keinen eigenen Zugang, sie sehen sie sich im Dashboard mit ihrem Kind an;
+  was die Stufen bedeuten, steht auf dieser Seite.
 
 ### Was nicht geht
 
@@ -194,8 +195,7 @@ dabei, wer sie gemacht hat und unter welcher Lizenz sie steht.
 - Die KI legt die Lizenzangaben in einem festen Format an (siehe „Für die
   KI“). Die Plattform prüft, dass zu jeder Datei eine erlaubte Lizenz
   angegeben ist. Verlangt eine Lizenz, dass Name und Quelle genannt werden
-  (etwa CC BY), nennt die App sie selbst; im Info-Knopf stehen sie noch
-  nicht.
+  (etwa CC BY), nennt die App sie selbst.
 
 ### Wie die Plattform prüft
 
@@ -384,8 +384,10 @@ Rückmeldungen zur App, stellt deine KI in `lernapp.json`
 Dazu meldet jede App Programmfehler von selbst, die beim Benutzen
 auftreten, ohne Namen: Du siehst sie unter den Meldungen als „Fehler, die
 die App selbst gemeldet hat“, jede Art einmal mit ihrer Anzahl und
-Version. So merkst du, wenn eine neue Version etwas kaputt macht, bevor es
-jemand meldet. „Für deine KI kopieren“ nimmt sie mit.
+Version. Dazu gehört auch, wenn die App etwas von einem anderen Server
+laden will und der Browser das blockiert. So merkst du, wenn eine neue
+Version etwas kaputt macht, bevor es jemand meldet. „Für deine KI
+kopieren“ nimmt sie mit.
 
 ### Nutzung
 
@@ -584,7 +586,7 @@ welcher Lizenz sie steht.
 - Prüfen kannst du lokal mit dem Werkzeug `reuse lint`. Die Plattform
   prüft dieselben Angaben (Kopfzeilen, `.license`-Dateien, `REUSE.toml`)
   und dazu, dass nur erlaubte Kennungen vorkommen.
-- Der Info-Knopf zeigt diese Angaben noch nicht. Verlangt eine Lizenz,
+- Der Info-Knopf zeigt diese Angaben nicht. Verlangt eine Lizenz,
   dass Name und Quelle genannt werden (etwa CC BY oder CC BY-SA), nenne sie
   in der App, zum Beispiel auf einer Seite „Quellen“.
 
@@ -730,7 +732,8 @@ Ergebnis steht in `status.json` (siehe „Veröffentlichen“).
    wird mit der neuen Version verglichen (siehe „Wann eine Version eine
    neue Freigabe braucht“).
 5. **Im Betrieb** blockiert der Browser jeden Zugriff auf andere Server
-   (siehe „Technische Rahmenbedingungen“).
+   (siehe „Technische Rahmenbedingungen“). Versucht es die App trotzdem,
+   erfährt es ihre Lehrkraft wie einen Programmfehler.
 
 Die Schritte 2 und 3 (Browser ohne Netz, alte Stände) sind noch im
 Aufbau. Bis sie laufen, probiert die Administration das beim Freigeben
@@ -1377,9 +1380,11 @@ await LernApp.feedback({ text: 'Bei Terzen kommt kein Ton.', view: 'Intervalle h
 - **Programmfehler meldet die Plattform von selbst:** Fehler, die die
   Seite nicht abfängt (`error`, `unhandledrejection`), gehen ohne Namen an
   die Lehrkraft, jede Art einmal je Aufruf der Seite, mit Datei und Zeile.
-  Dafür muss die App nichts tun. Schreib deshalb nie Namen, Antworten oder
-  andere Eingaben in Fehlermeldungen (`throw new Error(…)`), nur, was
-  technisch passiert ist.
+  Ebenso, was der Browser blockiert, etwa ein Bild von einem anderen Server:
+  gemeldet wird nur der Name des Servers, nicht die ganze Adresse. Für
+  beides muss die App nichts tun. Schreib nie Namen, Antworten oder andere
+  Eingaben in Fehlermeldungen (`throw new Error(…)`), nur, was technisch
+  passiert ist.
 
 ### Geplante Funktionen der Plattform
 
@@ -1397,10 +1402,9 @@ Lehrkraft, dass die App darauf wartet.
 | Einstieg je Zuweisung | Die Lehrkraft weist nur eine Übung zu, etwa „Nur Terzen“ | Auswahl aus `starts` beim Zuweisen; `assignment.start` nennt den Einstieg |
 | Farbschema und Muster | Apps, die es wollen, übernehmen, was jemand im Dashboard eingestellt hat, statt fest eingebauter Farben | `LernApp.ready()` liefert die Farben des gewählten Schemas und das gewählte Muster als CSS-Variablen; die App entscheidet selbst, ob und wie weit sie sie nutzt; ohne Dashboard gelten ihre eigenen Farben |
 
-An der Plattform selbst fehlen noch, ohne dass eine App darauf warten muss:
+An der Plattform selbst fehlt noch, ohne dass eine App darauf warten muss:
 die Prüfung im Browser ohne Netz und mit alten Ständen (siehe „So prüft die
-Plattform“), die Quellen im Info-Knopf und ein öffentliches Verzeichnis der
-Apps für Eltern.
+Plattform“).
 
 ### Lokal testen
 
@@ -1685,7 +1689,10 @@ der `AGENTS.md` der App kam.
   - Sieh bei deiner App zwei Dinge nach, die vorher nicht hier standen:
     Scheitert `load()`, fängt die App nicht mit leerem Stand an. Und `report()` und `result()` ersetzen die vorige
     Meldung ganz.
-  - Berichtigt: Der Info-Knopf zeigt die Quellen noch nicht; wo die Lizenz
+  - Was der Browser blockiert, etwa ein Bild von einem anderen Server,
+    meldet `lernapp-1.js` der Lehrkraft wie einen Programmfehler. An der App
+    ändert sich nichts. Übernimm die aktuelle `_lernapp/lernapp-1.js`.
+  - Berichtigt: Der Info-Knopf zeigt die Quellen nicht; wo die Lizenz
     es verlangt (etwa CC BY), nennt die App Name und Quelle selbst.
     `assignment.start` ist zurzeit immer `null`.
 - **2026-12-31**

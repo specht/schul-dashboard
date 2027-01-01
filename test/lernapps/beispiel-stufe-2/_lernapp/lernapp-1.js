@@ -63,6 +63,20 @@
         var r = e.reason;
         noteError('Promise: ' + (r && r.message ? r.message : String(r)), '');
     });
+    // what the browser blocked (the app may only load its own files): without
+    // this only a missing picture or sound shows it. Of the blocked address
+    // only the server – the rest may hold what somebody typed.
+    window.addEventListener('securitypolicyviolation', function (e) {
+        var blocked = e.blockedURI || '';
+        var file = e.sourceFile || '';
+        // browser extensions
+        if (/^[a-z-]*extension/i.test(blocked) || /^[a-z-]*extension:/i.test(file)) return;
+        var server = (/^(?:https?|wss?):\/\/[^\/?#]+/i.exec(blocked) || [])[0];
+        var what = server ? 'Zugriff auf einen anderen Server blockiert: ' + server : 'Vom Browser blockiert: ' + blocked.split(':')[0];
+        var own = file.indexOf(location.origin + '/') === 0;
+        noteError(what + ' (' + (e.effectiveDirective || e.violatedDirective) + ')',
+            own ? file.slice(location.origin.length).split(/[?#]/)[0] + ':' + e.lineNumber + ':' + e.columnNumber : '');
+    });
 
     // ---------- small helpers ----------
 

@@ -56,6 +56,43 @@ function errorSent(page: Page) {
   return page.waitForResponse((r) => r.url().endsWith('/api/lernapp/v1/fehler') && r.request().method() === 'PUT');
 }
 
+test('Lern-Apps: was der Browser blockiert, geht an die Lehrkraft, nur mit dem Namen des Servers', async ({ page, baseURL }) => {
+  const id = 'beispiel-stufe-0';
+  const owner = await as(baseURL, ACCOUNTS.admin);
+  const clear = async () => {
+    for (const f of await errors(owner, id)) await owner.post('/api/lernapp_inbox_done', { data: { id, fehler_key: f.key } });
+  };
+  await clear();
+  try {
+    await login(page, ACCOUNTS.schueler);
+    await openApp(page, `${STUFE_0}/`);
+    // a browser extension's own: not the app's
+    await page.evaluate(() => {
+      for (const init of [
+        { blockedURI: 'https://erweiterung.example', effectiveDirective: 'img-src', sourceFile: 'chrome-extension://abc/inhalt.js' },
+        { blockedURI: 'chrome-extension://abc/schrift.woff2', effectiveDirective: 'font-src' },
+      ]) document.dispatchEvent(new SecurityPolicyViolationEvent('securitypolicyviolation', { ...init, bubbles: true, documentURI: location.href, violatedDirective: init.effectiveDirective, originalPolicy: '', disposition: 'enforce', statusCode: 200 } as any));
+    });
+    const sent = errorSent(page);
+    await page.evaluate(() => {
+      for (const n of [1, 2]) {
+        const img = document.createElement('img');
+        img.src = `https://bilder.example.org/bild.png?eingabe=geheim${n}`;
+        document.body.appendChild(img);
+      }
+    });
+    expect((await sent).status()).toBe(200);
+    await expect.poll(async () => (await errors(owner, id)).map((f: any) => f.text))
+      .toEqual(['Zugriff auf einen anderen Server blockiert: https://bilder.example.org (img-src)']);
+    const list = await errors(owner, id);
+    expect(list[0].count, 'once per page view').toBe(1);
+    expect(JSON.stringify(list)).not.toContain('geheim');
+  } finally {
+    await clear();
+    await owner.dispose();
+  }
+});
+
 test('Lern-Apps: Programmfehler meldet die App von selbst, ohne Namen, je Art einmal mit Anzahl; die Lehrkraft sieht sie und gibt sie der KI', async ({ page, newUserPage, baseURL }) => {
   test.setTimeout(120000);
   const id = 'beispiel-stufe-0';

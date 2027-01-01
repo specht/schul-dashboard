@@ -362,13 +362,6 @@ fotografiert und gegen `doc/Gestaltung.md` geprüft.
       Skript mit `keepalive`; Browser nehmen dafür höchstens 64 KB an, ein
       Stand darf 100 KB haben. Bei größeren Ständen könnte also die letzte
       Sekunde vor dem Schließen fehlen. Nachstellen und beheben.
-- [ ] Lern-Apps: Was die Anleitung bis zum 31.12.2026 beschrieb, es aber
-      nicht gibt: öffentliche Seite für Eltern mit Stufen und Verzeichnis
-      der Apps (`/lernapps/info`), Quellen und Lizenzen im Info-Knopf,
-      Hinweis beim ersten Öffnen einer App der Stufe 2 und nach einem
-      Wechsel in eine höhere Stufe, Meldung blockierter Zugriffe an die
-      Plattform (CSP-Berichte), Zuweisung zu einer Stunde (Stundeninfo),
-      Einstieg je Zuweisung. Entscheiden, was davon gebaut wird.
 
 - [ ] Kurslisten (wer in welchem Kurs der 11/12 ist) aktuell halten: Sie
       kommen noch aus dem Kurswahl-Export von Untis

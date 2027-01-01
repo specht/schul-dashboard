@@ -139,6 +139,57 @@
         setTimeout(showPage, START_SHOW_AFTER);
     }
 
+    // a script file of the app that doesn't arrive (the connection was gone
+    // for a moment) would leave the page empty without a word, and the
+    // browser doesn't ask for it again. Once, the page reloads by itself –
+    // only if the file can be reached again: without a connection a reload
+    // ends on the browser's own error page. Otherwise a message with a
+    // button. A file that isn't there at all (404) goes to the app's teacher
+    // as an error, the rest of the app runs on. Only what the page itself
+    // loads (until its load event): later the app handles it.
+    var RELOAD_AFTER = 1000;
+    var PROBE_MAX = 8000;
+    var reloadedKey = 'lernapp:' + root.pathname + ':neu_geladen';
+    var missing = false;
+    function onMissing(e) {
+        var s = e.target;
+        if (missing || !(s instanceof HTMLScriptElement)) return;
+        // not the app's: browser extensions, blocked scripts of other servers
+        if (s.src && s.src.indexOf(location.origin + '/') !== 0) return;
+        missing = true;
+        // (an inline module: one of its imports, the browser doesn't say which)
+        var file = s.src || location.href;
+        console.error('LernApp: Eine Skriptdatei ist nicht angekommen: ' + file);
+        setTimeout(function () {
+            probe(file).then(function (status) {
+                var reachable = status > 0 && status < 500;
+                if (reachable && !storageGet('sessionStorage', reloadedKey)) {
+                    storageSet('sessionStorage', reloadedKey, '1');
+                    // storage off: nothing would stop the next reload
+                    if (storageGet('sessionStorage', reloadedKey)) { location.reload(); return; }
+                }
+                if (status === 404) noteError('Skriptdatei fehlt', file.slice(location.origin.length));
+                else whenBodyReady(askToLoadAgain);
+            });
+        }, RELOAD_AFTER);
+    }
+    window.addEventListener('error', onMissing, true);
+    window.addEventListener('load', function () {
+        window.removeEventListener('error', onMissing, true);
+        if (!missing) storageSet('sessionStorage', reloadedKey, null);
+    });
+
+    // the status the server answers with, 0 without an answer
+    function probe(url) {
+        return Promise.race([
+            fetch(url, { cache: 'reload', credentials: 'same-origin', redirect: 'manual' }).then(function (r) {
+                // the way to the login
+                return r.type === 'opaqueredirect' ? 302 : r.status;
+            }, function () { return 0; }),
+            new Promise(function (resolve) { setTimeout(function () { resolve(0); }, PROBE_MAX); })
+        ]);
+    }
+
     // as early as possible, so the page doesn't flash in the wrong colours
     var debugTheme = debug ? storageGet('sessionStorage', 'lernapp-debug:theme') : null;
     setTheme(debugTheme || systemTheme());
@@ -787,7 +838,7 @@
 
     function makeHost(target) {
         var host = el('lernapp-info', {});
-        if (info.theme === 'dark') host.className = 'dark';
+        if ((info ? info.theme : document.documentElement.getAttribute('data-theme')) === 'dark') host.className = 'dark';
         target.appendChild(host);
         var shadow = host.attachShadow({ mode: 'open' });
         shadow.appendChild(el('style', {}, STYLE));
@@ -948,6 +999,35 @@
         var again = el('button', { type: 'button', 'data-testid': 'lernapp_neuer_stand_laden' }, 'Neu laden');
         again.addEventListener('click', function () { location.reload(); });
         knoepfe.appendChild(down);
+        knoepfe.appendChild(again);
+        box.appendChild(knoepfe);
+        made.shadow.appendChild(box);
+        if (box.showModal) box.showModal(); else box.setAttribute('open', '');
+        again.focus();
+    }
+
+    // a part of the app is missing, and reloading by itself didn't help
+    function askToLoadAgain() {
+        showPage();
+        var made = makeHost(document.body);
+        var box = el('dialog', { 'class': 'stopp', 'aria-labelledby': 'lernapp-fehlt-titel', 'data-testid': 'lernapp_unvollstaendig' });
+        box.addEventListener('cancel', function (e) { e.preventDefault(); });
+        box.appendChild(el('h2', { id: 'lernapp-fehlt-titel' }, 'Die App ist nicht ganz geladen'));
+        box.appendChild(el('p', {}, 'Ein Teil der App ist nicht angekommen, wahrscheinlich war die Verbindung kurz weg. Was du gespeichert hast, ist noch da.'));
+        var status = el('p', { 'class': 'hinweis', role: 'status', 'data-testid': 'lernapp_unvollstaendig_status', hidden: '' });
+        box.appendChild(status);
+        var knoepfe = el('div', { 'class': 'knoepfe' });
+        var again = el('button', { type: 'button', 'data-testid': 'lernapp_unvollstaendig_laden' }, 'Neu laden');
+        again.addEventListener('click', function () {
+            again.disabled = true;
+            probe(location.href).then(function (answer) {
+                if (answer > 0 && answer < 500) { location.reload(); return; }
+                status.textContent = 'Es gibt gerade keine Verbindung. Versuch es gleich noch einmal.';
+                status.hidden = false;
+                again.disabled = false;
+                again.focus();
+            });
+        });
         knoepfe.appendChild(again);
         box.appendChild(knoepfe);
         made.shadow.appendChild(box);

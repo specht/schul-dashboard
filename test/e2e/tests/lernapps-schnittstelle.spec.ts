@@ -641,3 +641,113 @@ test('Lern-Apps Schnittstelle: Stufe 1 – unter »Lern-Apps« siehst du, was Ap
   await app.reload();
   await expect(app.locator('#beste')).toHaveText('0');
 });
+
+// the level 0 app with a script file of its own (a module): what the server
+// answers for it is up to the test
+async function withPart(page: any, part: (route: any) => Promise<unknown>) {
+  const loads: string[] = [];
+  page.on('request', (r: any) => { if (r.isNavigationRequest() && r.url() === `${STUFE_0}/`) loads.push(r.url()); });
+  await page.route(`${STUFE_0}/`, async (route: any) => {
+    const answer = await route.fetch({ maxRedirects: 0 });
+    const body = await answer.text();
+    await route.fulfill({ response: answer, body: body.replace('</head>', '<script type="module" src="teil.js"></script></head>') });
+  });
+  await page.route(`${STUFE_0}/teil.js`, part);
+  return loads;
+}
+const PART = { contentType: 'text/javascript', body: 'window.teilDa = true;' };
+const partThere = (page: any) => page.evaluate(() => (window as any).teilDa === true);
+
+test('Lern-Apps Schnittstelle: kommt eine Skriptdatei nicht an, lädt die Seite einmal von selbst neu', async ({ page }) => {
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
+  let asked = 0;
+  const loads = await withPart(page, (route) => (++asked === 1 ? route.abort() : route.fulfill(PART)));
+  await page.goto(`${STUFE_0}/`);
+  await expect.poll(() => loads.length).toBe(2);
+  await page.waitForLoadState('load');
+  await expect.poll(() => partThere(page)).toBe(true);
+  await expect(page.getByTestId('lernapp_unvollstaendig')).toHaveCount(0);
+  // the next time it may do so again
+  expect(await page.evaluate(() => sessionStorage.getItem('lernapp:/:neu_geladen'))).toBeNull();
+});
+
+test('Lern-Apps Schnittstelle: bleibt die Skriptdatei weg, sagt es die Seite und lädt nicht endlos neu', async ({ page, context }) => {
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
+  let there = 'weg';
+  const loads = await withPart(page, (route) => {
+    if (there === 'weg') return route.abort();
+    // reachable for the check, but never for the page itself
+    if (there === 'wackelt' && route.request().resourceType() === 'script') return route.abort();
+    return route.fulfill(PART);
+  });
+  await page.goto(`${STUFE_0}/`);
+  const box = page.getByTestId('lernapp_unvollstaendig');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText('Die App ist nicht ganz geladen');
+  await expect(box.getByRole('button', { name: 'Neu laden' })).toBeFocused();
+  expect(loads.length, 'not reachable: no reload').toBe(1);
+
+  // without a connection the button says so, and the page stays
+  await context.setOffline(true);
+  await page.unroute(`${STUFE_0}/`);
+  await box.getByRole('button', { name: 'Neu laden' }).click();
+  await expect(box.getByTestId('lernapp_unvollstaendig_status')).toContainText('keine Verbindung');
+  expect(loads.length).toBe(1);
+  await context.setOffline(false);
+
+  // one reload by itself, then the message
+  await page.unroute(`${STUFE_0}/teil.js`);
+  there = 'wackelt';
+  const more = await withPart(page, (route) => (there === 'wackelt' && route.request().resourceType() === 'script' ? route.abort() : route.fulfill(PART)));
+  await box.getByRole('button', { name: 'Neu laden' }).click();
+  await expect.poll(() => more.length).toBe(2);
+  await expect(box).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect(more.length, 'no second reload by itself').toBe(2);
+  there = 'da';
+  await box.getByRole('button', { name: 'Neu laden' }).click();
+  await expect.poll(() => more.length).toBe(3);
+  await expect.poll(() => partThere(page).catch(() => false)).toBe(true);
+  await expect(box).toHaveCount(0);
+});
+
+test('Lern-Apps Schnittstelle: eine Skriptdatei, die es nicht gibt, hält die App nicht auf und geht an die Lehrkraft', async ({ page }) => {
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
+  // (not really sent: the list of errors belongs to other tests)
+  const errors: any[] = [];
+  await page.route('**/api/lernapp/v1/fehler', async (route: any) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    errors.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': STUFE_0 }, body: '{"ok":true}' });
+  });
+  const loads = await withPart(page, (route) => route.fulfill({ status: 404, body: 'nicht da' }));
+  await page.goto(`${STUFE_0}/`);
+  await expect.poll(() => errors).toEqual([{ text: 'Skriptdatei fehlt', quelle: '/teil.js' }]);
+  expect(loads.length, 'once: a new version may have replaced it').toBe(2);
+  await expect(page.getByTestId('lernapp_unvollstaendig')).toHaveCount(0);
+  await answerRight(page);
+  await expect(page.locator('#beste')).not.toHaveText('0');
+});
+
+test('Lern-Apps Schnittstelle: fehlt lernapp-1.js selbst, hilft die Zeile aus der Anleitung', async ({ page }) => {
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, `${STUFE_0}/`);
+  // (the app's own code fails without LernApp: that is the point)
+  const line = `<script src="_lernapp/lernapp-1.js" onerror="document.addEventListener('DOMContentLoaded', function () {
+  document.body.innerHTML = '<p>Die App ist nicht ganz geladen, wahrscheinlich war die Verbindung kurz weg.</p>' +
+    '<button onclick=&quot;location.reload()&quot;>Neu laden</button>'; })"></script>`;
+  await page.route(`${STUFE_0}/`, async (route: any) => {
+    const answer = await route.fetch({ maxRedirects: 0 });
+    await route.fulfill({ response: answer, body: `<!doctype html><html lang="de"><head><meta charset="utf-8">${line}</head><body><p id="inhalt">App</p></body></html>` });
+  });
+  await page.route(`${STUFE_0}/_lernapp/lernapp-1.js`, (route: any) => route.abort());
+  await page.goto(`${STUFE_0}/`);
+  await expect(page.locator('body')).toContainText('Die App ist nicht ganz geladen');
+  await page.unroute(`${STUFE_0}/_lernapp/lernapp-1.js`);
+  await page.getByRole('button', { name: 'Neu laden' }).click();
+  await expect(page.locator('#inhalt')).toBeVisible();
+  await expect(page.getByTestId('lernapp_info')).toBeVisible();
+});

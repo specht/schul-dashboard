@@ -871,6 +871,30 @@ Das Skript stellt das Objekt `LernApp` bereit:
   Speicher des Browsers), können sich jederzeit ändern: Nutze sie in der
   App nicht.
 
+#### Wenn eine Datei nicht ankommt
+
+Ist die Verbindung beim Laden kurz weg, fehlt leicht eine Skriptdatei, und
+die Seite bliebe leer. Darum kümmert sich `lernapp-1.js`:
+
+- Kommt ein `<script>` der Seite nicht an (auch ein Modul oder etwas, das es
+  importiert), lädt die Seite einmal von selbst neu, sobald die Datei
+  wieder erreichbar ist. Hilft das nicht, erscheint „Die App ist nicht ganz
+  geladen“ mit einem Knopf „Neu laden“.
+- Gibt es die Datei nicht (404), geht das als Programmfehler an die
+  Lehrkraft, der Rest der App läuft weiter.
+- Das gilt, bis die Seite fertig geladen ist. Lädt die App später etwas nach
+  (`fetch`, `import()`, ein eingefügtes `<script>`), fängt sie Fehler selbst
+  ab und bietet an, es noch einmal zu versuchen.
+
+Fehlt `lernapp-1.js` selbst, kann es nicht helfen. Dafür genügt diese Fassung
+der Zeile, mit deinem Text:
+
+```html
+<script src="_lernapp/lernapp-1.js" onerror="document.addEventListener('DOMContentLoaded', function () {
+  document.body.innerHTML = '<p>Die App ist nicht ganz geladen, wahrscheinlich war die Verbindung kurz weg.</p>' +
+    '<button onclick=&quot;location.reload()&quot;>Neu laden</button>'; })"></script>
+```
+
 #### Info-Knopf
 
 Das Skript zeigt in jeder App einen kleinen Info-Knopf an: Stufe, Zweck,
@@ -1607,6 +1631,8 @@ Kurz:
 - [ ] keine Cookies, keine Service Worker
 - [ ] `lernapp-1.js` im `<head>` eingebunden, `LernApp.ready()` wird
       abgewartet
+- [ ] fehlt `lernapp-1.js`, zeigt die Seite eine Meldung statt leer zu
+      bleiben (`onerror`)
 - [ ] Start ohne Flackern: kein Ladehinweis, der danach verschwindet,
       nichts verschiebt sich nach dem Laden
 - [ ] ab Stufe 1: Stand mit `version`, kein Protokoll von Versuchen mit
@@ -1644,6 +1670,11 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-01**
+  - Kommt beim Laden eine Skriptdatei der App nicht an, lädt
+    `lernapp-1.js` die Seite einmal neu und zeigt sonst eine Meldung mit
+    „Neu laden“ (siehe „Wenn eine Datei nicht ankommt“). Übernimm die
+    aktuelle `_lernapp/lernapp-1.js` und die Zeile mit `onerror`. Hat deine
+    App dafür schon etwas Eigenes, das die Seite neu lädt, nimm es heraus.
   - Ein älterer Stand überschreibt keinen neueren mehr, etwa wenn jemand
     auf zwei Geräten übt: Das Skript sagt es und bietet „Neu laden“ an. An
     der App ändert sich dafür nichts. Neu und freiwillig:

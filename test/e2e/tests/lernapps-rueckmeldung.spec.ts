@@ -250,3 +250,133 @@ test('Lern-Apps Rückmeldung: ohne Plattform zeigt die App, was sie melden würd
   await expect(page.locator('#fortschritt')).toHaveText('1 von 10 geschafft.');
   await expect.poll(() => logged.some((t) => t.startsWith('LernApp.result'))).toBe(true);
 });
+
+// »Schüleransicht« of an assignment (include/lernapp_ansicht.rb): a tab of
+// its own, opened with the button on /lernapps
+async function openView(page: Page, id: string) {
+  await page.goto('/lernapps#freigeschaltet');
+  const opened = page.context().waitForEvent('page');
+  await listAction(page, page.locator(`#lernapps_assignments .pv-la-row[data-id="${id}"]`), 'Schüleransicht');
+  const view = await opened;
+  await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
+  return view;
+}
+
+test('Lern-Apps Schüleransicht: die Lehrkraft sieht die App wie ihre Schüler:innen, nichts davon wird gezählt oder gespeichert', async ({ page, baseURL }) => {
+  const fr = await teacherContext(baseURL, FR);
+  const id = await assign(fr, { kind: 'course', lesson_key: COURSE });
+  try {
+    // her own state in the app
+    await login(page, FR);
+    const own = await openApp(page, `${STUFE_2}/`);
+    expect(own).toMatchObject({ role: 'teacher', assignment: null });
+    expect(own.first_name).toBeTruthy();
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/lernapp/v1/state') && r.request().method() === 'PUT' && r.status() === 200);
+    await page.evaluate(async () => {
+      const a = (window as any).LernApp;
+      await a.load();
+      await a.save({ version: 1, beste: 7 });
+    });
+    await saved;
+
+    const view = await openView(page, id);
+    const sent: string[] = [];
+    view.on('request', (r) => {
+      if (r.url().includes('/api/lernapp/v1/') && !['GET', 'OPTIONS'].includes(r.method())) sent.push(`${r.method()} ${r.url()}`);
+    });
+    // a student without a name, with the assignment, at the very beginning
+    expect(await ready(view)).toMatchObject({
+      level: 2, role: 'student', first_name: null, online: true, assignment: { id, start: null, class_totals: null },
+    });
+    expect(await view.evaluate(() => (window as any).LernApp.load())).toBeNull();
+    await expect(view.locator('#aufgabe_lk')).toBeVisible();
+    await expect(view.locator('#fortschritt')).toHaveText('0 von 10 geschafft.');
+    await expect(view.locator('#gruss')).not.toContainText('Hallo');
+    // the bar is above the app, not over it, and the page doesn't scroll sideways
+    const bar = (await view.getByTestId('lernapp_ansicht').boundingBox())!;
+    const main = (await view.locator('main').boundingBox())!;
+    expect(bar.y + bar.height).toBeLessThanOrEqual(main.y + 0.5);
+    expect(await view.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expect(view.getByTestId('lernapp_ansicht')).toHaveText('SchüleransichtBeenden');
+    // the dashboard's token isn't in the address
+    expect(view.url()).toBe(`${STUFE_2}/`);
+
+    // trying it: it goes on after a reload, in this tab only
+    await answerRight(view);
+    await answerRight(view);
+    await expect(view.locator('#fortschritt')).toHaveText('2 von 10 geschafft.');
+    await view.evaluate(() => (window as any).LernApp.opened('quadrate'));
+    // (longer than lernapp-1.js waits before it saves and reports)
+    await view.waitForTimeout(2500);
+    await view.reload();
+    await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
+    await expect(view.locator('#fortschritt')).toHaveText('2 von 10 geschafft.');
+    await view.getByTestId('lernapp_info').click();
+    await expect(view.getByTestId('lernapp_ansicht_hinweis')).toContainText('wird nicht gezählt');
+    await view.keyboard.press('Escape');
+    expect(sent).toEqual([]);
+
+    // the server takes nothing from it either, whatever a page sends
+    const token = await tokenOf(view, APP);
+    const headers = { Authorization: `Bearer ${token}`, Origin: STUFE_2 };
+    const v1 = `${DASHBOARD}/api/lernapp/v1`;
+    expect((await fr.get(`${v1}/session`, { headers })).status()).toBe(200);
+    expect((await fr.get(`${v1}/state`, { headers })).status()).toBe(403);
+    expect((await fr.put(`${v1}/state`, { headers, data: { stand: { version: 1 }, revs: [''] } })).status()).toBe(403);
+    expect((await fr.delete(`${v1}/state`, { headers })).status()).toBe(403);
+    expect((await fr.put(`${v1}/report`, { headers, data: { werte: { richtig: 1 } } })).status()).toBe(403);
+    expect((await fr.put(`${v1}/result`, { headers, data: { freischaltung: id, ergebnis: { erledigt: true } } })).status()).toBe(403);
+    expect((await fr.put(`${v1}/start`, { headers, data: { start: 'quadrate' } })).status()).toBe(403);
+    const f = (await (await fr.post('/api/lernapp_feedback', { data: { id } })).json()).feedback;
+    expect(f.students.length).toBeGreaterThan(0);
+    expect(JSON.stringify(f)).not.toContain('Fachraum');
+
+    // the end: what was tried is gone, her own state is as it was
+    await view.getByTestId('lernapp_ansicht_beenden').click();
+    await expect(view).toHaveURL(/\/lernapps#freigeschaltet$/);
+    expect((await openApp(view, `${STUFE_2}/`)).role).toBe('teacher');
+    await expect(view.getByTestId('lernapp_ansicht')).toHaveCount(0);
+    expect(await view.evaluate(() => (window as any).LernApp.load())).toMatchObject({ beste: 7 });
+    // and a new view starts from the beginning
+    await view.close();
+    const again = await openView(page, id);
+    await expect(again.locator('#fortschritt')).toHaveText('0 von 10 geschafft.');
+
+    // the assignment is taken back: the view ends with a word, not with the app
+    expect((await fr.post('/api/lernapp_assignment_delete', { data: { id } })).status()).toBe(200);
+    await again.reload();
+    await expect(again.locator('body')).toContainText('Diese Zuweisung gibt es nicht (mehr).');
+    await again.close();
+  } finally {
+    await openApp(page, `${STUFE_2}/`);
+    await page.evaluate(() => (window as any).LernApp.reset());
+    await fr.post('/api/lernapp_assignment_delete', { data: { id } });
+    await fr.dispose();
+  }
+});
+
+test('Lern-Apps Schüleransicht: nur für die Lehrkraft der Zuweisung, nicht für Schüler:innen', async ({ baseURL, request }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
+  const fr = await teacherContext(baseURL, FR);
+  const ta = await teacherContext(baseURL, TA);
+  const max = await teacherContext(baseURL, ACCOUNTS.schueler);
+  const id = await assign(fr, { kind: 'course', lesson_key: COURSE });
+  const url = (app: string, ansicht: string) => `/lernapp/login?app=${app}&ansicht=${ansicht}`;
+  const status = async (who: APIRequestContext, path: string) => (await who.get(path, { maxRedirects: 0 })).status();
+  try {
+    expect(await status(fr, url(APP, id))).toBe(303);
+    // without the login: there first, then back here
+    const before = await request.get(url(APP, id), { maxRedirects: 0 });
+    expect(before.status()).toBe(303);
+    expect(decodeURIComponent(before.headers()['location'])).toContain(`ansicht=${id}`);
+    expect(await status(ta, url(APP, id))).toBe(404);
+    expect(await status(max, url(APP, id))).toBe(403);
+    expect(await status(fr, url('beispiel-stufe-1', id))).toBe(404);
+    expect(await status(fr, url(APP, 'gibtesnicht123'))).toBe(404);
+    expect(await status(fr, url(APP, "x'--"))).toBe(404);
+  } finally {
+    await unassign(fr, id);
+    await ta.dispose();
+    await max.dispose();
+  }
+});

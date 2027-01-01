@@ -128,6 +128,33 @@
         else if (query.addListener) query.addListener(changed);
     }
 
+    // ---------- the student view ----------
+
+    // a teacher opened the app as the students of her assignment get it (the
+    // dashboard says so in the fragment, beside the token): nothing is saved
+    // or reported, everything stays in this tab until she ends it. Known
+    // before the app's own scripts run, so that an app that keeps something in
+    // localStorage starts empty too and doesn't touch what is there.
+    var VIEW_KEY = 'lernapp-ansicht';
+    var studentView = (function () {
+        var old = storageGet('sessionStorage', VIEW_KEY);
+        var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+        if (!h.has('lernapp_token')) return old;
+        var now = /^[0-9A-Za-z]{8,64}$/.test(h.get('lernapp_ansicht') || '') ? h.get('lernapp_ansicht') : null;
+        // another view, or none any more: nothing of the old one stays
+        if (now !== old) clearView();
+        if (now) storageSet('sessionStorage', VIEW_KEY, now);
+        return now;
+    })();
+    function clearView() {
+        try { sessionStorage.clear(); } catch (e) { /* storage off */ }
+    }
+    if (studentView) {
+        try {
+            Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return window.sessionStorage; } });
+        } catch (e) { /* the browser doesn't allow it: the app sees its own */ }
+    }
+
     // no flicker at the start: included in <head> (as the guide says), the
     // page's content stays hidden until ready() is settled – or the browser
     // went to the login – and shows at once with what the app built by then.
@@ -315,6 +342,7 @@
         var path = location.pathname + location.search;
         return app.dashboard + '/lernapp/login?app=' + encodeURIComponent(app.id) +
             (app.test ? '&test=' + encodeURIComponent(app.test.commit) : '') +
+            (studentView ? '&ansicht=' + encodeURIComponent(studentView) : '') +
             '&path=' + encodeURIComponent(path);
     }
 
@@ -347,6 +375,7 @@
         var h = new URLSearchParams(hash);
         var t = h.get('lernapp_token');
         h.delete('lernapp_token');
+        h.delete('lernapp_ansicht');
         var rest = h.toString();
         history.replaceState(history.state, '', location.pathname + location.search + (rest ? '#' + rest : ''));
         if (t && /^[0-9A-Za-z]{16,64}$/.test(t)) {
@@ -479,6 +508,7 @@
             addInfoButton();
             if (debug && !app) addDebugBar();
             if (app && app.test) addTestBar(session.test || {});
+            if (studentView) addViewBar();
             // back from the login a report needed: the form again, as it was
             var draft = storageGet('sessionStorage', prefix + 'feedback');
             if (draft) {
@@ -604,7 +634,7 @@
     function flushState(keepalive) {
         if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
         if (pendingState === undefined) return Promise.resolve();
-        if (!app) {
+        if (!app || studentView) {
             storageSet('localStorage', prefix + 'stand', JSON.stringify(pendingState));
             pendingState = undefined;
             return Promise.resolve();
@@ -640,7 +670,7 @@
     // (not for the download, which changes nothing in the app)
     function readState(forApp) {
         if (pendingState !== undefined) return Promise.resolve(JSON.parse(JSON.stringify(pendingState)));
-        if (!app) {
+        if (!app || studentView) {
             var raw = storageGet('localStorage', prefix + 'stand');
             try { return Promise.resolve(raw ? JSON.parse(raw) : null); } catch (x) { return Promise.resolve(null); }
         }
@@ -678,7 +708,7 @@
             if (e) return fail(e);
             pendingState = undefined;
             if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-            if (!app) {
+            if (!app || studentView) {
                 storageSet('localStorage', prefix + 'stand', null);
                 return;
             }
@@ -746,7 +776,7 @@
         return readyPromise.then(function () {
             var known = manifest.starts.map(function (s) { return s.id; });
             if (typeof start !== 'string' || known.indexOf(start) < 0) return fail('opened(): »' + start + '« steht nicht unter starts in lernapp.json.');
-            if (!app || !token || info.role !== 'student' || sentStarts[start]) return;
+            if (!app || !token || studentView || info.role !== 'student' || sentStarts[start]) return;
             sentStarts[start] = true;
             return api('PUT', 'start', { start: start }).then(function () {}, function () { sentStarts[start] = false; });
         });
@@ -764,7 +794,7 @@
                 updateDebugBar();
                 return;
             }
-            if (!token || info.role !== 'student') return;
+            if (!token || studentView || info.role !== 'student') return;
             queueReport('report', { werte: reported.report });
         });
     }
@@ -783,7 +813,7 @@
                 updateDebugBar();
                 return;
             }
-            if (!token || info.role !== 'student') return;
+            if (!token || studentView || info.role !== 'student') return;
             queueReport('result', { freischaltung: info.assignment.id, ergebnis: reported.result });
         });
     }
@@ -829,7 +859,7 @@
         if (level >= 1) {
             if (!isPlainObject(data.stand)) return fail('Die Datei enthält keinen Stand dieser App.');
             // on purpose: it replaces whatever is saved now
-            return (app && token ? queued(function () { return api('GET', 'state').then(knowRev); }) : Promise.resolve()).then(function () {
+            return (app && token && !studentView ? queued(function () { return api('GET', 'state').then(knowRev); }) : Promise.resolve()).then(function () {
                 stopped = false;
                 return save(data.stand);
             }).then(function () { return flushState(false); });
@@ -890,7 +920,13 @@
         '.test a { display: inline-flex; align-items: center; box-sizing: border-box; text-decoration: none; }',
         '.test .leise { flex-basis: 100%; margin: 0; }',
         '.test .mehr { display: contents; }',
-        '.test.klein .mehr { display: none; }'
+        '.test.klein .mehr { display: none; }',
+        '.ansicht { display: flex; align-items: center; gap: 8px; box-sizing: border-box; background: var(--soft); color: var(--fg); border-bottom: 1px solid var(--line); padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left)); font-size: 14px; }',
+        '.ansicht span { flex: 1; font-weight: 600; }',
+        '.ansicht svg { flex: none; }',
+        '.ansicht button { font: inherit; min-height: 36px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; cursor: pointer; }',
+        // an app that fills the window and doesn't scroll: a small one in the corner
+        '.ansicht.ecke { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2147483000; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }'
     ].join('\n');
 
     function el(tag, attrs, text) {
@@ -939,6 +975,8 @@
 
         if (problem) panel.appendChild(el('p', { 'class': 'hinweis', 'data-testid': 'lernapp_problem' }, problem));
         if (!app) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Lokaler Test: Niemand ist angemeldet, gespeichert wird nur in diesem Browser.'));
+        if (studentView) panel.appendChild(el('p', { 'class': 'hinweis', 'data-testid': 'lernapp_ansicht_hinweis' },
+            'Schüleransicht: So sehen Schüler:innen die App mit deiner Zuweisung, am Anfang ohne Lernstand. Was du hier machst, wird nicht gezählt und ist nach »Beenden« weg.'));
 
         var lv = level === null ? 0 : level;
         panel.appendChild(el('p', { 'class': 'stufe', 'data-testid': 'lernapp_stufe' }, LEVEL_NAMES[lv]));
@@ -1412,6 +1450,41 @@
         }
         bar.appendChild(more);
         made.shadow.appendChild(bar);
+    }
+
+    // ---------- the bar of the student view ----------
+
+    var ICON_EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0"/><path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6"/></svg>';
+
+    // above the page, not over it: before <body>, so the app's own layout
+    // stays as it is. No name of the course or students: it may be on the
+    // projector.
+    function addViewBar() {
+        var made = makeHost(document.documentElement);
+        document.documentElement.insertBefore(made.host, document.body);
+        made.host.style.display = 'block';
+        var bar = el('div', { 'class': 'ansicht', role: 'region', 'aria-label': 'Schüleransicht', 'data-testid': 'lernapp_ansicht' });
+        bar.innerHTML = ICON_EYE;
+        bar.appendChild(el('span', {}, 'Schüleransicht'));
+        var end = el('button', { type: 'button', 'data-testid': 'lernapp_ansicht_beenden' }, 'Beenden');
+        end.addEventListener('click', function () {
+            // nothing the page still wants to keep while it goes
+            pendingState = undefined;
+            stopped = true;
+            clearView();
+            location.replace(app.dashboard + '/lernapps#freigeschaltet');
+        });
+        bar.appendChild(end);
+        made.shadow.appendChild(bar);
+        function place() {
+            var fixed = [document.documentElement, document.body].some(function (e) {
+                return /hidden|clip/.test(getComputedStyle(e).overflowY);
+            });
+            bar.classList.toggle('ecke', fixed);
+        }
+        place();
+        window.addEventListener('load', place);
+        readyPromise.then(function () { setTimeout(place, 300); });
     }
 
     window.LernApp = Object.freeze({

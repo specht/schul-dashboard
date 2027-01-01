@@ -522,6 +522,68 @@ test('Lern-Apps freischalten: Einstellungen der App, mit Beispielbild, kommen be
 // assignments of the app (»Deine Einstellungen«), not per assignment; the
 // student gets the choice of the teacher who gave the app, a teacher
 // opening the app her own
+test('Lern-Apps Schüleransicht: Stufe 0 mit den Einstellungen der Zuweisung, was die App im Browser speichert, bleibt getrennt', async ({ page, baseURL }, testInfo) => {
+  const app = await activeApp(baseURL, testInfo, 'ansicht', {
+    manifest: { settings: [{ key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 }] },
+  });
+  const fr = await playwrightRequest.newContext({ baseURL });
+  await apiLogin(fr, FR);
+  const origin = new URL(app.url).origin;
+  const ready = async (p: Page) => {
+    let info: any = null;
+    await expect.poll(async () => {
+      try {
+        info = await p.evaluate(() => (window as any).LernApp.ready());
+      } catch (e) {
+        info = null;
+      }
+      return info !== null && new URL(p.url()).origin === origin;
+    }, { timeout: 20000 }).toBe(true);
+    return info;
+  };
+  const give = async (bis: number) => {
+    const r = await fr.post('/api/lernapp_assign', { data: { app_id: app.id, kind: 'course', lesson_key: COURSE, due: '', note: '', settings: { bis } } });
+    expect(r.status()).toBe(200);
+    return ((await r.json()).assignments as any[]).find((x) => x.app_id === app.id && x.settings.bis === bis);
+  };
+  try {
+    const twelve = await give(12);
+    const seven = await give(7);
+    // what the teacher's browser keeps for the app
+    await login(page, FR);
+    await page.goto(app.url);
+    expect(await ready(page)).toMatchObject({ role: 'teacher', settings: { bis: 10 } });
+    await page.evaluate(() => localStorage.setItem('meins', 'bleibt'));
+
+    const view = await page.context().newPage();
+    await view.goto(twelve.ansicht_url);
+    expect(await ready(view)).toMatchObject({ level: 0, role: 'student', first_name: null, assignment: null, settings: { bis: 12 } });
+    await expect(view.getByTestId('lernapp_ansicht')).toBeVisible();
+    expect(await view.evaluate(() => localStorage.getItem('meins'))).toBeNull();
+    await view.evaluate(() => localStorage.setItem('meins', 'ausprobiert'));
+    await view.reload();
+    await ready(view);
+    expect(await view.evaluate(() => localStorage.getItem('meins'))).toBe('ausprobiert');
+    // another assignment in the same tab: its settings, from the beginning
+    await view.goto(seven.ansicht_url);
+    expect((await ready(view)).settings).toEqual({ bis: 7 });
+    expect(await view.evaluate(() => localStorage.getItem('meins'))).toBeNull();
+    // an app that fills the window without scrolling: a small bar in the corner
+    await view.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { document.body.style.overflow = 'hidden'; }));
+    await view.reload();
+    await ready(view);
+    await expect(view.getByTestId('lernapp_ansicht')).toHaveClass(/ecke/);
+    await expect(view.getByTestId('lernapp_ansicht')).toBeInViewport();
+
+    await page.reload();
+    await ready(page);
+    expect(await page.evaluate(() => localStorage.getItem('meins'))).toBe('bleibt');
+  } finally {
+    await fr.dispose();
+    await removeApp(app);
+  }
+});
+
 test('Lern-Apps: Einstellungen je Lehrkraft gelten für alle ihre Zuweisungen der App', async ({ page, newUserPage, baseURL }, testInfo) => {
   const app = await activeApp(baseURL, testInfo, 'jelk', {
     manifest: { settings: [{ ...SUBTRAKTION, scope: 'teacher' }, { key: 'bis', label: 'Größter Faktor', type: 'number', min: 5, max: 20, default: 10 }] },

@@ -93,7 +93,7 @@ class Main < Sinatra::Base
         commit, tag = lernapp_feedback_version(t)
         values = {:email => t[:email], :app => app[:id], :id => RandomTag.generate(16), :text => text,
                   :details => data[:details].to_s.strip, :commit => commit, :tag => tag,
-                  :role => t[:as_teacher] ? 'teacher' : 'student', :named => mode == 'mit_namen', :test => t[:test] == true,
+                  :role => t[:as_teacher] || t[:ansicht] ? 'teacher' : 'student', :named => mode == 'mit_namen', :test => t[:test] == true,
                   :created => now, :at => Time.now.to_f, :school_year => lernapp_school_year}
         row = neo4j_query_expect_one(<<~END_OF_QUERY, values)
             MATCH (u:User {email: $email})

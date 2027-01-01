@@ -2,8 +2,8 @@
 # students opened it, per week, without names, from five on (below:
 # »unter 5«), also per grade and per start; the teacher who registered it and
 # the review see it, a teacher who gave it sees the students of her
-# assignment, the review all apps at once. Teachers trying it and the test
-# mode don't count.
+# assignment, the review all apps at once. Teachers trying it (also in the
+# student view) and the test mode don't count.
 #
 # Who opened it (and which starts) is kept for the running week only, so
 # nobody counts twice; once the week is over only the numbers stay
@@ -37,7 +37,7 @@ class Main < Sinatra::Base
 
     # start: a start the app declares, or nil (then only that it was opened)
     def lernapp_nutzung_merken(t, start = nil)
-        return if t[:test] || t[:as_teacher]
+        return if t[:test] || t[:as_teacher] || t[:ansicht]
         start = nil unless start.is_a?(String) && lernapp_nutzung_start_ids(t[:app][:id]).include?(start)
         woche = Main.lernapp_woche
         neo4j_query(<<~END_OF_QUERY, :app => t[:app][:id], :woche => woche, :email => t[:email], :start => start)

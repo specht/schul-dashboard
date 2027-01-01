@@ -411,6 +411,19 @@ auch hier ohne Namen und erst ab fünf. Die Administration sieht unter
 Wer die App geöffnet hat, merkt sich das Dashboard nur für die laufende
 Woche, damit niemand doppelt zählt; danach bleiben nur die Zahlen.
 
+### Schüleransicht
+
+„Schüleransicht“ bei einer Zuweisung (unter „Zugewiesen“) öffnet die App
+so, wie deine Schüler:innen sie mit dieser Zuweisung bekommen: mit deinen
+Einstellungen und Aufgaben, am Anfang ohne Lernstand. So siehst du, was
+sie erwartet, und kannst es der Klasse am Beamer zeigen. Namen und
+Ergebnisse von Schüler:innen kommen darin nicht vor, auch dein Name nicht.
+
+Du kannst alles ausprobieren: Nichts davon landet in deinem eigenen Stand,
+in den Rückmeldungen oder in der „Nutzung“. Über der App steht
+„Schüleransicht“ mit „Beenden“; danach ist weg, was du ausprobiert hast.
+Nur „Fehler melden“ geht wirklich an die Lehrkraft der App.
+
 ### Was bleibt, wenn …
 
 Das Dashboard bietet einen sicheren Ort für Lern-Apps, aber es soll sie
@@ -1130,6 +1143,14 @@ Eingaben und gibt sie über `ready()` an die App:
   `default`-Wert; Schlüssel, die es nicht mehr gibt, fallen weg.
 - Einstellungen sind Material, keine Schülerdaten. Die Schüler:innen sehen
   sie im Info-Knopf.
+- **Schüleransicht:** Lehrkräfte öffnen die App aus einer Zuweisung auch so,
+  wie ihre Schüler:innen sie bekommen: `role` ist `'student'`, `settings`
+  und `assignment` sind die der Zuweisung, `first_name` und `class_totals`
+  sind `null`. `load()` liefert am Anfang `null`; `save()` behält den Stand
+  nur in diesem Tab, `report()`, `result()` und `opened()` senden nichts.
+  Auch `localStorage` ist dort leer und gilt nur für diesen Tab, `IndexedDB`
+  nicht. Das alles macht `lernapp-1.js`, an der App ändert sich nichts.
+  Begrüßt sie mit Vornamen, muss es auch ohne gehen.
 - **Zuweisen aus der App:** Lässt deine App die Lehrkraft etwas auswählen
   (etwa Themen oder Aufgaben), kann sie das Zuweisen mit diesen
   Einstellungen öffnen:
@@ -1765,6 +1786,11 @@ Kurz:
 Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
+- **2027-01-02**
+  - Schüleransicht: Lehrkräfte öffnen die App aus einer Zuweisung so, wie
+    ihre Schüler:innen sie sehen (siehe „Einstellungen der Lehrkraft“). An
+    der App ändert sich nichts; prüfe, dass sie als Schüler:in auch ohne
+    Vornamen (`first_name` ist `null`) gut aussieht.
 - **2027-01-01**
   - Mehr Rückmeldung für die Lehrkraft in Stufe 2: **Tabellen** (`"type":
     "table"`, etwa welche Fehler bei welchem Thema) und hervorgehobene

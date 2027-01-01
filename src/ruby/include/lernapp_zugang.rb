@@ -123,7 +123,10 @@ class Main < Sinatra::Base
                             :secure => origin.start_with?('https://'),
                             :same_site => :lax,
                             :max_age => (t[:expires] - now).to_s)
-        redirect "#{origin}#{path}#{where[:art] == 'vorschau' ? '' : "#lernapp_token=#{t[:token]}"}", 303
+        fragment = where[:art] == 'vorschau' ? '' : "#lernapp_token=#{t[:token]}"
+        # the script knows from the start that it is the student view
+        fragment += "&lernapp_ansicht=#{t[:ansicht]}" if t[:ansicht]
+        redirect "#{origin}#{path}#{fragment}", 303
     end
 
     # the preview: for the app's teacher and the review (as the test mode)

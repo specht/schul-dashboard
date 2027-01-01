@@ -399,6 +399,7 @@ class Main < Sinatra::Base
     def lernapp_assignment_hash(x, a)
         {
             :id => x[:id], :kind => x[:kind], :lesson_key => x[:lesson_key], :klasse => x[:klasse],
+            :ansicht_url => lernapp_ansicht_url(a[:id], x[:id]),
             :emails => x[:emails] || [], :due => x[:due], :note => x[:note], :created => x[:created],
             :start_page => LernAppTargets.start_page?(x),
             :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
@@ -980,6 +981,11 @@ class Main < Sinatra::Base
             lernapp_vorschau_login(params['app'], params['path'])
             return
         end
+        # the student view of an assignment (include/lernapp_ansicht.rb)
+        if params['ansicht']
+            lernapp_ansicht_login(params['app'], params['ansicht'], params['path'])
+            return
+        end
         app = lernapp_needing_login(params['app'])
         halt 404, 'Diese Lern-App gibt es nicht.' if app.nil?
         path = LernAppOrigin.return_path(params['path'])
@@ -1035,6 +1041,7 @@ class Main < Sinatra::Base
         halt 401 if user.nil?
         t = {:email => email, :user => user, :user_node => row['u'], :app => app, :test => false,
              :level => app[:level].to_i, :data_app => app[:id], :as_teacher => user[:teacher] == true}
+        return lernapp_ansicht_token!(t, row['t'][:ansicht]) if row['t'][:ansicht]
         test ? lernapp_test_token!(t, row['t']) : t
     end
 
@@ -1150,6 +1157,8 @@ class Main < Sinatra::Base
         mode = Main.dark_mode_of(t[:user_node])
         settings = if t[:test]
                        nil
+                   elsif t[:ansicht]
+                       lernapp_settings_of_assignment(t[:ansicht], t[:app][:id])
                    elsif t[:as_teacher]
                        lernapp_settings_for_teacher(t[:app][:id], t[:email])
                    else
@@ -1159,6 +1168,9 @@ class Main < Sinatra::Base
         if t[:level] == 2 && !t[:as_teacher]
             if t[:test]
                 assignment = lernapp_test_assignment(t)
+            elsif t[:ansicht]
+                # no sums: nothing of the real students
+                assignment = {:id => t[:ansicht][:id], :start => nil, :class_totals => nil}
             else
                 x = lernapp_assignment_for_student(params['freischaltung'], t[:app][:id], t[:email])
                 assignment = {:id => x[:id], :start => nil, :class_totals => lernapp_class_totals(x, t[:app][:id])} if x
@@ -1167,11 +1179,13 @@ class Main < Sinatra::Base
         content_type 'application/json'
         respond(
             :role => t[:as_teacher] ? 'teacher' : 'student',
-            :first_name => t[:level] >= 1 ? t[:user][:first_name] : nil,
+            # (the student view may be on the projector: no name)
+            :first_name => t[:level] >= 1 && !t[:ansicht] ? t[:user][:first_name] : nil,
             :theme => %w(light dark).include?(mode) ? mode : nil,
             :settings => settings,
             :assignment => assignment,
             :test => t[:test] ? {:rolle => t[:as_teacher] ? 'lehrkraft' : 'schueler'} : nil,
+            :ansicht => t[:ansicht] ? t[:ansicht][:id] : nil,
         )
     end
 
@@ -1285,7 +1299,14 @@ class Main < Sinatra::Base
             END_OF_QUERY
             x = rows.map { |row| row['x'] }.find { |y| LernAppTargets.applies?(y, email, info[:klasse], keys) }
         end
-        return nil unless x
+        x ? lernapp_settings_of_assignment(x, app_id) : nil
+    end
+
+    # the settings of an assignment as its students get them, or nil (none
+    # declared)
+    def lernapp_settings_of_assignment(x, app_id)
+        declared = lernapp_live_settings(app_id)
+        return nil if declared.empty?
         # the settings chosen per teacher: those of the assignment's teacher
         teacher = nil
         unless LernAppSettings.per_teacher(declared).empty?

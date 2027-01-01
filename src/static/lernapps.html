@@ -882,6 +882,8 @@ function la_render_assignments() {
         } };
         // how many students of this assignment opened the app, per week
         var usage = { label: 'Nutzung', visible: true, run: function () { la_show_assignment_usage(x); } };
+        // the app as these students get it, without anyone's data
+        var view = { label: 'Schüleransicht', visible: true, run: function () { window.open(x.ansicht_url, '_blank', 'noopener'); } };
         var row = pv_list.row({
             title: x.app_title,
             cls: 'pv-la-row pv-la-assignment-row',
@@ -889,6 +891,7 @@ function la_render_assignments() {
             extra: extra,
             open: function () { la_assign_open(la_catalog_app(x.app_id), x); },
             actions: (x.level === 2 ? [feedback] : []).concat([
+                view,
                 usage,
                 { label: 'Ändern', visible: true, run: function () { la_assign_open(la_catalog_app(x.app_id), x); } },
                 { label: 'Entfernen', danger: true, run: function () { la_assign_remove(x); } },

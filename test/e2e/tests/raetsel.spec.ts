@@ -58,8 +58,9 @@ test('Dashboard Hackers: das erste Level lässt sich lösen, das Passwort bleibt
     await page.goto('/h4ck');
     // the password: text in the colour of the ground
     const hidden = page.locator('#main_container p', { hasText: 'Das Passwort lautet' });
-    const colours = await hidden.evaluate((p: HTMLElement) => [getComputedStyle(p).color, getComputedStyle(document.body).backgroundColor]);
-    expect(colours[0]).toBe(colours[1]);
+    // (the ground fades in, styles.css: transition on body)
+    const colour = await hidden.evaluate((p: HTMLElement) => getComputedStyle(p).color);
+    await expect(page.locator('body')).toHaveCSS('background-color', colour);
     const password = ((await hidden.textContent()) as string).match(/»(.+)«/)![1];
     const input = page.locator('#ti_hack');
     await expect(input).toBeVisible();

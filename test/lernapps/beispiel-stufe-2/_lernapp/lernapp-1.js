@@ -1068,7 +1068,11 @@
         '.panel[hidden], .dahinter[hidden] { display: none; }',
         // the app behind an open panel: seen, not used (a tap closes the panel)
         '.dahinter { position: fixed; inset: 0; z-index: 2147483000; }',
-        '@media (max-width: 480px) { .panel { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 12px 12px 0 0; max-height: 85vh; } }',
+        '@media (max-width: 480px) { .panel { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 12px 12px 0 0; max-height: 85vh; overscroll-behavior: contain; }',
+        // the handle of the sheet: it closes with a swipe down (swipeDown)
+        '  .panel::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line); } .panel { padding-top: 22px; } }',
+        '.panel.zurueck { transition: transform .16s ease-out; }',
+        '@media (prefers-reduced-motion: reduce) { .panel.zurueck { transition: none; } }',
         '.stopp { box-sizing: border-box; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }',
         '.stopp::backdrop { background: rgba(0,0,0,.45); }',
         '.stopp h2 { margin: 0; font-size: 17px; }',
@@ -1387,6 +1391,57 @@
         });
     }
 
+    // On phones a panel is a sheet at the lower edge: it follows a finger that
+    // pulls it down and closes when let go far enough down (or quickly),
+    // otherwise it goes back. Only while its content is at the top: below
+    // that, pulling down scrolls
+    var SWIPE_CLOSE = 80;      // px
+    function swipeDown(panel, close) {
+        var pull = null;       // { x, y, dy, at, moved }
+        function still() {
+            pull = null;
+            panel.classList.remove('zurueck');
+            panel.style.transform = '';
+        }
+        panel.addEventListener('touchstart', function (e) {
+            if (pull && pull.moved) return;
+            pull = e.touches.length === 1 && panel.scrollTop <= 0 && window.matchMedia('(max-width: 480px)').matches
+                ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0, at: Date.now(), moved: false } : null;
+        }, { passive: true });
+        panel.addEventListener('touchmove', function (e) {
+            if (!pull) return;
+            var dy = e.touches[0].clientY - pull.y;
+            if (!pull.moved) {
+                // up or sideways: not for the sheet
+                if (!e.cancelable || dy < 0 || dy < Math.abs(e.touches[0].clientX - pull.x)) { pull = null; return; }
+                if (dy === 0) return;
+                pull.moved = true;
+                panel.classList.remove('zurueck');
+            }
+            e.preventDefault();
+            pull.dy = Math.max(0, dy);
+            panel.style.transform = 'translateY(' + pull.dy + 'px)';
+        }, { passive: false });
+        function end(e) {
+            if (!pull) return;
+            // (a second finger let go)
+            if (e.touches.length > 0) return;
+            var p = pull;
+            pull = null;
+            if (!p.moved) return;
+            var quick = p.dy > 30 && p.dy / Math.max(1, Date.now() - p.at) > 0.5;
+            if (e.type === 'touchend' && (p.dy > SWIPE_CLOSE || quick)) {
+                close();
+                still();
+                return;
+            }
+            panel.classList.add('zurueck');
+            panel.style.transform = '';
+        }
+        panel.addEventListener('touchend', end);
+        panel.addEventListener('touchcancel', end);
+    }
+
     function addInfoButton() {
         var spot = document.querySelector('[data-lernapp-info]');
         var made = makeHost(spot || document.body);
@@ -1409,6 +1464,7 @@
             closeLayer(l);
         }
         behind.addEventListener('click', close);
+        swipeDown(panel, close);
         knopf.addEventListener('click', function () {
             if (!panel.hidden) { close(); return; }
             fillPanel(panel, close);

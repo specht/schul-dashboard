@@ -241,6 +241,57 @@ test('Lern-Apps Schnittstelle: Zurück schließt zuerst den Info-Knopf und die M
   await expect.poll(pops).toEqual([{ ansicht: 'uebung' }, { ansicht: 'uebersicht' }]);
 });
 
+// On phones the info panel is a sheet: pulled down it closes, a short pull or
+// one below the top of its content doesn't.
+test('Lern-Apps Schnittstelle: am Handy schließt ein Wisch nach unten den Info-Knopf', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'the sheet of phones');
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, STUFE_0);
+  const info = page.getByTestId('lernapp_info');
+  const panel = page.getByRole('dialog');
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, points: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points });
+  const top = async () => (await panel.boundingBox())!.y;
+  // slowly, so that only the way counts
+  const pull = async (from: number, way: number, letGo = true) => {
+    const x = 120;
+    await touch('touchStart', [{ x, y: from }]);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', [{ x, y: from + (way * i) / 8 }]);
+      await page.waitForTimeout(40);
+    }
+    if (letGo) await touch('touchEnd', []);
+  };
+
+  await info.click();
+  await expect(panel).toBeVisible();
+  const rest = await top();
+  // it follows the finger, and goes back after a short pull
+  await pull(rest + 60, 60, false);
+  expect(await top()).toBeGreaterThan(rest + 30);
+  await touch('touchEnd', []);
+  await expect.poll(top).toBeCloseTo(rest, 0);
+  await expect(panel).toBeVisible();
+  // far enough: closed, like with its button (no entry left in the history)
+  const entry = await page.evaluate(() => JSON.stringify(history.state));
+  expect(entry).toContain('lernapp_fenster');
+  await pull(rest + 60, 160);
+  await expect(panel).toBeHidden();
+  await expect.poll(() => page.evaluate(() => JSON.stringify(history.state))).not.toContain('lernapp_fenster');
+  // open again at its place
+  await info.click();
+  await expect(panel).toBeVisible();
+  expect(await top()).toBeCloseTo(rest, 0);
+
+  // scrolled down: pulling scrolls its content, the sheet stays
+  await panel.evaluate((p) => { p.style.maxHeight = '200px'; p.scrollTop = 150; });
+  const low = await top();
+  await pull(low + 40, 120);
+  await expect(panel).toBeVisible();
+  expect(await top()).toBeCloseTo(low, 0);
+  await expect.poll(() => panel.evaluate((p) => p.scrollTop)).toBeLessThan(150);
+});
+
 test('Lern-Apps Schnittstelle: hell oder dunkel im Info-Knopf gewählt, für diese App auf diesem Gerät', async ({ page }) => {
   const html = page.locator('html');
   const choice = page.getByTestId('lernapp_farben');

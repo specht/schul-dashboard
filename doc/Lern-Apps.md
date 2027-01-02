@@ -1058,12 +1058,20 @@ Einstellungen der Lehrkraft,
 bei Stufe 2 die Zahlen und wer sie sieht, dass die App den Vornamen kennt
 (wenn jemand angemeldet ist), „Stand herunterladen“, „Stand laden“ und
 „Stand zurücksetzen“ (löscht nach einer Rückfrage dasselbe, was der
-Download enthält, und lädt die Seite neu). Standardmäßig steht er unten rechts. Soll er an einer anderen
-Stelle stehen, lege dort ein leeres Element an:
+Download enthält, und lädt die Seite neu). Am Handy lässt sich das Fenster
+auch nach unten wegwischen. Standardmäßig steht der Knopf unten rechts. Soll
+er an einer anderen Stelle stehen, lege dort ein leeres Element an:
 
 ```html
 <div data-lernapp-info></div>
 ```
+
+Steht das Element in einer Kopfzeile mit eigener Ebene (`z-index`,
+`isolation`, `transform`, `filter` oder `position: sticky`), kann der Inhalt
+darunter über das offene Fenster ragen. Gib der Kopfzeile dann einen
+höheren `z-index` als allem anderen auf der Seite, und prüfe es mit offenem
+Fenster. `transform` und `filter` vermeide dort ganz: Das Fenster stünde
+sonst nur in der Kopfzeile statt auf der ganzen Seite.
 
 Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
@@ -2064,6 +2072,10 @@ der `AGENTS.md` der App kam.
     klapp den Rest zu.
   - Zugewiesen wird nur noch an Kurse und einzelne Schüler:innen, nicht mehr
     an Klassen. An der App ändert sich nichts.
+  - Das Fenster des Info-Knopfs schließt sich am Handy mit einem Wisch nach
+    unten. Übernimm die aktuelle `_lernapp/lernapp-1.js`. Steht dein
+    Info-Knopf in einer Kopfzeile, sieh unter „Info-Knopf“ nach, was dort zu
+    beachten ist.
   - Beim Zuweisen zählt eine Aufgabe, die zu zwei gewählten Themen gehört,
     nur noch einmal, wenn jede Aufgabe eine eigene Zeile hat (siehe `in`
     unter „Zeilen je Zuweisung“). Statt mehrerer Zeiten steht dort nur

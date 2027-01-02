@@ -1,4 +1,4 @@
-import { test as base, expect, Page, APIRequestContext, Locator, BrowserContext, TestInfo } from '@playwright/test';
+import { test as base, expect, Page, APIRequestContext, Locator } from '@playwright/test';
 import type { Cookie } from '@playwright/test';
 import crypto from 'crypto';
 import path from 'path';
@@ -76,24 +76,11 @@ export function watchPage(page: Page) {
 // uncaught JavaScript error – for the default `page` and for every page
 // opened with `newUserPage`. Console errors are attached to the report.
 // Tests that expect a 5xx (see TODO.md) remove it from `serverErrors`.
-// The bubble that points at »Problem melden« (problem_report.rb) comes up on
-// its own once per account, 600 ms after a page loaded, and covers whatever
-// lies beside the entry – in the test stack, where most accounts never
-// confirmed it, on nearly every page. Tests keep it from starting by itself;
-// problem-report.spec.ts checks it (and starts it by hand there).
-async function quietProblemHint(context: BrowserContext, testInfo: TestInfo) {
-  if (path.basename(testInfo.file) === 'problem-report.spec.ts') return;
-  await context.addInitScript(() => {
-    Object.defineProperty(window, 'PR_HINT_AUTO', { configurable: true, get: () => false, set: () => {} });
-  });
-}
-
 export const test = base.extend<{
   serverErrors: string[];
   newUserPage: () => Promise<Page>;
 }>({
   serverErrors: [async ({ page }, use, testInfo) => {
-    await quietProblemHint(page.context(), testInfo);
     const watched = watchPage(page);
     await use(watched.serverErrors);
     await checkWatched(watched, testInfo, 'page');
@@ -104,7 +91,6 @@ export const test = base.extend<{
     const opened: { watched: ReturnType<typeof watchPage>; close: () => Promise<void> }[] = [];
     await use(async () => {
       const context = await browser.newContext();
-      await quietProblemHint(context, testInfo);
       const page = await context.newPage();
       opened.push({ watched: watchPage(page), close: () => context.close() });
       return page;

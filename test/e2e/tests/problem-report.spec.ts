@@ -24,36 +24,11 @@ async function reportMails(count: number) {
   throw new Error(`fewer than ${count} report mails`);
 }
 
-test('Problem melden: Hinweis im neuen Design, Notiz und Bildschirmfoto an die Betreuung, Antwort an die meldende Person', async ({ page }, testInfo) => {
+test('Problem melden: Notiz und Bildschirmfoto an die Betreuung, Antwort an die meldende Person', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'one mailbox for everybody');
   await fetch(`${MAILPIT}/api/v1/search?query=${QUERY}`, { method: 'DELETE' });
   await login(page, ACCOUNTS.admin);
-  await page.request.post('/api/problem_hint_seen', { data: { seen: 0 } });
   await page.goto('/');
-  await page.evaluate(() => localStorage.clear());
-  // from the day of the switch: once a bubble that points at the entry (the
-  // page starts it on its own from that day; here by hand)
-  const hint = page.locator('#pr_hint');
-  await expect(hint).toBeHidden();
-  await page.evaluate(() => (window as any).pv_problem_hint_auto());
-  await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Hier unter »Problem melden« schreibst du direkt Herrn Müller.');
-  const entry = (await page.locator('#bu_report_problem').boundingBox())!;
-  const bubble = (await hint.boundingBox())!;
-  expect(bubble.x).toBeGreaterThanOrEqual(entry.x + entry.width);
-  expect(Math.abs(bubble.y - entry.y)).toBeLessThan(120);
-  await page.locator('#bu_pr_hint_ok').click();
-  await expect(hint).toBeHidden();
-  await page.reload();
-  await page.evaluate(() => (window as any).pv_problem_hint_auto());
-  await expect(hint).toBeHidden();
-  // remembered with the account: switching accounts clears the browser's
-  // storage, the hint stays away all the same
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await page.evaluate(() => (window as any).pv_problem_hint_auto());
-  await expect(hint).toBeHidden();
-
   // the entry at the bottom of the sidebar, above the search
   await expect(page.locator('.pv-nav-foot #bu_report_problem')).toBeVisible();
   await page.locator('#bu_report_problem').click();
@@ -154,28 +129,12 @@ test('Problem melden: als Schüler, ein eigenes Bild, oder ganz ohne Bild', asyn
   expect(by_text('Ohne Bild.').ReplyTo[0].Address).toBe(ACCOUNTS.schueler);
 });
 
-test('Problem melden am Handy: der Hinweis zeigt auf »Mehr«, dort der Eintrag', async ({ page }, testInfo) => {
+test('Problem melden am Handy: das Bild über die ganze Breite, der Finger scrollt', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'the phone layout');
   await login(page, ACCOUNTS.admin);
   await page.goto('/');
-  await page.evaluate(() => (window as any).pv_show_problem_hint());
-  const hint = page.locator('#pr_hint');
-  await expect(hint).toBeVisible();
-  await expect(hint).toContainText('Unter »Mehr« findest du »Problem melden«');
-  // above the tab bar's "Mehr", inside the screen
-  const more = (await page.locator('#bu_pv_more').boundingBox())!;
-  const bubble = (await hint.boundingBox())!;
-  expect(bubble.y + bubble.height).toBeLessThanOrEqual(more.y + 1);
-  expect(bubble.x).toBeGreaterThanOrEqual(0);
-  expect(bubble.x + bubble.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  // the bubble only points at the entry (it doesn't come back once closed)
-  await expect(page.locator('#bu_pr_hint_report')).toHaveCount(0);
-  await page.locator('#bu_pr_hint_ok').click();
-  await expect(hint).toBeHidden();
   // the picture over the whole width; nothing drawn until the pen is chosen
   // (a finger on the picture scrolls), then it draws
-  await page.locator('#bu_problem_close').evaluate((b: HTMLElement) => b.click());
-  await expect(page.locator('#problemReportModal')).toBeHidden();
   await page.evaluate(() => (window as any).pv_open_problem_report());
   await expect(page.locator('#problemReportModal')).toBeVisible();
   await page.locator('#bu_problem_shot').click();

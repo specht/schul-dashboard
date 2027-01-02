@@ -14,8 +14,7 @@
 .ui-preview.pv-standalone > .navbar,
 .ui-preview.pv-standalone .pv-tabbar,
 .ui-preview.pv-standalone .foot,
-.ui-preview.pv-standalone > .github,
-.ui-preview.pv-standalone .pr-bubble {
+.ui-preview.pv-standalone > .github {
     display: none !important;
 }
 

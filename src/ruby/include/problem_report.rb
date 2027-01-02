@@ -11,19 +11,6 @@ class Main < Sinatra::Base
     PROBLEM_REPORT_MAX_IMAGE = 4 * 1024 * 1024
     PROBLEM_REPORTS_PER_HOUR = 10
 
-    # the hint bubble about »Problem melden« (new design): once »Verstanden«,
-    # never again for this person – on every device, after switching accounts
-    # (seen: 0 shows one's own hint again – for the tests)
-    post '/api/problem_hint_seen' do
-        require_user!
-        data = parse_request_data(:optional_keys => [:seen], :types => {:seen => Integer}, :max_body_length => 64)
-        neo4j_query(<<~END_OF_QUERY, :email => @session_user[:email], :ts => data[:seen] == 0 ? nil : Time.now.to_i)
-            MATCH (u:User {email: $email})
-            SET u.problem_hint_seen = $ts;
-        END_OF_QUERY
-        respond(:ok => true)
-    end
-
     post '/api/report_problem' do
         require_user!
         data = parse_request_data(:required_keys => [:text, :page], :optional_keys => [:image, :device],
@@ -118,26 +105,13 @@ class Main < Sinatra::Base
         "<li class='nav-item nav-report-item'><a href='#' role='button' id='bu_report_problem' class='nav-link nav-icon' title='Problem melden'><div class='icon'><i class='ti ti-bug'></i></div><span class='nav-report-label'>Problem melden</span></a></li>"
     end
 
-    # the dialog (every page, logged in); in the new design also the bubble
-    # that points at the entry
+    # the dialog (every page, logged in)
     def problem_report_html
         return '' unless problem_report_here?
         h = ->(x) { CGI.escapeHTML(x.to_s) }
         to = h.(problem_report_to)
         name = h.(@session_user[:display_name] || @session_user[:email])
         email = h.(@session_user[:email])
-        # once per account, a bubble that points at the entry (not on the
-        # monitors, not on pages without the sidebar)
-        hint = new_design_page? && !standalone_page? ? <<~END_OF_HTML : ''
-            <div class="pr-bubble" id="pr_hint" role="status" hidden>
-                <i class="ti ti-arrow-left pr-bubble-arrow" id="pr_hint_arrow" aria-hidden="true"></i>
-                <div class="pr-bubble-text"><b>Das Dashboard sieht jetzt neu aus.</b> <span id="pr_hint_where">Wenn etwas nicht klappt oder fehlt: Hier unter »Problem melden« schreibst du direkt #{to}.</span></div>
-                <div class="pr-bubble-buttons">
-                    <button type="button" class="btn btn-sm pr-bubble-button" id="bu_pr_hint_ok">Verstanden</button>
-                </div>
-            </div>
-            <script>window.PR_HINT_AUTO = true; window.PR_HINT_SEEN = #{(@session_user || {})[:problem_hint_seen] ? 'true' : 'false'}; window.PR_TO = #{problem_report_to.to_json.gsub('</', '<\\/')};</script>
-        END_OF_HTML
         <<~END_OF_HTML
             <style>
                 .pr-to { color: var(--pv-muted, #6c757d); margin-bottom: 0.8em; }
@@ -186,19 +160,8 @@ class Main < Sinatra::Base
                 @media (prefers-reduced-motion: reduce) { .pr-spin { animation-duration: 2.5s; } }
                 .pr-hint { color: var(--pv-muted, #6c757d); font-size: 0.88em; margin: 0.35em 0 0; }
                 .pr-thanks { font-weight: 600; }
-                .pr-thanks[hidden], .pr-form[hidden], .pr-bubble[hidden] { display: none; }
+                .pr-thanks[hidden], .pr-form[hidden] { display: none; }
                 @media (max-width: 575px) { #pr_base { max-height: none; width: 100%; } .pr-canvas { display: block; } }
-                .pr-bubble { position: fixed; z-index: 8030; width: min(22rem, calc(100vw - 1.5rem)); display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 0.7rem; padding: 0.85rem 0.95rem; border-radius: 16px; background: var(--pv-surface, #fff); color: var(--pv-ink, #212529); box-shadow: 0 14px 44px rgba(0, 0, 0, 0.24), 0 0 0 2px var(--acc, #1a73e8); }
-                .pr-bubble-arrow { flex: none; font-size: 1.5rem; line-height: 1; color: var(--acc, #1a73e8); animation: pr-nudge 1.2s ease-in-out infinite; }
-                .pr-bubble.pr-bubble-below .pr-bubble-arrow { order: 3; margin-left: auto; }
-                @keyframes pr-nudge { 50% { transform: translateX(-4px); } }
-                .pr-bubble.pr-bubble-below .pr-bubble-arrow { animation-name: pr-nudge-down; }
-                @keyframes pr-nudge-down { 50% { transform: translateY(4px); } }
-                .pr-bubble-text { flex: 1 1 12rem; line-height: 1.4; }
-                .pr-bubble-buttons { flex: 1 1 100%; display: flex; gap: 0.5rem; justify-content: flex-end; }
-                .pr-bubble .pr-bubble-button { background: color-mix(in srgb, var(--pv-ink, #212529) 7%, transparent); border: 1px solid color-mix(in srgb, var(--pv-ink, #212529) 16%, transparent); color: var(--pv-ink, #212529); font-weight: 600; border-radius: 10px; }
-                .pr-bubble .pr-bubble-button:hover { background: color-mix(in srgb, var(--pv-ink, #212529) 12%, transparent); }
-                @media (prefers-reduced-motion: reduce) { .pr-bubble-arrow { animation: none; } }
             </style>
             <div class="modal" id="problemReportModal" tabindex="-1" role="dialog" aria-labelledby="problemReportTitle">
                 <div class="modal-dialog modal-lg" role="document">
@@ -242,7 +205,6 @@ class Main < Sinatra::Base
                 </div>
             </div>
             <div class="pr-taking" id="pr_taking" role="status" aria-live="polite" hidden><div class="pr-taking-card">#{PROBLEM_REPORT_SPINNER}<div><b>Einen Moment …</b><span>Das Bildschirmfoto wird aufgenommen, gleich geht es weiter.</span></div></div></div>
-            #{hint}
             <script>
                 window.addEventListener('load', function () {
                     var modal = $('#problemReportModal');
@@ -421,7 +383,7 @@ class Main < Sinatra::Base
                                         if ((r.width || r.height) && (r.bottom < -40 || r.top > h + 40 || r.right < -40 || r.left > w + 40)) return false;
                                     }
                                     if (without_menu && (node.id === 'navbarTogglerDemo02' || (node.classList && node.classList.contains('pv-menu-veil')))) return false;
-                                    return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-bubble') || node.classList.contains('pr-taking')));
+                                    return !(node.classList && (node.classList.contains('modal') || node.classList.contains('modal-backdrop') || node.classList.contains('pr-taking')));
                                 },
                             }).then(function (canvas) {
                                 set_shot(as_jpeg(canvas, canvas.width, canvas.height));
@@ -511,60 +473,6 @@ class Main < Sinatra::Base
                             document.getElementById('bu_problem_close').textContent = 'Schließen';
                         });
                     });
-                    // the new design: once, from the switch on, a bubble at the entry –
-                    // in the sidebar (desktop, tablet) or above "Mehr" (phones)
-                    var hint = document.getElementById('pr_hint');
-                    if (hint) {
-                        var KEY = 'pv_problem_hint_switch';
-                        var visible = function (el) { if (!el) return null; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; };
-                        var place = function () {
-                            if (hint.hidden) return;
-                            var entry = visible(document.getElementById('bu_report_problem'));
-                            var more = visible(document.getElementById('bu_pv_more'));
-                            var arrow = document.getElementById('pr_hint_arrow');
-                            var where = document.getElementById('pr_hint_where');
-                            hint.style.left = hint.style.top = hint.style.bottom = '';
-                            if (entry && entry.left < window.innerWidth / 2) {
-                                // beside the entry in the sidebar, the arrow pointing at it
-                                hint.classList.remove('pr-bubble-below');
-                                arrow.className = 'ti ti-arrow-left pr-bubble-arrow';
-                                where.textContent = 'Wenn etwas nicht klappt oder fehlt: Hier unter »Problem melden« schreibst du direkt ' + window.PR_TO + '.';
-                                var h = hint.offsetHeight;
-                                hint.style.left = (entry.right + 12) + 'px';
-                                hint.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, entry.top + entry.height / 2 - 20)) + 'px';
-                            } else {
-                                // above "Mehr" (phones), the arrow pointing down at it
-                                hint.classList.add('pr-bubble-below');
-                                arrow.className = 'ti ti-arrow-down pr-bubble-arrow';
-                                where.textContent = 'Wenn etwas nicht klappt oder fehlt: Unter »Mehr« findest du »Problem melden« und schreibst direkt ' + window.PR_TO + '.';
-                                var w = hint.offsetWidth;
-                                var x = more ? more.left + more.width / 2 - w + 28 : (window.innerWidth - w) / 2;
-                                hint.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x)) + 'px';
-                                hint.style.bottom = (more ? window.innerHeight - more.top + 10 : 16) + 'px';
-                            }
-                        };
-                        // remembered with the account (switching accounts and logging
-                        // out clear the browser's storage), and here for this page
-                        var done = function () {
-                            hint.hidden = true;
-                            try { localStorage.setItem(KEY, '1'); } catch (err) {}
-                            fetch('/api/problem_hint_seen', { method: 'POST', credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
-                        };
-                        // shows the bubble (tests call it directly; the page from the day on)
-                        window.pv_show_problem_hint = function () {
-                            hint.hidden = false;
-                            place();
-                        };
-                        window.pv_problem_hint_auto = function () {
-                            var seen = !!window.PR_HINT_SEEN;
-                            try { seen = seen || localStorage.getItem(KEY) === '1'; } catch (err) {}
-                            if (!seen) window.pv_show_problem_hint();
-                        };
-                        window.addEventListener('resize', place);
-                        document.getElementById('bu_pr_hint_ok').addEventListener('click', done);
-                        if (window.PR_HINT_AUTO) setTimeout(window.pv_problem_hint_auto, 600);
-                    }
                 });
             </script>
         END_OF_HTML

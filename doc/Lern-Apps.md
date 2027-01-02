@@ -693,7 +693,7 @@ getrennt vom Dashboard und von anderen Apps: Ihr Speicher im Browser
 
 - Alle Pfade relativ (siehe „Repository“).
 - Keine Cookies, keine Service Worker. `history.pushState` nur mit
-  relativen Pfaden.
+  relativen Pfaden (siehe „Zurück-Geste und Zurück-Taste“).
 
 Der Browser setzt außerdem diese Regeln durch (Content Security Policy):
 
@@ -868,6 +868,79 @@ freigegeben hat.
   nicht vor der ersten Ansicht. Wartet ein Teil auf seine Dateien, zeigt
   er das an seiner Stelle (etwa ein Knopf „Klänge laden …“, der erst
   danach bedienbar ist), mit dem Platz, den er danach braucht.
+
+### Zurück-Geste und Zurück-Taste
+
+Am Handy geht man mit einer Geste oder Taste zurück, am Rechner mit dem
+Knopf des Browsers. Eine App aus einer einzigen Seite verschwindet dabei
+ganz, wenn sie nichts dafür tut: Wer aus einer Übung nur zur Übersicht
+wollte, landet wieder im Dashboard. **Pflicht**, sobald die App mehr als
+eine Ansicht hat:
+
+- **Eine Ebene je Schritt.** Zurück tut dasselbe wie der Zurück-Knopf der
+  App: Aufgabe → Einheit → Übersicht. Was über der Ansicht liegt (Dialog,
+  Menü, Vollbild, eigene Tastatur), ist auch eine Ebene und schließt sich
+  zuerst.
+- **Aus der ersten Ansicht geht es hinaus.** Halte niemanden fest: keine
+  Einträge, die Zurück wirkungslos machen, keine Rückfrage beim Verlassen
+  (`beforeunload`). Öffnet ein Link gleich eine Übung (`?start=…`), ist
+  diese die erste Ansicht; der Zurück-Knopf der App führt dort zur
+  Übersicht.
+- **Nichts geht verloren.** Speichere laufend, nicht erst am Ende einer
+  Übung. Wer zurückgeht und die Übung wieder öffnet, macht dort weiter, wo
+  es sinnvoll ist.
+- **Nur was eine Ebene ist, kommt in den Verlauf.** Die nächste Aufgabe
+  derselben Übung, ein Reiter oder ein Filter ersetzt den Eintrag
+  (`replaceState`) oder lässt ihn, wie er ist. Sonst braucht es nach
+  zwanzig Aufgaben zwanzigmal Zurück.
+- **Einen Eintrag erst anlegen, wenn jemand getippt oder geklickt hat.**
+  Einträge, die eine Seite von selbst anlegt, überspringt Chrome beim
+  Zurückgehen.
+- **Der Rand gehört dem Gerät.** Die Geste beginnt am linken oder rechten
+  Rand. Lass dort auf etwa 24 px nichts beginnen, was man zieht oder wischt
+  (Regler, Zeichenfläche, Karten). Bereiche, die seitlich scrollen,
+  bekommen `overscroll-behavior-x: contain`, damit Wischen am Ende des
+  Bereichs nicht zurückführt.
+- **Ein eigener Zurück-Knopf bleibt nötig.** Vom Home-Bildschirm im
+  Vollbild gestartet, hat die App keinen Knopf des Browsers.
+
+So geht es mit wenig Code. Jede Ansicht ist ein einfaches Objekt, und nur
+`zeige()` zeichnet:
+
+```js
+const UEBERSICHT = { name: 'uebersicht' };
+
+// eine Ebene tiefer: Einheit, Aufgabe, Dialog
+function oeffne(ansicht) {
+  history.pushState({ ansicht, tiefe: (history.state?.tiefe ?? 0) + 1 }, '');
+  zeige(ansicht);
+}
+
+// dieselbe Ebene, anderer Inhalt: die nächste Aufgabe
+function ersetze(ansicht) {
+  history.replaceState({ ansicht, tiefe: history.state?.tiefe ?? 0 }, '');
+  zeige(ansicht);
+}
+
+// der Zurück-Knopf der App, auch „Schließen“ in einem Dialog
+function zurueck() {
+  if (history.state?.tiefe > 0) history.back();
+  else ersetze(UEBERSICHT);
+}
+
+// Geste, Taste oder Knopf des Browsers (und history.back() von oben)
+window.addEventListener('popstate', (e) => zeige(e.state?.ansicht ?? UEBERSICHT));
+
+LernApp.ready().then((info) => {
+  // nach dem Neuladen wieder dieselbe Ansicht
+  ersetze(history.state?.ansicht ?? (info.start ? { name: info.start } : UEBERSICHT));
+});
+```
+
+`zeige()` zeichnet die Ansicht ganz neu und schließt, was nicht dazugehört,
+etwa einen offenen Dialog. Die Adresse bleibt dabei gleich. Soll sie sich
+ändern, nimm nur relative Pfade. Übernimmt ein Framework den Verlauf
+(Router), gelten dieselben Regeln.
 
 ### Die Schnittstelle
 
@@ -1558,7 +1631,8 @@ und die Lehrkraft merkt es sonst erst im Unterricht.
   `webServer`). Jede Übung und jeder Einstieg aus `starts` öffnet sich
   ohne JavaScript-Fehler, in Handy- und Rechnergröße, hell und dunkel,
   ohne seitliches Scrollen; je eine Aufgabe richtig und falsch
-  beantworten. Lass jede Anfrage an einen anderen Server den Test
+  beantworten. Geh aus jeder Ansicht und jedem Dialog mit `page.goBack()`
+  eine Ebene zurück. Lass jede Anfrage an einen anderen Server den Test
   scheitern, so wie die Prüfung der Plattform.
 - **Mit den Regeln des Betriebs:** Der lokale Webserver schickt sie nicht
   mit. Setz sie in Playwright selbst und lass jeden Verstoß den Test
@@ -1726,6 +1800,8 @@ Kurz:
 - Tests unter tests/ (node --test, Playwright) vor jedem Push laufen lassen;
   jeder behobene Fehler bekommt einen Test.
 - Deutsch, du-Form, hell und dunkel; Pflicht: Handy, Tablet und Rechner.
+- Zurück (Geste, Taste, Browser) geht eine Ebene zurück wie der Knopf der
+  App, schließt zuerst Dialoge und führt aus der ersten Ansicht hinaus.
 - Gestaltung frei, aber nie mit dem Dashboard zu verwechseln: passend zum
   Dashboard gestaltet, dann Navigation in der eigenen Fläche; mit Leiste
   links oder unten, dann eigene Farben und Name der App in der Leiste.
@@ -1767,6 +1843,8 @@ Kurz:
 - [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
       Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,
       direkt aufgerufen und mit jedem Einstieg aus `starts` (`?start=…`)
+- [ ] Zurück-Geste am Handy und Zurück im Browser: eine Ebene je Schritt,
+      Dialoge zuerst, aus der ersten Ansicht hinaus; nichts geht verloren
 - [ ] funktioniert ohne Dashboard (anderer Server, ohne Anmeldung, ohne
       gespeicherten Stand)
 - [ ] keine `alert`/`confirm`/`prompt`
@@ -1789,6 +1867,10 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-02**
+  - Neue Pflicht: Die Zurück-Geste am Handy und Zurück im Browser führen in
+    der App eine Ebene zurück, statt sie zu verlassen (siehe „Zurück-Geste
+    und Zurück-Taste“, mit Beispielcode). Prüfe jede Ansicht und jeden
+    Dialog deiner App.
   - Schüleransicht: Lehrkräfte öffnen die App aus einer Zuweisung so, wie
     ihre Schüler:innen sie sehen (siehe „Einstellungen der Lehrkraft“). An
     der App ändert sich nichts; prüfe, dass sie als Schüler:in auch ohne

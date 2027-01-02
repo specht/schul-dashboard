@@ -325,7 +325,8 @@ test('Neues Design: Navigation der Bibliothek, Lehrkraft mit Verwaltung', async 
 
   // »Verwaltung«: its first page, its pages as the second row
   await manage.click();
-  await expect(page).toHaveURL(/\/bib_overview$/);
+  // (the page adds the hash of its first tab itself)
+  await expect(page).toHaveURL(/\/bib_overview(#bestaetigte-buecher)?$/);
   await expect(manage).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('.pv-bib-tabs-staff')).toHaveAttribute('aria-label', 'Verwaltung');
   await expect(staff).toHaveText(STAFF_TABS);

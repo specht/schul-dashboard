@@ -233,6 +233,14 @@ test('Lern-Apps Hausaufgaben: für den Kurs einschalten, im Kursbuch stellen, f�
   }
 });
 
+// a button that closes its own tab: the tab may be gone before the click
+// has returned
+async function clickToClose(p: Page, testId: string) {
+  const closed = p.waitForEvent('close');
+  await p.getByTestId(testId).click({ noWaitAfter: true }).catch((e) => { if (!p.isClosed()) throw e; });
+  await closed;
+}
+
 test('Lern-Apps Hausaufgaben: Aufgaben in der App auswählen, unten »Übernehmen«, zurück im Dashboard', async ({ page, baseURL }, testInfo) => {
   test.setTimeout(120_000);
   const app = await activeApp(baseURL, testInfo, 'wahl', { manifest: { settings: SETTINGS(true) }, files: CHOOSER });
@@ -298,9 +306,7 @@ test('Lern-Apps Hausaufgaben: Aufgaben in der App auswählen, unten »Übernehme
     expect((await appReady(p, app.url)).choose).not.toBeNull();
     await p.locator('#zwei').click();
     // taken over by the waiting dialog, the tab closes
-    const closed = p.waitForEvent('close');
-    await bar.getByTestId('lernapp_auswahl_uebernehmen').click({ noWaitAfter: true });
-    await closed;
+    await clickToClose(p, 'lernapp_auswahl_uebernehmen');
     await expect(m.getByTestId('lernapp_choose_hint')).toHaveText('Auswahl übernommen.');
     await expect(m.locator('.pv-la-rows-group')).toHaveText(['Brüche: 1 Aufgabe', 'Zahlen: 2 Aufgaben']);
     await expect(m.locator('#ti_lernapp_setting_anzahl')).toHaveValue('3');
@@ -310,9 +316,7 @@ test('Lern-Apps Hausaufgaben: Aufgaben in der App auswählen, unten »Übernehme
     ({ p, info } = await chooser());
     expect(info.choose).toMatchObject({ tasks: ['brueche/a', 'zahlen'], count: 3 });
     await p.locator('#keine').click();
-    const cancelled = p.waitForEvent('close');
-    await p.getByTestId('lernapp_auswahl_abbrechen').click({ noWaitAfter: true });
-    await cancelled;
+    await clickToClose(p, 'lernapp_auswahl_abbrechen');
     await expect(m.locator('.pv-la-rows-group')).toHaveText(['Brüche: 1 Aufgabe', 'Zahlen: 2 Aufgaben']);
 
     // the dashboard's tab was closed meanwhile: the dialog opens over there, as it was

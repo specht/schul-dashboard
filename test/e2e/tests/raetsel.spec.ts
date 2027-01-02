@@ -39,7 +39,8 @@ for (const [path, ground, title] of [
     try {
       await page.goto(path);
       await expect(page.locator('#main_container h1')).toBeVisible();
-      expect(await layout(page)).toEqual({
+      // (the ground fades in for 0.3 s)
+      await expect.poll(() => layout(page)).toEqual({
         dark: true, standalone: true, navbar: false, tabbar: false, foot: false,
         ground, backdrop: 'none', surface: 'rgba(0, 0, 0, 0)', heading: expect.stringContaining('PT Mono'), wide: false,
       });

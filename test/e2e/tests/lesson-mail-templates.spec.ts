@@ -136,6 +136,8 @@ async function openMailDialog(page: Page) {
   // the server's today (the browser here runs on UTC)
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const day = new Date(`${today}T12:00:00`);
+  // (the timetable shows the next week then, whose lessons have no mails yet)
+  test.skip(day.getDay() === 0 || day.getDay() === 6, 'no lessons today (weekend)');
   await showDayInTimetable(page, day).catch(() => {});
   const lessons = timetableEntries(page, day);
   let found = false;
@@ -593,9 +595,15 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
   expect((await send(nextWeek)).status()).not.toBe(200);
   expect((await page.request.post('/api/cancel_email', { data: { tag } })).status()).toBe(200);
 
+  // tidy up
+  await page.request.post('/api/save_lesson_mail_template', {
+    data: { reason, label: name, color: '#143b86', status: 'hidden', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' },
+  });
+
   // in the timetable: the mail button on a lesson of last week
-  await page.goto('/');
   const lastWeekDay = new Date(`${lastWeek}T12:00:00`);
+  test.skip(lastWeekDay.getDay() === 0 || lastWeekDay.getDay() === 6, 'no lessons a week ago (weekend)');
+  await page.goto('/');
   await showDayInTimetable(page, lastWeekDay).catch(() => {});
   const lessons = timetableEntries(page, lastWeekDay);
   let found = false;
@@ -611,11 +619,6 @@ test('Mails aus dem Unterricht: auch Tage nach der Stunde, mit Datum', async ({ 
   }
   test.skip(!found, 'Clarke had no lesson a week ago');
   expect(found).toBe(true);
-
-  // tidy up
-  await page.request.post('/api/save_lesson_mail_template', {
-    data: { reason, label: name, color: '#143b86', status: 'hidden', sender: 'teachers', cc_klassenleitung: false, note_hint: '', subject: 'Probe', body: 'Probe' },
-  });
 });
 
 // The class's overview of sent mails outlines what came in since one last

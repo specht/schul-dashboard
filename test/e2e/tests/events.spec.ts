@@ -70,7 +70,8 @@ test('Verschobener Termin verschwindet aus der alten Woche (kein Geister-Termin)
 
   // teacher moves the appointment to the following Monday
   await page.goto('/events');
-  await page.locator('.pv-events-upcoming .pv-event', { hasText: title }).locator('.pv-lrow-title').click();
+  // (on weekends that Friday is over: then it is among the recent ones)
+  await page.locator('.pv-events-upcoming .pv-event, .pv-events-recent .pv-event', { hasText: title }).locator('.pv-lrow-title').click();
   await expect(page.locator('#composeModal')).toBeVisible();
   await page.locator('#ti_date').fill(isoDate(newDay));
   const updated = page.waitForResponse('**/api/update_event');

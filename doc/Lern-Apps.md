@@ -942,6 +942,13 @@ etwa einen offenen Dialog. Die Adresse bleibt dabei gleich. Soll sie sich
 ändern, nimm nur relative Pfade. Übernimmt ein Framework den Verlauf
 (Router), gelten dieselben Regeln.
 
+Die Fenster der Plattform (Info-Knopf und „Fehler melden“) schließt Zurück
+von selbst, deine App merkt davon nichts. Solange eines offen ist, liegt
+dafür ein eigener Eintrag im Verlauf, mit einer Kopie deines
+`history.state` und dem Feld `lernapp_fenster`. Voraussetzung: `state` ist
+ein einfaches Objekt (oder `null`), und `lernapp-1.js` steht vor deinem
+eigenen Code.
+
 ### Die Schnittstelle
 
 Binde in jede HTML-Seite der App dieses Skript im `<head>` ein, vor deinem
@@ -1871,6 +1878,9 @@ der `AGENTS.md` der App kam.
     der App eine Ebene zurück, statt sie zu verlassen (siehe „Zurück-Geste
     und Zurück-Taste“, mit Beispielcode). Prüfe jede Ansicht und jeden
     Dialog deiner App.
+  - Zurück schließt auch den Info-Knopf und „Fehler melden“, ohne dass die
+    App etwas dafür tut; ein Tipp daneben schließt sie ebenfalls. Übernimm
+    die aktuelle `_lernapp/lernapp-1.js`.
   - Schüleransicht: Lehrkräfte öffnen die App aus einer Zuweisung so, wie
     ihre Schüler:innen sie sehen (siehe „Einstellungen der Lehrkraft“). An
     der App ändert sich nichts; prüfe, dass sie als Schüler:in auch ohne

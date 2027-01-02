@@ -493,7 +493,109 @@
         });
     }
 
-    var readyPromise = fetchJson(new URL('app.json', base)).then(function (a) {
+    // ---------- back closes the platform's panels first ----------
+
+    // The back gesture, key or button closes an open panel (info, »Fehler
+    // melden«) instead of leaving the app's view: while one is open, an entry
+    // of its own lies on top of the history, a copy of the app's entry with a
+    // mark. The app's own popstate handlers never hear of it – this listener
+    // is the first one (the script stands in the <head>).
+    var LAYER_MARK = 'lernapp_fenster';
+    var layer = null;          // the open panel: { id, close, length }
+    var ownBack = null;        // our own history.back() is under way: what comes after it
+
+    var historyGo = history.go;
+
+    function layerMark(state) {
+        return isPlainObject(state) && typeof state[LAYER_MARK] === 'string' ? state[LAYER_MARK] : null;
+    }
+
+    function removeEntry(then) {
+        ownBack = then ? [then] : [];
+        var mine = ownBack;
+        historyGo.call(history, -1);
+        // should the browser not answer: go on without
+        setTimeout(function () { if (ownBack === mine) backDone(); }, 1000);
+    }
+
+    function backDone() {
+        var todo = ownBack;
+        ownBack = null;
+        todo.forEach(function (f) { f(); });
+    }
+
+    window.addEventListener('popstate', function (e) {
+        if (ownBack) {
+            e.stopImmediatePropagation();
+            backDone();
+            return;
+        }
+        if (!layer || layerMark(e.state) === layer.id) return;
+        e.stopImmediatePropagation();
+        var l = layer;
+        layer = null;
+        l.close(true);
+    });
+
+    // close(byBack): hides the panel. Only one panel at a time.
+    function openLayer(close) {
+        var l = { id: Math.random().toString(36).slice(2), close: close, length: 0 };
+        var old = layer;
+        layer = l;
+        if (old) {
+            old.close(false);
+            if (layerMark(history.state) === old.id) {
+                // the new panel takes the entry over
+                l.id = old.id;
+                l.length = old.length;
+                return l;
+            }
+        }
+        function add() {
+            if (layer !== l) return;
+            // entries nobody touched the page for: Chrome skips them anyway
+            if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+            var state = history.state;
+            if (state !== null && !isPlainObject(state)) return;
+            state = Object.assign({}, state);
+            state[LAYER_MARK] = l.id;
+            try { history.pushState(state, ''); } catch (e) { return; }
+            l.length = history.length;
+        }
+        if (ownBack) ownBack.push(add); else add();
+        return l;
+    }
+
+    // the panel goes another way (its button, Escape, a reload): its entry
+    // goes too, if it is still the top one
+    function closeLayer(l, then) {
+        var mine = !!l && layer === l;
+        if (mine) layer = null;
+        if (mine && !ownBack && layerMark(history.state) === l.id && history.length === l.length) removeEntry(then);
+        else if (then) then();
+    }
+
+    // the app itself goes back while a panel is open (its key, a timer): the
+    // panel closes and its entry goes first, so the app's steps are its own
+    function appGoes(steps) {
+        var go = function () { historyGo.call(history, steps); };
+        if (ownBack) { ownBack.push(go); return; }
+        if (!layer || !(steps < 0)) { go(); return; }
+        var l = layer;
+        l.close(false);
+        closeLayer(l, go);
+    }
+    history.go = function (steps) { appGoes(Number(steps) || 0); };
+    history.back = function () { appGoes(-1); };
+
+    // reloaded while a panel was open: its entry is left over
+    var cleanHistory = new Promise(function (resolve) {
+        if (layerMark(history.state)) removeEntry(resolve); else resolve();
+    });
+
+    var readyPromise = cleanHistory.then(function () {
+        return fetchJson(new URL('app.json', base));
+    }).then(function (a) {
         if (!isPlainObject(a) || typeof a.id !== 'string' || typeof a.dashboard !== 'string') throw new Error('no app');
         return a;
     }).then(function (a) {
@@ -922,7 +1024,9 @@
         '.knopf:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }',
         '.fest { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2147483000; }',
         '.panel { position: fixed; z-index: 2147483001; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: 0 4px 24px rgba(0,0,0,.25); }',
-        '.panel[hidden] { display: none; }',
+        '.panel[hidden], .dahinter[hidden] { display: none; }',
+        // the app behind an open panel: seen, not used (a tap closes the panel)
+        '.dahinter { position: fixed; inset: 0; z-index: 2147483000; }',
         '@media (max-width: 480px) { .panel { left: 0; right: 0; bottom: 0; width: 100%; border-radius: 12px 12px 0 0; max-height: 85vh; } }',
         '.stopp { box-sizing: border-box; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }',
         '.stopp::backdrop { background: rgba(0,0,0,.45); }',
@@ -1112,7 +1216,7 @@
         ok.addEventListener('click', function () {
             ok.disabled = true;
             o.action().then(function () {
-                location.reload();
+                closeLayer(layer, function () { location.reload(); });
             }, function (e) {
                 box.textContent = '';
                 box.appendChild(el('p', { 'data-testid': o.testid + '_fehler' }, e.message.replace(/^LernApp: /, '')));
@@ -1221,20 +1325,33 @@
                                    'aria-expanded': 'false', 'data-testid': 'lernapp_info' });
         knopf.innerHTML = ICON_INFO;
         var panel = el('div', { 'class': 'panel', role: 'dialog', 'aria-labelledby': 'lernapp-info-titel', hidden: '' });
-        function close() {
+        var behind = el('div', { 'class': 'dahinter', hidden: '', 'data-testid': 'lernapp_dahinter' });
+        var open = null;
+        function hide() {
+            open = null;
             panel.hidden = true;
+            behind.hidden = true;
             knopf.setAttribute('aria-expanded', 'false');
-            knopf.focus();
+            knopf.focus({ preventScroll: true });
         }
+        function close() {
+            var l = open;
+            hide();
+            closeLayer(l);
+        }
+        behind.addEventListener('click', close);
         knopf.addEventListener('click', function () {
             if (!panel.hidden) { close(); return; }
             fillPanel(panel, close);
             panel.hidden = false;
+            behind.hidden = false;
+            open = openLayer(hide);
             knopf.setAttribute('aria-expanded', 'true');
             panel.querySelector('.zu').focus();
         });
         panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
         made.shadow.appendChild(knopf);
+        made.shadow.appendChild(behind);
         made.shadow.appendChild(panel);
         if (problem) knopf.setAttribute('data-problem', '1');
     }
@@ -1273,7 +1390,7 @@
         }
         function viaLogin() {
             storageSet('sessionStorage', prefix + 'feedback', JSON.stringify({ text: text, view: view || '', details: !!technical }));
-            location.replace(loginUrl());
+            closeLayer(layer, function () { location.replace(loginUrl()); });
             return new Promise(function () {});
         }
         if (!token) return viaLogin();
@@ -1290,29 +1407,41 @@
     }
 
     var feedbackOpen = null;
+    var feedbackDraft = '';    // left with »back«: there again the next time
 
     // the form: what is sent, shown as it is sent; resolves true once sent
     function openFeedback(o) {
-        if (feedbackOpen) feedbackOpen(false);
         return new Promise(function (resolve) {
             var made = makeHost(document.body);
             var panel = el('div', { 'class': 'panel', role: 'dialog', 'aria-labelledby': 'lernapp-melden-titel', 'data-testid': 'lernapp_melden' });
             var opener = document.activeElement;
-            function close(sent) {
-                if (feedbackOpen !== close) return;
+            var sent = false;
+            function hide(byBack) {
+                if (feedbackOpen !== hide) return;
                 feedbackOpen = null;
+                feedbackDraft = byBack && !sent ? text.value : '';
                 made.host.remove();
                 if (opener && opener.focus) opener.focus({ preventScroll: true });
                 resolve(sent);
             }
-            feedbackOpen = close;
-            panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(false); });
+            function close() {
+                if (feedbackOpen !== hide) return;
+                hide(false);
+                closeLayer(open);
+            }
+            // (a form already open goes, this one takes its place)
+            var open = openLayer(hide);
+            feedbackOpen = hide;
+            var behind = el('div', { 'class': 'dahinter' });
+            behind.addEventListener('click', function () { if (sent || text.value.trim() === '') close(); });
+            made.shadow.appendChild(behind);
+            panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
             var kopf = el('div', { 'class': 'kopf' });
             kopf.appendChild(el('h2', { id: 'lernapp-melden-titel' }, 'Fehler melden'));
             var zu = el('button', { 'class': 'zu', type: 'button', 'aria-label': 'Schließen' });
             zu.innerHTML = ICON_X;
-            zu.addEventListener('click', function () { close(false); });
+            zu.addEventListener('click', close);
             kopf.appendChild(zu);
             panel.appendChild(kopf);
             if (o.afterLogin) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Du bist wieder angemeldet. Schau die Meldung noch einmal an und sende sie.'));
@@ -1324,7 +1453,7 @@
             if (!app) panel.appendChild(el('p', { 'class': 'hinweis' }, 'Lokaler Test: Gesendet wird nichts, die Meldung steht in der Konsole.'));
             panel.appendChild(el('label', { 'class': 'feld', 'for': 'lernapp-melden-text' }, 'Was ist passiert?'));
             var text = el('textarea', { id: 'lernapp-melden-text', maxlength: '2000', rows: '4', 'data-testid': 'lernapp_melden_text' });
-            text.value = typeof o.text === 'string' ? o.text : '';
+            text.value = typeof o.text === 'string' ? o.text : feedbackDraft;
             panel.appendChild(text);
             if (!named) panel.appendChild(el('p', { 'class': 'leise' }, 'Bitte ohne Namen oder andere persönliche Angaben.'));
             var wahl = el('label', { 'class': 'wahl' });
@@ -1346,7 +1475,7 @@
             panel.appendChild(status);
             var knoepfe = el('div', { 'class': 'knoepfe' });
             var cancel = el('button', { type: 'button' }, 'Abbrechen');
-            cancel.addEventListener('click', function () { close(false); });
+            cancel.addEventListener('click', close);
             var send = el('button', { type: 'button', 'data-testid': 'lernapp_melden_senden' }, 'Senden');
             function update() { send.disabled = text.value.trim() === ''; }
             text.addEventListener('input', update);
@@ -1356,13 +1485,14 @@
                 status.hidden = false;
             }
             function thanks() {
+                sent = true;
                 panel.textContent = '';
                 var k = el('div', { 'class': 'kopf' });
                 k.appendChild(el('h2', { id: 'lernapp-melden-titel' }, 'Danke!'));
                 panel.appendChild(k);
                 panel.appendChild(el('p', { 'data-testid': 'lernapp_melden_danke' }, app ? 'Deine Meldung ist angekommen.' : 'Lokaler Test: Die Meldung steht in der Konsole.'));
                 var ok = el('button', { type: 'button' }, 'Schließen');
-                ok.addEventListener('click', function () { close(true); });
+                ok.addEventListener('click', close);
                 var kk = el('div', { 'class': 'knoepfe' });
                 kk.appendChild(ok);
                 panel.appendChild(kk);

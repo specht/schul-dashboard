@@ -164,6 +164,83 @@ test('Lern-Apps Schnittstelle: Einstiege über ?start=, hell und dunkel', async 
   await expect(host).toHaveClass(/dark/);
 });
 
+// The back gesture or button closes the platform's panels first; the app's
+// own history never notices.
+test('Lern-Apps Schnittstelle: Zurück schließt zuerst den Info-Knopf und die Meldung, die App bleibt, wo sie ist', async ({ page }) => {
+  await login(page, ACCOUNTS.schueler);
+  await openApp(page, STUFE_0);
+  // a view of the app's own, one level deep
+  await page.evaluate(() => {
+    const w = window as any;
+    w.pops = [];
+    window.addEventListener('popstate', (e) => w.pops.push(e.state));
+    history.replaceState({ ansicht: 'uebersicht' }, '');
+  });
+  const pops = () => page.evaluate(() => (window as any).pops);
+  const state = () => page.evaluate(() => history.state);
+  const info = page.getByTestId('lernapp_info');
+  const panel = page.getByRole('dialog');
+  await info.click();
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  expect(await pops()).toEqual([]);
+  expect(await state()).toEqual({ ansicht: 'uebersicht' });
+  await page.evaluate(() => history.pushState({ ansicht: 'uebung' }, ''));
+
+  // closed another way: no entry is left over
+  for (const close of [
+    () => panel.getByRole('button', { name: 'Schließen' }).click(),
+    () => page.keyboard.press('Escape'),
+    // a tap beside it: nothing in the app behind is used
+    () => page.getByTestId('lernapp_dahinter').click({ position: { x: 5, y: 5 } }),
+  ]) {
+    await info.click();
+    await expect(panel).toBeVisible();
+    await close();
+    await expect(panel).toBeHidden();
+    await expect.poll(state).toEqual({ ansicht: 'uebung' });
+  }
+
+  // reloaded with the panel open: nothing left over either
+  await info.click();
+  await expect(panel).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect.poll(state).toEqual({ ansicht: 'uebung' });
+  await page.evaluate(() => {
+    const w = window as any;
+    w.pops = [];
+    window.addEventListener('popstate', (e) => w.pops.push(e.state));
+  });
+
+  // a report half written comes back the next time
+  const text = page.getByTestId('lernapp_melden_text');
+  const report = () => page.evaluate(() => { (window as any).LernApp.feedback(); });
+  await report();
+  await text.fill('Die Aufgabe');
+  await page.goBack();
+  await expect(text).toBeHidden();
+  await report();
+  await expect(text).toHaveValue('Die Aufgabe');
+  await panel.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(text).toBeHidden();
+  await expect.poll(state).toEqual({ ansicht: 'uebung' });
+  expect(await pops()).toEqual([]);
+
+  // the app itself goes back while the panel is open: its own steps count
+  await page.evaluate(() => history.pushState({ ansicht: 'aufgabe' }, ''));
+  await info.click();
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => history.go(-1));
+  await expect.poll(pops).toEqual([{ ansicht: 'uebung' }]);
+  await expect(panel).toBeHidden();
+
+  // now it is the app's turn
+  await page.goBack();
+  await expect.poll(pops).toEqual([{ ansicht: 'uebung' }, { ansicht: 'uebersicht' }]);
+});
+
 test('Lern-Apps Schnittstelle: hell oder dunkel im Info-Knopf gewählt, für diese App auf diesem Gerät', async ({ page }) => {
   const html = page.locator('html');
   const choice = page.getByTestId('lernapp_farben');

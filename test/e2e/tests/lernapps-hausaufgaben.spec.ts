@@ -276,6 +276,8 @@ test('Lern-Apps Hausaufgaben: Aufgaben in der App auswählen, unten »Übernehme
     await expect(bar.getByTestId('lernapp_auswahl_zahl')).toHaveText('3 Aufgaben');
     await expect(bar.getByTestId('lernapp_auswahl_details')).toHaveText('aus 2 Themen');
     // at the lower edge, whole, and the info button isn't under it
+    // (once it has slid in)
+    await bar.evaluate((b) => Promise.all(b.getAnimations().map((x) => x.finished)));
     const size = p.viewportSize()!;
     const place = (await bar.boundingBox())!;
     expect(place.y).toBeGreaterThan(size.height / 2);

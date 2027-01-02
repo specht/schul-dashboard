@@ -464,6 +464,7 @@ test('Lern-Apps Schnittstelle: »Stand zurücksetzen« im Info-Knopf löscht den
   await page.getByTestId('lernapp_info').click();
   await page.getByTestId('lernapp_zuruecksetzen').click();
   let saveWhileDeleting: Promise<unknown> | null = null;
+  // (the route stays: taking it away while the page reloads can hang)
   await page.route('**/api/lernapp/v1/state', async (route: any) => {
     if (route.request().method() === 'DELETE') {
       saveWhileDeleting = page.evaluate(() => (window as any).LernApp.save({ version: 1, beste: 7 })).catch(() => null);
@@ -477,7 +478,6 @@ test('Lern-Apps Schnittstelle: »Stand zurücksetzen« im Info-Knopf löscht den
   await page.getByTestId('lernapp_zuruecksetzen_ok').click();
   expect((await deleted).status()).toBe(200);
   expect(saveWhileDeleting).not.toBeNull();
-  await page.unroute('**/api/lernapp/v1/state');
   await expect(page.locator('#beste')).toHaveText('0');
   expect(await page.evaluate(() => (window as any).LernApp.load())).toBeNull();
   expect(saved, 'nothing saved after »Zurücksetzen«').toEqual([]);

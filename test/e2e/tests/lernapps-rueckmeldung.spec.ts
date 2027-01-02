@@ -9,8 +9,8 @@ import { request as playwrightRequest, APIRequestContext, Page } from '@playwrig
 // and takes it back at the end.
 //
 // Example data: Fachraum (Fr) teaches Naturwissenschaften in 5a (Max, Elli,
-// Mallory); Torstensonin (Ta) leads class 11 (Alice and the test students,
-// more than five).
+// Mallory); Clarke (Cl) teaches 5a too and Latein in 11/12 (Alice, Bob), five
+// students together.
 
 const DASHBOARD = 'http://localhost:8125';
 const STUFE_1 = 'http://beispiel-stufe-1.apps.localhost:8125';
@@ -18,7 +18,7 @@ const STUFE_2 = 'http://beispiel-stufe-2.apps.localhost:8125';
 const LOKAL_2 = 'http://lokal-stufe-2.apps.localhost:8125';
 const APP = 'beispiel-stufe-2';
 const FR = 'fachraum@beispielschule.de';
-const TA = 'torstensonin@beispielschule.de';
+const CL = ACCOUNTS.admin;
 const COURSE = 'Nawi_5a';
 
 async function ready(page: Page) {
@@ -120,7 +120,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     const results = modal.getByTestId('la_feedback_results');
     await expect(results).toContainText(/0 erledigt, 1 begonnen, \d+ nicht begonnen/);
     const resultRow = results.locator('tbody', { hasText: name });
-    await expect(resultRow.locator('td')).toHaveText([`${name} (5a)`, 'begonnen', '2']);
+    await expect(resultRow.locator('td')).toHaveText([`${name} (5a)`, 'begonnen', '2', 'Extra-Aufgaben']);
     // the sum for the course, no mean (it shouldn't read like a grade)
     await expect(results.locator('tfoot tr')).toHaveCount(1);
     await expect(results.locator('tfoot tr').first()).toContainText('Summe');
@@ -143,7 +143,7 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
     await teacher.reload();
     await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${id}"]`), 'Rückmeldungen');
     await expect(modal.getByTestId('la_feedback_results').locator('tbody', { hasText: name }).locator('td'))
-      .toHaveText([`${name} (5a)`, 'erledigt', '10']);
+      .toHaveText([`${name} (5a)`, 'erledigt', '10', 'Extra-Aufgaben']);
 
     // the student sees her own line, the same way
     await page.goto('/lernapps');
@@ -165,15 +165,18 @@ test('Lern-Apps Rückmeldung: über die Freischaltung geöffnet meldet die App, 
 
 test('Lern-Apps Rückmeldung: nur deklarierte Zahlen, nur von Schüler:innen der Freischaltung, Summen ab fünf', async ({ page, newUserPage, request, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
-  const ta = await teacherContext(baseURL, TA);
+  const cl = await teacherContext(baseURL, CL);
   const fr = await teacherContext(baseURL, FR);
-  const forClass = await assign(ta, { kind: 'class', klasse: '11' });
+  const forFive = await assign(cl, {
+    kind: 'students',
+    emails: [ACCOUNTS.schueler_oberstufe, ACCOUNTS.schueler, ROLE_ACCOUNTS.sv, 'bob.mustermann@mail.beispielschule.de', 'anonymous.2342@mail.beispielschule.de'],
+  });
   const forCourse = await assign(fr, { kind: 'course', lesson_key: COURSE });
   try {
-    // Alice in class 11: sums for the common goal (more than five in the class)
+    // Alice, one of five: sums for the common goal
     await login(page, ACCOUNTS.schueler_oberstufe, { fresh: true });
-    const info = await openApp(page, `${STUFE_2}/?freischaltung=${forClass}`);
-    expect(info.assignment).toEqual({ id: forClass, start: null, class_totals: { geloest: 0 } });
+    const info = await openApp(page, `${STUFE_2}/?freischaltung=${forFive}`);
+    expect(info.assignment).toEqual({ id: forFive, start: null, class_totals: { geloest: 0 } });
     const token = await tokenOf(page, APP);
     const headers = { Authorization: `Bearer ${token}`, Origin: STUFE_2 };
     const put = (path: string, data: object) => request.put(`${DASHBOARD}/api/lernapp/v1/${path}`, { headers, data });
@@ -188,29 +191,31 @@ test('Lern-Apps Rückmeldung: nur deklarierte Zahlen, nur von Schüler:innen der
     // result(): only for an assignment that reaches her, with »erledigt«
     expect((await put('result', { freischaltung: 'gibtesnicht123', ergebnis: { erledigt: false } })).status()).toBe(403);
     expect((await put('result', { freischaltung: forCourse, ergebnis: { erledigt: false } })).status()).toBe(403);
-    expect((await put('result', { freischaltung: forClass, ergebnis: { geloest: 3 } })).status()).toBe(422);
-    const sent = await put('result', { freischaltung: forClass, ergebnis: { erledigt: false, geloest: 7 } });
+    expect((await put('result', { freischaltung: forFive, ergebnis: { geloest: 3 } })).status()).toBe(422);
+    const sent = await put('result', { freischaltung: forFive, ergebnis: { erledigt: false, geloest: 7 } });
     expect(sent.status()).toBe(200);
     expect((await sent.json()).weggelassen).toBeUndefined();
     // the sum, never single values
     await page.reload();
-    expect((await ready(page)).assignment).toEqual({ id: forClass, start: null, class_totals: { geloest: 7 } });
+    expect((await ready(page)).assignment).toEqual({ id: forFive, start: null, class_totals: { geloest: 7 } });
     await expect(page.locator('#zusammen')).toHaveText('Zusammen habt ihr schon 7 Aufgaben gelöst.');
     // opened without (or with someone else's) assignment: none
     expect((await openApp(page, `${STUFE_2}/`)).assignment).toBeNull();
     expect((await openApp(page, `${STUFE_2}/?freischaltung=${forCourse}`)).assignment).toBeNull();
 
     // only her teacher sees it, and only students their own line
-    const feedback = await ta.post('/api/lernapp_feedback', { data: { id: forClass } });
+    const feedback = await cl.post('/api/lernapp_feedback', { data: { id: forFive } });
     expect(feedback.status()).toBe(200);
     const f = (await feedback.json()).feedback;
     const alice = f.students.findIndex((st: any) => st.name.startsWith('Alice'));
     expect(f.students[alice]).toMatchObject({ status: 'begonnen', ergebnis: { geloest: 7 } });
     expect(f.weeks[0].werte[alice]).toEqual({ richtig: 4, reihen: { r2: 'sicher', r3: 'neu' } });
-    expect(JSON.stringify(f)).not.toContain('@');
-    expect((await fr.post('/api/lernapp_feedback', { data: { id: forClass } })).status()).not.toBe(200);
+    // (each student's address once, for »Extra-Aufgaben«)
+    expect(f.students[alice].email).toBe(ACCOUNTS.schueler_oberstufe);
+    expect(JSON.stringify({ ...f, students: f.students.map(({ email, ...rest }: any) => rest) })).not.toContain('@');
+    expect((await fr.post('/api/lernapp_feedback', { data: { id: forFive } })).status()).not.toBe(200);
     expect((await page.request.post(`${DASHBOARD}/api/lernapp_feedback_mine`, { data: { id: forCourse, app_id: APP } })).status()).not.toBe(200);
-    const own = await page.request.post(`${DASHBOARD}/api/lernapp_feedback_mine`, { data: { id: forClass, app_id: APP } });
+    const own = await page.request.post(`${DASHBOARD}/api/lernapp_feedback_mine`, { data: { id: forFive, app_id: APP } });
     expect(own.status()).toBe(200);
     expect((await own.json()).feedback.students).toEqual([{ name: 'Du', klasse: '11', status: 'begonnen', ergebnis: { geloest: 7 } }]);
 
@@ -228,7 +233,7 @@ test('Lern-Apps Rückmeldung: nur deklarierte Zahlen, nur von Schüler:innen der
   } finally {
     await unassign(fr, forCourse);
     // taking it back takes the results along
-    await unassign(ta, forClass);
+    await unassign(cl, forFive);
   }
 });
 
@@ -358,7 +363,7 @@ test('Lern-Apps Schüleransicht: die Lehrkraft sieht die App wie ihre Schüler:i
 test('Lern-Apps Schüleransicht: nur für die Lehrkraft der Zuweisung, nicht für Schüler:innen', async ({ baseURL, request }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'request checks, once');
   const fr = await teacherContext(baseURL, FR);
-  const ta = await teacherContext(baseURL, TA);
+  const other = await teacherContext(baseURL, CL);
   const max = await teacherContext(baseURL, ACCOUNTS.schueler);
   const id = await assign(fr, { kind: 'course', lesson_key: COURSE });
   const url = (app: string, ansicht: string) => `/lernapp/login?app=${app}&ansicht=${ansicht}`;
@@ -369,14 +374,14 @@ test('Lern-Apps Schüleransicht: nur für die Lehrkraft der Zuweisung, nicht fü
     const before = await request.get(url(APP, id), { maxRedirects: 0 });
     expect(before.status()).toBe(303);
     expect(decodeURIComponent(before.headers()['location'])).toContain(`ansicht=${id}`);
-    expect(await status(ta, url(APP, id))).toBe(404);
+    expect(await status(other, url(APP, id))).toBe(404);
     expect(await status(max, url(APP, id))).toBe(403);
     expect(await status(fr, url('beispiel-stufe-1', id))).toBe(404);
     expect(await status(fr, url(APP, 'gibtesnicht123'))).toBe(404);
     expect(await status(fr, url(APP, "x'--"))).toBe(404);
   } finally {
     await unassign(fr, id);
-    await ta.dispose();
+    await other.dispose();
     await max.dispose();
   }
 });

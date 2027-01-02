@@ -91,7 +91,9 @@ wird, steht im Teil „Für die KI“.
 | **Mikrofon, Kamera, MIDI:** singen, klatschen, fotografieren, ein Keyboard anschließen; nichts davon verlässt das Gerät | 0 | „Die Schüler:innen sollen die Töne auf einem MIDI-Keyboard spielen.“ |
 | **Einstellungen beim Zuweisen:** Anzahl, Schwierigkeit, eigene Wörter oder Themen, für jede Zuweisung anders, auf Wunsch mit Beispielbildern | 0 | „Beim Zuweisen möchte ich die Zahl der Aufgaben und eine eigene Wortliste eintragen.“ |
 | **Deine Einstellungen:** was du immer gleich machst, wählst du nur einmal; andere Lehrkräfte wählen für sich | 0 | „Jede Lehrkraft soll einmal wählen, wie schriftlich subtrahiert wird.“ |
-| **Zuweisen aus der App:** du stellst in der App etwas zusammen, ein Knopf öffnet das Zuweisen mit dieser Auswahl | 0 | „Lehrkräfte sollen in der App Themen ankreuzen und sie mit einem Knopf zuweisen können.“ |
+| **Hausaufgaben aus der App:** im Kursbuch wählst du Themen und Aufgaben aus, für alle im Kurs oder extra für einzelne; die Zeit steht dabei | 0 | „Ich möchte einzelne Aufgaben als Hausaufgabe aufgeben können.“ |
+| **Aufgaben in der App auswählen:** statt einer Liste im Dashboard eine eigene Seite deiner App, auf der du jede Aufgabe ansehen kannst | 0 | „Beim Auswählen möchte ich die Aufgaben so sehen, wie die Schüler:innen sie bekommen.“ |
+| **Passend zur Klassenstufe:** die App weiß, in welcher Klassenstufe jemand ist und ob im LK oder GK, und zeigt zuerst, was dazu gehört | 1 | „Zeig zuerst die Themen der eigenen Klassenstufe.“ |
 | **Fehler melden:** Schüler:innen und Lehrkräfte schicken dir Fehler und Ideen aus der App | 0 | „Bau einen Knopf »Fehler melden« ein.“ |
 | **Weitermachen auf jedem Gerät:** der Lernstand liegt im Dashboard, schwierige Aufgaben kommen öfter dran | 1 | „Die App soll sich merken, was schon sitzt, auch auf einem anderen Gerät.“ |
 | **Anrede mit Vornamen** | 1 | „Begrüß die Schüler:innen mit ihrem Vornamen.“ |
@@ -145,8 +147,8 @@ es, wenn eine App es braucht.
   Browser oder über das Dashboard (ab Stufe 1).
 - Eine eigene Benutzerverwaltung: keine Konten, Passwörter, Rollen oder
   Gruppen in der App. Ob jemand Schüler:in oder Lehrkraft ist, sagt das
-  Dashboard, ab Stufe 1 auch den Vornamen; wer eine App bekommt, legst du
-  im Dashboard beim Zuweisen fest.
+  Dashboard, ab Stufe 1 auch den Vornamen und die Klassenstufe; wer eine
+  App bekommt, legst du im Dashboard beim Zuweisen fest.
 - Mehrere Geräte zusammen: kein Spielen gegeneinander, kein gemeinsames
   Arbeiten in Echtzeit, keine Nachrichten zwischen Schüler:innen, keine
   Daten, die sich Apps untereinander teilen.
@@ -159,7 +161,7 @@ es, wenn eine App es braucht.
 - KI-Dienste aus der App heraus aufrufen.
 - Nach Namen, E-Mail-Adressen oder Klassen fragen, auch nicht für eine
   Bestenliste auf dem Gerät. Ab Stufe 1 gibt das Dashboard der App den
-  Vornamen.
+  Vornamen und die Klassenstufe.
 - Tests oder Noten: Dafür gibt es keine Lern-Apps.
 - Bestenlisten und alles, worin Schüler:innen Inhalte oder Ergebnisse
   anderer sehen (gemeinsame Tafeln, gegenseitiges Bewerten). Erlaubt ist
@@ -309,18 +311,37 @@ der Vorschau aus, bevor du sie veröffentlichst.
 
 ### Apps zuweisen
 
-Ob andere Lehrkräfte deine App unter „Alle Apps“ sehen und ihren Klassen
+Ob andere Lehrkräfte deine App unter „Alle Apps“ sehen und ihren Kursen
 zuweisen können, entscheidest nur du, bei deiner App unter „Meine Apps“ („Für
 andere Lehrkräfte in »Alle Apps« zeigen“). Zuerst ist sie nur für dich; du
 kannst das jederzeit ändern.
 
-- **Zuweisen:** Unter „Lern-Apps“ → „Alle Apps“ weist du eine veröffentlichte
-  App zu: einem deiner Kurse, eine Klasse, die du unterrichtest oder
-  leitest, oder einzelne Schüler:innen, die du unterrichtest (zum Beispiel
-  zur Förderung). Dazu kannst du ein Datum wählen, bis wann geübt werden
-  soll, eine kurze Notiz und ob die App auch auf ihrer Startseite steht.
-  Einen Einstieg (etwa „Nur Terzen“) wählst du hier noch nicht; dafür
-  verschickst du den Link zum Einstieg.
+- **Für einen Kurs einschalten:** Unter „Lern-Apps“ → „Alle Apps“ wählst du
+  mit „Für Kurse einschalten“, welche deiner Kurse eine App benutzen. Die
+  Schüler:innen finden sie dann unter „Lern-Apps“ und können frei üben, und
+  im Kursbuch dieser Kurse steht bei den Hausaufgaben ein Knopf für die
+  App.
+- **Hausaufgaben stellen:** Wähl im Kursbuch die Stunde aus, zu der etwas
+  fertig sein soll, und tippe bei den Hausaufgaben auf den Knopf der App,
+  gleich unter „Nextcloud“. Dort wählst du Aufgaben aus und für wen sie
+  sind: für alle im Kurs oder für einzelne. Das geht mehrmals, zum Beispiel
+  drei Aufgaben für alle und zwei mehr für die, die noch üben müssen.
+  Verschiebst du die Stunde, wandert die Hausaufgabe mit.
+- **Extra-Aufgaben für einzelne:** Bei Apps der Stufe 2 steht in den
+  Rückmeldungen neben jeder Schüler:in „Extra-Aufgaben“. Der Knopf öffnet
+  dasselbe Fenster, mit dem vorgewählt, was ihr noch schwerfällt, wenn die
+  App das meldet. Andere sehen nicht, wer etwas extra bekommt.
+- **Ohne Kursbuch:** Auch unter „Alle Apps“ stellst du mit „Zuweisen“
+  Aufgaben, für einen Kurs oder für einzelne. Mit einem Datum ist es eine
+  Hausaufgabe für diesen Tag; die nächsten Stunden des Kurses stehen als
+  Knöpfe da. Ohne Datum bleibt die App zugewiesen, bis du sie entfernst.
+- **Überblick:** Unter „Lern-Apps“ → „Meine Kurse“ steht je Kurs, was
+  eingeschaltet ist und welche Hausaufgaben du gestellt hast. Dort änderst
+  und entfernst du sie und siehst die Rückmeldungen.
+- **Nur an Kurse:** An eine ganze Klasse lässt sich eine App nicht mehr
+  zuweisen, nur an deine Kurse und an einzelne Schüler:innen daraus.
+  Frühere Zuweisungen an eine Klasse gelten weiter, bis du sie änderst
+  oder entfernst.
 - **Einstellungen:** Bietet die App Einstellungen an, füllst du sie beim
   Zuweisen aus, zum Beispiel ein Tagesziel, eine Stufe, eine eigene
   Wortliste oder wie im Unterricht gerechnet wird (etwa schriftlich
@@ -336,20 +357,30 @@ kannst das jederzeit ändern.
   Zuweisen mit „Ändern“. Es gilt für alle deine Zuweisungen dieser App,
   auch für die bestehenden, und wenn du die App selbst öffnest. Andere
   Lehrkräfte wählen für ihre Zuweisungen selbst.
-- **Auswahl mit Zeit:** Wählst du beim Zuweisen Themen oder Aufgaben aus,
-  steht bei manchen Apps dort, wie viele Aufgaben das sind und wie lange
-  jede:r etwa braucht. Die Zeit schätzt die App.
-- **Aus der App heraus:** Manche Apps haben für Lehrkräfte einen Knopf, der
-  das Zuweisen mit dem öffnet, was du in der App ausgewählt hast. Für wen
-  und bis wann, wählst du im Dashboard.
-- **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
-  mit deinem Namen, deiner Notiz und dem Datum. Sie steht auch auf ihrer
-  Startseite unter „Zu erledigen“, bis zum Datum oder, ohne Datum, bis du
-  „Auch auf der Startseite zeigen“ abwählst. Mit einem Datum steht sie
-  außerdem an diesem Tag im Stundenplan (am Wochenende am Freitag davor),
-  ein Klick öffnet die App. Erreichen mehrere Zuweisungen derselben App
-  eine Schüler:in, steht die App nur einmal da, mit der Zuweisung, deren
-  Datum am nächsten liegt; ohne Datum mit der neuesten.
+- **Aufgaben auswählen:** Manche Apps haben dafür eine eigene Seite. Dann
+  steht im Fenster „In … auswählen“: Die App öffnet sich in einem neuen Tab,
+  du siehst dir die Aufgaben an und wählst aus. Unten steht die ganze Zeit
+  eine Leiste: für wen du auswählst, wie viel schon dabei ist,
+  „Übernehmen“ und „Abbrechen“. Mit „Übernehmen“ schließt sich der Tab, und
+  die Auswahl steht im Fenster im Dashboard. Bei kleinen Apps hakst du die
+  Übungen gleich im Fenster ab, zuerst steht da, was zur Klassenstufe des
+  Kurses passt. Gibt die App Zeiten an, siehst du, wie lange jede:r etwa
+  braucht. Die Zeit schätzt die App.
+- **Nichts aus Versehen doppelt:** Was du diesem Kurs schon aufgegeben hast,
+  ist beim Auswählen mit dem Datum markiert, und über der Auswahl steht,
+  was davon noch einmal dabei ist. Auswählen kannst du es trotzdem. Bei
+  einzelnen Schüler:innen zählt auch, was ihr Kurs schon hatte.
+- **Für die Schüler:innen** stehen Aufgaben mit Datum bei ihren
+  Hausaufgaben neben dem Stundenplan, in der Stunde an diesem Tag und mit
+  „Öffnen“ zum direkten Loslegen. Wie bei anderen Hausaufgaben haken sie
+  selbst ab, was erledigt ist; meldet die App ihr Ergebnis (Stufe 2),
+  geschieht das von allein. Ihren eigenen Haken siehst du nicht. Apps ohne
+  Datum stehen unter „Lern-Apps“ und, wenn du „Auf der Startseite zeigen“
+  wählst, auf ihrer Startseite unter „Zu erledigen“.
+  Erreichen mehrere Zuweisungen derselben App eine Schüler:in, steht die
+  App unter „Lern-Apps“ nur einmal da, mit der Zuweisung, deren Datum am
+  nächsten liegt; ohne Datum mit der neuesten. Bei den Hausaufgaben steht
+  jede für sich.
 - **Unter „Lern-Apps“** im Dashboard: erst die zugewiesenen Apps, dann
   alle nach Fach. Schüler:innen sehen den Eintrag „Lern-Apps“ erst, wenn
   ihnen eine App zugewiesen ist oder eine App Daten für sie speichert.
@@ -655,7 +686,7 @@ Zeile mit höchstens 100 Zeichen. Passt ein Eintrag in `starts`,
 `settings`, `teacher_view` oder `results` nicht dazu, meldet die Prüfung
 einen Fehler und sagt, welcher es ist.
 
-Für wen die App erscheint (Kurse, Klassen, einzelne Schüler:innen), legen
+Für wen die App erscheint (Kurse, einzelne Schüler:innen), legen
 Lehrkräfte im Dashboard fest, nicht in dieser Datei. Die App muss daher
 immer auch für sich allein funktionieren, wenn jemand nur ihre Adresse
 öffnet.
@@ -973,8 +1004,9 @@ Das Skript stellt das Objekt `LernApp` bereit:
 
 | Aufruf | Wozu | Stufe |
 |---|---|---|
-| `ready()` | anmelden und erfahren, wer da ist: Rolle, Vorname, Farben, Einstieg, Einstellungen, Zuweisung; immer zuerst | alle |
+| `ready()` | anmelden und erfahren, wer da ist: Rolle, Vorname, Klassenstufe, Farben, Einstieg, Einstellungen, Zuweisung; immer zuerst | alle |
 | `opened(start)` | die App ist selbst zu einem Einstieg gewechselt (für „Nutzung“) | alle |
+| `choose({ tasks, count, text, details })` | sagen, welche Aufgaben eine Lehrkraft gerade ausgewählt hat; die Plattform zeigt die Leiste, mit der sie sie als Hausaufgabe übernimmt | alle |
 | `feedback({ text, view, details })` | Fehler oder Idee an die Lehrkraft der App schicken; ohne `text` öffnet sich das Formular der Plattform | alle |
 | `load()` | den Lernstand holen, `null`, wenn es keinen gibt | ab 1 |
 | `save(stand)` | den Lernstand speichern | ab 1 |
@@ -1039,7 +1071,8 @@ Der Knopf muss sichtbar bleiben. Verdecke oder verstecke ihn nicht.
 
 ```js
 const info = await LernApp.ready();
-// info = { level: 2, role: 'student', first_name: 'Anna', theme: 'dark', online: true, start: 'terzen',
+// info = { level: 2, role: 'student', first_name: 'Anna', grade: 7, course: null, theme: 'dark',
+//          online: true, start: 'terzen', choose: null,
 //          settings: { ziel: 15, woerter: [] },
 //          assignment: { id: 'k3x9…', start: null, class_totals: null } }
 ```
@@ -1078,8 +1111,17 @@ const info = await LernApp.ready();
   eigenen Bestleistungen. Speichere ihn nicht, weder mit `save()` noch im
   Speicher des Browsers: Er kommt bei jedem Start neu. Ohne Vornamen
   sprich die Person mit „du“ an.
+- `grade`: ab Stufe 1 und nur für Schüler:innen die Klassenstufe als Zahl
+  (5 bis 13), sonst `null` (Lehrkräfte, Stufe 0, lokal, Testmodus). Öffne
+  die App bei den Themen dieser Klassenstufe und lass die anderen
+  zugeklappt, aber erreichbar. Mit `null` zeigt die App alles wie ohne.
+- `course`: nur in 11 und 12: `'LK'` oder `'GK'`, je nachdem, wie jemand das
+  Fach der App (`subject`) belegt, sonst `null`. Klapp für `'GK'` weg, was nur
+  der LK braucht. Ist `subject` kein Schulfach, kommt `null`.
+- `choose`: nur für Lehrkräfte, die aus dem Zuweisen kommen, um Aufgaben
+  auszuwählen, sonst `null` (siehe „Hausaufgaben: Aufgaben auswählen“).
 - Mehr erfährt die App nicht: keine Nachnamen, E-Mail-Adressen, Klassen
-  oder Kennungen. Frage auch nicht danach, und lass keine Namen eingeben.
+  (nur die Klassenstufe) oder Kennungen. Frage auch nicht danach, und lass keine Namen eingeben.
 
 #### `LernApp.load()`, `LernApp.save(stand)`, `LernApp.reset()` und `LernApp.merge(funktion)` (ab Stufe 1)
 
@@ -1184,10 +1226,12 @@ Eingaben und gibt sie über `ready()` an die App:
   - `text`: eine Zeile, `max_length` (ohne Angabe 200).
   - `lines`: eine Liste, `max_items` (ohne Angabe 200) und `max_length` je
     Eintrag (ohne Angabe 200).
+  - `tasks`: Aufgaben oder Themen der App, die die Lehrkraft auswählt (siehe
+    „Hausaufgaben: Aufgaben auswählen“).
 - Höchstens 20 Einstellungen; was eine Lehrkraft einträgt, zusammen
   höchstens 20 KB.
 - Ein leeres Feld bedeutet den `default`-Wert. Fehlt `default`, ist es bei
-  `number` `null`, bei `text` ein leerer Text, bei `lines` eine leere Liste
+  `number` `null`, bei `text` ein leerer Text, bei `lines` und `tasks` eine leere Liste
   und bei `choice` die erste Möglichkeit.
 - `description` (freiwillig, bei jeder Einstellung und bei jeder Wahl von
   `choice`): ein, zwei Sätze, höchstens 300 Zeichen, eine Zeile. Sag
@@ -1234,19 +1278,141 @@ Eingaben und gibt sie über `ready()` an die App:
   Auch `localStorage` ist dort leer und gilt nur für diesen Tab, `IndexedDB`
   nicht. Das alles macht `lernapp-1.js`, an der App ändert sich nichts.
   Begrüßt sie mit Vornamen, muss es auch ohne gehen.
-- **Zuweisen aus der App:** Lässt deine App die Lehrkraft etwas auswählen
-  (etwa Themen oder Aufgaben), kann sie das Zuweisen mit diesen
-  Einstellungen öffnen:
+- **Zuweisen mit anderen Einstellungen aus der App:** Für Aufgaben nimm
+  `LernApp.choose()` (nächster Abschnitt). Soll die App andere Einstellungen
+  mitgeben, öffne
   `https://<dashboard>/lernapps?zuweisen=<id>&einstellungen=<JSON>`, das
   JSON-Objekt URL-kodiert (`encodeURIComponent`). Das Dashboard trägt die
   Einstellungen ein, wen, das Datum und die Notiz wählt die Lehrkraft dort
   wie immer, gespeichert wird erst mit ihrem Klick. Schlüssel, die deine
   App nicht unter `settings` angibt oder die `"scope": "teacher"` haben,
-  fallen weg, Werte prüft der Server
-  wie sonst. Öffne den Link auf einen Klick hin, mit `target="_top"` oder
-  in einem neuen Tab (nicht im Rahmen der App), halte ihn unter 6 KB, und
-  zeige den Knopf nur Lehrkräften (`role` aus `ready()` ist `'teacher'`).
-  Die Lehrkraft muss im Dashboard angemeldet sein.
+  fallen weg, Werte prüft der Server wie sonst. Öffne den Link auf einen
+  Klick hin, mit `target="_top"` oder in einem neuen Tab (nicht im Rahmen
+  der App), halte ihn unter 6 KB, und zeige den Knopf nur Lehrkräften
+  (`role` aus `ready()` ist `'teacher'`).
+
+#### Hausaufgaben: Aufgaben auswählen (`tasks` und `LernApp.choose()`, alle Stufen)
+
+Lehrkräfte stellen mit jeder App auf dieselbe Weise Hausaufgaben: im
+Kursbuch, für den ganzen Kurs oder für einzelne, die mehr üben sollen. Das
+Datum, für wen, die Notiz, „erledigt“ und der Platz im Stundenplan sind
+Sache des Dashboards; an der App ändert sich dafür nichts. Jede App kann
+schon ohne weiteres Zutun als Hausaufgabe gestellt werden, mit einer Notiz
+(„Übe die Terzen“). Damit Lehrkräfte einzelne Aufgaben auswählen können,
+braucht die App zwei Dinge:
+
+1. eine Liste ihrer Aufgaben, als Einstellung vom Typ `tasks`,
+2. sie zeigt den Schüler:innen, was in `info.settings` steht.
+
+```json
+"settings": [
+  { "key": "anzahl", "label": "So viele Aufgaben lösen", "type": "number", "min": 1, "max": 50, "default": 5 },
+  { "key": "aufgaben", "label": "Übungen", "type": "tasks", "from": "aufgaben.json", "count_setting": "anzahl" }
+]
+```
+
+`aufgaben.json` im ausgelieferten Ordner:
+
+```json
+[ { "key": "terzen", "label": "Terzen hören", "group": "Intervalle", "tasks": 10, "minutes": 5, "grades": [5, 6] },
+  { "key": "terzen/gross", "label": "Große Terz", "group": "Intervalle", "tasks": 5, "minutes": 3, "in": ["terzen"] },
+  { "key": "modulation", "label": "Modulationen", "group": "Harmonielehre", "minutes": 15, "grades": [11, 12], "course": "LK" } ]
+```
+
+```js
+const info = await LernApp.ready();
+const aufgaben = info.settings.aufgaben || [];   // ['terzen/gross']
+if (aufgaben.length) zeigeHausaufgabe(aufgaben, info.settings.anzahl); else zeigeStart();
+```
+
+- Je Zeile sind nur `key` und `label` Pflicht. `group`, `tasks`, `minutes`
+  und `in` bedeuten dasselbe wie unter „Zeilen je Zuweisung“, auch die
+  Grenzen sind dieselben. `grades` (freiwillig): für welche Klassenstufen,
+  eine Liste ganzer Zahlen von 5 bis 13. `course` (freiwillig): `"LK"`
+  oder `"GK"`, wenn es nur für diesen Kurs gedacht ist.
+- Kleine Apps schreiben die Liste statt in eine Datei direkt in die
+  Einstellung: `"list": [ … ]` statt `"from"`.
+- `count_setting` (freiwillig): der `key` einer Einstellung vom Typ `number`,
+  die sagt, wie viele der ausgewählten Aufgaben jede:r löst. Das Zuweisen
+  zeigt dann die Zeit dafür.
+- Das Dashboard zeigt daraus eine einfache Liste zum Abhaken, zuerst das,
+  was zur Klassenstufe des Kurses passt. Sie ist für kleine Apps gedacht, bis
+  etwa 30 Übungen; suchen und ansehen lässt sich dort nichts. Hat die App
+  mehr, baut sie eine eigene Seite zum Auswählen (siehe unten). Höchstens
+  100 Einträge je Zuweisung (`max_items`).
+- Ausgewählt werden die Schlüssel. Ändere einen `key` nie, sonst zeigen
+  gestellte Hausaufgaben ins Leere. Kennt die App einen Schlüssel nicht
+  (mehr), lässt sie ihn weg.
+- Zeig beim Öffnen gleich die Hausaufgabe, und lass daneben freies Üben zu.
+  Eine leere Liste heißt: nichts ausgewählt, die App zeigt ihren normalen
+  Anfang.
+- Stufe 2: Ist die Hausaufgabe fertig, melde `result({ erledigt: true, … })`.
+  Sie gilt dann bei der Schüler:in als erledigt, ohne dass sie etwas
+  abhakt. Ein Raster mit `"rows_setting": "aufgaben"` zeigt der Lehrkraft,
+  wer was geschafft hat; `"rows_from"` darf dieselbe Datei sein. Hebt das
+  Raster mit `"mark": "attention"` hervor, was schwerfällt, sind diese
+  Zeilen bei „Extra-Aufgaben“ schon ausgewählt.
+
+**Eigene Seite zum Auswählen.** Hat die App mehr als etwa 30 Aufgaben oder
+sollen Lehrkräfte sie beim Auswählen ansehen und suchen können, baut die App
+dafür eine Seite und schreibt
+`"choose": true` in die Einstellung. Das Dashboard zeigt dann statt seiner
+Liste „In … auswählen“ und öffnet die App in einem neuen Tab:
+
+```js
+const info = await LernApp.ready();
+if (info.choose) {
+    // { tasks: ['terzen'], count: 5, grades: [6], course: null,
+    //   given: [ { key: 'terzen/klein', date: '2027-01-14' } ] }
+    zeigeAuswahl(info.choose);
+}
+// jedes Mal, wenn sich die Auswahl ändert
+LernApp.choose({ tasks: ['terzen/gross', 'terzen/klein'], count: 5 });
+```
+
+- `info.choose.tasks` ist, was schon ausgewählt ist, `count` der Wert aus
+  `count_setting` (oder `null`), `grades` und `course` beschreiben den Kurs.
+  Geh damit sofort auf die Seite zum Auswählen, mit diesen Aufgaben
+  angekreuzt und bei dieser Klassenstufe.
+- `info.choose.given` ist, was der Kurs (oder die einzelnen Schüler:innen)
+  schon aufbekommen hat, mit dem letzten Datum. Markiere es an der Aufgabe,
+  etwa „schon aufgegeben zum 14.1.“, und an Themen, von denen Teile dabei
+  waren; auswählen lässt es sich trotzdem. Die Liste kann leer sein.
+- **Der Weg zurück ist Sache der Plattform:** Kommt die Lehrkraft aus dem
+  Dashboard, steht unten in der App von Anfang an eine Leiste, auf jeder
+  Ansicht: für wen sie auswählt, wie viel ausgewählt ist, „Übernehmen“ und
+  „Abbrechen“. Sie sieht in jeder App gleich aus. Baue keinen eigenen Knopf
+  dafür und blende einen vorhandenen aus.
+- Ruf `LernApp.choose({ tasks, count, text, details })` bei jeder Änderung
+  der Auswahl auf, auch wenn sie leer wird. Es verlässt die Seite nicht.
+  `count` ist freiwillig, `text` und `details` auch: eine Zeile statt
+  „3 ausgewählt“, etwa „12 Aufgaben“, und darunter klein, was hilft, etwa
+  „aus 2 Einheiten, zusammen etwa 40 Minuten“.
+- Lehrkräfte dürfen die Seite auch ohne `info.choose` öffnen. Sobald etwas
+  ausgewählt ist, steht in der Leiste „Als Hausaufgabe stellen“. Ruf
+  `LernApp.choose(null)` auf, wenn sie die Seite verlassen, dann
+  verschwindet sie. Zeig den Weg zu der Seite nur, wenn `role` `'teacher'`
+  ist.
+- Kommt die Lehrkraft aus dem Dashboard, bleibt die Leiste auf jeder Ansicht.
+  Zeigst du eine einzelne Aufgabe, ruf auch hier `LernApp.choose(null)` auf:
+  Die Leiste wird zu einer Zeile, die Auswahl bleibt. Beim nächsten
+  `LernApp.choose({ … })` ist sie wieder ganz da.
+- Die Leiste liegt fest am unteren Rand; am Ende der Seite lässt das Skript
+  Platz dafür. Klebt in deiner App selbst etwas unten, setz es mit
+  `bottom: var(--lernapp-leiste, 0px)` darüber. Füllt die App das ganze
+  Fenster, zieh die Höhe ab: `calc(100dvh - var(--lernapp-leiste, 0px))`.
+- `from` oder `list` braucht es trotzdem: Daraus kommen die Namen, die Zeit und
+  die Prüfung.
+- Lokal probierst du die Seite, indem du die App mit `#lernapp_auswahl` am
+  Ende der Adresse öffnest; „Übernehmen“ schreibt dann in die Konsole.
+
+**Eine vorhandene App nachrüsten:** `_lernapp/lernapp-1.js` neu
+herunterladen, `aufgaben.json` mit allen Übungen anlegen (am besten mit
+einem Skript aus den Daten der App), die Einstellung in `lernapp.json`
+eintragen, beim Start `info.settings` auswerten, einen Test dafür
+schreiben. Die Stufe der App ändert sich dadurch nicht. Gibt es schon eine
+Einstellung vom Typ `lines` mit Schlüsseln, ändere nur ihren Typ und lass
+`key` gleich: Bisherige Zuweisungen gelten weiter.
 
 #### Was die Lehrkraft sieht (Stufe 2)
 
@@ -1404,11 +1570,11 @@ LernApp.result({ erledigt: true, geloest: 10, von: 10 });
 
 Soll ein Raster oder eine Tabelle genau das zeigen, was die Lehrkraft
 zuweist (etwa bestimmte Aufgaben oder Themen), wählt sie die Zeilen beim
-Zuweisen aus: in einer Einstellung vom Typ `lines`. Das Raster nennt statt
+Zuweisen aus: in einer Einstellung vom Typ `tasks` (oder `lines`). Das Raster nennt statt
 `rows` diese Einstellung und eine Datei mit allen Zeilen:
 
 ```json
-"settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "lines", "max_items": 100, "max_length": 60 } ],
+"settings": [ { "key": "aufgaben", "label": "Nur diese Aufgaben", "type": "tasks", "from": "raster.json" } ],
 "results": [
   { "key": "aufgaben", "label": "Aufgaben", "type": "grid",
     "rows_from": "raster.json", "rows_setting": "aufgaben",
@@ -1445,9 +1611,8 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
   Zeile, höchstens 100 Zeichen), `tasks` (wie viele Aufgaben die Zeile
   umfasst, ganze Zahl ab 1, ohne Angabe 1) und `minutes` (geschätzte
   Minuten für diese Aufgaben zusammen, Zahl ab 0 oder `null`) haben.
-  Statt des Textfelds zeigt das Zuweisen dann, wie viele Aufgaben je
-  Gruppe ausgewählt sind und wie lange alle zusammen etwa dauern; das
-  Textfeld lässt sich aufklappen. Zeilen ohne `minutes` zählen mit dem
+  Das Zuweisen zeigt dann, wie viele Aufgaben je Gruppe ausgewählt sind
+  und wie lange alle zusammen etwa dauern. Zeilen ohne `minutes` zählen mit dem
   Schnitt je Aufgabe der anderen; ohne jede Angabe zeigt es keine Zeit. Gerundet wird grob (ab 10 Minuten auf 5, ab zwei
   Stunden auf halbe Stunden).
 - `in` (freiwillig): die Liste der Zeilen, in denen diese Zeile steckt,
@@ -1609,7 +1774,7 @@ den Server im Repository und öffne diesen Ordner: Das Skript findet
 `lernapp.json` dann darüber, wenn ihr `"dir"` genau dieser Ordner ist. Lokal meldet das Skript niemanden an,
 speichert im `localStorage` des Browsers und gibt `report()` und
 `result()` in der Konsole aus. Mit `?lernapp-debug` an der Adresse
-erscheint eine kleine Leiste: Rolle und Hell/Dunkel umschalten, auf Stufe 2
+erscheint eine kleine Leiste: Rolle, Klassenstufe und Hell/Dunkel umschalten, auf Stufe 2
 die App wie über eine Zuweisung öffnen (sonst ist `assignment` `null` und
 `result()` wird abgelehnt), gespeicherten Stand ansehen und löschen,
 gemeldete Werte sehen. Die App muss sich lokal genauso verhalten wie auf
@@ -1803,7 +1968,10 @@ Kurz:
   kein Ladehinweis, der wieder verschwindet; Großes erst bei Bedarf laden.
 - Keine Cookies, keine Service Worker.
 - Speichern nur über LernApp.save(), keine Namen, keine Versuche mit Zeitpunkten.
-- Nie nach Namen fragen; den Vornamen aus LernApp.ready() nur anzeigen.
+- Nie nach Namen oder Klasse fragen; den Vornamen aus LernApp.ready() nur
+  anzeigen, die Klassenstufe (grade) nur nutzen, um Passendes zuerst zu zeigen.
+- Hausaufgaben: die Aufgaben in einer Einstellung vom Typ tasks nennen und
+  beim Start zeigen, was in info.settings steht; Schlüssel nie ändern.
 - Fehler melden nur über LernApp.feedback() (eigenes Formular oder das der
   Plattform), nie per Mail, Formulardienst oder eigenem Server.
 - Programmfehler meldet die Plattform selbst (ohne Namen): nie Namen,
@@ -1851,6 +2019,11 @@ Kurz:
       an
 - [ ] Stufe 2: nur deklarierte Werte, immer alle; `result()` nur bei
       `assignment`; Raster je Zuweisung: nur Zeilen dieser Zuweisung
+- [ ] Einstellung vom Typ `tasks`: Die App zeigt beim Start genau die
+      ausgewählten Aufgaben, auch eine einzelne; unbekannte Schlüssel
+      stören nicht; mit `"choose": true` öffnet `info.choose` die Seite
+      zum Auswählen, die Leiste zeigt jede Änderung, nichts liegt unter ihr
+- [ ] mit `grade`, mit `course` und ohne beides (`null`) geprüft
 - [ ] Namen und Quellen stehen in der App, wo die Lizenz es verlangt
 - [ ] funktioniert am Handy, am Tablet und am Rechner (Touch, Maus,
       Tastatur), hell und dunkel, ohne seitliches Scrollen der Seite,
@@ -1879,6 +2052,18 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-02**
+  - Hausaufgaben mit jeder App: Lehrkräfte schalten eine App für ihre Kurse
+    ein und stellen im Kursbuch Aufgaben, für alle oder für einzelne. Neu
+    dafür ist die Einstellung vom Typ `tasks` mit der Liste der Aufgaben,
+    auf Wunsch mit einer eigenen Seite zum Auswählen (`"choose": true`,
+    `LernApp.choose()`), siehe „Hausaufgaben: Aufgaben auswählen“. Dort steht
+    auch, wie du eine vorhandene App nachrüstest. Übernimm die aktuelle
+    `_lernapp/lernapp-1.js`.
+  - `ready()` nennt ab Stufe 1 die Klassenstufe (`grade`) und in 11 und 12, ob
+    jemand das Fach im LK oder GK hat (`course`). Zeig Passendes zuerst und
+    klapp den Rest zu.
+  - Zugewiesen wird nur noch an Kurse und einzelne Schüler:innen, nicht mehr
+    an Klassen. An der App ändert sich nichts.
   - Beim Zuweisen zählt eine Aufgabe, die zu zwei gewählten Themen gehört,
     nur noch einmal, wenn jede Aufgabe eine eigene Zeile hat (siehe `in`
     unter „Zeilen je Zuweisung“). Statt mehrerer Zeiten steht dort nur

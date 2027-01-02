@@ -236,7 +236,7 @@ class LernAppCheckTest < Minitest::Test
         assert_match(/Zeilen ist kein gültiges JSON/, texts.(app.call(grid, '[{')))
         assert_match(/Zeilen ist leer/, texts.(app.call(grid, '[]')))
         assert_match(/Zeile 1: »label«/, texts.(app.call(grid, [{'key' => 'TR-03'}].to_json)))
-        assert_match(/»rows_setting« ist der »key« einer Einstellung vom Typ »lines«/, texts.(app.call(grid.merge('rows_setting' => 'bis'), rows.to_json)))
+        assert_match(/»rows_setting« ist der »key« einer Einstellung vom Typ »tasks« oder »lines«/, texts.(app.call(grid.merge('rows_setting' => 'bis'), rows.to_json)))
         assert_match(/»rows_from« ist der Pfad einer JSON-Datei/, texts.(app.call(grid.merge('rows_from' => '../raster.json'), rows.to_json)))
         # the number of tasks per student: a number setting
         assert_equal [], errors(app.call(grid.merge('count_setting' => 'bis'), rows.to_json))
@@ -267,6 +267,30 @@ class LernAppCheckTest < Minitest::Test
         assert_equal [], errors(result), result[:messages].inspect
         assert_equal({'teacher_view/aufgaben' => LernAppRows.digest(rows), 'aufgaben' => LernAppRows.digest(rows)}, result[:rows_digests])
         assert_match(/»aufgaben« in »teacher_view« passt nicht/, texts.(weekly.(table.reject { |k, _| k == 'columns' })))
+    end
+
+    # »tasks«: the file with the exercises is there and readable
+    def test_tasks_to_choose_from
+        rows = [{'key' => 'terzen', 'label' => 'Terzen', 'grades' => [5], 'tasks' => 4, 'minutes' => 6}]
+        count = {'key' => 'anzahl', 'label' => 'Anzahl', 'type' => 'number', 'default' => 5}
+        app = lambda do |setting, file|
+            work = new_app('level' => 0, 'settings' => [count, {'key' => 'aufgaben', 'label' => 'Übungen', 'type' => 'tasks'}.merge(setting)])
+            if file
+                write(work, 'aufgaben.json', file)
+                write(work, 'REUSE.toml', File.read(File.join(work, 'REUSE.toml')).sub('"*.png"', '"*.png", "aufgaben.json"'))
+                commit(work, 'Aufgaben')
+            end
+            errors(fetch_and_check(work)).map { |m| m['text'] }.join("\n")
+        end
+        from = {'from' => 'aufgaben.json'}
+        assert_equal '', app.(from.merge('count_setting' => 'anzahl', 'choose' => true), rows.to_json)
+        assert_equal '', app.({'list' => rows}, nil)
+        assert_match(/»aufgaben.json« fehlt/, app.(from, nil))
+        assert_match(/Aufgaben ist leer/, app.(from, '[]'))
+        assert_match(/Zeile 1: »grades«/, app.(from, [rows[0].merge('grades' => ['5a'])].to_json))
+        assert_match(/»count_setting« ist der »key« einer Einstellung vom Typ »number«/, app.(from.merge('count_setting' => 'fehlt'), rows.to_json))
+        assert_match(/»choose« ist true oder false/, app.(from.merge('choose' => 'ja'), rows.to_json))
+        assert_match(/bei »tasks« entweder »from«/, app.({}, nil))
     end
 
     # entries the dashboard can't use are said, not just left out

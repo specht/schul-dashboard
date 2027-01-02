@@ -1142,6 +1142,34 @@ class Timetable
         debug "agenda export: #{weeks.size} weeks, #{weeks.values.map(&:size).sum} lessons"
     end
 
+    # homework in Lern-Apps set in the Kursbuch (include/lernapp_hausaufgaben.rb)
+    # belongs to its lesson like the homework text: when the lesson moves, so
+    # does its date
+    def update_lernapp_homework_dates(regular_events_from)
+        rows = neo4j_query(<<~END_OF_QUERY)
+            MATCH (x:LernAppAssignment)
+            WHERE x.lesson_offset IS NOT NULL AND x.due IS NOT NULL
+            RETURN x.id AS id, x.lesson_key AS lesson_key, x.lesson_offset AS offset, x.due AS due;
+        END_OF_QUERY
+        today = Date.today.strftime('%Y-%m-%d')
+        rows.each do |row|
+            # (what is over stays)
+            next if row['due'] < today
+            cache_index = (@events_by_lesson_key_and_offset[row['lesson_key']] || {})[row['offset']]
+            next if cache_index.nil?
+            datum = @lesson_cache[cache_index][:datum]
+            if datum >= regular_events_from
+                days = @regular_days_for_lesson_key[row['lesson_key']] || []
+                datum = days.select { |x| x <= datum }.last || days.select { |x| x >= regular_events_from }.first
+            end
+            next if datum.nil? || datum == row['due']
+            neo4j_query(<<~END_OF_QUERY, {:id => row['id'], :due => datum})
+                MATCH (x:LernAppAssignment {id: $id})
+                SET x.due = $due;
+            END_OF_QUERY
+        end
+    end
+
     def update_weeks(only_these_lesson_keys)
         hide_from_sus = Main.determine_hide_from_sus()
         debug "Updating weeks: #{only_these_lesson_keys.to_a.join(', ')} (hide_from_sus: #{hide_from_sus})"
@@ -1244,6 +1272,8 @@ class Timetable
                 end
             end
         end
+
+        update_lernapp_homework_dates(regular_events_from)
 
         ical_events = {}
 #         logged_emails = Set.new()

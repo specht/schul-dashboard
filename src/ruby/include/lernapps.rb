@@ -252,7 +252,8 @@ class Main < Sinatra::Base
                 1. Lies die Anleitung und das Repository. Sag mir, was sich ändern muss und welche Stufe passt, bevor du etwas änderst.
                 2. Besteht die App aus einer großen Datei, teile sie zuerst auf, in einem eigenen Commit und ohne sonst etwas zu ändern, und prüfe, dass alles wie vorher funktioniert.
                 3. Ergänze dann lernapp.json, die Lizenzangaben, die Schnittstelle und automatische Tests.
-                4. Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen.
+                4. Frag mich, ob ich einzelne Übungen als Hausaufgabe auswählen möchte (Einstellung vom Typ »tasks«), und rüste das dann nach.
+                5. Frag mich, wenn eine Vorgabe der App im Weg steht, statt sie zu umgehen.
 
                 Lade jeden Stand hoch (git push), damit ich ihn in der Vorschau ausprobieren kann. Was live geht, entscheide ich im Dashboard.
             END_OF_TEXT
@@ -305,15 +306,13 @@ class Main < Sinatra::Base
 
     # the same for the dialog: example pictures as addresses of the dashboard
     # (the app's own address needs its own login)
-    # (a »lines« setting whose items are the rows of a grid shows them as a
-    # list, »rows_list«: lernapp_rows_list)
+    # (exercises to choose from, »rows_list«: a »tasks« setting, or a »lines«
+    # one whose items are the rows of a grid; lernapp_tasks)
     def lernapp_settings_for_page(app_id)
         version = LernAppStore.live_commit(app_id) || 'x'
-        grids = (lernapp_values_declared(app_id)['results'] || []).select { |d| d['rows_setting'] }
         lernapp_live_settings(app_id).map do |s|
-            # (a grid and a table may share it)
-            same = grids.select { |d| d['rows_setting'] == s['key'] }
-            s = s.merge('rows_list' => {'count_setting' => same.filter_map { |d| d['count_setting'] }.first}.compact) unless same.empty?
+            tasks = %w(lines tasks).include?(s['type']) ? lernapp_tasks(app_id, s['key']) : nil
+            s = s.reject { |k, _| k == 'list' }.merge('rows_list' => {'count_setting' => tasks[:count_setting]}.compact) if tasks
             next s unless s['options']
             s.merge('options' => s['options'].each_with_index.map do |o, i|
                 o['example'] ? o.merge('example' => "/api/lernapp_beispielbild/#{app_id}/#{s['key']}/#{i}?v=#{version[0, 12]}") : o
@@ -372,15 +371,24 @@ class Main < Sinatra::Base
         (@@user_info[email] || {})[:display_name] || email
     end
 
-    # the choices of the dialog
+    # a course in the dialog, with its next lessons and its year
+    def lernapp_course_choice(key)
+        {:key => key, :label => lernapp_course_label(key), :days => lernapp_lesson_days(key),
+         :klassen => (@@lessons[:lesson_keys][key] || {})[:klassen] || []}.merge(lernapp_course_level(key))
+    end
+
+    # the choices of the dialog: courses and single students (an app is given
+    # to courses, not to classes; assignments to a class from before
+    # 2027-01-02 keep working until they are changed or removed)
     def lernapp_target_choices
         allowed = lernapp_allowed_targets
+        courses_of = Hash.new { |h, k| h[k] = [] }
+        allowed[:courses].each { |key| (@@schueler_for_lesson[key] || []).each { |email| courses_of[email] << key } }
         {
-            :courses => allowed[:courses].map { |key| {:key => key, :label => lernapp_course_label(key)} },
-            :klassen => allowed[:klassen].map { |k| {:klasse => k, :label => "Klasse #{tr_klasse(k)}"} },
+            :courses => allowed[:courses].map { |key| lernapp_course_choice(key) },
             :students => allowed[:students].map do |email|
                 info = @@user_info[email] || {}
-                {:email => email, :name => lernapp_student_name(email), :klasse => tr_klasse(info[:klasse].to_s)}
+                {:email => email, :name => lernapp_student_name(email), :klasse => tr_klasse(info[:klasse].to_s), :courses => courses_of[email].uniq}
             end.sort_by { |x| [@@klassen_order.index((@@user_info[x[:email]] || {})[:klasse]) || 999, LernAppRules.sort_key(x[:name])] },
         }
     end
@@ -401,11 +409,14 @@ class Main < Sinatra::Base
             :id => x[:id], :kind => x[:kind], :lesson_key => x[:lesson_key], :klasse => x[:klasse],
             :ansicht_url => lernapp_ansicht_url(a[:id], x[:id]),
             :emails => x[:emails] || [], :due => x[:due], :note => x[:note], :created => x[:created],
-            :start_page => LernAppTargets.start_page?(x),
+            :start_page => LernAppTargets.start_page?(x), :lesson_offset => x[:lesson_offset],
+            :for => lernapp_for_some(x),
             :target => lernapp_target_label(x), :app_id => a[:id], :app_title => a[:title], :url => lernapp_url(a[:id]),
             :level => a[:level].to_i,
             :settings => lernapp_assignment_settings(x),
-            :settings_summary => LernAppSettings.summary(lernapp_live_settings(a[:id]), lernapp_assignment_settings(x)),
+            :workload => lernapp_workload(x, a[:id]),
+            # (the exercises are in :workload)
+            :settings_summary => LernAppSettings.summary(lernapp_live_settings(a[:id]).reject { |s| s['type'] == 'tasks' }, lernapp_assignment_settings(x)),
         }
     end
 
@@ -424,10 +435,10 @@ class Main < Sinatra::Base
         LernAppTargets.one_per_app(lernapp_assignments_for_me, Date.today.strftime('%Y-%m-%d'))
     end
 
-    # every assignment that reaches the student, the newest first (read once
-    # per request)
-    def lernapp_assignments_for_me
-        return @lernapp_assignments_for_me if @lernapp_assignments_for_me
+    # the assignments that reach the student: {'x', 'a', 'teacher'} (read
+    # once per request)
+    def lernapp_assignment_rows_for_me
+        return @lernapp_assignment_rows_for_me if @lernapp_assignment_rows_for_me
         email = @session_user[:email]
         klasse = (@@user_info[email] || {})[:klasse]
         keys = (@@lessons_for_user[email] || []).to_a
@@ -438,39 +449,29 @@ class Main < Sinatra::Base
                OR (x.kind = 'students' AND $email IN x.emails)
             RETURN x, a, u.email AS teacher;
         END_OF_QUERY
-        rows = rows.select { |row| LernAppTargets.applies?(row['x'], email, klasse, keys) }
-        @lernapp_assignments_for_me = rows.map do |row|
+        @lernapp_assignment_rows_for_me = rows.select { |row| LernAppTargets.applies?(row['x'], email, klasse, keys) }
+    end
+
+    # the same for the pages, the newest first
+    def lernapp_assignments_for_me
+        lernapp_assignment_rows_for_me.map do |row|
             x, a = row['x'], row['a']
-            info = @@user_info[row['teacher']] || {}
             {
                 :id => x[:id], :app_id => a[:id], :title => a[:title], :subject => a[:subject], :level => a[:level].to_i,
-                # level 2: opened through the assignment, the app reports its result to it
-                :url => a[:level].to_i == 2 ? "#{lernapp_url(a[:id])}?freischaltung=#{x[:id]}" : lernapp_url(a[:id]),
-                :teacher => info[:display_name_official] || info[:display_name] || '',
+                :url => lernapp_url_for_student(x, a),
+                :teacher => lernapp_teacher_name(row['teacher']),
                 :note => x[:note], :due => x[:due], :created => x[:created],
                 :start_page => LernAppTargets.start_page?(x),
             }
         end.sort_by { |x| -x[:created].to_i }
     end
 
-    # the student's timetable: what is due, on its day; never breaks the page
-    def lernapp_timetable_entries
-        return [] unless schueler_logged_in?
-        LernAppTargets.timetable_entries(lernapp_assignments_for_me)
-    rescue StandardError => e
-        debug "lernapp_timetable_entries: #{e}"
-        []
-    end
-
-    # the start page: what was given with a due date that hasn't passed
+    # the start page, »Zu erledigen«: what was put there without a date (with
+    # one it is homework: lernapp_homework)
     def lernapp_start_page_items
         return [] unless schueler_logged_in?
-        today = Date.today.strftime('%Y-%m-%d')
-        lernapps_assigned_to_me.select { |x| LernAppTargets.on_start_page?(x, today) }.map do |x|
-            item = {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher],
-                    :note => x[:note], :due => x[:due], :url => x[:url]}
-            item[:end] = "#{x[:due]}T23:59:59" if x[:due]
-            item
+        LernAppTargets.one_per_app(lernapp_assignments_for_me.select { |x| LernAppTargets.on_start_page?(x) }, Date.today.strftime('%Y-%m-%d')).map do |x|
+            {:kind => 'lernapp', :key => x[:id], :title => x[:title], :teacher => x[:teacher], :note => x[:note], :url => x[:url]}
         end
     end
 
@@ -1191,11 +1192,21 @@ class Main < Sinatra::Base
                 assignment = {:id => x[:id], :start => nil, :class_totals => lernapp_class_totals(x, t[:app][:id])} if x
             end
         end
+        # the year and LK or GK: of the student, in the student view of those
+        # the assignment reaches
+        level = if t[:level] == 0 || t[:test] || t[:as_teacher]
+                    {}
+                elsif t[:ansicht]
+                    lernapp_assignment_level(t[:ansicht], t[:app][:subject])
+                else
+                    lernapp_student_level(t[:email], t[:app][:subject])
+                end
         content_type 'application/json'
         respond(
             :role => t[:as_teacher] ? 'teacher' : 'student',
             # (the student view may be on the projector: no name)
             :first_name => t[:level] >= 1 && !t[:ansicht] ? t[:user][:first_name] : nil,
+            :grade => level[:grade], :course => level[:course],
             :theme => %w(light dark).include?(mode) ? mode : nil,
             :settings => settings,
             :assignment => assignment,
@@ -1312,7 +1323,9 @@ class Main < Sinatra::Base
                 RETURN x
                 ORDER BY x.created DESC, x.id;
             END_OF_QUERY
-            x = rows.map { |row| row['x'] }.find { |y| LernAppTargets.applies?(y, email, info[:klasse], keys) }
+            # opened directly: what is to be done next, as in the lists
+            x = rows.map { |row| row['x'] }.select { |y| LernAppTargets.applies?(y, email, info[:klasse], keys) }
+            x = LernAppTargets.one_per_app(x.map { |y| {:app_id => app_id, :due => y[:due], :x => y} }, Date.today.strftime('%Y-%m-%d')).map { |y| y[:x] }.first
         end
         x ? lernapp_settings_of_assignment(x, app_id) : nil
     end
@@ -1478,12 +1491,13 @@ class Main < Sinatra::Base
                                                'teacher_view' => reports.values.flat_map(&:values)}, !test_dir.nil?)
         students = emails.map do |email|
             r = results[email]
-            {
+            # (the address: for »Extra-Aufgaben«, in the teacher's own list only)
+            (only ? {} : {:email => email}).merge(
                 :name => only ? 'Du' : lernapp_student_name(email),
                 :klasse => tr_klasse(((@@user_info[email] || {})[:klasse]).to_s),
                 :status => r.nil? ? 'offen' : (r[:erledigt] ? 'erledigt' : 'begonnen'),
                 :ergebnis => r ? r[:werte] : {},
-            }
+            )
         end
         weeks_out = weeks.map do |week|
             year, number = week.split('-W').map(&:to_i)
@@ -1543,8 +1557,8 @@ class Main < Sinatra::Base
     # ---------- giving an app to a group ----------
 
     LERNAPP_ASSIGNMENT_KEYS = {
-        :optional_keys => [:lesson_key, :klasse, :emails, :start_page, :settings],
-        :types => {:emails => Array, :start_page => Object, :settings => Hash},
+        :optional_keys => [:lesson_key, :lesson_offset, :klasse, :emails, :start_page, :settings],
+        :types => {:lesson_offset => Integer, :emails => Array, :start_page => Object, :settings => Hash},
         :max_body_length => 64 * 1024,
         :max_value_lengths => {:id => 100, :app_id => 100, :kind => 20, :lesson_key => 200, :klasse => 20,
                                :due => 20, :note => 1000},
@@ -1559,14 +1573,11 @@ class Main < Sinatra::Base
     # offers one)
     def lernapp_assignment_fields(data, app_id)
         allowed = lernapp_allowed_targets
-        f = {:kind => data[:kind], :lesson_key => nil, :klasse => nil, :emails => nil}
+        f = {:kind => data[:kind], :lesson_key => nil, :lesson_offset => nil, :klasse => nil, :emails => nil}
         case data[:kind]
         when 'course'
             assert(allowed[:courses].include?(data[:lesson_key]), 'not your course')
             f[:lesson_key] = data[:lesson_key]
-        when 'class'
-            assert(allowed[:klassen].include?(data[:klasse]), 'not your class')
-            f[:klasse] = data[:klasse]
         when 'students'
             emails = data[:emails] || []
             assert(emails.all? { |e| e.is_a?(String) && allowed[:students].include?(e) }, 'not your students')
@@ -1574,12 +1585,20 @@ class Main < Sinatra::Base
             return [nil, {:field => 'emails', :message => 'Bitte wähle mindestens eine Person.'}] if emails.empty?
             return [nil, {:field => 'emails', :message => "Höchstens #{LernAppTargets::STUDENTS_MAX} Personen."}] if emails.size > LernAppTargets::STUDENTS_MAX
             f[:emails] = emails
+            # set in a course: it stands in the course's lesson and Kursbuch
+            unless data[:lesson_key].to_s.empty?
+                assert(allowed[:courses].include?(data[:lesson_key]), 'not your course')
+                # (as long as all of them are in it)
+                f[:lesson_key] = data[:lesson_key] if (emails - (@@schueler_for_lesson[data[:lesson_key]] || []).to_a).empty?
+            end
         else
             assert(false, 'unknown kind')
         end
         due = data[:due].strip
         message = LernAppTargets.due_error(due, Date.today.strftime('%Y-%m-%d'))
         return [nil, {:field => 'due', :message => message}] if message
+        # set in the Kursbuch: the lesson it moves with
+        f[:lesson_offset] = data[:lesson_offset] if f[:lesson_key] && !due.empty? && data[:lesson_offset].to_i >= 0
         note = data[:note].strip
         message = LernAppTargets.note_error(note)
         return [nil, {:field => 'note', :message => message}] if message
@@ -1616,18 +1635,22 @@ class Main < Sinatra::Base
             respond(error.merge(:ok => false))
             return
         end
-        ts = Time.now.to_i
-        neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => RandomTag.generate(12), :app_id => data[:app_id], :email => @session_user[:email], :ts => ts))
+        lernapp_create_assignment(data[:app_id], f)
+        respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    def lernapp_create_assignment(app_id, f)
+        neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => RandomTag.generate(12), :app_id => app_id, :email => @session_user[:email], :ts => Time.now.to_i))
             MATCH (u:User {email: $email}), (a:LernApp {id: $app_id})
             CREATE (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
+                x.lesson_offset = $lesson_offset,
                 x.due = $due, x.note = $note, x.start_page = $start_page, x.settings = $settings,
                 x.created = $ts, x.updated = $ts
             CREATE (x)-[:FOR_APP]->(a)
             CREATE (x)-[:BY]->(u)
             RETURN x.id;
         END_OF_QUERY
-        respond(:ok => true, :assignments => lernapp_assignments_mine)
     end
 
     post '/api/lernapp_assignment_update' do
@@ -1643,6 +1666,7 @@ class Main < Sinatra::Base
         neo4j_query_expect_one(<<~END_OF_QUERY, f.merge(:id => data[:id], :ts => Time.now.to_i))
             MATCH (x:LernAppAssignment {id: $id})
             SET x.kind = $kind, x.lesson_key = $lesson_key, x.klasse = $klasse, x.emails = $emails,
+                x.lesson_offset = $lesson_offset,
                 x.due = $due, x.note = $note, x.start_page = $start_page, x.settings = $settings, x.updated = $ts
             RETURN x.id;
         END_OF_QUERY
@@ -1653,17 +1677,19 @@ class Main < Sinatra::Base
     # name (LernAppRows.preview), from the live version's file
     post '/api/lernapp_rows_list' do
         require_teacher!
-        data = parse_request_data(:required_keys => [:app_id, :key, :items], :types => {:items => Array},
-                                  :max_body_length => 64 * 1024, :max_value_lengths => {:app_id => 100, :key => 100})
+        data = parse_request_data(:required_keys => [:app_id, :key, :items], :optional_keys => [:given], :types => {:items => Array, :given => Array},
+                                  :max_body_length => 256 * 1024, :max_value_lengths => {:app_id => 100, :key => 100})
         app = lernapp_with_owner(data[:app_id])
         assert(app && app[0][:status] == 'aktiv', 'Lern-App is not active')
         assert(app[0][:catalog_hidden] != true || app[1] == @session_user[:email] || lernapp_reviewer_logged_in?, 'Lern-App is not in the catalog')
         assert(LernAppStore.published?(app[0][:id]), 'Lern-App is not published')
-        grid = (lernapp_values_declared(app[0][:id])['results'] || []).find { |d| d['rows_from'] && d['rows_setting'] == data[:key] }
-        assert(grid, 'no rows for this setting')
-        items = data[:items].select { |x| x.is_a?(String) && x.size <= 200 }.map(&:strip).first(LernAppSettings::LINES_MAX * 10)
-        rows = lernapp_rows_reader(LernAppStore.live_path(app[0][:id])).(grid['rows_from']) || []
-        respond(LernAppRows.preview(rows, items))
+        tasks = lernapp_tasks(app[0][:id], data[:key])
+        assert(tasks, 'no rows for this setting')
+        items = lernapp_keys(data[:items]).first(LernAppSettings::LINES_MAX * 10)
+        # of these, what the group already had
+        had = LernAppRows.given(tasks[:rows], lernapp_keys(data[:given]), items)
+        again = LernAppRows.for_items(tasks[:rows], had.keys).map { |r| had[r['key']].merge(:label => r['label']) }
+        respond(LernAppRows.preview(tasks[:rows], items).merge(:again => again))
     end
 
     # »Deine Einstellungen«: what the teacher chooses once for all her
@@ -1697,15 +1723,19 @@ class Main < Sinatra::Base
         require_teacher!
         data = parse_request_data(:required_keys => [:id], :max_value_lengths => {:id => 100})
         require_own_lernapp_assignment!(data[:id])
-        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+        lernapp_delete_assignment(data[:id])
+        respond(:ok => true, :assignments => lernapp_assignments_mine)
+    end
+
+    def lernapp_delete_assignment(id)
+        neo4j_query(<<~END_OF_QUERY, :id => id)
             MATCH (x:LernAppAssignment {id: $id})
             DETACH DELETE x;
         END_OF_QUERY
         # what students reported for it
-        neo4j_query(<<~END_OF_QUERY, :id => data[:id])
+        neo4j_query(<<~END_OF_QUERY, :id => id)
             MATCH (r:LernAppResult {assignment: $id})
             DETACH DELETE r;
         END_OF_QUERY
-        respond(:ok => true, :assignments => lernapp_assignments_mine)
     end
 end

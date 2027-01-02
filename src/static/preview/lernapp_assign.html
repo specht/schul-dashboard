@@ -1,0 +1,78 @@
+<div class='modal' id='lernappAssignModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_assign_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_assign_title'>App zuweisen</h5>
+                <div class='pv-la-sub' id='lernapp_assign_app'></div>
+            </div>
+            <div class='modal-body'>
+                <p class='pv-la-hint' id='lernapp_assign_none' hidden>Du unterrichtest keine Kurse, denen du eine App zuweisen kannst.</p>
+                <fieldset class='form-group' id='lernapp_assign_kinds'>
+                    <legend class='pv-la-legend'>Für wen?</legend>
+                    <div class='form-check'>
+                        <input class='form-check-input' type='radio' name='ti_lernapp_kind' id='ti_lernapp_kind_course' value='course' />
+                        <label class='form-check-label' for='ti_lernapp_kind_course' id='lernapp_kind_course_label'>Einen Kurs</label>
+                    </div>
+                    <div class='pv-la-kind-detail' data-kind='course'>
+                        <select id='ti_lernapp_course' class='form-control' aria-label='Kurs'></select>
+                    </div>
+                    <div class='form-check'>
+                        <input class='form-check-input' type='radio' name='ti_lernapp_kind' id='ti_lernapp_kind_students' value='students' />
+                        <label class='form-check-label' for='ti_lernapp_kind_students'>Einzelne Schüler:innen</label>
+                    </div>
+                    <div class='pv-la-kind-detail' data-kind='students'>
+                        <input id='ti_lernapp_student_filter' class='form-control' type='search' autocomplete='off' placeholder='Name suchen' aria-label='Name suchen' />
+                        <div class='pv-la-students' id='lernapp_students'></div>
+                        <p class='pv-la-hint' id='lernapp_students_count' aria-live='polite'></p>
+                    </div>
+                </fieldset>
+                <!-- what the app offers in »settings« of lernapp.json -->
+                <div id='lernapp_assign_settings' data-testid='lernapp_assign_settings' hidden></div>
+                <div class='form-group' id='lernapp_due_group'>
+                    <label for='ti_lernapp_due'>Bis wann? <span class='pv-la-optional'>(freiwillig)</span></label>
+                    <input id='ti_lernapp_due' class='form-control' type='date' />
+                    <div class='pv-la-days' id='lernapp_days' data-testid='lernapp_days' hidden></div>
+                    <p class='pv-la-hint' id='lernapp_due_hint'>Mit Datum ist es eine Hausaufgabe: Sie steht bei den Schüler:innen unter »Hausaufgaben«, bei einem Kurs auch in der Stunde an diesem Tag.</p>
+                </div>
+                <div class='form-group' id='lernapp_start_page_group'>
+                    <div class='form-check'>
+                        <input class='form-check-input' type='checkbox' id='ti_lernapp_start_page' />
+                        <label class='form-check-label' for='ti_lernapp_start_page'>Auf der Startseite zeigen</label>
+                    </div>
+                    <p class='pv-la-hint pv-la-check-hint'>Ohne Datum steht die App dort unter »Zu erledigen«, bis du es hier wieder abwählst. Unter »Lern-Apps« finden die Schüler:innen sie immer.</p>
+                </div>
+                <div class='form-group'>
+                    <label for='ti_lernapp_assign_note'>Notiz <span class='pv-la-optional'>(freiwillig)</span></label>
+                    <input id='ti_lernapp_assign_note' class='form-control' type='text' maxlength='200' placeholder='z. B. Übe die Terzen, bis du 8 von 10 schaffst.' />
+                </div>
+                <p class='pv-la-error' id='lernapp_assign_error' role='alert' hidden></p>
+            </div>
+            <div class='modal-footer'>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_assign' data-dismiss='modal'>Abbrechen</button>
+                <button type='button' class='btn btn-primary' id='bu_save_lernapp_assign'>Zuweisen</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- the settings a teacher chooses once for an app (»scope": "teacher« in lernapp.json) -->
+<div class='modal' id='lernappMySettingsModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_my_settings_title'>
+    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
+        <div class='modal-content'>
+            <div class='modal-header pv-la-head'>
+                <h5 class='modal-title' id='lernapp_my_settings_title'>Deine Einstellungen</h5>
+                <div class='pv-la-sub' id='lernapp_my_settings_app'></div>
+            </div>
+            <div class='modal-body'>
+                <p class='pv-la-hint pv-la-my-settings-hint'>Du wählst sie einmal. Sie gelten für alle deine Zuweisungen dieser App, auch für die bestehenden, und wenn du die App selbst öffnest.</p>
+                <div id='lernapp_my_settings' data-testid='lernapp_my_settings'></div>
+                <p class='pv-la-error' id='lernapp_my_settings_error' role='alert' hidden></p>
+            </div>
+            <div class='modal-footer'>
+                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_my_settings' data-dismiss='modal'>Abbrechen</button>
+                <button type='button' class='btn btn-primary' id='bu_save_lernapp_my_settings'>Speichern</button>
+            </div>
+        </div>
+    </div>
+</div>
+

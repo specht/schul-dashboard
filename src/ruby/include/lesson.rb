@@ -11,7 +11,10 @@ class Main < Sinatra::Base
         data[:tests] = lesson_tests(lesson_key)
         # who is in the course, set by its teacher (include/course_groups.rb)
         data[:course_group] = course_group_editable?(lesson_key)
-        "\nvar pv_lessons = #{data.to_json.gsub('</', '<\\/')};"
+        # homework in Lern-Apps (include/lernapp_hausaufgaben.rb)
+        book = lernapp_course_book(lesson_key)
+        lernapps = book && "\nvar LA = #{book.to_json.gsub('</', '<\\/')};"
+        "\nvar pv_lessons = #{data.to_json.gsub('</', '<\\/')};#{lernapps}"
     end
 
     # The tests (Klassenarbeitskalender) of the course's classes in this
@@ -355,6 +358,7 @@ class Main < Sinatra::Base
             SET c.offset = c.offset + $shift
             SET c.updated = $timestamp;
         END_OF_QUERY
+        lernapp_shift_lessons(data[:lesson_key], data[:offset], data[:shift])
         trigger_update(data[:lesson_key])
         respond(:ok => 'yeah')
     end
@@ -394,6 +398,8 @@ class Main < Sinatra::Base
                 SET c.offset = c.offset - 1
                 SET c.updated = $timestamp;
             END_OF_QUERY
+            lernapp_forget_lesson(data[:lesson_key], offset - cumulative_offset)
+            lernapp_shift_lessons(data[:lesson_key], offset - cumulative_offset, -1)
             cumulative_offset += 1
         end
         trigger_update(data[:lesson_key])

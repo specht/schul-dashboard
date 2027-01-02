@@ -109,6 +109,12 @@
                     if (/^[0-9A-Za-z]{8,64}$/.test(view || '')) url += '&ansicht=' + view;
                 } catch (e) { /* nothing kept */ }
             }
+            // what a teacher chose so far (»lernapp_auswahl«, lernapp-1.js):
+            // the way over the login would lose the fragment
+            var choice = location.hash.match(/^#lernapp_auswahl=(.*)$/);
+            if (choice) {
+                try { sessionStorage.setItem('lernapp-auswahl', decodeURIComponent(choice[1])); } catch (e) { /* not kept */ }
+            }
             url += '&path=' + encodeURIComponent(location.pathname + location.search);
             document.getElementById('anmelden').setAttribute('href', url);
             // back here again and again within a minute: the cookie doesn't

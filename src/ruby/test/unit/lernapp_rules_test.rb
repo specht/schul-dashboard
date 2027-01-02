@@ -265,24 +265,58 @@ class LernAppTargetsTest < Minitest::Test
     end
 
     def test_start_page_as_chosen
-        today = '2026-12-17'
-        # chosen: with or without a date, until the date
-        # the timetable: on the day it is due, weekends on the Friday before;
-        # twice the same app on the same day (course and class): once
-        due = ->(app, date) { {:app_id => app, :title => app.upcase, :due => date, :url => "https://#{app}/"} }
-        assert_equal [['2026-12-16', 'Bis Mi: B'], ['2026-12-18', 'Bis Fr: A'], ['2026-12-18', 'Bis Sa: A'], ['2026-12-18', 'Bis So: B']],
-                     LernAppTargets.timetable_entries([due.('b', '2026-12-20'), due.('a', '2026-12-18'), due.('a', '2026-12-18'), due.('a', nil),
-                                                       due.('a', '2026-12-19'), due.('b', '2026-12-16'), due.('b', '')]).map { |x| [x[:day], x[:title]] }
-        assert LernAppTargets.on_start_page?({:start_page => true, :due => nil}, today)
-        assert LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-17'}, today)
-        refute LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-16'}, today)
-        refute LernAppTargets.on_start_page?({:start_page => false, :due => '2026-12-24'}, today)
-        refute LernAppTargets.on_start_page?({:start_page => false, :due => nil}, today)
-        # from before the choice: only with a due date
-        refute LernAppTargets.on_start_page?({:due => nil}, today)
-        refute LernAppTargets.on_start_page?({:due => ''}, today)
-        assert LernAppTargets.on_start_page?({:due => '2026-12-17'}, today)
-        refute LernAppTargets.on_start_page?({:due => '2026-12-16'}, today)
+        assert LernAppTargets.on_start_page?({:start_page => true, :due => nil})
+        assert LernAppTargets.on_start_page?({:start_page => true, :due => ''})
+        refute LernAppTargets.on_start_page?({:start_page => false, :due => nil})
+        # with a date it is homework and stands there, whatever was chosen
+        refute LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-17'})
+        # from before the choice: only with a due date, so never here
+        refute LernAppTargets.on_start_page?({:due => nil})
+        refute LernAppTargets.on_start_page?({:due => '2026-12-17'})
+    end
+
+    def test_switched_on_or_homework
+        assert LernAppTargets.switch?({:kind => 'course', :due => nil})
+        assert LernAppTargets.switch?({:kind => 'class', :due => ''})
+        refute LernAppTargets.switch?({:kind => 'course', :due => '2026-12-17'})
+        refute LernAppTargets.switch?({:kind => 'students', :due => nil})
+        assert LernAppTargets.homework?({:kind => 'students', :due => '2026-12-17'})
+        refute LernAppTargets.homework?({:due => nil})
+    end
+
+    # the student's own mark counts over what the app reported
+    def test_done
+        assert LernAppTargets.done?(nil, true)
+        refute LernAppTargets.done?(nil, nil)
+        refute LernAppTargets.done?(nil, false)
+        assert LernAppTargets.done?(true, false)
+        refute LernAppTargets.done?(false, true)
+    end
+
+    def test_next_lessons_of_a_course
+        # Mon, Wed until the plan changes on 2027-01-11: then Thu only
+        timetables = {'2026-08-24' => {'ma' => {:stunden => {0 => {1 => {}}, 2 => {3 => {}}, 4 => {}}}},
+                      '2027-01-11' => {'ma' => {:stunden => {3 => {1 => {}}}}}}
+        starts = (Date.new(2026, 12, 1)..Date.new(2027, 2, 28)).to_h { |d| [d.to_s, d < Date.new(2027, 1, 11) ? '2026-08-24' : '2027-01-11'] }
+        days = ->(today, limit, holidays = []) { LernAppTargets.lesson_days('ma', timetables, starts, holidays, Date.parse(today), limit) }
+        # not today's own lesson; a day without lessons (Friday, empty) isn't one
+        assert_equal %w(2027-01-06 2027-01-14 2027-01-21), days.('2027-01-04', 3)
+        assert_equal %w(2027-01-14), days.('2027-01-04', 1, %w(2027-01-06))
+        assert_equal [], LernAppTargets.lesson_days('fehlt', timetables, starts, [], Date.new(2027, 1, 4), 3)
+        assert_equal [], LernAppTargets.lesson_days('ma', nil, nil, [], Date.new(2027, 1, 4), 3)
+    end
+
+    # what ready() tells an app about the student
+    def test_grade_and_kind_of_course
+        assert_equal [5, 12, 10], %w(5a 12 10c).map { |k| LernAppTargets.grade(k) }
+        assert_equal [nil, nil, nil, nil], ['WK', nil, '', '4a'].map { |k| LernAppTargets.grade(k) }
+        lessons = [['Mathematik LK', true, false], ['Deutsch GK', false, true], ['Sport', false, false]]
+        assert_equal 'LK', LernAppTargets.course_kind('Mathematik', lessons)
+        assert_equal 'GK', LernAppTargets.course_kind('deutsch ', lessons)
+        assert_nil LernAppTargets.course_kind('Sport', lessons)
+        assert_nil LernAppTargets.course_kind('Musik', lessons)
+        assert_nil LernAppTargets.course_kind(nil, lessons)
+        assert_nil LernAppTargets.course_kind('', [['', true, false]])
     end
 
     def test_one_entry_per_app
@@ -782,6 +816,68 @@ class LernAppRowsTest < Minitest::Test
         # no row for each task: the topics' own numbers, as they are
         assert_equal [11, 120.0], sum.(topics, 'u/a', 'u/b')
         assert_equal [6, 60.0], sum.(topics + single.first(2), 'u/a')
+    end
+
+    # »tasks«: the exercises a teacher chooses from, in a file or a short list
+    def test_a_setting_of_tasks
+        settings = ->(s) { LernAppManifest.settings([{'key' => 'aufgaben', 'label' => 'Übungen', 'type' => 'tasks'}.merge(s)]) }
+        assert_equal [{'key' => 'aufgaben', 'label' => 'Übungen', 'type' => 'tasks', 'from' => 'aufgaben.json', 'count_setting' => 'anzahl',
+                       'max_items' => 100, 'max_length' => 100, 'default' => []}],
+                     settings.({'from' => 'aufgaben.json', 'count_setting' => 'anzahl', 'default' => ['x']})
+        list = [{'key' => 'terzen', 'label' => 'Terzen', 'grades' => [6, 5, 5], 'course' => nil}]
+        assert_equal [{'key' => 'terzen', 'label' => 'Terzen', 'grades' => [5, 6]}], settings.({'list' => list})[0]['list']
+        # one of both
+        [{}, {'from' => 'a.json', 'list' => list}, {'from' => '../a.json'}, {'list' => []}, {'list' => [{'key' => 'a'}]}].each do |s|
+            assert_equal [], settings.(s), s.inspect
+        end
+        # its own page for choosing: for this type only
+        assert_equal true, settings.({'from' => 'a.json', 'choose' => true})[0]['choose']
+        refute settings.({'from' => 'a.json', 'choose' => 'ja'})[0].key?('choose')
+        refute settings.({'type' => 'lines', 'choose' => true})[0].key?('choose')
+        # a grid can take its rows from it
+        declared = {'settings' => [{'key' => 'aufgaben', 'label' => 'Übungen', 'type' => 'tasks', 'from' => 'raster.json'}], 'results' => [GRID]}
+        assert_equal 1, LernAppManifest.public_part(declared, 2)['results'].size
+        # the chosen keys are checked as a list and reach the app
+        kept = settings.({'from' => 'a.json'})
+        assert_equal [{'aufgaben' => %w(terzen quinten)}, nil], LernAppSettings.clean(kept, {'aufgaben' => ['terzen', ' ', 'quinten']})
+        assert_equal({'aufgaben' => []}, LernAppSettings.effective(kept, {}))
+    end
+
+    def test_years_and_kind_of_course_of_a_row
+        check = ->(x) { LernAppRows.check([{'key' => 'a', 'label' => 'A'}.merge(x)]) }
+        assert_equal({'key' => 'a', 'label' => 'A', 'grades' => [11, 12], 'course' => 'LK'}, check.({'grades' => [12, 11], 'course' => 'LK'})[0][0])
+        [{'grades' => []}, {'grades' => [4]}, {'grades' => ['7']}, {'grades' => 7}].each { |x| assert_match(/Zeile 1: »grades«/, check.(x)[1], x.inspect) }
+        assert_match(/Zeile 1: »course«/, check.({'course' => 'Leistungskurs'})[1])
+    end
+
+    # what an assignment asks for: as many tasks as each student does
+    def test_workload
+        rows = [{'key' => 'a', 'label' => 'A', 'tasks' => 10, 'minutes' => 60}, {'key' => 'b', 'label' => 'B'}]
+        assert_equal({:tasks => 10, :minutes => 60}, LernAppRows.workload(rows, %w(a)))
+        assert_equal({:tasks => 3, :minutes => 20}, LernAppRows.workload(rows, %w(a), 3))
+        assert_equal({:tasks => 10, :minutes => 60}, LernAppRows.workload(rows, %w(a), 50))
+        assert_equal({:tasks => 1, :minutes => nil}, LernAppRows.workload(rows, %w(b), 5))
+        assert_nil LernAppRows.workload(rows, %w(fehlt), 5)
+        assert_equal [1, 4, 10, 15, 35], [0.2, 4.4, 9.6, 13, 34].map { |m| LernAppRows.minutes(m) }
+    end
+
+    # what the group already had: so that nothing is given twice by accident
+    def test_given_before
+        rows = [{'key' => 'br', 'label' => 'Brüche', 'tasks' => 3},
+                {'key' => 'br/a', 'label' => 'A', 'in' => %w(br)}, {'key' => 'br/b', 'label' => 'B', 'in' => %w(br)}, {'key' => 'br/c', 'label' => 'C', 'in' => %w(br)},
+                {'key' => 'za', 'label' => 'Zahlen', 'tasks' => 2}]
+        given = ->(had, *keys) { LernAppRows.given(rows, had, keys) }
+        assert_equal({}, given.([], 'br'))
+        assert_equal({}, given.(nil, 'br'))
+        assert_equal({}, given.(%w(za fehlt), 'br', 'br/a'))
+        # a task, and its topic in part
+        assert_equal({'br' => {:from => %w(br/b), :tasks => 1, :all => false}, 'br/b' => {:from => %w(br/b), :tasks => 1, :all => true}},
+                     given.(%w(br/b), 'br', 'br/a', 'br/b', 'za'))
+        # every task one by one: the whole topic
+        assert_equal({:from => %w(br/a br/b br/c), :tasks => 3, :all => true}, given.(%w(br/a br/b br/c), 'br')['br'])
+        # the topic: each of its tasks
+        assert_equal({:from => %w(br), :tasks => 1, :all => true}, given.(%w(br), 'br/c')['br/c'])
+        assert_equal({:from => %w(br), :tasks => 3, :all => true}, given.(%w(br), 'br')['br'])
     end
 
     def test_rows_of_an_assignment

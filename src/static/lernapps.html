@@ -7,7 +7,7 @@
     <nav class='pv-la-nav' id='lernapps_nav' aria-label='Lern-Apps' hidden>
         <ul class='pv-la-tabs'>
             <li><a class='pv-la-tab' id='bu_lernapps_tab_alle' href='#alle' data-tab='alle'>Alle Apps</a></li>
-            <li><a class='pv-la-tab' id='bu_lernapps_tab_freigeschaltet' href='#freigeschaltet' data-tab='freigeschaltet'>Zugewiesen</a></li>
+            <li><a class='pv-la-tab' id='bu_lernapps_tab_freigeschaltet' href='#freigeschaltet' data-tab='freigeschaltet'>Meine Kurse</a></li>
             <li><a class='pv-la-tab' id='bu_lernapps_tab_meine' href='#meine' data-tab='meine'>Meine Apps</a></li>
         </ul>
     </nav>
@@ -28,7 +28,7 @@
         <div id='lernapps_states'></div>
     </section>
     <section class='pv-la-part' id='lernapps_tab_freigeschaltet' data-tab='freigeschaltet' hidden>
-        <p class='pv-la-lead'>Was du deinen Kursen, Klassen und einzelnen Schüler:innen zugewiesen hast. Sie finden es unter »Lern-Apps« (den Eintrag im Menü sehen sie, sobald ihnen eine App zugewiesen ist) und, wenn du es so eingestellt hast, auch auf ihrer Startseite.</p>
+        <p class='pv-la-lead'>Welche Apps für deine Kurse eingeschaltet sind und welche Hausaufgaben du damit stellst, für alle oder für einzelne. Die Schüler:innen finden die Apps unter »Lern-Apps«, Aufgaben mit Datum bei ihren Hausaufgaben.</p>
         <div id='lernapps_assignments'></div>
     </section>
     <section class='pv-la-part' id='lernapps_tab_meine' data-tab='meine' hidden>
@@ -92,7 +92,7 @@
                 <li><strong>Zur Freigabe geben.</strong> Ist ein Stand fertig, klickst du bei ihm auf »Zur Freigabe geben«. Meldet die Prüfung Fehler, gibst du sie deiner KI.</li>
                 <li><strong>Freigabe.</strong> Die Administration probiert die erste Version aus und gibt sie frei oder schreibt dir, was noch fehlt. Du bekommst jeweils eine Mail.</li>
                 <li><strong>Veröffentlichen.</strong> Bei der freigegebenen Version klickst du auf »Veröffentlichen«, dann ist die App unter ihrer Adresse erreichbar. Spätere Stände veröffentlichst du ebenso selbst, wann du willst, und du kannst auch zu einer früheren Version zurück. Nur wenn sich Stufe, Berechtigungen oder Zweck ändern, gibst du den Stand vorher wieder zur Freigabe.</li>
-                <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Ob auch andere Lehrkräfte sie dort sehen und zuweisen können, entscheidest du bei deiner App; zuerst ist sie nur für dich.</li>
+                <li><strong>Zuweisen.</strong> Unter »Alle Apps« weist du die App deinen Kursen oder einzelnen Schüler:innen zu. Ob auch andere Lehrkräfte sie dort sehen und zuweisen können, entscheidest du bei deiner App; zuerst ist sie nur für dich.</li>
             </ol>
             <p>Alle Einzelheiten stehen in der <a href='#{LERNAPPS_SPEC_URL}' target='_blank' rel='noopener noreferrer'>Anleitung für Lern-Apps</a>.</p>
         </details>
@@ -206,93 +206,9 @@
     </div>
 </div>
 
-<div class='modal' id='lernappAssignModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_assign_title'>
-    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
-        <div class='modal-content'>
-            <div class='modal-header pv-la-head'>
-                <h5 class='modal-title' id='lernapp_assign_title'>App zuweisen</h5>
-                <div class='pv-la-sub' id='lernapp_assign_app'></div>
-            </div>
-            <div class='modal-body'>
-                <p class='pv-la-hint' id='lernapp_assign_none' hidden>Du unterrichtest keine Kurse oder Klassen, denen du eine App zuweisen kannst.</p>
-                <fieldset class='form-group' id='lernapp_assign_kinds'>
-                    <legend class='pv-la-legend'>Für wen?</legend>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='radio' name='ti_lernapp_kind' id='ti_lernapp_kind_course' value='course' />
-                        <label class='form-check-label' for='ti_lernapp_kind_course'>Einen Kurs</label>
-                    </div>
-                    <div class='pv-la-kind-detail' data-kind='course'>
-                        <select id='ti_lernapp_course' class='form-control' aria-label='Kurs'></select>
-                    </div>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='radio' name='ti_lernapp_kind' id='ti_lernapp_kind_class' value='class' />
-                        <label class='form-check-label' for='ti_lernapp_kind_class'>Eine Klasse</label>
-                    </div>
-                    <div class='pv-la-kind-detail' data-kind='class'>
-                        <select id='ti_lernapp_klasse' class='form-control' aria-label='Klasse'></select>
-                    </div>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='radio' name='ti_lernapp_kind' id='ti_lernapp_kind_students' value='students' />
-                        <label class='form-check-label' for='ti_lernapp_kind_students'>Einzelne Schüler:innen</label>
-                    </div>
-                    <div class='pv-la-kind-detail' data-kind='students'>
-                        <input id='ti_lernapp_student_filter' class='form-control' type='search' autocomplete='off' placeholder='Name suchen' aria-label='Name suchen' />
-                        <div class='pv-la-students' id='lernapp_students'></div>
-                        <p class='pv-la-hint' id='lernapp_students_count' aria-live='polite'></p>
-                    </div>
-                </fieldset>
-                <div class='form-group'>
-                    <label for='ti_lernapp_due'>Bis wann? <span class='pv-la-optional'>(freiwillig)</span></label>
-                    <input id='ti_lernapp_due' class='form-control' type='date' />
-                    <p class='pv-la-hint'>Das Datum steht bei der App und an diesem Tag im Stundenplan der Schüler:innen. Danach bleibt sie unter »Lern-Apps« erreichbar.</p>
-                </div>
-                <div class='form-group'>
-                    <div class='form-check'>
-                        <input class='form-check-input' type='checkbox' id='ti_lernapp_start_page' />
-                        <label class='form-check-label' for='ti_lernapp_start_page'>Auch auf der Startseite zeigen</label>
-                    </div>
-                    <p class='pv-la-hint pv-la-check-hint'>Bis zum Datum oder, ohne Datum, bis du es hier wieder abwählst. Unter »Lern-Apps« finden die Schüler:innen die App immer.</p>
-                </div>
-                <div class='form-group'>
-                    <label for='ti_lernapp_assign_note'>Notiz <span class='pv-la-optional'>(freiwillig)</span></label>
-                    <input id='ti_lernapp_assign_note' class='form-control' type='text' maxlength='200' placeholder='z. B. Übe die Terzen, bis du 8 von 10 schaffst.' />
-                </div>
-                <!-- what the app offers in »settings« of lernapp.json -->
-                <div id='lernapp_assign_settings' data-testid='lernapp_assign_settings' hidden></div>
-                <p class='pv-la-error' id='lernapp_assign_error' role='alert' hidden></p>
-            </div>
-            <div class='modal-footer'>
-                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_assign' data-dismiss='modal'>Abbrechen</button>
-                <button type='button' class='btn btn-primary' id='bu_save_lernapp_assign'>Zuweisen</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- the settings a teacher chooses once for an app (»scope": "teacher« in lernapp.json) -->
-<div class='modal' id='lernappMySettingsModal' tabindex='-1' role='dialog' aria-hidden='true' aria-labelledby='lernapp_my_settings_title'>
-    <div class='modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog' role='document'>
-        <div class='modal-content'>
-            <div class='modal-header pv-la-head'>
-                <h5 class='modal-title' id='lernapp_my_settings_title'>Deine Einstellungen</h5>
-                <div class='pv-la-sub' id='lernapp_my_settings_app'></div>
-            </div>
-            <div class='modal-body'>
-                <p class='pv-la-hint pv-la-my-settings-hint'>Du wählst sie einmal. Sie gelten für alle deine Zuweisungen dieser App, auch für die bestehenden, und wenn du die App selbst öffnest.</p>
-                <div id='lernapp_my_settings' data-testid='lernapp_my_settings'></div>
-                <p class='pv-la-error' id='lernapp_my_settings_error' role='alert' hidden></p>
-            </div>
-            <div class='modal-footer'>
-                <button type='button' class='btn btn-secondary' id='bu_close_lernapp_my_settings' data-dismiss='modal'>Abbrechen</button>
-                <button type='button' class='btn btn-primary' id='bu_save_lernapp_my_settings'>Speichern</button>
-            </div>
-        </div>
-    </div>
-</div>
-
+#{lernapp_assign_dialog}
 <script>
 var LA = #{lernapps_page_json(false)};
-var la_assigning = null;    // {app_id, id (when changing)} in the assign dialog
 var la_editing = null;      // the id of the registration in the form, or null
 var la_shown = null;        // the id in the info dialog
 var la_check_timer = null;
@@ -334,8 +250,8 @@ var LA_NEXT = {
         '{tag} kann live gehen: Probier sie aus und veröffentliche sie.',
         '{tag} kann live gehen. Probier die Vorschau aus und klick dann bei {tag} auf »Veröffentlichen«. Ab dann ist die App in diesem Stand unter ihrer Adresse erreichbar.'],
     live: ['Live', 'running', 'Du',
-        'Weise sie unter »Alle Apps« deinen Klassen zu.',
-        'Die App ist live. Unter »Alle Apps« weist du sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu. Neue Stände lädt deine KI hoch; was du davon veröffentlichst, entscheidest du hier.'],
+        'Schalte sie unter »Alle Apps« für deine Kurse ein.',
+        'Die App ist live. Unter »Alle Apps« schaltest du sie für deine Kurse ein oder weist sie einem Kurs oder einzelnen Schüler:innen zu. Neue Stände lädt deine KI hoch; was du davon veröffentlichst, entscheidest du hier.'],
 };
 
 function la_next(app) {
@@ -607,7 +523,7 @@ function la_shared_section(app) {
     check.appendChild(box);
     check.appendChild(label);
     sec.appendChild(check);
-    sec.appendChild(lernapps.el('p', 'pv-la-hint pv-la-check-hint', 'Dann können auch andere Lehrkräfte die App ausprobieren und ihren Klassen zuweisen. Sonst siehst nur du sie dort (und die Administration). Das kannst du jederzeit ändern.'));
+    sec.appendChild(lernapps.el('p', 'pv-la-hint pv-la-check-hint', 'Dann können auch andere Lehrkräfte die App ausprobieren und ihren Kursen zuweisen. Sonst siehst nur du sie dort (und die Administration). Das kannst du jederzeit ändern.'));
     box.addEventListener('change', function (e) {
         var b = e.currentTarget;
         api_call('/api/lernapp_catalog_hidden', { id: app.id, hidden: !b.checked }, function (data) {
@@ -827,6 +743,10 @@ function la_render_catalog(root, o) {
                         give.type = 'button';
                         give.addEventListener('click', function () { la_assign_open(app, null); });
                         buttons.appendChild(give);
+                        var on = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn bu_lernapp_switch', 'Für Kurse einschalten');
+                        on.type = 'button';
+                        on.addEventListener('click', function () { la_switch_open(app); });
+                        buttons.insertBefore(on, give);
                         if (la_my_settings_declared(app).length > 0) {
                             var mine = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn bu_lernapp_my_settings', 'Deine Einstellungen');
                             mine.type = 'button';
@@ -834,6 +754,8 @@ function la_render_catalog(root, o) {
                             buttons.appendChild(mine);
                         }
                     }
+                    var groups = o.assign ? la_switched(app.id).map(function (x) { return x.target; }) : [];
+                    if (groups.length) extra.appendChild(lernapps.el('div', 'pv-la-switched', 'Eingeschaltet für ' + groups.join(', ')));
                     extra.appendChild(buttons);
                     var row = pv_list.row({
                         title: app.title,
@@ -851,14 +773,134 @@ function la_render_catalog(root, o) {
 
 // ---------- what a teacher gave ----------
 
+// an undated assignment to a whole group: the app is switched on for it
+function la_is_switch(x) {
+    return x.kind !== 'students' && !x.due;
+}
+
+function la_switched(app_id) {
+    return LA.assignments.filter(function (x) { return x.app_id === app_id && la_is_switch(x); });
+}
+
+// »Für Kurse einschalten«: the teacher's courses to tick
+function la_switch_open(app) {
+    var old = document.getElementById('lernappSwitchModal');
+    if (old) old.remove();
+    var modal = lernapps.el('div', 'modal');
+    modal.id = 'lernappSwitchModal';
+    modal.tabIndex = -1;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-labelledby', 'lernapp_switch_title');
+    var dialog = lernapps.el('div', 'modal-dialog modal-dialog-scrollable modal-dialog-centered pv-la-dialog');
+    dialog.setAttribute('role', 'document');
+    var content = lernapps.el('div', 'modal-content');
+    var head = lernapps.el('div', 'modal-header pv-la-head');
+    var title = lernapps.el('h5', 'modal-title', 'Für Kurse einschalten');
+    title.id = 'lernapp_switch_title';
+    head.appendChild(title);
+    head.appendChild(lernapps.el('div', 'pv-la-sub', app.title));
+    var body = lernapps.el('div', 'modal-body');
+    body.appendChild(lernapps.el('p', 'pv-la-hint pv-la-switch-hint', 'Die Schüler:innen finden die App dann unter »Lern-Apps« und können frei üben. Im Kursbuch steht bei den Hausaufgaben ein Knopf, mit dem du Aufgaben stellst, für alle oder für einzelne.'));
+    var on = la_switched(app.id);
+    var boxes = [];
+    LA.targets.courses.forEach(function (c, i) {
+        var check = lernapps.el('div', 'form-check');
+        var box = lernapps.el('input', 'form-check-input');
+        box.type = 'checkbox';
+        box.id = 'ti_lernapp_switch_' + i;
+        box.checked = on.some(function (x) { return x.kind === 'course' && x.lesson_key === c.key; });
+        box.setAttribute('data-key', c.key);
+        box.la_was = box.checked;
+        var label = lernapps.el('label', 'form-check-label', c.label);
+        label.setAttribute('for', box.id);
+        check.appendChild(box);
+        check.appendChild(label);
+        body.appendChild(check);
+        boxes.push(box);
+    });
+    if (!boxes.length) body.appendChild(lernapps.el('p', 'pv-lempty', 'Du unterrichtest keine Kurse.'));
+    var foot = lernapps.el('div', 'modal-footer');
+    var cancel = lernapps.el('button', 'btn btn-secondary', 'Abbrechen');
+    cancel.type = 'button';
+    cancel.setAttribute('data-dismiss', 'modal');
+    var save = lernapps.el('button', 'btn btn-primary', 'Speichern');
+    save.type = 'button';
+    save.id = 'bu_save_lernapp_switch';
+    save.disabled = !boxes.length;
+    var chosen = function () {
+        return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-key'); });
+    };
+    var send = function () {
+        save.disabled = true;
+        api_call('/api/lernapp_switch', { app_id: app.id, courses: chosen() }, function (data) {
+            save.disabled = false;
+            if (!data.success) return;
+            LA.assignments = data.assignments;
+            la_render_assignments();
+            la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
+            $(modal).modal('hide');
+        });
+    };
+    save.addEventListener('click', function () {
+        var off = boxes.filter(function (b) { return b.la_was && !b.checked; });
+        if (!off.length) { send(); return; }
+        dashboardConfirm('»' + app.title + '« ausschalten für ' + off.map(function (b) { return b.nextSibling.textContent; }).join(', ') +
+            '? Hausaufgaben mit Datum bleiben stehen.' + (app.level === 2 ? ' Was die App dort beim freien Üben an dich gemeldet hat, wird gelöscht.' : ''),
+            send, { title: 'Ausschalten', confirm: 'Ausschalten', danger: true });
+    });
+    foot.appendChild(cancel);
+    foot.appendChild(save);
+    [head, body, foot].forEach(function (x) { content.appendChild(x); });
+    dialog.appendChild(content);
+    modal.appendChild(dialog);
+    document.body.appendChild(modal);
+    $(modal).modal('show');
+}
+
+// »3 Aufgaben, etwa 35 Minuten«
+function la_workload(w) {
+    if (!w || !w.tasks) return null;
+    return la_tasks_text(w.tasks) + (w.minutes ? ', etwa ' + la_minutes_text(w.minutes) : '');
+}
+
+// by group: first the app switched on, then its homework, the next on top
 function la_render_assignments() {
     var root = document.getElementById('lernapps_assignments');
     root.textContent = '';
     if (LA.assignments.length === 0) {
-        root.appendChild(lernapps.el('p', 'pv-lempty', 'Du hast noch keine App zugewiesen. Unter »Alle Apps« wählst du eine aus und weist sie einem Kurs, einer Klasse oder einzelnen Schüler:innen zu.'));
+        root.appendChild(lernapps.el('p', 'pv-lempty', 'Du hast noch keine App zugewiesen. Unter »Alle Apps« wählst du eine aus und weist sie einem Kurs oder einzelnen Schüler:innen zu.'));
         return;
     }
+    var groups = [];
     LA.assignments.forEach(function (x) {
+        // (single students of a course: with the course)
+        var course = x.kind === 'students' && x.lesson_key ? LA.targets.courses.find(function (c) { return c.key === x.lesson_key; }) : null;
+        var label = x.kind !== 'students' ? x.target : course ? course.label : 'Einzelne Schüler:innen';
+        var group = groups.find(function (g) { return g.label === label; });
+        if (!group) groups.push(group = { label: label, items: [] });
+        group.items.push(x);
+    });
+    var last = function (g) { return g.label === 'Einzelne Schüler:innen' ? 1 : 0; };
+    groups.sort(function (a, b) { return last(a) - last(b) || a.label.localeCompare(b.label, 'de', { numeric: true }); });
+    var today = la_today();
+    var rank = function (x) { return !x.due ? 0 : x.due >= today ? 1 : 2; };
+    groups.forEach(function (g) {
+        g.items.sort(function (a, b) {
+            return rank(a) - rank(b) || (rank(a) === 2 ? (b.due || '').localeCompare(a.due || '') : (a.due || '').localeCompare(b.due || '')) ||
+                (a.kind === 'students' ? 1 : 0) - (b.kind === 'students' ? 1 : 0);
+        });
+        pv_list.group(root, { label: g.label, cls: 'pv-la-course', render: function (body) {
+            g.items.forEach(function (x) { body.appendChild(la_assignment_row(x)); });
+        } });
+    });
+}
+
+function la_today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+
+function la_assignment_row(x) {
         var extra = null;
         if (x.note || (x.settings_summary || []).length > 0) extra = lernapps.el('div');
         if (x.note) {
@@ -877,7 +919,7 @@ function la_render_assignments() {
         // level 2: what the students' app reported
         var feedback = { label: 'Rückmeldungen', visible: true, run: function () {
             api_call('/api/lernapp_feedback', { id: x.id }, function (data) {
-                if (data.success) la_show_feedback(x.app_title, x.target, data.feedback, false);
+                if (data.success) la_show_feedback(x.app_title, x.target, data.feedback, false, x);
             });
         } };
         // how many students of this assignment opened the app, per week
@@ -887,7 +929,8 @@ function la_render_assignments() {
         var row = pv_list.row({
             title: x.app_title,
             cls: 'pv-la-row pv-la-assignment-row',
-            facts: [x.target, la_due(x.due), x.start_page ? 'auf der Startseite' : null],
+            facts: [la_is_switch(x) ? 'eingeschaltet' : x.due ? 'Hausaufgabe ' + la_due(x.due) : null, x.kind === 'students' ? x.target : null,
+                la_workload(x.workload), !x.due && x.start_page ? 'auf der Startseite' : null],
             extra: extra,
             open: function () { la_assign_open(la_catalog_app(x.app_id), x); },
             actions: (x.level === 2 ? [feedback] : []).concat([
@@ -899,8 +942,7 @@ function la_render_assignments() {
         });
         row.setAttribute('data-id', x.id);
         row.setAttribute('data-app', x.app_id);
-        root.appendChild(row);
-    });
+        return row;
 }
 
 // »Nutzung« of an assignment: its students per week since it was given,
@@ -949,111 +991,6 @@ function la_assign_remove(x) {
     }, { title: 'Entfernen', confirm: 'Entfernen', danger: true });
 }
 
-// ---------- the dialog: for whom, until when, a note ----------
-
-function la_assign_options() {
-    var fill = function (select, items, value, label) {
-        items.forEach(function (item) {
-            var o = lernapps.el('option', null, item[label]);
-            o.value = item[value];
-            select.appendChild(o);
-        });
-    };
-    fill(document.getElementById('ti_lernapp_course'), LA.targets.courses, 'key', 'label');
-    fill(document.getElementById('ti_lernapp_klasse'), LA.targets.klassen, 'klasse', 'label');
-    var root = document.getElementById('lernapp_students');
-    var last = null;
-    LA.targets.students.forEach(function (st, i) {
-        if (st.klasse !== last) {
-            root.appendChild(lernapps.el('div', 'pv-la-students-klasse', st.klasse ? 'Klasse ' + st.klasse : ''));
-            last = st.klasse;
-        }
-        var check = lernapps.el('div', 'form-check');
-        var box = lernapps.el('input', 'form-check-input');
-        box.type = 'checkbox';
-        box.id = 'ti_lernapp_student_' + i;
-        box.setAttribute('data-email', st.email);
-        var label = lernapps.el('label', 'form-check-label', st.name);
-        label.setAttribute('for', box.id);
-        check.appendChild(box);
-        check.appendChild(label);
-        check.setAttribute('data-name', st.name.toLowerCase());
-        root.appendChild(check);
-        box.addEventListener('change', la_students_count);
-    });
-    var available = { course: LA.targets.courses.length > 0, class: LA.targets.klassen.length > 0, students: LA.targets.students.length > 0 };
-    Object.keys(available).forEach(function (kind) {
-        var radio = document.getElementById('ti_lernapp_kind_' + kind);
-        radio.disabled = !available[kind];
-        radio.addEventListener('change', la_kind_changed);
-    });
-}
-
-function la_kind() {
-    var checked = document.querySelector('input[name=ti_lernapp_kind]:checked');
-    return checked ? checked.value : null;
-}
-
-function la_kind_changed() {
-    var kind = la_kind();
-    document.querySelectorAll('.pv-la-kind-detail').forEach(function (d) { d.hidden = d.getAttribute('data-kind') !== kind; });
-}
-
-function la_students_count() {
-    var n = document.querySelectorAll('#lernapp_students input:checked').length;
-    document.getElementById('lernapp_students_count').textContent = n === 0 ? '' : (n === 1 ? '1 ausgewählt' : n + ' ausgewählt');
-}
-
-function la_student_filter(e) {
-    var q = e.currentTarget.value.trim().toLowerCase();
-    document.querySelectorAll('#lernapp_students .form-check').forEach(function (c) {
-        c.hidden = q !== '' && c.getAttribute('data-name').indexOf(q) < 0;
-    });
-}
-
-function la_assign_error(text) {
-    var p = document.getElementById('lernapp_assign_error');
-    p.textContent = text || '';
-    p.hidden = !text;
-    if (text) p.scrollIntoView({ block: 'nearest' });
-}
-
-// preset: settings to fill in for a new assignment (from a link, see
-// la_assign_from_link)
-function la_assign_open(app, x, preset) {
-    la_assigning = { app_id: app.id, id: x ? x.id : null };
-    document.getElementById('lernapp_assign_title').textContent = x ? 'Zuweisung ändern' : 'App zuweisen';
-    document.getElementById('lernapp_assign_app').textContent = app.title || (x ? x.app_title : '');
-    var none = LA.targets.courses.length + LA.targets.klassen.length + LA.targets.students.length === 0;
-    document.getElementById('lernapp_assign_none').hidden = !none;
-    document.getElementById('lernapp_assign_kinds').hidden = none;
-    document.getElementById('bu_save_lernapp_assign').disabled = none;
-    var kind = x ? x.kind : ['course', 'class', 'students'].filter(function (k) { return !document.getElementById('ti_lernapp_kind_' + k).disabled; })[0];
-    document.querySelectorAll('input[name=ti_lernapp_kind]').forEach(function (r) { r.checked = r.value === kind; });
-    var course = document.getElementById('ti_lernapp_course');
-    var klasse = document.getElementById('ti_lernapp_klasse');
-    course.selectedIndex = 0;
-    klasse.selectedIndex = 0;
-    if (x && x.kind === 'course') course.value = x.lesson_key;
-    if (x && x.kind === 'class') klasse.value = x.klasse;
-    var emails = x && x.kind === 'students' ? x.emails : [];
-    document.querySelectorAll('#lernapp_students input').forEach(function (box) {
-        box.checked = emails.indexOf(box.getAttribute('data-email')) >= 0;
-    });
-    var filter = document.getElementById('ti_lernapp_student_filter');
-    filter.value = '';
-    document.querySelectorAll('#lernapp_students .form-check').forEach(function (c) { c.hidden = false; });
-    la_students_count();
-    la_kind_changed();
-    document.getElementById('ti_lernapp_due').value = x && x.due ? x.due : '';
-    document.getElementById('ti_lernapp_start_page').checked = x ? x.start_page === true : true;
-    document.getElementById('ti_lernapp_assign_note').value = x && x.note ? x.note : '';
-    la_settings_render(app, x && x.settings ? x.settings : (preset || {}));
-    document.getElementById('bu_save_lernapp_assign').textContent = x ? 'Speichern' : 'Zuweisen';
-    la_assign_error(null);
-    $('#lernappAssignModal').modal('show');
-}
-
 // from an app (a teacher chose topics or tasks in it):
 // /lernapps?zuweisen=<id>&einstellungen=<JSON object> opens the assign
 // dialog with these settings filled in; who, the date and the note are
@@ -1075,355 +1012,24 @@ function la_assign_from_link(id, json) {
             unreadable = true;
         }
     }
+    // the dialog the choice was started from takes it over, else it opens here
+    if (!unreadable && json) {
+        la_choose_return(app.id, preset, la_choose_done, function (state) {
+            if (state) la_assign_reopen(app, state, preset); else la_assign_open(app, null, preset);
+        });
+        return;
+    }
     la_assign_open(app, null, preset);
     if (unreadable) la_assign_error('Die Einstellungen aus dem Link ließen sich nicht lesen. Eingetragen sind die Standardwerte der App.');
 }
 
-// ---------- the app's settings in the dialog ----------
-
-var la_settings_shown = [];   // the settings of the assignment in the dialog
-var la_my_settings_app = null; // {app, back} in »Deine Einstellungen«
-
-function la_setting_value(s, values) {
-    return Object.prototype.hasOwnProperty.call(values, s.key) ? values[s.key] : s['default'];
-}
-
-// »scope": "teacher«: chosen once by each teacher, not per assignment
-function la_my_settings_declared(app) {
-    return (app.settings || []).filter(function (s) { return s.scope === 'teacher'; });
-}
-
-// a value as the teacher reads it
-function la_setting_text(s, v) {
-    if (s.type === 'choice') {
-        var o = s.options.find(function (x) { return x.value === v; });
-        return o ? o.label : '';
-    }
-    if (s.type === 'lines') {
-        var n = Array.isArray(v) ? v.length : 0;
-        return n === 1 ? '1 Eintrag' : n + ' Einträge';
-    }
-    return v === null || v === undefined ? '' : String(v);
-}
-
-// the assign dialog: the settings of the assignment as a form, those the
-// teacher chooses once as lines with »Ändern«
-function la_settings_render(app, values) {
-    var root = document.getElementById('lernapp_assign_settings');
-    root.textContent = '';
-    var all = app.settings || [];
-    la_settings_shown = all.filter(function (s) { return s.scope !== 'teacher'; });
-    root.hidden = all.length === 0;
-    if (all.length === 0) return;
-    root.appendChild(lernapps.el('h6', 'pv-la-settings-title', 'Einstellungen der App'));
-    if (la_my_settings_declared(app).length > 0) {
-        var mine = lernapps.el('div', 'pv-la-my-settings');
-        mine.id = 'lernapp_assign_my_settings';
-        mine.setAttribute('data-testid', 'lernapp_assign_my_settings');
-        root.appendChild(mine);
-        la_render_my_settings_lines(app);
-    }
-    la_settings_form(root, la_settings_shown, values, 'ti_lernapp_setting_');
-}
-
-function la_render_my_settings_lines(app) {
-    var box = document.getElementById('lernapp_assign_my_settings');
-    if (!box) return;
-    box.textContent = '';
-    var values = app.my_settings || {};
-    var lines = lernapps.el('div', 'pv-la-my-settings-lines');
-    la_my_settings_declared(app).forEach(function (s) {
-        var line = lernapps.el('div', 'pv-la-my-settings-line');
-        line.appendChild(lernapps.el('span', 'pv-la-my-settings-label', s.label + ': '));
-        line.appendChild(lernapps.el('span', null, la_setting_text(s, la_setting_value(s, values))));
-        lines.appendChild(line);
-    });
-    lines.appendChild(lernapps.el('p', 'pv-la-hint', 'Deine Einstellungen: Sie gelten für alle deine Zuweisungen dieser App.'));
-    box.appendChild(lines);
-    var change = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Ändern');
-    change.type = 'button';
-    change.id = 'bu_lernapp_assign_my_settings';
-    change.addEventListener('click', function () {
-        $('#lernappAssignModal').one('hidden.bs.modal', function () { la_my_settings_open(app, true); });
-        $('#lernappAssignModal').modal('hide');
-    });
-    box.appendChild(change);
-}
-
-// the fields of settings into root; prefix: of the ids
-function la_settings_form(root, settings, values, prefix) {
-    settings.forEach(function (s) {
-        var id = prefix + s.key;
-        var value = la_setting_value(s, values);
-        var group;
-        if (s.type === 'choice') {
-            group = lernapps.el('fieldset', 'form-group pv-la-setting');
-            group.appendChild(lernapps.el('legend', 'pv-la-legend', s.label));
-            if (s.description) group.appendChild(lernapps.el('p', 'pv-la-hint', s.description));
-            var choices = lernapps.el('div', 'pv-la-choices');
-            s.options.forEach(function (o, i) {
-                var card = lernapps.el('label', 'pv-la-choice');
-                card.setAttribute('for', id + '_' + i);
-                var head = lernapps.el('span', 'pv-la-choice-head');
-                var radio = lernapps.el('input', 'form-check-input');
-                radio.type = 'radio';
-                radio.name = id;
-                radio.id = id + '_' + i;
-                radio.value = o.value;
-                radio.checked = o.value === value;
-                head.appendChild(radio);
-                head.appendChild(lernapps.el('span', 'pv-la-choice-label', o.label + (o.value === s['default'] ? ' (Standard)' : '')));
-                card.appendChild(head);
-                if (o.description) card.appendChild(lernapps.el('span', 'pv-la-choice-text', o.description));
-                if (o.example) {
-                    var img = lernapps.el('img', 'pv-la-choice-example');
-                    img.src = o.example;
-                    img.alt = 'Beispiel: ' + o.label;
-                    img.loading = 'lazy';
-                    card.appendChild(img);
-                }
-                choices.appendChild(card);
-            });
-            group.appendChild(choices);
-        } else {
-            group = lernapps.el('div', 'form-group pv-la-setting');
-            var label = lernapps.el('label', null, s.label);
-            label.setAttribute('for', id);
-            group.appendChild(label);
-            var input;
-            if (s.type === 'lines') {
-                input = lernapps.el('textarea', 'form-control');
-                input.rows = 4;
-                input.value = (Array.isArray(value) ? value : []).join('\n');
-            } else {
-                input = lernapps.el('input', 'form-control');
-                input.type = s.type === 'number' ? 'number' : 'text';
-                if (s.type === 'number') {
-                    if (s.min !== undefined) input.min = s.min;
-                    if (s.max !== undefined) input.max = s.max;
-                    input.step = 'any';
-                }
-                if (s.type === 'text' && s.max_length) input.maxLength = s.max_length;
-                input.value = value === null || value === undefined ? '' : String(value);
-            }
-            input.id = id;
-            if (s.type === 'lines' && s.rows_list) {
-                la_rows_list_field(group, s, input, prefix);
-            } else {
-                group.appendChild(input);
-            }
-            if (s.description) group.appendChild(lernapps.el('p', 'pv-la-hint', s.description));
-        }
-        group.setAttribute('data-key', s.key);
-        root.appendChild(group);
-    });
-    root.querySelectorAll('.pv-la-rows-list').forEach(function (list) { la_rows_list_update(list); });
-}
-
-// ---------- the rows a »lines« setting names, as a list with the time ----------
-
-// a »lines« setting whose items are the rows of a grid (»rows_list«): the
-// number of tasks, with several groups for each, and the estimated time;
-// the text stays editable (»Als Text bearbeiten«)
-function la_rows_list_field(group, s, input, prefix) {
-    var list = lernapps.el('div', 'pv-la-rows-list');
-    list.setAttribute('data-testid', 'lernapp_rows_list');
-    list.setAttribute('aria-live', 'polite');
-    list.la_setting = s;
-    list.la_input = input;
-    list.la_count = s.rows_list.count_setting ? prefix + s.rows_list.count_setting : null;
-    group.appendChild(list);
-    var edit = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn pv-la-rows-edit', 'Als Text bearbeiten');
-    edit.type = 'button';
-    edit.setAttribute('aria-expanded', 'false');
-    edit.setAttribute('aria-controls', input.id);
-    edit.addEventListener('click', function (e) {
-        var open = input.hidden;
-        input.hidden = !open;
-        e.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (open) input.focus();
-    });
-    group.appendChild(edit);
-    input.hidden = true;
-    group.appendChild(input);
-    var timer = null;
-    input.addEventListener('input', function () {
-        clearTimeout(timer);
-        timer = setTimeout(function () { la_rows_list_update(list); }, 500);
-    });
-}
-
-function la_rows_list_items(list) {
-    return list.la_input.value.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
-}
-
-function la_rows_list_update(list) {
-    var items = la_rows_list_items(list);
-    if (items.length === 0 || !la_assigning) {
-        list.la_data = la_rows_none();
-        la_rows_list_render(list);
-        return;
-    }
-    var asked = items.join('\n');
-    list.la_asked = asked;
-    api_call('/api/lernapp_rows_list', { app_id: la_assigning.app_id, key: list.la_setting.key, items: items }, function (data) {
-        if (!data.success || list.la_asked !== asked) return;
-        list.la_data = data;
-        la_rows_list_render(list);
-    });
-}
-
-// »4 Minuten«, from 10 on in fives, from two hours on in half hours: the
-// estimate isn't more exact
-function la_minutes_text(m) {
-    if (m < 9.5) {
-        var n = Math.max(1, Math.round(m));
-        return n + (n === 1 ? ' Minute' : ' Minuten');
-    }
-    var r = Math.round(m / 5) * 5;
-    if (r < 120) return r + ' Minuten';
-    return String(Math.round(m / 30) / 2).replace('.', ',') + ' Stunden';
-}
-
-function la_tasks_text(n) {
-    return n === 1 ? '1 Aufgabe' : n + ' Aufgaben';
-}
-
-// where the tasks come from; how long it takes stands at the number each
-// student does (»count_setting«), one time only
-function la_rows_list_render(list) {
-    var data = list.la_data || la_rows_none();
-    list.textContent = '';
-    if (data.tasks === 0 && data.unknown === 0) {
-        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-rows-empty', 'Noch nichts ausgewählt.'));
-    }
-    if (data.groups.length > 0) {
-        var lines = lernapps.el('ul', 'pv-la-rows-groups');
-        data.groups.forEach(function (g) {
-            lines.appendChild(lernapps.el('li', 'pv-la-rows-group', g.name + ': ' + la_tasks_text(g.tasks)));
-        });
-        list.appendChild(lines);
-    }
-    if (data.unknown > 0) {
-        list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', data.unknown === 1
-            ? '1 Eintrag kennt die App nicht, er zählt nicht.'
-            : data.unknown + ' Einträge kennt die App nicht, sie zählen nicht.'));
-    }
-    var count = list.la_count ? document.getElementById(list.la_count) : null;
-    if (!list.la_time) {
-        list.la_time = lernapps.el('p', 'pv-la-rows-time');
-        list.la_time.setAttribute('data-testid', 'lernapp_rows_time');
-        list.la_time.setAttribute('aria-live', 'polite');
-        (count || list).insertAdjacentElement('afterend', list.la_time);
-        if (count) count.addEventListener('input', function () { la_rows_list_render(list); });
-    }
-    list.la_time.textContent = la_rows_time_text(data.tasks, data.minutes, count ? Number(count.value) : 0);
-    list.la_time.hidden = list.la_time.textContent === '';
-}
-
-function la_rows_none() {
-    return { groups: [], tasks: 0, minutes: null, unknown: 0 };
-}
-
-// minutes: of all chosen tasks, or null; count: how many each student does
-// (0: nothing said)
-function la_rows_time_text(tasks, minutes, count) {
-    if (tasks === 0) return '';
-    var n = count > 0 ? Math.min(count, tasks) : tasks;
-    var time = typeof minutes === 'number' ? 'das dauert etwa ' + la_minutes_text(minutes / tasks * n) + '.' : null;
-    if (!(count > 0)) return time ? 'Zusammen ' + la_tasks_text(tasks) + ', ' + time : '';
-    return 'Jede:r löst ' + (tasks === 1 ? '1 Aufgabe' : n === tasks ? 'alle ' + tasks + ' Aufgaben' : n + ' von ' + tasks + ' Aufgaben') +
-        (time ? ', ' + time : '.');
-}
-
-// what the form holds: {key: value}; the server checks it
-function la_settings_read(settings, prefix) {
-    var out = {};
-    settings.forEach(function (s) {
-        var id = prefix + s.key;
-        if (s.type === 'choice') {
-            var checked = document.querySelector('input[name=' + id + ']:checked');
-            out[s.key] = checked ? checked.value : s['default'];
-        } else if (s.type === 'lines') {
-            out[s.key] = document.getElementById(id).value.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
-        } else if (s.type === 'number') {
-            var v = document.getElementById(id).value.trim();
-            out[s.key] = v === '' ? null : Number(v);
-        } else {
-            out[s.key] = document.getElementById(id).value.trim();
-        }
-    });
-    return out;
-}
-
-// what the teacher chose for the assignment, or null if it has no settings
-function la_settings_values() {
-    return la_settings_shown.length === 0 ? null : la_settings_read(la_settings_shown, 'ti_lernapp_setting_');
-}
-
-// »Deine Einstellungen« of an app; back: from the assign dialog, which
-// opens again afterwards (with what was filled in)
-function la_my_settings_open(app, back) {
-    la_my_settings_app = { app: app, back: back };
-    document.getElementById('lernapp_my_settings_app').textContent = app.title || '';
-    var root = document.getElementById('lernapp_my_settings');
-    root.textContent = '';
-    la_settings_form(root, la_my_settings_declared(app), app.my_settings || {}, 'ti_lernapp_my_setting_');
-    la_my_settings_error(null);
-    $('#lernappMySettingsModal').modal('show');
-}
-
-function la_my_settings_error(text) {
-    var p = document.getElementById('lernapp_my_settings_error');
-    p.textContent = text || '';
-    p.hidden = !text;
-    if (text) p.scrollIntoView({ block: 'nearest' });
-}
-
-function la_my_settings_submit() {
-    var shown = la_my_settings_app;
-    if (!shown) return;
-    var button = document.getElementById('bu_save_lernapp_my_settings');
-    button.disabled = true;
-    var settings = la_settings_read(la_my_settings_declared(shown.app), 'ti_lernapp_my_setting_');
-    api_call('/api/lernapp_teacher_settings', { app_id: shown.app.id, settings: settings }, function (result) {
-        button.disabled = false;
-        if (!result.success) return;
-        if (!result.ok) { la_my_settings_error(result.message); return; }
-        shown.app.my_settings = result.my_settings;
-        $('#lernappMySettingsModal').modal('hide');
-    });
-}
-
-function la_assign_submit() {
-    var kind = la_kind();
-    if (!kind) { la_assign_error('Bitte wähle, für wen.'); return; }
-    var data = {
-        kind: kind,
-        due: document.getElementById('ti_lernapp_due').value || '',
-        start_page: document.getElementById('ti_lernapp_start_page').checked,
-        note: document.getElementById('ti_lernapp_assign_note').value.trim(),
-    };
-    if (kind === 'course') data.lesson_key = document.getElementById('ti_lernapp_course').value;
-    if (kind === 'class') data.klasse = document.getElementById('ti_lernapp_klasse').value;
-    if (kind === 'students') {
-        data.emails = Array.prototype.map.call(document.querySelectorAll('#lernapp_students input:checked'), function (box) { return box.getAttribute('data-email'); });
-        if (data.emails.length === 0) { la_assign_error('Bitte wähle mindestens eine Person.'); return; }
-    }
-    var settings = la_settings_values();
-    if (settings) data.settings = settings;
-    if (la_assigning.id) data.id = la_assigning.id; else data.app_id = la_assigning.app_id;
-    var button = document.getElementById('bu_save_lernapp_assign');
-    button.disabled = true;
-    api_call(la_assigning.id ? '/api/lernapp_assignment_update' : '/api/lernapp_assign', data, function (result) {
-        button.disabled = false;
-        if (!result.success) return;
-        if (!result.ok) { la_assign_error(result.message); return; }
-        LA.assignments = result.assignments;
-        la_render_assignments();
-        la_tab('freigeschaltet');
-        $('#lernappAssignModal').modal('hide');
-    });
+// the waiting dialog has the choice: back to it (a browser that doesn't
+// let the page close itself shows why it can go)
+function la_choose_done() {
+    window.close();
+    setTimeout(function () {
+        dashboardAlert('Deine Auswahl ist im anderen Tab übernommen. Diesen Tab kannst du schließen.', 'Auswahl übernommen');
+    }, 300);
 }
 
 // ---------- students ----------
@@ -1639,7 +1245,8 @@ function la_feedback_table(names, columns, totals, testid) {
         columns.forEach(function (c) {
             var td = tr.insertCell();
             if (c.numeric) td.className = 'pv-la-num';
-            td.textContent = c.cell(i);
+            var value = c.cell(i);
+            if (value instanceof Node) td.appendChild(value); else td.textContent = value;
         });
         var parts = wide.map(function (c) { return { label: c.label, node: c.cell(i) }; }).filter(function (x) { return x.node instanceof Node; });
         if (!parts.length) return;
@@ -1800,7 +1407,8 @@ function la_show_test_feedback(app) {
     });
 }
 
-function la_show_feedback(title, sub, f, mine) {
+// x: the teacher's assignment – single students can get more exercises
+function la_show_feedback(title, sub, f, mine, x) {
     document.getElementById('lernapp_feedback_title').textContent = title;
     document.getElementById('lernapp_feedback_sub').textContent = sub;
     var body = document.getElementById('lernapp_feedback_body');
@@ -1829,6 +1437,7 @@ function la_show_feedback(title, sub, f, mine) {
         var results = f.students.map(function (st) { return st.status === 'offen' ? null : st.ergebnis; });
         if (!mine && results.some(function (x) { return !!x; })) part.appendChild(la_class_part(f.results, results, short_names));
         var columns = [{ label: 'Stand', cell: function (i) { return LA_STATUS[f.students[i].status]; } }].concat(la_values_columns(f.results, results));
+        if (x && !mine) columns.push({ label: 'Mehr üben', cell: function (i) { return la_extra_button(x, f, i); } });
         part.appendChild(la_feedback_table(names, columns, !mine, 'la_feedback_results_table'));
     }
     body.appendChild(part);
@@ -1879,6 +1488,35 @@ function la_show_feedback(title, sub, f, mine) {
         body.appendChild(legend);
     });
     $('#lernappFeedbackModal').modal('show');
+}
+
+// »Extra-Aufgaben« for one student: the assign dialog for them alone,
+// filled in with what the app marks as still difficult
+function la_extra_button(x, f, i) {
+    var st = f.students[i];
+    var b = lernapps.el('button', 'btn btn-secondary btn-sm pv-la-btn', 'Extra-Aufgaben');
+    b.type = 'button';
+    b.setAttribute('data-testid', 'la_extra');
+    b.setAttribute('aria-label', 'Extra-Aufgaben für ' + st.name);
+    b.addEventListener('click', function () {
+        var app = la_catalog_app(x.app_id);
+        var tasks = (app.settings || []).find(function (s) { return s.rows_list; });
+        var preset = {};
+        if (tasks) {
+            var hard = [];
+            f.results.filter(function (d) { return d.type === 'grid' && d.rows_setting === tasks.key; }).forEach(function (d) {
+                var marked = d.values.filter(function (v) { return v.mark === 'attention'; }).map(function (v) { return v.key; });
+                var given = (st.ergebnis || {})[d.key] || {};
+                d.rows.forEach(function (r) { if (marked.indexOf(given[r.key]) >= 0 && hard.indexOf(r.key) < 0) hard.push(r.key); });
+            });
+            preset[tasks.key] = hard;
+        }
+        $('#lernappFeedbackModal').one('hidden.bs.modal', function () {
+            la_assign_open(app, null, preset, { emails: [st.email], lesson_key: x.lesson_key });
+        });
+        $('#lernappFeedbackModal').modal('hide');
+    });
+    return b;
 }
 
 // ---------- what apps keep for the person ----------
@@ -2019,16 +1657,24 @@ function la_ai_section(app) {
 }
 
 function la_init_teacher() {
+    LA.assignments_changed = function () {
+        la_render_assignments();
+        la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
+        la_tab('freigeschaltet');
+    };
     la_assign_options();
     if (window.pv_list) pv_list.page(document.querySelector('#main_container > .container'), { main: document.getElementById('bu_new_lernapp'), short: 'Anmelden' });
     document.getElementById('lernapps_nav').hidden = false;
-    document.getElementById('lernapps_catalog_lead').textContent = 'Alle veröffentlichten Lern-Apps der Schule. Probier eine aus und weise sie deinen Kursen, Klassen oder einzelnen Schüler:innen zu.';
+    document.getElementById('lernapps_catalog_lead').textContent = 'Alle veröffentlichten Lern-Apps der Schule. Probier eine aus, schalte sie für deine Kurse ein oder stell gleich Aufgaben damit.';
     la_render();
     la_init_guide();
     la_render_catalog(document.getElementById('lernapps_catalog'), { assign: true });
     la_render_assignments();
     la_render_states();
-    la_tab((location.hash || '').replace(/^#/, ''));
+    // from an app (LernApp.choose): #zuweisen=<id>&einstellungen=<JSON>, in
+    // the fragment as the choice can be long
+    var from_app = /^#zuweisen=/.test(location.hash) ? new URLSearchParams(location.hash.slice(1)) : null;
+    la_tab(from_app ? 'alle' : (location.hash || '').replace(/^#/, ''));
     // from the test bar of an app (lernapp-1.js): ?test_rueckmeldungen=<id>
     // opens the own test data as the teacher of an assignment sees it
     var tested = new URLSearchParams(location.search).get('test_rueckmeldungen');
@@ -2040,7 +1686,7 @@ function la_init_teacher() {
     // from an app: ?zuweisen=<id>&einstellungen=<JSON>, the assign dialog
     // filled in (la_assign_from_link); the address loses it, so reloading
     // doesn't open it again
-    var link = new URLSearchParams(location.search);
+    var link = from_app || new URLSearchParams(location.search);
     if (link.get('zuweisen')) {
         history.replaceState(null, '', location.pathname + '#alle');
         la_tab('alle');
@@ -2055,17 +1701,6 @@ function la_init_teacher() {
     document.getElementById('ti_lernapp_id').addEventListener('input', la_id_input);
     document.getElementById('ti_lernapp_repo').addEventListener('input', la_repo_input);
     document.getElementById('bu_save_lernapp').addEventListener('click', la_submit);
-    document.getElementById('bu_save_lernapp_assign').addEventListener('click', la_assign_submit);
-    document.getElementById('bu_save_lernapp_my_settings').addEventListener('click', la_my_settings_submit);
-    // from the assign dialog: back there, with the new choices
-    $('#lernappMySettingsModal').on('hidden.bs.modal', function () {
-        var shown = la_my_settings_app;
-        la_my_settings_app = null;
-        if (!shown || !shown.back) return;
-        la_render_my_settings_lines(shown.app);
-        $('#lernappAssignModal').modal('show');
-    });
-    document.getElementById('ti_lernapp_student_filter').addEventListener('input', la_student_filter);
     document.getElementById('bu_edit_lernapp').addEventListener('click', function () {
         var app = la_find(la_shown);
         $('#lernappInfoModal').one('hidden.bs.modal', function () { la_open_form(app); });
@@ -2110,4 +1745,4 @@ document.addEventListener('DOMContentLoaded', function () {
     if (LA.role === 'teacher') la_init_teacher(); else la_init_student();
 });
 </script>
-#{design_preview_page_script('lernapps')}
+#{design_preview_page_script('lernapps')}#{design_preview_page_script('lernapp_assign')}

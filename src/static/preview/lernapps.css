@@ -1095,10 +1095,6 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     margin: 0.4em 0 0.5em 0;
 }
 
-.ui-preview .pv-la-rows-edit {
-    margin-bottom: 0.5em;
-}
-
 /* a grid with many rows: the counts per value, the chips on request */
 .ui-preview .pv-la-grid-fold {
     display: flex;
@@ -1108,3 +1104,167 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     min-width: 9rem;
 }
 
+
+/* ---------- switching on, homework: the exercises to tick ---------- */
+.ui-preview .pv-la-switched {
+    margin-bottom: 6px;
+    color: var(--pv-muted);
+    font-size: 0.92rem;
+}
+
+.ui-preview .pv-la-days {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.ui-preview .pv-la-days[hidden] {
+    display: none;
+}
+
+.ui-preview .pv-la-days-label {
+    color: var(--pv-muted);
+    font-size: 0.92rem;
+}
+
+.ui-preview .pv-la-tasks {
+    max-height: 19rem;
+    margin: 8px 0;
+    padding: 4px 10px;
+    overflow-y: auto;
+    border: 1px solid var(--pv-line);
+    border-radius: 10px;
+}
+
+.ui-preview .pv-la-task {
+    margin: 0;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.ui-preview .pv-la-task-part {
+    margin-left: 1.4rem;
+}
+
+.ui-preview .pv-la-task .form-check-label {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-la-task-facts {
+    display: block;
+    color: var(--pv-muted);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-tasks-others {
+    margin: 12px 0 0;
+    color: var(--pv-muted);
+}
+
+/* homework in an app: beside the timetable and in the lesson */
+.ui-preview .pv-hw-app {
+    margin-bottom: 0.6em;
+}
+
+.ui-preview .pv-hw-app p {
+    margin: 0 0 0.3em 0;
+    overflow-wrap: anywhere;
+}
+
+.ui-preview .pv-hw-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0.4em 0 0.6em 0;
+}
+
+.ui-preview .pv-hw-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* the Kursbuch: what is set in an app (styles.css hides the spans of
+   .button-with-label on narrower screens: here they are the app's name) */
+.ui-preview .lesson_pane .pv-kb-app .btn > span {
+    display: block;
+    position: static;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.35;
+    color: inherit;
+    font-weight: inherit;
+    text-overflow: ellipsis;
+}
+
+.ui-preview .pv-kb-app-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 2px 0 10px 12px;
+    padding-left: 10px;
+    border-left: 2px solid var(--pv-line);
+}
+
+.ui-preview .pv-kb-app-text {
+    flex: 1 1 100%;
+    color: var(--pv-ink);
+}
+
+.ui-preview .pv-kb-apps-more {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 0.92rem;
+}
+
+.ui-preview .pv-la-exercises > label {
+    font-weight: 700;
+}
+
+.ui-preview .pv-la-switch-hint {
+    margin-bottom: 0.9rem;
+}
+
+/* choosing in the app itself */
+.ui-preview .pv-la-choose .btn {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.ui-preview .pv-la-choose .ti {
+    line-height: inherit;
+}
+
+/* what the group already had */
+.ui-preview .pv-la-task-given,
+.ui-preview .pv-la-rows-again {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    color: var(--pv-ink);
+    font-size: 0.88rem;
+}
+
+.ui-preview .pv-la-task-given .ti,
+.ui-preview .pv-la-rows-again .ti {
+    flex: none;
+    line-height: inherit;
+    color: var(--acc);
+}
+
+.ui-preview .pv-la-rows-again {
+    margin: 4px 0 8px;
+}
+
+.ui-preview .pv-la-rows-again ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

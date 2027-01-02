@@ -372,6 +372,7 @@ var tablet_set_info = #{@@tablet_sets.to_json};#{lessons_preview_js(show_lesson_
                             <button id='ti_homework_nc' data-state='off' class='btn_lesson_data btn btn-sm btn-outline-secondary' disabled><i class='ti ti-x'></i>&nbsp;&nbsp;Nextcloud</button>
                             <span>Es befinden sich Hausaufgaben im Nextcloud-Ordner.</span>
                         </div>
+                        <div id='kb_lernapps'></div>
                     </div>
                     <hr />
                     <div class="form-group">
@@ -2324,4 +2325,4 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     update_present_amt_rows(); */
 });
-</script>#{lessons_preview_script}
+</script>#{lernapp_assign_dialog}#{design_preview_page_script('lernapps')}#{design_preview_page_script('lernapp_assign')}#{lessons_preview_script}

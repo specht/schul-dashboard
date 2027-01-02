@@ -96,7 +96,7 @@ test('Lern-Apps Schnittstelle: Stufe 0 auf der Plattform – nur mit Anmeldung, 
   await page.unroute('**/_lernapp/app.json');
   expect(info).toEqual({
     level: 0, role: 'student', first_name: null, theme: 'light', online: true, start: null, assignment: null,
-    settings: { bis: 10 },
+    settings: { bis: 10 }, grade: null, course: null, choose: null,
   });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
@@ -389,7 +389,7 @@ test('Lern-Apps Schnittstelle: Stufe 1 – wer nicht angemeldet ist, meldet sich
   // back where it started, the token out of the address
   await page.waitForURL(`${STUFE_1}/?start=quadrate`);
   const info = await ready(page);
-  expect(info).toMatchObject({ level: 1, role: 'student', first_name: 'Max', online: true, start: 'quadrate' });
+  expect(info).toMatchObject({ level: 1, role: 'student', first_name: 'Max', grade: 5, course: null, online: true, start: 'quadrate' });
   expect(page.url()).not.toContain('lernapp_token');
   await expect(page.locator('#gruss')).toContainText('Hallo Max!');
 
@@ -399,6 +399,7 @@ test('Lern-Apps Schnittstelle: Stufe 1 – wer nicht angemeldet ist, meldet sich
   await expect(panel.getByTestId('lernapp_zweck')).toHaveText(
     'Wozu: Die App merkt sich, welche Reihen du schon sicher kannst, damit sie die anderen öfter übt.');
   await expect(panel).toContainText('Die App kennt deinen Vornamen');
+  await expect(panel.getByTestId('lernapp_klassenstufe')).toHaveText('Sie kennt auch deine Klassenstufe, damit sie dir passende Aufgaben zeigt.');
 });
 
 test('Lern-Apps Schnittstelle: Stufe 1 – der Lernstand liegt im Dashboard, für jede Person ihr eigener', async ({ page, newUserPage }, testInfo) => {

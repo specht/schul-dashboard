@@ -49,7 +49,7 @@ class Main < Sinatra::Base
         end
         dated += polls.reject { |x| x[:hidden] || x[:answered] }
         todos = dated.sort_by { |x| x[:end] }
-        # students: the Lern-Apps teachers gave them, until the due date
+        # students: the Lern-Apps teachers gave them without a date
         # (include/lernapps.rb); never breaks the page
         begin
             todos += lernapp_start_page_items
@@ -86,12 +86,12 @@ class Main < Sinatra::Base
         !(todo[:hidden] || todo[:answered])
     end
 
-    # for the start page and /api/refresh_start_page; lernapps: the entries
-    # of the timetable on their due days (timetable.html)
+    # for the start page and /api/refresh_start_page; lernapps: the
+    # homework in Lern-Apps (include/lernapp_hausaufgaben.rb)
     def start_page_todo_data
         todos = start_page_todos
         {:items => todos, :count => todos.count { |x| start_page_todo_open?(x) },
-         :lernapps => lernapp_timetable_entries}
+         :lernapps => lernapp_homework}
     end
 
     # the badge: those who have the start page; never breaks a page (it is
@@ -109,6 +109,7 @@ class Main < Sinatra::Base
         return '' if tablet_logged_in?
         data = start_page_todo_data
         "<script>var pv_todo_data = #{data.to_json.gsub('<', '\\u003c')};</script>\n" +
+        "<script src='#{preview_asset('/preview/lernapp_homework.js')}'></script>\n" +
         "<script defer src='#{preview_asset('/preview/start.js')}'></script>"
     end
 

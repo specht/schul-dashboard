@@ -27,7 +27,9 @@
 //     a test of the course's class shows it (its own subject's in the
 //     accent, the class's other ones quietly), and the pane of a lesson
 //     lists them and enters a new one for that day (»Klassenarbeit
-//     eintragen«), which goes into the calendar.
+//     eintragen«), which goes into the calendar;
+//   - homework in Lern-Apps: a button for each app switched on for the
+//     course, beside »Nextcloud«.
 (function () {
     var data = window.pv_lessons;
     if (!data || !window.pv_list) return;
@@ -247,6 +249,95 @@
         });
     }
 
+    // ---------- homework in Lern-Apps (include/lernapp_hausaufgaben.rb) ----------
+    // each app switched on for the course has its button beside »Nextcloud«;
+    // it opens the dialog every app shares (preview/lernapp_assign.js), for
+    // all or for single students. Saved at once, not with the lesson's texts
+    var apps = window.LA && window.LA.lesson_key ? window.LA : null;
+    function apps_on(o) {
+        if (!apps || !meta[o] || !meta[o].datum) return [];
+        // (on the day's first lesson, as in the timetable, unless it was
+        // set in another one)
+        return apps.assignments.filter(function (x) {
+            if (x.due !== meta[o].datum) return false;
+            var own = x.lesson_offset !== null && x.lesson_offset !== undefined ? meta[x.lesson_offset] : null;
+            return own && own.datum === x.due ? Number(x.lesson_offset) === Number(o) : meta[o].first;
+        }).sort(function (a, b) {
+            // for all first, then for single students
+            return (a.kind === 'students' ? 1 : 0) - (b.kind === 'students' ? 1 : 0);
+        });
+    }
+    // »Karo: 3 Aufgaben, etwa 35 Minuten, für 2 Schüler:innen«
+    function app_text(x, with_note) {
+        var w = x.workload || {};
+        var parts = [w.tasks ? la_tasks_text(w.tasks) : null, w.minutes ? 'etwa ' + la_minutes_text(w.minutes) : null, x['for']].filter(Boolean);
+        return x.app_title + (parts.length ? ': ' + parts.join(', ') : '') + (with_note && x.note ? ' (' + x.note + ')' : '');
+    }
+    function open_app_dialog(app, o, x) {
+        var d = date_label(meta[o].datum);
+        la_assign_open(app, x || null, null, { lesson: { datum: meta[o].datum, offset: Number(o), label: d.weekday + ', ' + d.date, lesson_key: apps.lesson_key } });
+    }
+    function render_apps_pane() {
+        var box = document.getElementById('kb_lernapps');
+        if (!box || !apps) return;
+        box.textContent = '';
+        var sel = selected_offsets();
+        var o = sel.length === 1 && meta[sel[0]] && meta[sel[0]].datum ? sel[0] : null;
+        var here = o === null ? [] : apps_on(o);
+        apps.catalog.forEach(function (app) {
+            var own = here.filter(function (x) { return x.app_id === app.id; });
+            var row = el('div', 'button-with-label pv-kb-app');
+            row.setAttribute('data-app', app.id);
+            var b = el('button', 'btn btn-sm ' + (own.length ? 'btn-info' : 'btn-outline-secondary'));
+            b.type = 'button';
+            b.disabled = o === null;
+            b.setAttribute('data-testid', 'kb_lernapp');
+            b.appendChild(icon('puzzle'));
+            b.appendChild(el('span', null, app.title));
+            b.addEventListener('click', function () { open_app_dialog(app, o, null); });
+            row.appendChild(b);
+            row.appendChild(el('span', null, own.length ? 'Noch eine Aufgabe stellen, zum Beispiel für einzelne.' : 'Aufgaben in der App stellen, für alle oder für einzelne.'));
+            box.appendChild(row);
+            own.forEach(function (x) {
+                var line = el('div', 'pv-kb-app-line');
+                line.setAttribute('data-assignment', x.id);
+                line.appendChild(el('span', 'pv-kb-app-text', app_text(x, true).replace(x.app_title + ': ', '')));
+                var change = el('button', 'btn btn-secondary btn-sm', 'Ändern');
+                change.type = 'button';
+                change.addEventListener('click', function () { open_app_dialog(app, o, x); });
+                var remove = el('button', 'btn btn-secondary btn-sm', 'Entfernen');
+                remove.type = 'button';
+                remove.addEventListener('click', function () {
+                    dashboardConfirm('Diese Hausaufgabe in »' + x.app_title + '« entfernen?' + (app.level === 2 ? ' Was die App dafür gemeldet hat, wird gelöscht.' : ''), function () {
+                        api_call('/api/lernapp_assignment_delete', { id: x.id }, function (r) {
+                            if (!r.success) return;
+                            apps.assignments = r.assignments;
+                            apps.assignments_changed();
+                        });
+                    }, { title: 'Hausaufgabe entfernen', confirm: 'Entfernen', danger: true });
+                });
+                line.appendChild(change);
+                line.appendChild(remove);
+                box.appendChild(line);
+            });
+        });
+        if (apps.available) {
+            var more = el('a', 'pv-kb-apps-more', apps.catalog.length ? 'Weitere Lern-Apps einschalten' : 'Lern-Apps für diesen Kurs einschalten');
+            more.href = '/lernapps#alle';
+            box.appendChild(more);
+        }
+    }
+    function start_apps() {
+        if (!apps) return;
+        // (the answers have every assignment of the teacher)
+        apps.assignments_changed = function () {
+            apps.assignments = apps.assignments.filter(function (x) { return x.lesson_key === apps.lesson_key || x.kind === 'class'; });
+            render_rows();
+            render_apps_pane();
+        };
+        la_assign_options();
+    }
+
     // ---------- the rows ----------
     var rows_ready = false;
     var meta = {};          // offset → {datum, stunde, first (first lesson of its day)}
@@ -429,6 +520,9 @@
             if (hm.firstChild) h.appendChild(hm);
             cell.appendChild(h);
         }
+        apps_on(o).forEach(function (x) {
+            cell.appendChild(line('pv-kb-hw pv-kb-hw-app', hw || amt || i.homework_nc ? '' : 'Hausaufgaben', app_text(x, true)));
+        });
         if (notes) cell.appendChild(line('pv-kb-note', 'Notiz', notes));
         // facts in a quiet line (the list) or as icons (the table)
         var facts = [];
@@ -583,6 +677,7 @@
         }
         if (umplanen) umplanen.disabled = $('.bu-umplanen').prop('disabled');
         render_tests_pane();
+        render_apps_pane();
     }
 
     function umplanen_menu(e) {
@@ -1136,6 +1231,7 @@
         build_head();
         build_pane();
         build_sheet();
+        start_apps();
         bind_rows();
         du_texts();
         pane_title();

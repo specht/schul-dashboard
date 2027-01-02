@@ -176,12 +176,11 @@
             text.appendChild(facts(parts));
             actions.appendChild(button('Prüfen', null, '/schuelerliste' + (item.klassen.length === 1 ? '?klasse=' + encodeURIComponent(item.klassen[0].klasse) : '')));
         } else if (item.kind === 'lernapp') {
-            // a Lern-App a teacher gave (include/lernapps.rb), until its date
+            // a Lern-App a teacher gave without a date (include/lernapps.rb)
             r.setAttribute('data-assignment', item.key);
             lead.appendChild(icon('puzzle'));
             text.appendChild(node('b', 'pv-todo-title', item.title));
-            var due = item.due ? 'bis ' + item.due.split('-').reverse().map(function (x, i) { return i < 2 ? String(+x) : x; }).join('.') : null;
-            text.appendChild(facts([item.teacher, due]));
+            text.appendChild(facts([item.teacher]));
             if (item.note) text.appendChild(node('small', 'pv-todo-note', item.note));
             var open_app = button('Öffnen', 'pv-todo-quiet', item.url);
             open_app.setAttribute('target', '_blank');

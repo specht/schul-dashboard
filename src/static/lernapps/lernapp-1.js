@@ -314,7 +314,7 @@
         var settings = {};
         manifest.settings.forEach(function (s) {
             if (s.default !== undefined) settings[s.key] = s.default;
-            else if (s.type === 'lines') settings[s.key] = [];
+            else if (s.type === 'lines' || s.type === 'tasks') settings[s.key] = [];
             else settings[s.key] = null;
         });
         return settings;
@@ -400,6 +400,33 @@
         }
     }
 
+    // a teacher comes to choose exercises for an assignment (»Zuweisen«, a
+    // setting with "choose": true): what is chosen so far, in the fragment.
+    // Kept for this tab, the way over the login would lose it
+    var choice = (function () {
+        var key = 'lernapp-auswahl';
+        var hash = location.hash.replace(/^#/, '');
+        if (/^lernapp_auswahl(=|$)/.test(hash)) {
+            storageSet('sessionStorage', key, new URLSearchParams(hash).get('lernapp_auswahl') || '{}');
+            history.replaceState(history.state, '', location.pathname + location.search);
+        }
+        var c = storageGet('sessionStorage', key);
+        try { c = c ? JSON.parse(c) : null; } catch (e) { c = null; }
+        if (!isPlainObject(c)) return null;
+        return {
+            tasks: Array.isArray(c.tasks) ? c.tasks.filter(function (k) { return typeof k === 'string'; }) : [],
+            count: typeof c.count === 'number' ? c.count : null,
+            grades: Array.isArray(c.grades) ? c.grades.filter(function (g) { return typeof g === 'number'; }) : [],
+            course: c.course === 'LK' || c.course === 'GK' ? c.course : null,
+            // (for the bar, not for the app)
+            label: typeof c.label === 'string' ? c.label.slice(0, 100) : '',
+            // what the group already had, and when last
+            given: Array.isArray(c.given) ? c.given.filter(function (g) { return isPlainObject(g) && typeof g.key === 'string'; }).map(function (g) {
+                return { key: g.key, date: typeof g.date === 'string' ? g.date : null };
+            }) : []
+        };
+    })();
+
     // the token comes back from the dashboard in the fragment
     function takeTokenFromFragment() {
         var hash = location.hash.replace(/^#/, '');
@@ -471,8 +498,12 @@
         var role = debug ? storageGet('sessionStorage', 'lernapp-debug:role') : null;
         var withAssignment = debug && storageGet('sessionStorage', 'lernapp-debug:assignment') === '1';
         return Promise.resolve({
-            role: ['guest', 'student', 'teacher'].indexOf(role) >= 0 ? role : 'guest',
+            // (#lernapp_auswahl: to try the page for choosing)
+            role: choice ? 'teacher' : ['guest', 'student', 'teacher'].indexOf(role) >= 0 ? role : 'guest',
             first_name: null,
+            // »7«, »12 LK« in the debug bar
+            grade: parseInt((debug && storageGet('sessionStorage', 'lernapp-debug:grade')) || '', 10) || null,
+            course: /[LG]K$/.test((debug && storageGet('sessionStorage', 'lernapp-debug:grade')) || '') ? storageGet('sessionStorage', 'lernapp-debug:grade').slice(-2) : null,
             theme: debugTheme,
             assignment: withAssignment ? { id: 'lokal', start: null, class_totals: null } : null
         });
@@ -629,11 +660,17 @@
             level: level === null ? 0 : level,
             role: session.role || 'guest',
             first_name: session.first_name || null,
+            // the student's year (5–12), and in the upper school whether
+            // they take the app's subject as 'LK' or 'GK'
+            grade: typeof session.grade === 'number' ? session.grade : null,
+            course: session.course === 'LK' || session.course === 'GK' ? session.course : null,
             theme: null,
             online: !!app,
             start: start,
             assignment: assignment,
-            settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest)
+            settings: isPlainObject(session.settings) ? session.settings : defaultSettings(manifest),
+            choose: session.role === 'teacher' && !studentView && choice ?
+                { tasks: choice.tasks, count: choice.count, grades: choice.grades, course: choice.course, given: choice.given } : null
         };
         applyTheme();
         followSystemTheme();
@@ -644,6 +681,10 @@
             if (debug && !app) addDebugBar();
             if (app && app.test) addTestBar(session.test || {});
             if (studentView) addViewBar();
+            if (info.choose) {
+                selection = { tasks: info.choose.tasks, count: info.choose.count, text: null, details: null };
+                showChooseBar();
+            }
             // back from the login a report needed: the form again, as it was
             var draft = storageGet('sessionStorage', prefix + 'feedback');
             if (draft) {
@@ -1066,7 +1107,30 @@
         '.ansicht svg { flex: none; }',
         '.ansicht button { font: inherit; min-height: 36px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; cursor: pointer; }',
         // an app that fills the window and doesn't scroll: a small one in the corner
-        '.ansicht.ecke { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2147483000; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }'
+        '.ansicht.ecke { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); z-index: 2147483000; border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; box-shadow: 0 1px 4px rgba(0,0,0,.15); }',
+        // a teacher chooses exercises: a card at the lower edge, always in
+        // sight, on phones the buttons below the text
+        '.waehlen { position: fixed; z-index: 2147483000; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; box-sizing: border-box; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.22); padding: 14px 16px; font-size: 16px; line-height: 1.35; }',
+        '.waehlen { animation: waehlen-auf .22s ease-out; }',
+        '@keyframes waehlen-auf { from { transform: translateY(120%); } }',
+        '@media (prefers-reduced-motion: reduce) { .waehlen { animation: none; } }',
+        '.waehlen .text { flex: 1 1 15rem; min-width: 0; }',
+        '.waehlen .text b { font-size: 18px; }',
+        '.waehlen .text b, .waehlen .text span { display: block; overflow-wrap: anywhere; }',
+        '.waehlen .text span { margin-top: 2px; color: var(--muted); font-size: 14px; }',
+        '.waehlen .text span:empty { display: none; }',
+        '.waehlen .tasten { flex: 0 1 auto; display: flex; gap: 8px; }',
+        '.waehlen button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; min-height: 44px; color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; cursor: pointer; }',
+        '.waehlen button.haupt { font-weight: 600; color: var(--bg); background: var(--fg); border-color: var(--fg); }',
+        '.waehlen button:disabled { opacity: .45; cursor: default; }',
+        '.waehlen button svg { flex: none; }',
+        '@media (max-width: 560px) { .waehlen .tasten { flex: 1 1 100%; } .waehlen button { flex: 1 1 auto; } }',
+        '.waehlen.klein { padding: 6px 6px 6px 14px; flex-wrap: nowrap; }',
+        '.waehlen.klein .text { flex-basis: 0; } .waehlen.klein .text b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+        '.waehlen.klein .text span, .waehlen.klein .abbrechen { display: none; }',
+        '.waehlen.klein .tasten { flex: none; }',
+        // no room beside the card: the corners move above it
+        '@media (max-width: 900px) { .fest, .ansicht.ecke { margin-bottom: var(--lernapp-leiste, 0px); } }'
     ].join('\n');
 
     function el(tag, attrs, text) {
@@ -1099,6 +1163,7 @@
             var o = s.options.filter(function (x) { return x && x.value === value; })[0];
             if (o) return o.label;
         }
+        if (s.type === 'tasks') return value && value.length ? (value.length === 1 ? '1 Aufgabe' : value.length + ' Aufgaben') : 'freie Wahl';
         if (Array.isArray(value)) return value.length + (value.length === 1 ? ' Eintrag' : ' Einträge');
         return value === null || value === undefined ? '–' : String(value);
     }
@@ -1143,6 +1208,10 @@
         }
         if (info.first_name) {
             panel.appendChild(el('p', { 'class': 'leise' }, 'Die App kennt deinen Vornamen, um dich anzusprechen. Sie speichert ihn nicht.'));
+        }
+        if (app && info.grade) {
+            panel.appendChild(el('p', { 'class': 'leise', 'data-testid': 'lernapp_klassenstufe' }, 'Sie kennt auch deine Klassenstufe' +
+                (info.course ? ' und weiß, dass du das Fach als ' + info.course + ' hast' : '') + ', damit sie dir passende Aufgaben zeigt.'));
         }
         if (app) {
             panel.appendChild(el('p', { 'class': 'leise', 'data-testid': 'lernapp_nutzung_hinweis' },
@@ -1560,6 +1629,10 @@
             bar.appendChild(select);
         }
         choice('Rolle', 'role', [['guest', 'Gast'], ['student', 'Schüler:in'], ['teacher', 'Lehrkraft']], info.role);
+        if (info.role === 'student') {
+            choice('Klassenstufe', 'grade', [['', 'ohne Klassenstufe']].concat(['5', '6', '7', '8', '9', '10', '11 GK', '11 LK', '12 GK', '12 LK']
+                .map(function (g) { return [g, 'Klasse ' + g]; })), info.grade ? info.grade + (info.course ? ' ' + info.course : '') : '');
+        }
         choice('Farben', 'theme', [['', 'wie System'], ['light', 'hell'], ['dark', 'dunkel']], debugTheme || '');
         if (level === 2 || level === null) {
             choice('Zuweisung', 'assignment', [['', 'direkt geöffnet'], ['1', 'über Zuweisung']], info.assignment ? '1' : '');
@@ -1674,6 +1747,127 @@
         readyPromise.then(function () { setTimeout(place, 300); });
     }
 
+    // ---------- a teacher chooses exercises ----------
+
+    // The app says what is chosen now (each time it changes), the platform
+    // has the bar with the way back to the dashboard, the same in every app:
+    // from »Zuweisen« (info.choose) at once, with »Übernehmen« and
+    // »Abbrechen«; for a teacher who chose something in the app on her own
+    // as soon as there is something, with »Als Hausaufgabe stellen«.
+    var selection = null;      // { tasks, count, text, details }
+    var chooseFolded = false;  // choose(null): the bar in one line
+    var chooseBar = null;
+    var ICON_CHECK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg>';
+
+    function taskSetting() {
+        return manifest.settings.find(function (s) { return s.type === 'tasks'; });
+    }
+
+    function choose(chosen) {
+        return readyPromise.then(function () {
+            if (!taskSetting()) return fail('choose(): in lernapp.json fehlt eine Einstellung vom Typ »tasks«.');
+            if (info.role !== 'teacher') return fail('choose(): nur für Lehrkräfte.');
+            if (chosen === null) {
+                // the selection page was left: from the dashboard the way back
+                // stays, in one line
+                if (info.choose) chooseFolded = true; else selection = null;
+                whenBodyReady(showChooseBar);
+                return;
+            }
+            if (!isPlainObject(chosen) || !Array.isArray(chosen.tasks) || !chosen.tasks.every(function (k) { return typeof k === 'string'; })) {
+                return fail('choose(): »tasks« ist eine Liste von Schlüsseln.');
+            }
+            var has = chosen.count !== undefined && chosen.count !== null;
+            if (has && (typeof chosen.count !== 'number' || !isFinite(chosen.count))) return fail('choose(): »count« ist eine Zahl.');
+            if (['text', 'details'].some(function (k) { return chosen[k] !== undefined && chosen[k] !== null && typeof chosen[k] !== 'string'; })) {
+                return fail('choose(): »text« und »details« sind Texte.');
+            }
+            chooseFolded = false;
+            selection = { tasks: chosen.tasks.slice(), count: has ? chosen.count : null, text: chosen.text || null, details: chosen.details || null };
+            whenBodyReady(showChooseBar);
+        });
+    }
+
+    function showChooseBar() {
+        var shown = !!info.choose || (selection !== null && selection.tasks.length > 0);
+        if (!chooseBar) {
+            if (!shown) return;
+            chooseBar = addChooseBar();
+        }
+        chooseBar.host.style.display = shown ? 'block' : 'none';
+        chooseBar.bar.classList.toggle('klein', chooseFolded);
+        if (shown) {
+            var n = selection.tasks.length;
+            chooseBar.number.textContent = selection.text ? selection.text.slice(0, 80) : n === 0 ? 'Noch nichts ausgewählt' : n === 1 ? '1 ausgewählt' : n + ' ausgewählt';
+            chooseBar.details.textContent = n === 0 ? '' : (selection.details || '').slice(0, 160);
+            // (nothing chosen and nothing before: nothing to take)
+            chooseBar.take.disabled = n === 0 && !(info.choose && info.choose.tasks.length > 0);
+        }
+        chooseBar.place();
+    }
+
+    function addChooseBar() {
+        var made = makeHost(document.documentElement);
+        made.host.style.display = 'block';
+        var bar = el('div', { 'class': 'waehlen', role: 'region', 'aria-label': 'Aufgaben auswählen', 'data-testid': 'lernapp_auswahl' });
+        var text = el('div', { 'class': 'text' });
+        var number = el('b', { 'aria-live': 'polite', 'data-testid': 'lernapp_auswahl_zahl' });
+        var details = el('span', { 'data-testid': 'lernapp_auswahl_details' });
+        text.appendChild(number);
+        text.appendChild(details);
+        if (info.choose && choice.label) text.appendChild(el('span', { 'data-testid': 'lernapp_auswahl_fuer' }, 'Für ' + choice.label));
+        bar.appendChild(text);
+        var buttons = el('div', { 'class': 'tasten' });
+        if (info.choose) {
+            var cancel = el('button', { type: 'button', 'class': 'abbrechen', 'data-testid': 'lernapp_auswahl_abbrechen' }, 'Abbrechen');
+            cancel.addEventListener('click', cancelChoice);
+            buttons.appendChild(cancel);
+        }
+        var take = el('button', { type: 'button', 'class': 'haupt', 'data-testid': 'lernapp_auswahl_uebernehmen' });
+        take.innerHTML = ICON_CHECK;
+        take.appendChild(el('span', {}, info.choose ? 'Übernehmen' : 'Als Hausaufgabe stellen'));
+        take.addEventListener('click', takeChoice);
+        buttons.appendChild(take);
+        bar.appendChild(buttons);
+        made.shadow.appendChild(bar);
+        // room for it at the end of the page; the variable is for what an app
+        // keeps at the lower edge itself (and for the info button)
+        function place() {
+            var h = made.host.style.display === 'none' ? 0 : bar.offsetHeight + 16;
+            document.documentElement.style.setProperty('--lernapp-leiste', h + 'px');
+            document.documentElement.style.paddingBottom = h ? h + 'px' : '';
+        }
+        window.addEventListener('load', place);
+        window.addEventListener('resize', place);
+        return { host: made.host, bar: bar, number: number, details: details, take: take, place: place };
+    }
+
+    function takeChoice() {
+        var setting = taskSetting();
+        var settings = {};
+        settings[setting.key] = selection.tasks;
+        if (selection.count !== null && typeof setting.count_setting === 'string') settings[setting.count_setting] = selection.count;
+        if (!app) {
+            console.info('LernApp.choose', settings);
+            return;
+        }
+        storageSet('sessionStorage', 'lernapp-auswahl', null);
+        location.assign(app.dashboard + '/lernapps#zuweisen=' + encodeURIComponent(app.id) +
+            '&einstellungen=' + encodeURIComponent(JSON.stringify(settings)));
+    }
+
+    // the dialog in the other tab stays as it was
+    function cancelChoice() {
+        storageSet('sessionStorage', 'lernapp-auswahl', null);
+        window.close();
+        // (a browser that doesn't let the page close itself)
+        setTimeout(function () {
+            chooseBar.number.textContent = 'Abgebrochen. Du kannst diesen Tab schließen.';
+            chooseBar.details.textContent = '';
+            chooseBar.take.disabled = true;
+        }, 300);
+    }
+
     window.LernApp = Object.freeze({
         version: VERSION,
         // (the theme as it is now: followSystemTheme)
@@ -1685,6 +1879,7 @@
         report: report,
         result: result,
         opened: opened,
+        choose: choose,
         feedback: feedback
     });
 })();

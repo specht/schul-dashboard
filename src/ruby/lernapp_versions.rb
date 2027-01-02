@@ -510,7 +510,7 @@ module LernAppCheck
                 messages << message('hinweis', "Die Datei enthält eingebettete Daten (#{(embedded / 1024.0).round} KB Base64). Lege Klänge, Schriften und Bilder als eigene Dateien ab.", e[:path])
             end
         end
-        check_settings(m['settings'], served.to_h, messages)
+        check_settings(m['settings'], served.to_h, prefix.empty? ? root : File.join(root, dir), messages)
         check_values(m, messages)
         result[:rows_digests] = check_rows(m, served.to_h, prefix.empty? ? root : File.join(root, dir), messages)
         unless served.any? { |rel, _| rel == '_lernapp/lernapp-1.js' }
@@ -528,7 +528,7 @@ module LernAppCheck
 
     # »settings«: what the dashboard can't use is said here, not just left
     # out; an example picture is a served file, an image, small
-    def self.check_settings(list, served, messages)
+    def self.check_settings(list, served, served_root, messages)
         return if list.nil?
         unless list.is_a?(Array)
             messages << message('fehler', '»settings« ist eine Liste.', 'lernapp.json')
@@ -539,7 +539,7 @@ module LernAppCheck
             name = s.is_a?(Hash) && s['key'].is_a?(String) ? "»#{s['key'][0, 40]}«" : 'Ein Eintrag'
             k = kept[s['key']] if s.is_a?(Hash)
             unless k
-                messages << message('fehler', "#{name} in »settings« fehlt etwas: »key« (klein, a–z, 0–9, _), »label«, ein »type« (number, choice, text, lines), bei »choice« »options« mit »value« und »label«.", 'lernapp.json')
+                messages << message('fehler', "#{name} in »settings« fehlt etwas: »key« (klein, a–z, 0–9, _), »label«, ein »type« (number, choice, text, lines, tasks), bei »choice« »options« mit »value« und »label«, bei »tasks« entweder »from« (eine JSON-Datei im ausgelieferten Ordner) oder »list« (je Aufgabe »key« und »label«).", 'lernapp.json')
                 next
             end
             if s.key?('description') && !k['description']
@@ -548,6 +548,10 @@ module LernAppCheck
             if s.key?('scope') && s['scope'] != 'teacher'
                 messages << message('fehler', "#{name}: »scope« ist \"teacher\" (jede Lehrkraft wählt einmal für alle ihre Zuweisungen) oder fehlt (gewählt wird je Zuweisung).", 'lernapp.json')
             end
+            if s.key?('choose') && ![true, false].include?(s['choose']) || s['choose'] == true && !k['choose']
+                messages << message('fehler', "#{name}: »choose« ist true oder false und gehört zu einer Einstellung vom Typ »tasks« (die App hat eine eigene Seite zum Auswählen).", 'lernapp.json')
+            end
+            check_tasks(k, kept, served, served_root, messages) if k['type'] == 'tasks'
             next unless s['options'].is_a?(Array)
             s['options'].each do |o|
                 next unless o.is_a?(Hash)
@@ -567,6 +571,27 @@ module LernAppCheck
                     messages << message('fehler', "Das Beispielbild ist größer als #{LernAppManifest::EXAMPLE_MAX_BYTES / 1024} KB (#{(e[:size] / 1024.0).round} KB).", path)
                 end
             end
+        end
+    end
+
+    # a »tasks« setting: its file served and readable, »count_setting« a number
+    def self.check_tasks(k, kept, served, served_root, messages)
+        name = "»#{k['key']}«"
+        if k['count_setting']
+            count = kept[k['count_setting']]
+            unless count && count['type'] == 'number' && count['scope'] != 'teacher'
+                messages << message('fehler', "#{name}: »count_setting« ist der »key« einer Einstellung vom Typ »number«, die je Zuweisung gewählt wird.", 'lernapp.json')
+            end
+        end
+        return unless k['from']
+        e = served[k['from']]
+        if e.nil? || e[:mode] =~ /\A(120000|160000)\z/
+            messages << message('fehler', "Die Datei mit den Aufgaben »#{k['from']}« fehlt im ausgelieferten Ordner.", 'lernapp.json')
+        elsif e[:size] > LernAppRows::MAX_BYTES
+            messages << message('fehler', "Die Datei mit den Aufgaben ist größer als #{LernAppRows::MAX_BYTES / 1024 / 1024} MB.", k['from'])
+        else
+            rows, error = LernAppRows.parse(File.read(File.join(served_root, k['from']), :encoding => 'UTF-8').scrub)
+            messages << message('fehler', "Die Datei mit den Aufgaben #{error || 'ist leer'}.", k['from']) if error || rows.empty?
         end
     end
 
@@ -624,8 +649,8 @@ module LernAppCheck
                     messages << message('fehler', "#{name}: entweder »rows« oder »rows_from«, nicht beides.", 'lernapp.json')
                     next
                 end
-                unless !v.key?('rows_setting') || settings.any? { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
-                    messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »lines«, die je Zuweisung gewählt wird (ohne »scope«).", 'lernapp.json')
+                unless !v.key?('rows_setting') || settings.any? { |s| s['key'] == v['rows_setting'] && %w(lines tasks).include?(s['type']) && s['scope'] != 'teacher' }
+                    messages << message('fehler', "#{name}: »rows_setting« ist der »key« einer Einstellung vom Typ »tasks« oder »lines«, die je Zuweisung gewählt wird (ohne »scope«).", 'lernapp.json')
                     next
                 end
                 if v.key?('count_setting') && !v.key?('rows_setting')

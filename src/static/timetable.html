@@ -560,15 +560,8 @@ function render_timetable(result, successCallback) {
             }
         }
     }
-    // students: the Lern-Apps teachers gave them, on the day they are due
-    // (include/lernapps.rb); a click opens the app
-    for (let x of (window.pv_todo_data || {}).lernapps || []) {
-        events.push({
-            eventOrder: -1, start: x.day, end: x.day, title: x.title, href: x.url, lernapp: true,
-            label: $('<span>').text(x.title).html(),
-            color: #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.5)"' : 'color_palette.shifted'},
-        });
-    }
+    // homework in Lern-Apps, in its lesson (preview/lernapp_homework.js)
+    if (window.pv_lernapp_homework) pv_lernapp_homework.annotate(events);
     successCallback(events);
 }
 
@@ -3259,6 +3252,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 body.append('<p><b>Hausaufgaben</b> (zu heute)</p>');
                 if (event_data.hausaufgaben_text)
                     body.append(appendTextWithBreaks($("<p style='white-space: pre-line;'>"), event_data.hausaufgaben_text, true));
+                let app_buttons = window.pv_lernapp_homework ? pv_lernapp_homework.dialog_buttons(event) : null;
+                if (app_buttons) body.append(app_buttons);
                 if (event_data.homework_nc) {
                     body.append('<p><b>Nextcloud</b></p>');
                     body.append($('<a>').attr('href', nc_ausgabe_link).attr('target', '_blank').addClass('btn').addClass('btn-primary').css('margin-right', '5px').css('margin-bottom', '5px').html("<i class='ti ti-cloud'></i>&nbsp;&nbsp;Zum Ausgabe-Ordner&nbsp;&nbsp;<i class='ti ti-chevrons-right'></i>"));
@@ -3448,7 +3443,14 @@ document.addEventListener('DOMContentLoaded', function() {
         oReq.open('GET', uri, true);
         oReq.responseType = 'arraybuffer';
 
+        let own_timetable = timetable_id === '#{@session_user[:id]}';
         function handle_homework(homework) {
+            // again when homework in a Lern-App changed
+            window.pv_show_homework = function() { handle_homework(homework); };
+            $('.future_homework').empty().hide();
+            // with the homework in Lern-Apps, by date
+            if (own_timetable && window.pv_lernapp_homework)
+                homework = homework.concat(pv_lernapp_homework.entries()).sort(function(a, b) { return a.datum < b.datum ? -1 : (a.datum > b.datum ? 1 : 0); });
             let last_date = null;
             if (homework.length > 0)
             {
@@ -3461,6 +3463,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     $('.future_homework').append($('<p>').html(moment(entry.datum).format('ddd, D.M.Y')));
                 }
                 last_date = entry.datum;
+                if (entry.lernapp) {
+                    $('.future_homework').each(function() { this.appendChild(pv_lernapp_homework.panel_entry(entry.lernapp)); });
+                    continue;
+                }
                 let div = $("<p class='ha_text' style='white-space: pre-line;'>").html('<b>' + entry.fach + ':</b> ' + entry.text.join('<br />'));
                 $('.future_homework').append(div);
                 if ((entry.est_time || 0) > 0)
@@ -3588,6 +3594,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     }
                 };
                 f.readAsText(bb);
+            } else {
+                handle_homework([]);
             }
         };
         oReq.send();
@@ -3803,9 +3811,10 @@ document.addEventListener('DOMContentLoaded', function() {
         jQuery.post({url: '/api/refresh_start_page', data: '{}', contentType: 'application/json', dataType: 'json'}).done(function(data) {
             update_new_messages_indicators(data.unread_ids || []);
             if (data.todo && window.pv_todo) window.pv_todo.update(data.todo);
-            // a Lern-App given meanwhile, or its date changed
+            // homework in a Lern-App set or changed meanwhile
             if (data.todo && window.pv_todo_data && JSON.stringify(data.todo.lernapps) !== JSON.stringify(window.pv_todo_data.lernapps)) {
                 window.pv_todo_data.lernapps = data.todo.lernapps;
+                if (window.pv_show_homework) window.pv_show_homework();
                 if (window.calendar) window.calendar.refetchEvents();
             }
         });

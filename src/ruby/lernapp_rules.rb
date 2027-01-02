@@ -273,28 +273,59 @@ module LernAppTargets
         end.map(&:first).uniq { |x| x[:app_id] }
     end
 
-    # the timetable: an app with a date on that day, on a weekend on the
-    # Friday before (the timetable has no weekends); the title says the date.
-    # One entry per app and date. [{:day, :title, :url}]
-    WEEKDAYS = %w(So Mo Di Mi Do Fr Sa).freeze
-    def self.timetable_entries(items)
-        items.reject { |x| x[:due].to_s.empty? }.uniq { |x| [x[:app_id], x[:due]] }.sort_by { |x| [x[:due], x[:title].to_s] }.map do |x|
-            due = Date.parse(x[:due])
-            day = due - {6 => 1, 0 => 2}.fetch(due.wday, 0)
-            {:day => day.strftime('%Y-%m-%d'), :title => "Bis #{WEEKDAYS[due.wday]}: #{x[:title]}", :url => x[:url]}
-        end
+    # the next days on which a course has a lesson, after today (»Bis wann?«
+    # offers them): timetables {start date => {lesson_key => {:stunden =>
+    # {weekday from 0 => …}}}}, start_dates {date => start date}
+    def self.lesson_days(lesson_key, timetables, start_dates, holidays, today, limit, days = 42)
+        (1..days).lazy.map { |i| today + i }.select do |d|
+            ds = d.strftime('%Y-%m-%d')
+            next false if holidays.include?(ds)
+            lesson = ((timetables || {})[(start_dates || {})[ds]] || {})[lesson_key]
+            lesson && !(lesson[:stunden] || {})[d.cwday - 1].to_h.empty?
+        end.first(limit).map { |d| d.strftime('%Y-%m-%d') }
     end
 
-    # the start page: what the teacher put there (»Auf der Startseite
-    # zeigen«), until the due date if there is one; assignments from before
-    # the choice (start_page nil) are there when they have a due date
+    # the start page (»Zu erledigen«): what the teacher put there (»Auf der
+    # Startseite zeigen«) without a date. With a date it is homework
+    # (homework?) and stands there, whatever was chosen
     def self.start_page?(assignment)
         return assignment[:start_page] == true unless assignment[:start_page].nil?
         !assignment[:due].to_s.empty?
     end
 
-    def self.on_start_page?(assignment, today)
-        start_page?(assignment) && current?(assignment, today)
+    def self.on_start_page?(assignment)
+        start_page?(assignment) && !homework?(assignment)
+    end
+
+    # an assignment with a date is homework for that day
+    def self.homework?(assignment)
+        !assignment[:due].to_s.empty?
+    end
+
+    # an undated assignment to a whole group: the app is switched on for it
+    def self.switch?(assignment)
+        %w(course class).include?(assignment[:kind]) && !homework?(assignment)
+    end
+
+    # the student's own mark counts; without one, what the app reported
+    def self.done?(mark, reported)
+        mark.nil? ? reported == true : mark == true
+    end
+
+    # the course of the upper school an app gets to know (ready()): 'LK',
+    # 'GK' or nil. lessons: [[subject name, LK?, GK?]] of the student
+    def self.course_kind(subject, lessons)
+        name = subject.to_s.strip.downcase
+        return nil if name.empty?
+        kinds = lessons.select { |fach, _, _| fach.to_s.sub(/\s+(LK|GK)\z/, '').strip.downcase == name }
+        return 'LK' if kinds.any? { |_, lk, _| lk }
+        kinds.any? { |_, _, gk| gk } ? 'GK' : nil
+    end
+
+    # the year of a class (5–12), or nil
+    def self.grade(klasse)
+        n = klasse.to_s[/\A\d+/].to_i
+        n.between?(5, 13) ? n : nil
     end
 
     # nil or the problem with a due date ('' = none; else YYYY-MM-DD, not
@@ -394,7 +425,7 @@ module LernAppManifest
     START = /\A[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?\z/
     LABEL_MAX = 100
     SETTINGS_MAX = 20
-    SETTING_TYPES = %w(number choice text lines).freeze
+    SETTING_TYPES = %w(number choice text lines tasks).freeze
     DESCRIPTION_MAX = 300
     EXAMPLE_TYPES = %w(png jpg jpeg webp svg).freeze
     EXAMPLE = /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\.(?:png|jpe?g|webp|svg)\z/
@@ -455,6 +486,9 @@ module LernAppManifest
             out = {'key' => s['key'], 'label' => label(s['label']), 'type' => s['type'], 'description' => description(s['description'])}
             # chosen once by each teacher for all her assignments, not per assignment
             out['scope'] = 'teacher' if s['scope'] == 'teacher'
+            # the app has a page of its own to choose the exercises on
+            # (LernApp.choose): the dialog opens it instead of its own list
+            out['choose'] = true if s['choose'] == true && s['type'] == 'tasks'
             case s['type']
             when 'number'
                 out['min'] = number(s['min'])
@@ -473,6 +507,18 @@ module LernAppManifest
             when 'text'
                 out['max_length'] = number(s['max_length'])
                 out['default'] = s['default'].is_a?(String) ? s['default'] : ''
+            when 'tasks'
+                # exercises the teacher picks in »Zuweisen«: from a file in
+                # the served folder (»from«, LernAppRows) or given here
+                # (»list«); the app gets the chosen keys
+                from = rows_file(s['from'])
+                list = s['list'].is_a?(Array) ? LernAppRows.check(s['list'])[0] : nil
+                next nil if from.nil? == (list.nil? || list.empty?)
+                from ? out['from'] = from : out['list'] = list
+                out['count_setting'] = s['count_setting'] if s['count_setting'].is_a?(String) && s['count_setting'] =~ KEY
+                out['max_items'] = number(s['max_items']) || 100
+                out['max_length'] = 100
+                out['default'] = []
             when 'lines'
                 out['max_items'] = number(s['max_items'])
                 out['max_length'] = number(s['max_length'])
@@ -529,7 +575,7 @@ module LernAppManifest
         return nil if from.nil? || v.key?('rows')
         out = {'rows_from' => from, 'rows' => []}
         if v.key?('rows_setting')
-            setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && s['type'] == 'lines' && s['scope'] != 'teacher' }
+            setting = (settings || []).find { |s| s['key'] == v['rows_setting'] && %w(lines tasks).include?(s['type']) && s['scope'] != 'teacher' }
             return nil unless setting
             out['rows_setting'] = setting['key']
         end
@@ -600,7 +646,7 @@ module LernAppSettings
             v = v.strip
             max = (s['max_length'] || TEXT_MAX).to_i.clamp(1, TEXT_MAX * 10)
             v.size > max ? [nil, "#{name}: höchstens #{max} Zeichen."] : [v, nil]
-        when 'lines'
+        when 'lines', 'tasks'
             v = v.split("\n") if v.is_a?(String)
             return [nil, "#{name}: Bitte eine Zeile je Eintrag."] unless v.is_a?(Array) && v.all? { |x| x.is_a?(String) }
             v = v.map { |x| x.gsub(/[[:cntrl:]]/, ' ').strip }.reject(&:empty?)
@@ -673,6 +719,7 @@ module LernAppSettings
             text = case s['type']
                    when 'choice' then (s['options'].find { |o| o['value'] == v } || {})['label']
                    when 'lines' then v.size == 1 ? '1 Eintrag' : "#{v.size} Einträge"
+                   when 'tasks' then v.size == 1 ? '1 ausgewählt' : "#{v.size} ausgewählt"
                    when 'number' then number_text(v)
                    else v.to_s
                    end
@@ -811,6 +858,11 @@ module LernAppRows
         rescue JSON::ParserError
             return [nil, 'ist kein gültiges JSON']
         end
+        check(data)
+    end
+
+    # the same for a list that is already parsed (»list« of a »tasks« setting)
+    def self.check(data)
         return [nil, 'ist keine Liste'] unless data.is_a?(Array)
         return [nil, "hat mehr als #{MAX_ROWS} Zeilen"] if data.size > MAX_ROWS
         seen = {}
@@ -837,6 +889,17 @@ module LernAppRows
                 m = r['minutes']
                 return [nil, "Zeile #{i + 1}: »minutes« ist eine Zahl ab 0 oder null"] unless m.is_a?(Numeric) && m.finite? && m >= 0 && m <= MINUTES_MAX
                 row['minutes'] = m
+            end
+            # the years it is for, and if only for LK or GK (the list in
+            # »Zuweisen« starts with what fits the course)
+            if r.key?('grades')
+                ok = r['grades'].is_a?(Array) && !r['grades'].empty? && r['grades'].all? { |g| g.is_a?(Integer) && g.between?(5, 13) }
+                return [nil, "Zeile #{i + 1}: »grades« ist eine Liste von Klassenstufen, etwa [7, 8]"] unless ok
+                row['grades'] = r['grades'].uniq.sort
+            end
+            if r.key?('course') && !r['course'].nil?
+                return [nil, "Zeile #{i + 1}: »course« ist \"LK\" oder \"GK\""] unless %w(LK GK).include?(r['course'])
+                row['course'] = r['course']
             end
             # the rows this one is part of (chosen together, it doesn't count again)
             if r.key?('in')
@@ -888,6 +951,41 @@ module LernAppRows
         tasks = groups.sum { |g| g[:tasks] }
         minutes = timed.empty? ? nil : timed.sum { |r| r['minutes'] }.to_f / timed.sum { |r| r['tasks'] || 1 } * tasks
         {:groups => groups, :tasks => tasks, :minutes => minutes, :unknown => items.size - known.size}
+    end
+
+    # what an assignment asks for: {:tasks, :minutes} (minutes nil: no row
+    # says) – of the chosen rows, or as many as each student does (count)
+    def self.workload(rows, items, count = nil)
+        all = preview(rows, items)
+        return nil if all[:tasks] == 0
+        n = count.to_i > 0 ? [count.to_i, all[:tasks]].min : all[:tasks]
+        {:tasks => n, :minutes => all[:minutes] && minutes(all[:minutes] / all[:tasks] * n)}
+    end
+
+    # rounded as in »Zuweisen«: from 10 on in fives
+    def self.minutes(m)
+        m < 9.5 ? [1, m.round].max : (m / 5.0).round * 5
+    end
+
+    # what the group already had (given: the keys of its assignments), of
+    # the rows with these keys: {key => {:from => [given keys], :tasks => how
+    # many of its tasks, :all => every one}}. A row is given with each row it
+    # is part of, a topic in part with its tasks
+    def self.given(rows, given, keys)
+        given = (given || []).to_h { |k| [k, true] }
+        return {} if given.empty?
+        holds = {}
+        rows.each { |r| (r['in'] || []).each { |k| (holds[k] ||= []) << r } }
+        from = ->(r) { ([r['key']] + (r['in'] || [])).select { |k| given[k] } }
+        wanted = keys.to_h { |k| [k, true] }
+        rows.select { |r| wanted[r['key']] }.each_with_object({}) do |r, out|
+            n, all = r['tasks'] || 1, from.(r)
+            next out[r['key']] = {:from => all, :tasks => n, :all => true} unless all.empty?
+            single = (holds[r['key']] || []).reject { |x| holds[x['key']] || from.(x).empty? }
+            next if single.empty?
+            had = single.sum { |x| x['tasks'] || 1 }
+            out[r['key']] = {:from => single.flat_map(&from).uniq, :tasks => [had, n].min, :all => had >= n}
+        end
     end
 
     # The rows that stand for the chosen ones without counting a task twice:

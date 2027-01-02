@@ -1,79 +1,26 @@
-import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog, isoDate, showDayInTimetable } from './fixtures';
-import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { newRepo, release, setVersion } from './lernapps-repos';
-import * as fs from 'fs';
-import * as path from 'path';
+import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog } from './fixtures';
+import { request as playwrightRequest, APIRequestContext, Page } from '@playwright/test';
+import { activeApp, removeApp } from './lernapps-apps';
 
 // Lern-Apps, »Apps freischalten« (doc/Lern-Apps.md; include/lernapps.rb):
 // teachers find every active app under »Alle Apps«, try it and give it to a
-// course, a class or single students they teach (checked on the server);
-// students see what they were given on /lernapps and, until its date, on
-// the start page. The apps come from the API (registered by Torstenson,
+// course or single students they teach (checked on the server); students see
+// what they were given on /lernapps, with a date among their homework (see
+// lernapps-hausaufgaben.spec.ts), without one on the start page if the
+// teacher wants. The apps come from the API (registered by Torstenson,
 // enabled by the review) and are deleted at the end, with their assignments.
 //
 // Example data: Fachraum (Fr) teaches Naturwissenschaften in 5a (Max, Elli,
 // Mallory); Alice is in 11 and in none of her courses.
-const DOMAIN = 'apps.localhost'; // src/ruby/test/credentials.rb
-const appUrl = (id: string) => `http://${id}.${DOMAIN}:8125/`; // scheme and port of WEB_ROOT
 const FR = 'fachraum@beispielschule.de';
 const ELLI = ROLE_ACCOUNTS.sv;
 const COURSE = 'Nawi_5a';
 
-function appId(testInfo: TestInfo, tag: string) {
-  return `t${Date.now().toString(36)}-${testInfo.project.name === 'mobile' ? 'm' : 'd'}-${tag}`;
-}
-
-// an active app as teachers find it under »Alle Apps«: a repository with
-// v1.0.0 (tier 0, microphone), registered, checked, the version handed in, the
-// app enabled (with the version) and the version published – all through the API (only
-// registered with enable: false)
-async function activeApp(baseURL: string | undefined, testInfo: TestInfo, tag: string,
-  o: { enable?: boolean; publish?: boolean; manifest?: object; files?: Record<string, Buffer> } = {}) {
-  const id = appId(testInfo, tag);
-  const title = `Terzen ${id}`;
-  const r = newRepo(id);
-  setVersion(r.work, '1.0.0', { capabilities: ['microphone'], title, ...(o.manifest || {}) });
-  // more files, with their licence
-  for (const [name, content] of Object.entries(o.files || {})) {
-    fs.mkdirSync(path.dirname(path.join(r.work, name)), { recursive: true });
-    fs.writeFileSync(path.join(r.work, name), content);
-    fs.appendFileSync(path.join(r.work, 'REUSE.toml'),
-      `\n[[annotations]]\npath = "${name}"\nSPDX-FileCopyrightText = "2026 Test"\nSPDX-License-Identifier = "MIT"\n`);
-  }
-  release(r, '1.0.0', 'v1.0.0');
-  const teacher = await playwrightRequest.newContext({ baseURL });
-  await apiLogin(teacher, ACCOUNTS.teacher);
-  const res = await teacher.post('/api/lernapp_register', {
-    data: {
-      id, title, subject: 'Musik', repo: r.repo, repo_private: false,
-      level: 0, capabilities: ['microphone'], rights_confirmed: true,
-    },
-  });
-  expect((await res.json()).ok).toBe(true);
-  const admin = await playwrightRequest.newContext({ baseURL });
-  await apiLogin(admin, ACCOUNTS.admin);
-  if (o.enable !== false) {
-    // registering starts the first check
-    let v1: any = null;
-    await expect.poll(async () => {
-      const s = await (await teacher.get(`/lernapps/${id}/status.json`)).json();
-      v1 = s.running ? null : (s.versions || []).find((t: any) => t.refs.includes('v1.0.0') && t.check === 'ok') || null;
-      return v1 !== null;
-    }, { timeout: 20000 }).toBe(true);
-    // handed in by the teacher, given with the registration
-    expect((await teacher.post('/api/lernapp_version_submit', { data: { id, commit: v1.commit } })).status()).toBe(200);
-    expect((await admin.post('/api/lernapp_enable', { data: { id } })).status()).toBe(200);
-    if (o.publish !== false) expect((await teacher.post('/api/lernapp_publish', { data: { id, commit: v1.commit } })).status()).toBe(200);
-    // shown to other teachers (new apps are for their teacher only)
-    expect((await teacher.post('/api/lernapp_catalog_hidden', { data: { id, hidden: false } })).status()).toBe(200);
-  }
-  await teacher.dispose();
-  return { id, title, url: appUrl(id), admin };
-}
-
-async function removeApp(app: { id: string; admin: APIRequestContext }) {
-  expect((await app.admin.post('/api/lernapp_delete', { data: { id: app.id } })).status()).toBe(200);
-  await app.admin.dispose();
+// the homework in Lern-Apps of the logged-in user
+async function homework(request: APIRequestContext, title: string) {
+  const r = await request.post('/api/refresh_start_page', { data: {} });
+  expect(r.status()).toBe(200);
+  return ((await r.json()).todo.lernapps as any[]).filter((x) => x.title === title);
 }
 
 // what the start page lists for the logged-in user (kind lernapp)
@@ -108,7 +55,7 @@ async function assignDialog(page: Page, id: string) {
   return m;
 }
 
-test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses sehen sie auf der Startseite und unter »Lern-Apps«, andere nicht', async ({ page, newUserPage, baseURL }, testInfo) => {
+test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses sehen sie bei den Hausaufgaben, auf der Startseite und unter »Lern-Apps«, andere nicht', async ({ page, newUserPage, baseURL }, testInfo) => {
   const app = await activeApp(baseURL, testInfo, 'kurs');
   try {
     // the teacher: all apps by subject, with tier, maker and what they use
@@ -130,57 +77,46 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(tryIt).toHaveAttribute('href', app.url);
     await expect(tryIt).toHaveAttribute('target', '_blank');
 
-    // »Zuweisen« for the course, with a date, a note and on the start page
+    // »Zuweisen« for the course, with a date (homework) and a note
     const due = isoIn(7);
     const note = `Übe die Terzen, bis du 8 von 10 schaffst (${app.id})`;
     const m = await assignDialog(page, app.id);
     await expect(m.locator('#lernapp_assign_app')).toHaveText(app.title);
     await expect(m.locator('#ti_lernapp_kind_course')).toBeChecked();
     await m.locator('#ti_lernapp_course').selectOption(COURSE);
-    await m.locator('#ti_lernapp_due').fill(deDate(due));
-    await m.locator('#ti_lernapp_assign_note').fill(note);
+    // (the start page is for what has no date)
     await expect(m.locator('#ti_lernapp_start_page')).toBeChecked();
+    await m.locator('#ti_lernapp_due').fill(deDate(due));
+    await expect(m.locator('#ti_lernapp_start_page')).toBeHidden();
+    await m.locator('#ti_lernapp_assign_note').fill(note);
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
     await expect(page.locator('#bu_lernapps_tab_freigeschaltet')).toHaveAttribute('aria-current', 'page');
     const given = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
     await expect(given).toHaveCount(1);
-    await expect(given.locator('.pv-lrow-facts')).toHaveText(`Naturwissenschaften (5a), ${until(due)}, auf der Startseite`);
+    await expect(given.locator('.pv-lrow-facts')).toHaveText(`Hausaufgabe ${until(due)}`);
+    await expect(page.locator('#lernapps_assignments .pv-la-course', { has: page.locator(`[data-app="${app.id}"]`) }).locator('.pv-lgroup-head')).toHaveText('Naturwissenschaften (5a)');
     await expect(given).toContainText(note);
 
-    // a student of the course: on the start page, with teacher, note and date
+    // a student of the course: among the homework, with note and button
     const max = await newUserPage();
     await login(max, ACCOUNTS.schueler);
     await max.goto('/');
-    const todo = max.locator(`#pv_todo .pv-todo-row[data-kind="lernapp"]`, { hasText: app.title });
-    await expect(max.locator('#pv_todo')).toBeVisible();
-    await unfold(max);
-    await expect(todo).toBeVisible();
-    await expect(todo.locator('.pv-todo-facts')).toHaveText(new RegExp(`Fachraum, ${until(due)}$`));
-    await expect(todo.locator('.pv-todo-note')).toHaveText(note);
-    await expect(todo.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', app.url);
-    // … in the timetable on the day it is due (on a weekend the Friday
-    // before); a click opens the app
-    const dueDay = new Date(`${due}T12:00:00`);
-    const shownDay = new Date(dueDay);
-    while (shownDay.getDay() === 0 || shownDay.getDay() === 6) shownDay.setDate(shownDay.getDate() - 1);
-    await showDayInTimetable(max, shownDay);
-    const entry = max.locator([
-      `body:not(.pv-agenda-on) td.fc-daygrid-day[data-date="${isoDate(shownDay)}"] .fc-event`,
-      'body.pv-agenda-on #pv_agenda .pv-ag-allday',
-    ].join(', '), { hasText: app.title });
+    // (with the assignment: the app has settings)
+    const given_url = new RegExp(`^${app.url.replace(/\./g, '\\.')}\\?freischaltung=[a-z0-9]+$`);
+    const entry = max.locator('[data-testid="lernapp_hw"]:visible', { hasText: app.title });
     await expect(entry).toHaveCount(1);
-    await expect(entry).toHaveText(`Bis ${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][dueDay.getDay()]}: ${app.title}`);
-    await max.evaluate(() => { window.open = ((url: string) => { (window as any).opened = url; return null; }) as typeof window.open; });
-    await entry.click();
-    await expect.poll(() => max.evaluate(() => (window as any).opened)).toBe(app.url);
+    await expect(entry).toContainText(note);
+    await expect(entry.getByTestId('lernapp_hw_open')).toHaveAttribute('href', given_url);
+    const todo = max.locator('#pv_todo .pv-todo-row[data-kind="lernapp"]', { hasText: app.title });
+    await expect(todo).toHaveCount(0);
     // … and on her Lern-Apps page, first »Dir zugewiesen«, then all apps
     await max.goto('/lernapps');
     const mine = max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`);
     await expect(mine).toBeVisible();
     await expect(mine.locator('.pv-lrow-facts')).toHaveText(new RegExp(`Fachraum, ${until(due)}$`));
     await expect(mine).toContainText(note);
-    await expect(mine.locator('[data-testid="la_open"]')).toHaveAttribute('href', app.url);
+    await expect(mine.locator('[data-testid="la_open"]')).toHaveAttribute('href', given_url);
     const listed = max.locator(`#lernapps_catalog .pv-la-row[data-id="${app.id}"]`);
     await expect(listed.locator('[data-testid="la_try"]')).toHaveText('Öffnen');
     await expect(listed.locator('.bu_lernapp_assign')).toHaveCount(0);
@@ -204,32 +140,36 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await alice.goto('/lernapps');
     await expect(alice).toHaveURL(/\/$/);
 
-    // changed: another note, no date – the student sees the change under
-    // »Lern-Apps«; on the start page it stays, now without a date
+    // changed: another note, no date – no homework any more but on the start
+    // page, until the teacher takes it off
     await given.locator('.pv-lrow-title').click();
     await expect(m).toBeVisible();
     await expect(m.locator('#lernapp_assign_title')).toHaveText('Zuweisung ändern');
     await expect(m.locator('#ti_lernapp_course')).toHaveValue(COURSE);
     await expect(m.locator('#ti_lernapp_due')).toHaveValue(deDate(due));
     await expect(m.locator('#ti_lernapp_assign_note')).toHaveValue(note);
-    await expect(m.locator('#ti_lernapp_start_page')).toBeChecked();
     await m.locator('#ti_lernapp_due').fill('');
+    await expect(m.locator('#ti_lernapp_start_page')).toBeChecked();
     await m.locator('#ti_lernapp_assign_note').fill(`Jetzt die Quinten (${app.id})`);
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
-    await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a), auf der Startseite');
+    await expect(given.locator('.pv-lrow-facts')).toHaveText('eingeschaltet, auf der Startseite');
     let items = (await startItems(max.request)).filter((x) => x.title === app.title);
     expect(items.map((x) => x.end)).toEqual([undefined]);
-    // no date: no longer in the timetable
-    const entries = (await (await max.request.post('/api/refresh_start_page', { data: {} })).json()).todo.lernapps as any[];
-    expect(entries.filter((x) => x.title.includes(app.title))).toEqual([]);
+    expect(await homework(max.request, app.title)).toEqual([]);
+    await max.goto('/');
+    await expect(max.locator('#pv_todo')).toBeVisible();
+    await unfold(max);
+    await expect(todo.locator('.pv-todo-facts')).toHaveText(/Fachraum$/);
+    await expect(todo.locator('.pv-todo-note')).toHaveText(`Jetzt die Quinten (${app.id})`);
+    await expect(todo.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', given_url);
     // taken off the start page: only under »Lern-Apps«
     await given.locator('.pv-lrow-title').click();
     await expect(m).toBeVisible();
     await m.locator('#ti_lernapp_start_page').uncheck();
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
-    await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a)');
+    await expect(given.locator('.pv-lrow-facts')).toHaveText('eingeschaltet');
     items = (await startItems(max.request)).filter((x) => x.title === app.title);
     expect(items).toEqual([]);
     await max.goto('/lernapps');
@@ -249,8 +189,8 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
   }
 });
 
-test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse', async ({ page, newUserPage, baseURL }, testInfo) => {
-  const app = await activeApp(baseURL, testInfo, 'klasse');
+test('Lern-Apps freischalten: für einzelne Schüler:innen und für ihren Kurs', async ({ page, newUserPage, baseURL }, testInfo) => {
+  const app = await activeApp(baseURL, testInfo, 'einzeln');
   try {
     await login(page, FR);
     await page.goto('/lernapps#alle');
@@ -266,6 +206,7 @@ test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse'
     await expect(m.locator(`#lernapp_students input[data-email="${ACCOUNTS.schueler}"]`)).toBeHidden();
     await m.locator(`#lernapp_students input[data-email="${ELLI}"]`).check();
     await expect(m.locator('#lernapp_students_count')).toHaveText('1 ausgewählt');
+    await m.locator('#ti_lernapp_start_page').uncheck();
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
     const single = page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`);
@@ -275,18 +216,19 @@ test('Lern-Apps freischalten: für einzelne Schüler:innen und für eine Klasse'
     await elli.goto('/lernapps');
     await expect(elli.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toBeVisible();
 
-    // the class 5a: Max too
+    // the course: Max too (whole classes aren't offered: apps are for courses)
     await page.locator('#bu_lernapps_tab_alle').click();
     m = await assignDialog(page, app.id);
-    await m.locator('#ti_lernapp_kind_class').check();
-    await m.locator('#ti_lernapp_klasse').selectOption('5a');
+    await expect(m.locator('input[name="ti_lernapp_kind"]')).toHaveCount(2);
+    await m.locator('#ti_lernapp_kind_course').check();
+    await m.locator('#ti_lernapp_course').selectOption(COURSE);
+    await m.locator('#ti_lernapp_start_page').uncheck();
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
     await expect(page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`)).toHaveCount(2);
-    await expect(page.locator(`#lernapps_assignments .pv-la-row[data-app="${app.id}"]`, { hasText: 'Klasse 5a' })).toHaveCount(1);
     await max.goto('/lernapps');
     await expect(max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toBeVisible();
-    // Elli has it twice now (alone and with her class): one entry for her
+    // Elli has it twice now (alone and with her course): one entry for her
     await elli.goto('/lernapps');
     await expect(elli.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`)).toHaveCount(1);
     // not put on the start page: on nobody's
@@ -313,6 +255,8 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
       { ...base, kind: 'course', lesson_key: 'Ma_5a' },
       { ...base, kind: 'class', klasse: '11' },
       { ...base, kind: 'class', klasse: '6b' },
+      // (also her own class: apps are for courses)
+      { ...base, kind: 'class', klasse: '5a' },
       { ...base, kind: 'students', emails: [ACCOUNTS.schueler_oberstufe] },
       { ...base, kind: 'students', emails: [ACCOUNTS.schueler, ACCOUNTS.schueler_oberstufe] },
       { ...base, kind: 'everyone' },
@@ -336,13 +280,12 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
     expect(await answer({ ...base, kind: 'course', lesson_key: COURSE, note: 'zwei\nZeilen' })).toMatchObject({ ok: false, field: 'note' });
     expect(await answer({ ...base, kind: 'students', emails: [] })).toMatchObject({ ok: false, field: 'emails' });
 
-    // allowed: the course, the class, her students
+    // allowed: the course, her students
     const ok = await answer({ ...base, kind: 'course', lesson_key: COURSE, due: isoIn(0), note: 'x'.repeat(200) });
     expect(ok.ok).toBe(true);
     const x = ok.assignments.find((a: any) => a.app_id === app.id);
-    // (without »start_page«, as before the choice: a date puts it there)
-    expect(x).toMatchObject({ kind: 'course', lesson_key: COURSE, target: 'Naturwissenschaften (5a)', due: isoIn(0), start_page: true });
-    expect((await answer({ ...base, kind: 'class', klasse: '5a' })).ok).toBe(true);
+    expect(x).toMatchObject({ kind: 'course', lesson_key: COURSE, target: 'Naturwissenschaften (5a)', due: isoIn(0) });
+    expect((await answer({ ...base, kind: 'course', lesson_key: COURSE })).ok).toBe(true);
     expect((await answer({ ...base, kind: 'students', emails: [ELLI, ELLI] })).assignments.find((a: any) => a.kind === 'students' && a.app_id === app.id).emails).toEqual([ELLI]);
     // changing it to a group she doesn't teach: refused as well
     expect((await fr.post('/api/lernapp_assignment_update', { data: { id: x.id, due: '', note: '', kind: 'class', klasse: '11' } })).status()).not.toBe(200);
@@ -360,15 +303,14 @@ test('Lern-Apps freischalten: der Server prüft, wem eine Lehrkraft eine App fre
     expect((await max.post('/api/lernapp_assign', { data: { ...base, kind: 'course', lesson_key: COURSE } })).status()).not.toBe(200);
     expect((await max.post('/api/lernapp_assignment_update', { data: { id: x.id, due: '', note: '', kind: 'course', lesson_key: COURSE } })).status()).not.toBe(200);
     expect((await max.post('/api/lernapp_assignment_delete', { data: { id: x.id } })).status()).not.toBe(200);
-    // … but see it: course (due today) and class (no date) are one entry,
-    // the one with the date
-    const seen = (await startItems(max)).filter((i) => i.title === app.title);
-    expect(seen.map((i) => i.due)).toEqual([isoIn(0)]);
+    // … but see it: with the date it is homework, and not on the start page too
+    expect((await homework(max, app.title)).map((i) => [i.due, i.personal])).toEqual([[isoIn(0), false]]);
+    expect((await startItems(max)).filter((i) => i.title === app.title)).toEqual([]);
 
     // deleting the app takes its assignments along
     await removeApp(app);
     removed = true;
-    expect((await startItems(max)).filter((i) => i.title === app.title)).toEqual([]);
+    expect(await homework(max, app.title)).toEqual([]);
     expect((await fr.post('/api/lernapp_assignment_delete', { data: { id: x.id } })).status()).not.toBe(200);
     await max.dispose();
     await ts.dispose();
@@ -807,22 +749,23 @@ test('Lern-Apps zuweisen: die Auswahl mit der Zahl der Aufgaben und geschätzter
     // the number per student changes the time at once
     await m.locator('#ti_lernapp_setting_anzahl').fill('2');
     await expect(time).toHaveText('Jede:r löst 2 von 6 Aufgaben, das dauert etwa 5 Minuten.');
-    // the text stays editable; the list follows it
+    // the chosen keys stand in a hidden field (choosing happens in the app);
+    // the list follows it
     const text = field.locator('#ti_lernapp_setting_aufgaben');
     await expect(text).toBeHidden();
-    await field.getByRole('button', { name: 'Als Text bearbeiten' }).click();
-    await expect(text).toBeVisible();
     await expect(text).toHaveValue('tr/TR-03\nbr/BR-01\nfehlt');
+    await expect(field.getByTestId('lernapp_choose')).toHaveText(`In ${app.title} auswählen`);
+    const choose = (keys: string[]) => list.evaluate((l: any, v) => { l.la_input.value = v; (window as any).la_rows_list_update(l); }, keys.join('\n'));
     // a row part of another chosen one (»in«) counts there only
-    await text.fill('tr\ntr/TR-03\npz');
+    await choose(['tr', 'tr/TR-03', 'pz']);
     await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 10 Aufgaben', 'Prozent: 1 Aufgabe']);
     await expect(time).toHaveText('Jede:r löst 2 von 11 Aufgaben, das dauert etwa 6 Minuten.');
     await expect(list).not.toContainText('kennt die App nicht');
-    await text.fill('');
-    await expect(list).toHaveText('Noch nichts ausgewählt.');
+    await choose([]);
+    await expect(list).toHaveText('Noch nichts ausgewählt. Dann suchen sich die Schüler:innen selbst etwas aus.');
     await expect(time).toBeHidden();
     // a task two chosen topics share counts once
-    await text.fill('ge/A\nge/B');
+    await choose(['ge/A', 'ge/B']);
     await expect(list.locator('.pv-la-rows-group')).toHaveText(['Geometrie: 4 Aufgaben']);
     await expect(time).toHaveText('Jede:r löst 2 von 4 Aufgaben, das dauert etwa 20 Minuten.');
     await m.locator('#ti_lernapp_setting_anzahl').fill('10');
@@ -830,7 +773,7 @@ test('Lern-Apps zuweisen: die Auswahl mit der Zahl der Aufgaben und geschätzter
     await m.locator('#ti_lernapp_setting_anzahl').fill('1');
     await expect(time).toHaveText('Jede:r löst 1 von 4 Aufgaben, das dauert etwa 10 Minuten.');
     await m.locator('#ti_lernapp_setting_anzahl').fill('2');
-    await text.fill('pz');
+    await choose(['pz']);
     await expect(list.locator('.pv-la-rows-group')).toHaveText(['Prozent: 1 Aufgabe']);
     await expect(time).toHaveText('Jede:r löst 1 Aufgabe, das dauert etwa 3 Minuten.');
     // saved as always
@@ -927,7 +870,7 @@ test('Lern-Apps Raster je Zuweisung: Zeilen aus den Einstellungen, Namen aus der
     // the assignment without chosen tasks: no grid
     await listAction(teacher, teacher.locator(`#lernapps_assignments .pv-la-row[data-id="${none}"]`), 'Rückmeldungen');
     await expect(modal).toBeVisible();
-    await expect(modal.getByTestId('la_feedback_results').locator('thead th')).toHaveText(['Name', 'Stand']);
+    await expect(modal.getByTestId('la_feedback_results').locator('thead th')).toHaveText(['Name', 'Stand', 'Mehr üben']);
     await expect(modal.locator('.pv-la-feedback-legend')).toHaveCount(0);
     await teacher.keyboard.press('Escape');
 

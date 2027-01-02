@@ -86,10 +86,12 @@ class Main < Sinatra::Base
         !(todo[:hidden] || todo[:answered])
     end
 
-    # for the start page and /api/refresh_start_page
+    # for the start page and /api/refresh_start_page; lernapps: the entries
+    # of the timetable on their due days (timetable.html)
     def start_page_todo_data
         todos = start_page_todos
-        {:items => todos, :count => todos.count { |x| start_page_todo_open?(x) }}
+        {:items => todos, :count => todos.count { |x| start_page_todo_open?(x) },
+         :lernapps => lernapp_timetable_entries}
     end
 
     # the badge: those who have the start page; never breaks a page (it is

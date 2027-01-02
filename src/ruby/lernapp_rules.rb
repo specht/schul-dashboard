@@ -273,6 +273,18 @@ module LernAppTargets
         end.map(&:first).uniq { |x| x[:app_id] }
     end
 
+    # the timetable: an app with a date on that day, on a weekend on the
+    # Friday before (the timetable has no weekends); the title says the date.
+    # One entry per app and date. [{:day, :title, :url}]
+    WEEKDAYS = %w(So Mo Di Mi Do Fr Sa).freeze
+    def self.timetable_entries(items)
+        items.reject { |x| x[:due].to_s.empty? }.uniq { |x| [x[:app_id], x[:due]] }.sort_by { |x| [x[:due], x[:title].to_s] }.map do |x|
+            due = Date.parse(x[:due])
+            day = due - {6 => 1, 0 => 2}.fetch(due.wday, 0)
+            {:day => day.strftime('%Y-%m-%d'), :title => "Bis #{WEEKDAYS[due.wday]}: #{x[:title]}", :url => x[:url]}
+        end
+    end
+
     # the start page: what the teacher put there (»Auf der Startseite
     # zeigen«), until the due date if there is one; assignments from before
     # the choice (start_page nil) are there when they have a due date

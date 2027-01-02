@@ -343,9 +343,11 @@ kannst das jederzeit ändern.
   das Zuweisen mit dem öffnet, was du in der App ausgewählt hast. Für wen
   und bis wann, wählst du im Dashboard.
 - **Für die Schüler:innen** erscheint die App dann unter „Lern-Apps“,
-  mit deinem Namen, deiner Notiz und dem Datum. Wählst du „Auch auf der
-  Startseite zeigen“, steht sie auch dort: bis zum Datum oder, ohne Datum,
-  bis du es wieder abwählst. Erreichen mehrere Zuweisungen derselben App
+  mit deinem Namen, deiner Notiz und dem Datum. Sie steht auch auf ihrer
+  Startseite unter „Zu erledigen“, bis zum Datum oder, ohne Datum, bis du
+  „Auch auf der Startseite zeigen“ abwählst. Mit einem Datum steht sie
+  außerdem an diesem Tag im Stundenplan (am Wochenende am Freitag davor),
+  ein Klick öffnet die App. Erreichen mehrere Zuweisungen derselben App
   eine Schüler:in, steht die App nur einmal da, mit der Zuweisung, deren
   Datum am nächsten liegt; ohne Datum mit der neuesten.
 - **Unter „Lern-Apps“** im Dashboard: erst die zugewiesenen Apps, dann

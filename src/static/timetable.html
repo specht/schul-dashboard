@@ -560,6 +560,15 @@ function render_timetable(result, successCallback) {
             }
         }
     }
+    // students: the Lern-Apps teachers gave them, on the day they are due
+    // (include/lernapps.rb); a click opens the app
+    for (let x of (window.pv_todo_data || {}).lernapps || []) {
+        events.push({
+            eventOrder: -1, start: x.day, end: x.day, title: x.title, href: x.url, lernapp: true,
+            label: $('<span>').text(x.title).html(),
+            color: #{@session_user[:dark] ? '"rgba(0, 0, 0, 0.5)"' : 'color_palette.shifted'},
+        });
+    }
     successCallback(events);
 }
 
@@ -3794,6 +3803,11 @@ document.addEventListener('DOMContentLoaded', function() {
         jQuery.post({url: '/api/refresh_start_page', data: '{}', contentType: 'application/json', dataType: 'json'}).done(function(data) {
             update_new_messages_indicators(data.unread_ids || []);
             if (data.todo && window.pv_todo) window.pv_todo.update(data.todo);
+            // a Lern-App given meanwhile, or its date changed
+            if (data.todo && window.pv_todo_data && JSON.stringify(data.todo.lernapps) !== JSON.stringify(window.pv_todo_data.lernapps)) {
+                window.pv_todo_data.lernapps = data.todo.lernapps;
+                if (window.calendar) window.calendar.refetchEvents();
+            }
         });
         if (window.calendar) {
             let today = moment().format('YYYY-MM-DD');

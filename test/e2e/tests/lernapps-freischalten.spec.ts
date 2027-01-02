@@ -1,4 +1,4 @@
-import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog } from './fixtures';
+import { test, expect, login, apiLogin, listAction, deDate, ACCOUNTS, ROLE_ACCOUNTS, dashboardDialog, isoDate, showDayInTimetable } from './fixtures';
 import { request as playwrightRequest, APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { newRepo, release, setVersion } from './lernapps-repos';
 import * as fs from 'fs';
@@ -139,8 +139,7 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await m.locator('#ti_lernapp_course').selectOption(COURSE);
     await m.locator('#ti_lernapp_due').fill(deDate(due));
     await m.locator('#ti_lernapp_assign_note').fill(note);
-    await expect(m.locator('#ti_lernapp_start_page')).not.toBeChecked();
-    await m.locator('#ti_lernapp_start_page').check();
+    await expect(m.locator('#ti_lernapp_start_page')).toBeChecked();
     await m.locator('#bu_save_lernapp_assign').click();
     await expect(m).toBeHidden();
     await expect(page.locator('#bu_lernapps_tab_freigeschaltet')).toHaveAttribute('aria-current', 'page');
@@ -160,6 +159,21 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(todo.locator('.pv-todo-facts')).toHaveText(new RegExp(`Fachraum, ${until(due)}$`));
     await expect(todo.locator('.pv-todo-note')).toHaveText(note);
     await expect(todo.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', app.url);
+    // … in the timetable on the day it is due (on a weekend the Friday
+    // before); a click opens the app
+    const dueDay = new Date(`${due}T12:00:00`);
+    const shownDay = new Date(dueDay);
+    while (shownDay.getDay() === 0 || shownDay.getDay() === 6) shownDay.setDate(shownDay.getDate() - 1);
+    await showDayInTimetable(max, shownDay);
+    const entry = max.locator([
+      `body:not(.pv-agenda-on) td.fc-daygrid-day[data-date="${isoDate(shownDay)}"] .fc-event`,
+      'body.pv-agenda-on #pv_agenda .pv-ag-allday',
+    ].join(', '), { hasText: app.title });
+    await expect(entry).toHaveCount(1);
+    await expect(entry).toHaveText(`Bis ${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][dueDay.getDay()]}: ${app.title}`);
+    await max.evaluate(() => { window.open = ((url: string) => { (window as any).opened = url; return null; }) as typeof window.open; });
+    await entry.click();
+    await expect.poll(() => max.evaluate(() => (window as any).opened)).toBe(app.url);
     // … and on her Lern-Apps page, first »Dir zugewiesen«, then all apps
     await max.goto('/lernapps');
     const mine = max.locator(`#lernapps_assigned .pv-la-row[data-app="${app.id}"]`);
@@ -206,6 +220,9 @@ test('Lern-Apps freischalten: für einen Kurs – die Schüler:innen des Kurses 
     await expect(given.locator('.pv-lrow-facts')).toHaveText('Naturwissenschaften (5a), auf der Startseite');
     let items = (await startItems(max.request)).filter((x) => x.title === app.title);
     expect(items.map((x) => x.end)).toEqual([undefined]);
+    // no date: no longer in the timetable
+    const entries = (await (await max.request.post('/api/refresh_start_page', { data: {} })).json()).todo.lernapps as any[];
+    expect(entries.filter((x) => x.title.includes(app.title))).toEqual([]);
     // taken off the start page: only under »Lern-Apps«
     await given.locator('.pv-lrow-title').click();
     await expect(m).toBeVisible();

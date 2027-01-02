@@ -267,6 +267,12 @@ class LernAppTargetsTest < Minitest::Test
     def test_start_page_as_chosen
         today = '2026-12-17'
         # chosen: with or without a date, until the date
+        # the timetable: on the day it is due, weekends on the Friday before;
+        # twice the same app on the same day (course and class): once
+        due = ->(app, date) { {:app_id => app, :title => app.upcase, :due => date, :url => "https://#{app}/"} }
+        assert_equal [['2026-12-16', 'Bis Mi: B'], ['2026-12-18', 'Bis Fr: A'], ['2026-12-18', 'Bis Sa: A'], ['2026-12-18', 'Bis So: B']],
+                     LernAppTargets.timetable_entries([due.('b', '2026-12-20'), due.('a', '2026-12-18'), due.('a', '2026-12-18'), due.('a', nil),
+                                                       due.('a', '2026-12-19'), due.('b', '2026-12-16'), due.('b', '')]).map { |x| [x[:day], x[:title]] }
         assert LernAppTargets.on_start_page?({:start_page => true, :due => nil}, today)
         assert LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-17'}, today)
         refute LernAppTargets.on_start_page?({:start_page => true, :due => '2026-12-16'}, today)

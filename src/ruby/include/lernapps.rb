@@ -421,6 +421,13 @@ class Main < Sinatra::Base
     # what was given to the session student (active apps only), one entry per
     # app: those with a due date first (the nearest on top), then the newest
     def lernapps_assigned_to_me
+        LernAppTargets.one_per_app(lernapp_assignments_for_me, Date.today.strftime('%Y-%m-%d'))
+    end
+
+    # every assignment that reaches the student, the newest first (read once
+    # per request)
+    def lernapp_assignments_for_me
+        return @lernapp_assignments_for_me if @lernapp_assignments_for_me
         email = @session_user[:email]
         klasse = (@@user_info[email] || {})[:klasse]
         keys = (@@lessons_for_user[email] || []).to_a
@@ -432,7 +439,7 @@ class Main < Sinatra::Base
             RETURN x, a, u.email AS teacher;
         END_OF_QUERY
         rows = rows.select { |row| LernAppTargets.applies?(row['x'], email, klasse, keys) }
-        items = rows.map do |row|
+        @lernapp_assignments_for_me = rows.map do |row|
             x, a = row['x'], row['a']
             info = @@user_info[row['teacher']] || {}
             {
@@ -444,7 +451,15 @@ class Main < Sinatra::Base
                 :start_page => LernAppTargets.start_page?(x),
             }
         end.sort_by { |x| -x[:created].to_i }
-        LernAppTargets.one_per_app(items, Date.today.strftime('%Y-%m-%d'))
+    end
+
+    # the student's timetable: what is due, on its day; never breaks the page
+    def lernapp_timetable_entries
+        return [] unless schueler_logged_in?
+        LernAppTargets.timetable_entries(lernapp_assignments_for_me)
+    rescue StandardError => e
+        debug "lernapp_timetable_entries: #{e}"
+        []
     end
 
     # the start page: what was given with a due date that hasn't passed

@@ -337,9 +337,8 @@ kannst das jederzeit ändern.
   auch für die bestehenden, und wenn du die App selbst öffnest. Andere
   Lehrkräfte wählen für ihre Zuweisungen selbst.
 - **Auswahl mit Zeit:** Wählst du beim Zuweisen Themen oder Aufgaben aus,
-  zeigen manche Apps sie dort als Liste: je Thema die Zahl der Aufgaben und
-  etwa die Zeit, dazu die Summe und die Zeit je Schüler:in. Die Zeiten
-  schätzt die App.
+  steht bei manchen Apps dort, wie viele Aufgaben das sind und wie lange
+  jede:r etwa braucht. Die Zeit schätzt die App.
 - **Aus der App heraus:** Manche Apps haben für Lehrkräfte einen Knopf, der
   das Zuweisen mit dem öffnet, was du in der App ausgewählt hast. Für wen
   und bis wann, wählst du im Dashboard.
@@ -1439,28 +1438,32 @@ LernApp.result({ erledigt: false, aufgaben: { '10-01-trigonometrie/TR-03': 'gelo
   Ein `key` hat bis zu 100 Zeichen aus A–Z, a–z, 0–9 und `_ . / : -`,
   ein `label` ist eine Zeile, höchstens 100 Zeichen. Erzeuge sie mit
   einem Skript aus denselben Daten wie die App.
-- **Liste mit Zeit beim Zuweisen** (freiwillig): Jede Zeile der Datei
+- **Auswahl mit Zeit beim Zuweisen** (freiwillig): Jede Zeile der Datei
   kann zusätzlich `group` (eine Überschrift, etwa die Einheit, eine
   Zeile, höchstens 100 Zeichen), `tasks` (wie viele Aufgaben die Zeile
   umfasst, ganze Zahl ab 1, ohne Angabe 1) und `minutes` (geschätzte
   Minuten für diese Aufgaben zusammen, Zahl ab 0 oder `null`) haben.
-  Statt des Textfelds zeigt das Zuweisen dann die gewählten Zeilen als
-  Liste: je Gruppe die Zahl der Aufgaben und etwa die Zeit, dazu die
-  Summe; das Textfeld lässt sich aufklappen. Zeilen ohne `minutes`
-  zählen mit dem Schnitt je Aufgabe der anderen; ohne jede Angabe zeigt
-  es keine Zeit. Gerundet wird grob (ab 10 Minuten auf 5, ab zwei
+  Statt des Textfelds zeigt das Zuweisen dann, wie viele Aufgaben je
+  Gruppe ausgewählt sind und wie lange alle zusammen etwa dauern; das
+  Textfeld lässt sich aufklappen. Zeilen ohne `minutes` zählen mit dem
+  Schnitt je Aufgabe der anderen; ohne jede Angabe zeigt es keine Zeit. Gerundet wird grob (ab 10 Minuten auf 5, ab zwei
   Stunden auf halbe Stunden).
 - `in` (freiwillig): die Liste der Zeilen, in denen diese Zeile steckt,
   etwa bei einer Aufgabe ihre Einheit und ihre Themen (höchstens 50,
   jede muss es in der Datei geben, nicht die Zeile selbst). Ist eine
-  davon mitgewählt, zählt die Zeile in der Liste nicht noch einmal; im
+  davon mitgewählt, zählt die Zeile in der Auswahl nicht noch einmal; im
   Raster bleibt sie eine eigene Zeile. Nenne alle umfassenden Zeilen
-  direkt, das Dashboard folgt `in` nicht weiter.
+  direkt, das Dashboard folgt `in` nicht weiter. Teilen sich Themen
+  Aufgaben, gib jeder Aufgabe eine eigene Zeile, mit allen ihren Themen in
+  `in`: Hat ein Thema so viele Aufgabenzeilen, wie seine `tasks` sagen,
+  zählt das Dashboard diese, jede nur einmal. Sonst zählt es gemeinsame
+  Aufgaben doppelt.
 - `count_setting` (freiwillig, am Raster oder an der Tabelle): der `key` einer Einstellung
   vom Typ `number`, je Zuweisung, die sagt, wie viele Aufgaben jede
-  Schüler:in löst. Dann zeigt das Zuweisen auch die Zeit je Schüler:in:
-  Minuten je Aufgabe mal diese Zahl (höchstens alle Aufgaben der
-  Auswahl).
+  Schüler:in löst. Dann steht beim Zuweisen unter diesem Feld statt der Zeit
+  für alle Aufgaben die je Schüler:in, etwa „Jede:r löst 3 von 11
+  Aufgaben, das dauert etwa 35 Minuten.“: Minuten je Aufgabe mal diese Zahl (höchstens alle
+  Aufgaben der Auswahl).
 
 ```json
 [ { "key": "10-01-trigonometrie", "label": "Trigonometrie: alles", "group": "Trigonometrie", "tasks": 24, "minutes": 95.5 },
@@ -1874,6 +1877,10 @@ Das Neueste zuerst. Übernimm alles, was nach dem „Stand der Anleitung“ in
 der `AGENTS.md` der App kam.
 
 - **2027-01-02**
+  - Beim Zuweisen zählt eine Aufgabe, die zu zwei gewählten Themen gehört,
+    nur noch einmal, wenn jede Aufgabe eine eigene Zeile hat (siehe `in`
+    unter „Zeilen je Zuweisung“). Statt mehrerer Zeiten steht dort nur
+    noch eine.
   - Neue Pflicht: Die Zurück-Geste am Handy und Zurück im Browser führen in
     der App eine Ebene zurück, statt sie zu verlassen (siehe „Zurück-Geste
     und Zurück-Taste“, mit Beispielcode). Prüfe jede Ansicht und jeden

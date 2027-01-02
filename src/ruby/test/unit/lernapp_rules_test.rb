@@ -737,12 +737,15 @@ class LernAppRowsTest < Minitest::Test
         # part of other rows: kept (the list counts it once)
         nested = [{'key' => 'u', 'label' => 'U: alles'}, {'key' => 'u/t', 'label' => 'T', 'in' => ['u']}, {'key' => 'u/t/a', 'label' => 'A', 'in' => %w(u u/t)}]
         assert_equal nested, LernAppRows.parse(nested.to_json)[0]
-        # the rows the items name, what the file doesn't have; all of them
+        # the tasks the items name, what the file doesn't have; all of them
         p = LernAppRows.preview(rows, ['br/BR-01', 'fehlt', 'nz', 'br/BR-01'])
-        assert_equal({:rows => [rows[2], rows[0]], :unknown => 1}, p)
+        assert_equal [{:name => 'Brüche', :tasks => 1}, {:name => 'Natürliche Zahlen', :tasks => 12}], p[:groups]
+        assert_equal [13, 1], [p[:tasks], p[:unknown]]
+        assert_in_delta 40.5 / 12 * 13, p[:minutes]
         many = Array.new(120) { |i| {'key' => "a#{i}", 'label' => "A #{i}"} }
         p = LernAppRows.preview(many, many.map { |r| r['key'] })
-        assert_equal [120, 0], [p[:rows].size, p[:unknown]]
+        assert_equal [120, nil, 0], [p[:tasks], p[:minutes], p[:unknown]]
+        assert_equal({:groups => [], :tasks => 0, :minutes => nil, :unknown => 0}, LernAppRows.preview(many, nil))
         # how many tasks each student does: a number setting per assignment
         grid = GRID.merge('count_setting' => 'bis')
         assert_equal 'bis', LernAppManifest.public_part(manifest(grid), 2)['results'][0]['count_setting']
@@ -750,6 +753,29 @@ class LernAppRowsTest < Minitest::Test
         assert_equal [], LernAppManifest.public_part(manifest(grid.merge('count_setting' => 'fehlt')), 2)['results']
         per_teacher = {'settings' => [SETTINGS[0], SETTINGS[1].merge('scope' => 'teacher')], 'results' => [grid]}
         assert_equal [], LernAppManifest.public_part(per_teacher, 2)['results']
+    end
+
+    # two topics that share tasks: each task counts once (the sum of the
+    # topics' rows said 11 tasks where there are 7)
+    def test_tasks_of_two_topics_count_once
+        row = ->(key, tasks, minutes, *of) { {'key' => key, 'label' => key.upcase, 'group' => 'Brüche', 'tasks' => tasks, 'minutes' => minutes, 'in' => of} }
+        topics = [row.('u', 9, 90), row.('u/a', 6, 60, 'u'), row.('u/b', 5, 60, 'u')]
+        single = (1..9).map do |i|
+            row.("u/#{i}", 1, 10, *['u', ('u/a' if i <= 6), ('u/b' if i.between?(3, 7))].compact)
+        end
+        file = topics + single
+        sum = ->(rows, *items) { LernAppRows.preview(rows, items).then { |p| [p[:tasks], p[:minutes].round(6)] } }
+        assert_equal [7, 70.0], sum.(file, 'u/a', 'u/b')
+        assert_equal [{:name => 'Brüche', :tasks => 7}], LernAppRows.preview(file, %w(u/a u/b))[:groups]
+        assert_equal [6, 60.0], sum.(file, 'u/a')
+        # a task of its own besides: once, whether the topic has it or not
+        assert_equal [6, 60.0], sum.(file, 'u/a', 'u/3')
+        assert_equal [7, 70.0], sum.(file, 'u/a', 'u/9')
+        # all of them: the whole unit
+        assert_equal [9, 90.0], sum.(file, 'u', 'u/a', 'u/b', 'u/9')
+        # no row for each task: the topics' own numbers, as they are
+        assert_equal [11, 120.0], sum.(topics, 'u/a', 'u/b')
+        assert_equal [6, 60.0], sum.(topics + single.first(2), 'u/a')
     end
 
     def test_rows_of_an_assignment

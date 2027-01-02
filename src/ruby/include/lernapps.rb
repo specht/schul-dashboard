@@ -1634,8 +1634,8 @@ class Main < Sinatra::Base
         respond(:ok => true, :assignments => lernapp_assignments_mine)
     end
 
-    # the list in »Zuweisen«: the rows the items of a »lines« setting name
-    # (LernAppRows.preview), from the live version's file
+    # the summary in »Zuweisen«: the tasks the items of a »lines« setting
+    # name (LernAppRows.preview), from the live version's file
     post '/api/lernapp_rows_list' do
         require_teacher!
         data = parse_request_data(:required_keys => [:app_id, :key, :items], :types => {:items => Array},

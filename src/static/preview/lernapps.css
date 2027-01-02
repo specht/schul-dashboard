@@ -1074,8 +1074,8 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     margin: 0 0 0.8em 0;
 }
 
-/* a »lines« setting whose items are rows of a grid: the rows per group,
-   with the number of tasks and the estimated time */
+/* a »lines« setting whose items are rows of a grid: how many tasks are
+   chosen (several groups: for each) and the estimated time */
 .ui-preview .pv-la-rows-list {
     margin: 0.2em 0 0.5em 0;
 }
@@ -1091,17 +1091,8 @@ body.dark.ui-preview .pv-la-version-state[data-state="fehler"] {
     overflow-wrap: anywhere;
 }
 
-.ui-preview .pv-la-rows-name {
-    font-weight: 600;
-}
-
-.ui-preview .pv-la-rows-total {
-    margin: 0.4em 0 0 0;
-    font-weight: 600;
-}
-
-.ui-preview .pv-la-rows-each {
-    margin-top: 0.1em;
+.ui-preview .pv-la-rows-time {
+    margin: 0.4em 0 0.5em 0;
 }
 
 .ui-preview .pv-la-rows-edit {

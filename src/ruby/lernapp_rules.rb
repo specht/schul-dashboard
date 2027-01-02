@@ -862,13 +862,34 @@ module LernAppRows
         (items.is_a?(Array) ? items : []).uniq.filter_map { |k| by_key[k] }
     end
 
-    # for the list in »Zuweisen«: the rows the items name, how many items
-    # the file doesn't have
+    # for the summary in »Zuweisen«: how many tasks the items name together,
+    # each counted once, per group, the estimated minutes of all of them
+    # (nil: no row says), how many items the file doesn't have
     def self.preview(rows, items)
         by_key = rows.to_h { |r| [r['key'], r] }
         items = (items.is_a?(Array) ? items : []).uniq
         known = items.filter_map { |k| by_key[k] }
-        {:rows => known, :unknown => items.size - known.size}
+        counted = count_once(rows, known)
+        groups = counted.group_by { |r| r['group'] || r['label'] }.map { |name, list| {:name => name, :tasks => list.sum { |r| r['tasks'] || 1 }} }
+        # a row without minutes counts as the others per task
+        timed = counted.select { |r| r['minutes'] }
+        tasks = groups.sum { |g| g[:tasks] }
+        minutes = timed.empty? ? nil : timed.sum { |r| r['minutes'] }.to_f / timed.sum { |r| r['tasks'] || 1 } * tasks
+        {:groups => groups, :tasks => tasks, :minutes => minutes, :unknown => items.size - known.size}
+    end
+
+    # The rows that stand for the chosen ones without counting a task twice:
+    # a row part of another chosen one (»in«) counts there. Two topics can
+    # share tasks: where the file has a row for each of a topic's tasks (as
+    # many as its »tasks«), these count instead, each once.
+    def self.count_once(rows, chosen)
+        keys = chosen.to_h { |r| [r['key'], true] }
+        holds = {}
+        rows.each { |r| (r['in'] || []).each { |k| (holds[k] ||= []) << r } }
+        chosen.reject { |r| (r['in'] || []).any? { |k| keys[k] } }.flat_map do |r|
+            single = (holds[r['key']] || []).reject { |x| holds[x['key']] }
+            single.sum { |x| x['tasks'] || 1 } == (r['tasks'] || 1) ? single : [r]
+        end.uniq { |r| r['key'] }
     end
 
     PARTS = %w(teacher_view results).freeze

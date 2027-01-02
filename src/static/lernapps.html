@@ -1223,8 +1223,8 @@ function la_settings_form(root, settings, values, prefix) {
 // ---------- the rows a »lines« setting names, as a list with the time ----------
 
 // a »lines« setting whose items are the rows of a grid (»rows_list«): the
-// rows as a list, per group with the number of tasks and the estimated
-// time; the text stays editable (»Als Text bearbeiten«)
+// number of tasks, with several groups for each, and the estimated time;
+// the text stays editable (»Als Text bearbeiten«)
 function la_rows_list_field(group, s, input, prefix) {
     var list = lernapps.el('div', 'pv-la-rows-list');
     list.setAttribute('data-testid', 'lernapp_rows_list');
@@ -1260,7 +1260,7 @@ function la_rows_list_items(list) {
 function la_rows_list_update(list) {
     var items = la_rows_list_items(list);
     if (items.length === 0 || !la_assigning) {
-        list.la_data = { rows: [], unknown: 0 };
+        list.la_data = la_rows_none();
         la_rows_list_render(list);
         return;
     }
@@ -1289,77 +1289,51 @@ function la_tasks_text(n) {
     return n === 1 ? '1 Aufgabe' : n + ' Aufgaben';
 }
 
+// where the tasks come from; how long it takes stands at the number each
+// student does (»count_setting«), one time only
 function la_rows_list_render(list) {
-    var data = list.la_data || { rows: [], unknown: 0 };
+    var data = list.la_data || la_rows_none();
     list.textContent = '';
-    if (data.rows.length === 0 && data.unknown === 0) {
+    if (data.tasks === 0 && data.unknown === 0) {
         list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-rows-empty', 'Noch nichts ausgewählt.'));
-        return;
     }
-    // minutes per task: over the rows that say (a row without stands for
-    // as many tasks of the same length)
-    var groups = [];
-    var by_name = {};
-    var tasks = 0, known_minutes = 0, known_tasks = 0;
-    // a row part of another chosen row (»in«) is counted there
-    var chosen = {};
-    data.rows.forEach(function (row) { chosen[row.key] = true; });
-    data.rows.forEach(function (row) {
-        if ((row['in'] || []).some(function (k) { return chosen[k]; })) return;
-        var n = typeof row.tasks === 'number' ? row.tasks : 1;
-        var name = row.group || row.label;
-        if (!by_name[name]) {
-            by_name[name] = { name: name, tasks: 0, minutes: 0, unknown: 0 };
-            groups.push(by_name[name]);
-        }
-        var g = by_name[name];
-        g.tasks += n;
-        tasks += n;
-        if (typeof row.minutes === 'number') {
-            g.minutes += row.minutes;
-            known_minutes += row.minutes;
-            known_tasks += n;
-        } else {
-            g.unknown += n;
-        }
-    });
-    var per_task = known_tasks > 0 ? known_minutes / known_tasks : null;
-    var lines = lernapps.el('ul', 'pv-la-rows-groups');
-    groups.forEach(function (g) {
-        var text = la_tasks_text(g.tasks);
-        if (per_task !== null) text += ', etwa ' + la_minutes_text(g.minutes + g.unknown * per_task);
-        var li = lernapps.el('li', 'pv-la-rows-group');
-        li.appendChild(lernapps.el('span', 'pv-la-rows-name', g.name + ': '));
-        li.appendChild(lernapps.el('span', null, text));
-        lines.appendChild(li);
-    });
-    if (groups.length > 0) list.appendChild(lines);
-    if (groups.length > 1 || list.la_count) {
-        var total = 'Zusammen: ' + la_tasks_text(tasks);
-        if (per_task !== null) total += ', etwa ' + la_minutes_text(per_task * tasks);
-        list.appendChild(lernapps.el('p', 'pv-la-rows-total', total));
-    }
-    var count = list.la_count ? document.getElementById(list.la_count) : null;
-    if (count && per_task !== null && tasks > 0) {
-        var each = lernapps.el('p', 'pv-la-rows-total pv-la-rows-each');
-        list.appendChild(each);
-        var show = function () {
-            var v = Number(count.value);
-            each.hidden = !(v > 0);
-            if (v > 0) each.textContent = 'Je Schüler:in (' + la_tasks_text(Math.min(v, tasks)) + '): etwa ' + la_minutes_text(per_task * Math.min(v, tasks));
-        };
-        show();
-        if (!count.la_rows_listener) {
-            count.la_rows_listener = true;
-            count.addEventListener('input', function () { la_rows_list_render(list); });
-        }
+    if (data.groups.length > 0) {
+        var lines = lernapps.el('ul', 'pv-la-rows-groups');
+        data.groups.forEach(function (g) {
+            lines.appendChild(lernapps.el('li', 'pv-la-rows-group', g.name + ': ' + la_tasks_text(g.tasks)));
+        });
+        list.appendChild(lines);
     }
     if (data.unknown > 0) {
         list.appendChild(lernapps.el('p', 'pv-la-hint pv-la-bad', data.unknown === 1
             ? '1 Eintrag kennt die App nicht, er zählt nicht.'
             : data.unknown + ' Einträge kennt die App nicht, sie zählen nicht.'));
     }
-    if (per_task !== null) list.appendChild(lernapps.el('p', 'pv-la-hint', 'Die Zeiten schätzt die App.'));
+    var count = list.la_count ? document.getElementById(list.la_count) : null;
+    if (!list.la_time) {
+        list.la_time = lernapps.el('p', 'pv-la-rows-time');
+        list.la_time.setAttribute('data-testid', 'lernapp_rows_time');
+        list.la_time.setAttribute('aria-live', 'polite');
+        (count || list).insertAdjacentElement('afterend', list.la_time);
+        if (count) count.addEventListener('input', function () { la_rows_list_render(list); });
+    }
+    list.la_time.textContent = la_rows_time_text(data.tasks, data.minutes, count ? Number(count.value) : 0);
+    list.la_time.hidden = list.la_time.textContent === '';
+}
+
+function la_rows_none() {
+    return { groups: [], tasks: 0, minutes: null, unknown: 0 };
+}
+
+// minutes: of all chosen tasks, or null; count: how many each student does
+// (0: nothing said)
+function la_rows_time_text(tasks, minutes, count) {
+    if (tasks === 0) return '';
+    var n = count > 0 ? Math.min(count, tasks) : tasks;
+    var time = typeof minutes === 'number' ? 'das dauert etwa ' + la_minutes_text(minutes / tasks * n) + '.' : null;
+    if (!(count > 0)) return time ? 'Zusammen ' + la_tasks_text(tasks) + ', ' + time : '';
+    return 'Jede:r löst ' + (tasks === 1 ? '1 Aufgabe' : n === tasks ? 'alle ' + tasks + ' Aufgaben' : n + ' von ' + tasks + ' Aufgaben') +
+        (time ? ', ' + time : '.');
 }
 
 // what the form holds: {key: value}; the server checks it

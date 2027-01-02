@@ -747,10 +747,11 @@ test('Lern-Apps zuweisen über einen Link der App: die Einstellungen sind einget
   }
 });
 
-// the rows a »lines« setting names, as a list in »Zuweisen«: per group the
-// number of tasks and the estimated time, together, and per student with
-// the app's »count_setting«; from the app's file (group, tasks, minutes)
-test('Lern-Apps zuweisen: die gewählten Zeilen als Liste mit Aufgaben und geschätzter Zeit', async ({ page, baseURL }, testInfo) => {
+// what a »lines« setting names, summed up in »Zuweisen«: the number of tasks
+// (each once, also when two topics share it) and the estimated time, with
+// the app's »count_setting« the one each student needs; from the app's file
+// (group, tasks, minutes, in)
+test('Lern-Apps zuweisen: die Auswahl mit der Zahl der Aufgaben und geschätzter Zeit', async ({ page, baseURL }, testInfo) => {
   const AUFGABEN = { key: 'aufgaben', label: 'Nur diese Aufgaben', type: 'lines', max_items: 100, max_length: 60, default: [] };
   const ANZAHL = { key: 'anzahl', label: 'Anzahl der Aufgaben', type: 'number', min: 1, max: 50, default: 10 };
   const RASTER = [
@@ -758,6 +759,11 @@ test('Lern-Apps zuweisen: die gewählten Zeilen als Liste mit Aufgaben und gesch
     { key: 'tr/TR-03', label: 'TR-03: Sinus', group: 'Trigonometrie', tasks: 2, minutes: 5, in: ['tr'] },
     { key: 'br/BR-01', label: 'Brüche erweitern', group: 'Brüche', tasks: 4, minutes: null },
     { key: 'pz', label: 'Prozent', tasks: 1, minutes: 3 },
+    // two topics that share two of their tasks: 4 together, not 6
+    { key: 'ge/A', label: 'Winkel', group: 'Geometrie', tasks: 3, minutes: 30 },
+    { key: 'ge/B', label: 'Dreiecke', group: 'Geometrie', tasks: 3, minutes: 30 },
+    ...[['ge/A'], ['ge/A', 'ge/B'], ['ge/A', 'ge/B'], ['ge/B']].map((topics, i) => (
+      { key: `ge/${i}`, label: `Aufgabe ${i}`, group: 'Geometrie', tasks: 1, minutes: 10, in: topics })),
   ];
   const app = await activeApp(baseURL, testInfo, 'zeit', {
     manifest: {
@@ -776,15 +782,14 @@ test('Lern-Apps zuweisen: die gewählten Zeilen als Liste mit Aufgaben und gesch
     await expect(m).toBeVisible();
     const field = m.locator('.pv-la-setting[data-key="aufgaben"]');
     const list = field.getByTestId('lernapp_rows_list');
-    // per group; a row without minutes counts as the others per task (2.5)
-    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 2 Aufgaben, etwa 5 Minuten', 'Brüche: 4 Aufgaben, etwa 10 Minuten']);
-    await expect(list.locator('.pv-la-rows-total').nth(0)).toHaveText('Zusammen: 6 Aufgaben, etwa 15 Minuten');
-    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (4 Aufgaben): etwa 10 Minuten');
+    const time = m.locator('.pv-la-setting[data-key="anzahl"]').getByTestId('lernapp_rows_time');
+    // one time only, at the number of tasks; a row without minutes counts as the others per task (2.5)
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 2 Aufgaben', 'Brüche: 4 Aufgaben']);
+    await expect(time).toHaveText('Jede:r löst 4 von 6 Aufgaben, das dauert etwa 10 Minuten.');
     await expect(list).toContainText('1 Eintrag kennt die App nicht, er zählt nicht.');
-    await expect(list).toContainText('Die Zeiten schätzt die App.');
     // the number per student changes the time at once
     await m.locator('#ti_lernapp_setting_anzahl').fill('2');
-    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (2 Aufgaben): etwa 5 Minuten');
+    await expect(time).toHaveText('Jede:r löst 2 von 6 Aufgaben, das dauert etwa 5 Minuten.');
     // the text stays editable; the list follows it
     const text = field.locator('#ti_lernapp_setting_aufgaben');
     await expect(text).toBeHidden();
@@ -793,14 +798,24 @@ test('Lern-Apps zuweisen: die gewählten Zeilen als Liste mit Aufgaben und gesch
     await expect(text).toHaveValue('tr/TR-03\nbr/BR-01\nfehlt');
     // a row part of another chosen one (»in«) counts there only
     await text.fill('tr\ntr/TR-03\npz');
-    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 10 Aufgaben, etwa 30 Minuten', 'Prozent: 1 Aufgabe, etwa 3 Minuten']);
-    await expect(list.locator('.pv-la-rows-total').nth(0)).toHaveText('Zusammen: 11 Aufgaben, etwa 35 Minuten');
-    await expect(list.locator('.pv-la-rows-each')).toHaveText('Je Schüler:in (2 Aufgaben): etwa 6 Minuten');
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Trigonometrie: 10 Aufgaben', 'Prozent: 1 Aufgabe']);
+    await expect(time).toHaveText('Jede:r löst 2 von 11 Aufgaben, das dauert etwa 6 Minuten.');
     await expect(list).not.toContainText('kennt die App nicht');
     await text.fill('');
     await expect(list).toHaveText('Noch nichts ausgewählt.');
+    await expect(time).toBeHidden();
+    // a task two chosen topics share counts once
+    await text.fill('ge/A\nge/B');
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Geometrie: 4 Aufgaben']);
+    await expect(time).toHaveText('Jede:r löst 2 von 4 Aufgaben, das dauert etwa 20 Minuten.');
+    await m.locator('#ti_lernapp_setting_anzahl').fill('10');
+    await expect(time).toHaveText('Jede:r löst alle 4 Aufgaben, das dauert etwa 40 Minuten.');
+    await m.locator('#ti_lernapp_setting_anzahl').fill('1');
+    await expect(time).toHaveText('Jede:r löst 1 von 4 Aufgaben, das dauert etwa 10 Minuten.');
+    await m.locator('#ti_lernapp_setting_anzahl').fill('2');
     await text.fill('pz');
-    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Prozent: 1 Aufgabe, etwa 3 Minuten']);
+    await expect(list.locator('.pv-la-rows-group')).toHaveText(['Prozent: 1 Aufgabe']);
+    await expect(time).toHaveText('Jede:r löst 1 Aufgabe, das dauert etwa 3 Minuten.');
     // saved as always
     await m.locator('#ti_lernapp_course').selectOption(COURSE);
     await m.locator('#bu_save_lernapp_assign').click();
